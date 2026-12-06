@@ -56,3 +56,4 @@ export interface StreamStatus { status: 'bezig' | 'klaar' | 'fout'; procent?: nu
 
 export type Sortering = 'leeftijd' | 'titel' | 'grootte'
 export interface Zoekvraag { tekst?: string; veld?: 'titel' | 'afzender' | 'tag'; categorie?: Categorie | 'nieuw' | 'laatste24'; sorteer?: Sortering; aflopend?: boolean }
+export interface AchtergrondInstellingen { periodeDagen: number | null; afbeeldingen: boolean; beschrijvingen: boolean; reacties: boolean; syncMinuten: number }
