@@ -59,7 +59,7 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 | # | Taak | Wie |
 |---|---|---|
 | 4.1 | Licentie kiezen, README, bijdragegids | E/C |
-| 4.2 | Controle: geen code/teksten van Start, geen geheimen in geschiedenis | C |
+| 4.2 | Controle: geen code/teksten van Start, geen geheimen in geschiedenis (2026-12-06 ✔: geen geheimen, IP's, Python of Start-code in de geschiedenis; Spotweb-attributie aanwezig. Vóór 4.4 nog: commit-auteur toont een privé-e-mailadres → noreply-adres of herschrijven, en SmartAdmin-licentie) | C |
 | 4.3 | Release-pipeline (AOT-binaries + Docker-image) | C |
 | 4.4 | Repo openbaar zetten | E |
 
