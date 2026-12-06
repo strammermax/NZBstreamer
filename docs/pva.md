@@ -96,11 +96,12 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 ## Nu bezig
 | Opdracht | Wie | Werk |
 |---|---|---|
-| 031 | Codex (bezig) | Overzichtsscherm met kaarten voor server, spots, plugins, bibliotheek en Usenet-check |
+| 032 | Codex (bezig) | PWA-manifest, serviceworker en mobiele lijst-/posterweergave |
 
 ## Recent afgerond
 | Opdracht | Wie | Resultaat | Commit | Verificatie |
 |---|---|---|---|---|
+| 031 | Codex | Dashboard met vijf onafhankelijke statuskaarten en synchronisatieknop | `41ecb21` | `pwsh build.ps1 -Snel`: 335 server- en 125 webtests groen; lint en productiebuild groen |
 | 030 | Codex | Speler- en posterlijst-sneltoetsen, hulpscherm, focusbeheer voor dialogen en zichtbare focusrand | `9299d1e` | `pwsh build.ps1 -Snel`: 335 server- en 122 webtests groen; lint en productiebuild groen |
 | 029 | Codex | Online ondertitels zoeken met film-/seriecontext en moviehash; resultaten/badges, selectie en foutmeldingen | `34af69f` | `pwsh build.ps1 -Snel`: 335 server- en 116 webtests groen; lint en productiebuild groen |
 | 028 | Codex | Release-ondertitels, selectie in de speler en onthouden van taalvoorkeur | `abed9bc` | `pwsh build.ps1 -Snel`: 331 server- en 109 webtests groen |
