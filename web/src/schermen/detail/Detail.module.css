@@ -69,11 +69,11 @@ a.label { text-decoration: none; }
 .reactie { border-bottom: 1px solid #1f2937; padding-bottom: 0.7rem; }
 .reactie[data-jij] { border-left: 3px solid #f59e0b; padding-left: 0.6rem; }
 .reactieKop { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.35rem; flex-wrap: wrap; }
-.reactieKop small { color: #64748b; }
+.reactieKop small { color: #94a3b8; }
 .reactieKop button { font-size: 0.75rem; padding: 0.15rem 0.45rem; }
 .citaat { margin: 0.3rem 0; padding: 0.3rem 0.7rem; border-left: 3px solid #475569; color: #94a3b8; white-space: pre-wrap; }
 .link { background: none; border: 0; color: #f59e0b; padding: 0.2rem 0; text-decoration: underline; }
-.stil { color: #64748b; margin: 0; }
+.stil { color: #94a3b8; margin: 0; }
 .plaats { margin-top: 0.9rem; display: flex; flex-direction: column; gap: 0.5rem; }
 .plaats textarea { background: #0b1220; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; padding: 0.6rem; font: inherit; resize: vertical; }
 .trailer { flex-basis: 100%; display: flex; flex-direction: column; gap: 0.4rem; }

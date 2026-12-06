@@ -410,3 +410,55 @@ describe('online ondertitels in de speler', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Online zoeken' })).not.toBeInTheDocument())
   })
 })
+
+describe('speler-sneltoetsen', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/beschikbaarheid')) return { ok: false, status: 404, json: async () => ({}) }
+      if (url.includes('/api/nzb/') && url.includes('/ondertitels')) return { ok: true, status: 200, json: async () => [] }
+      if (url.includes('/api/nzb/')) return { ok: true, status: 200, json: async () => ({ id: 'release-1', bestanden: [], video: null, wachtwoord: false }) }
+      if (url.includes('/api/plugins')) return { ok: true, status: 200, json: async () => [] }
+      if (url.includes('/api/download/')) return { ok: false, status: 404, json: async () => ({}) }
+      return { ok: true, status: 206, json: async () => ({}), body: { cancel: async () => {} } }
+    }))
+  })
+  afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+  it('zoekt, pauzeert, springt, past volume aan en dempt', async () => {
+    const { container } = render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Speler releaseId="release-1" /></QueryClientProvider>)
+    await waitFor(() => expect(container.querySelector('video')).toBeInTheDocument())
+    const video = container.querySelector('video')!
+    Object.defineProperty(video, 'currentTime', { configurable: true, writable: true, value: 100 })
+    Object.defineProperty(video, 'volume', { configurable: true, writable: true, value: .5 })
+    Object.defineProperty(video, 'paused', { configurable: true, get: () => true })
+    const play = vi.spyOn(video, 'play').mockResolvedValue()
+    const pause = vi.spyOn(video, 'pause').mockImplementation(() => {})
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    expect(video.currentTime).toBe(90)
+    fireEvent.keyDown(window, { key: 'l' })
+    expect(video.currentTime).toBe(120)
+    fireEvent.keyDown(window, { key: 'ArrowUp' })
+    expect(video.volume).toBeCloseTo(.55)
+    fireEvent.keyDown(window, { key: 'm' })
+    expect(video.muted).toBe(true)
+    fireEvent.keyDown(window, { key: 'k' })
+    expect(play).toHaveBeenCalled()
+    Object.defineProperty(video, 'paused', { configurable: true, get: () => false })
+    fireEvent.keyDown(window, { key: ' ' })
+    expect(pause).toHaveBeenCalled()
+  })
+
+  it('negeert sneltoetsen wanneer focus in een invoerveld staat', async () => {
+    const { container } = render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Speler releaseId="release-1" /></QueryClientProvider>)
+    await waitFor(() => expect(container.querySelector('video')).toBeInTheDocument())
+    const video = container.querySelector('video')!
+    Object.defineProperty(video, 'currentTime', { configurable: true, writable: true, value: 100 })
+    const input = document.createElement('input')
+    document.body.append(input)
+    input.focus()
+    fireEvent.keyDown(input, { key: 'ArrowLeft' })
+    expect(video.currentTime).toBe(100)
+    input.remove()
+  })
+})

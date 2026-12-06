@@ -8,11 +8,37 @@ import { NzbDetail } from './schermen/nzb/NzbDetail'
 import { NzbKnop } from './schermen/nzb/NzbKnop'
 import { Bibliotheek } from './schermen/bibliotheek/Bibliotheek'
 import { useRoute } from './onderdelen/route'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import styles from './App.module.css'
+import { useDialoogFocus } from './onderdelen/useDialoogFocus'
+
+function SneltoetsHulp({ sluiten }: { sluiten: () => void }) {
+  const dialoog = useRef<HTMLElement | null>(null)
+  useDialoogFocus(dialoog, sluiten)
+  return <div className={styles.hulpAchtergrond} onMouseDown={e => { if (e.target === e.currentTarget) sluiten() }}>
+    <section ref={dialoog} className={styles.hulp} role="dialog" aria-modal="true" aria-labelledby="sneltoets-titel" tabIndex={-1}>
+      <h2 id="sneltoets-titel">Sneltoetsen</h2>
+      <button type="button" aria-label="Sneltoetshulp sluiten" onClick={sluiten}>Sluiten</button>
+      <h3>Speler</h3>
+      <ul><li>Spatie of K: pauze</li><li>← / →: 10 seconden; J / L: 30 seconden</li><li>↑ / ↓: volume</li><li>M: dempen, F: volledig scherm, C: ondertitels</li></ul>
+      <h3>Posters</h3>
+      <ul><li>/: zoeken</li><li>Escape: zoekveld leegmaken of sluiten</li><li>Pijltjes: kaarten doorlopen; Enter: openen</li></ul>
+    </section>
+  </div>
+}
 
 export default function App() {
   const route = useRoute()
+  const [hulpOpen, setHulpOpen] = useState(false)
+  useEffect(() => {
+    const toets = (event: KeyboardEvent) => {
+      const doel = event.target instanceof HTMLElement ? event.target : null
+      if (doel?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return
+      if (event.key === '?') { event.preventDefault(); setHulpOpen(true) }
+    }
+    window.addEventListener('keydown', toets)
+    return () => window.removeEventListener('keydown', toets)
+  }, [])
   useEffect(() => {
     const drop = (e: DragEvent) => { if (e.dataTransfer?.files.length) { e.preventDefault(); window.dispatchEvent(new CustomEvent('nzb-drop', { detail: e.dataTransfer.files[0] })) } }
     const over = (e: DragEvent) => e.preventDefault()
@@ -29,6 +55,7 @@ export default function App() {
           <ServerStatus />
           <a className={styles.navlink} href="#/plugins" aria-current={route.scherm === 'plugins' ? 'page' : undefined}>Plugins</a>
           <a className={styles.navlink} href="#/bibliotheek" aria-current={route.scherm === 'bibliotheek' ? 'page' : undefined}>Bibliotheek</a>
+          <button type="button" className={styles.hulpKnop} aria-label="Sneltoetshulp openen" title="Sneltoetsen (?)" onClick={() => setHulpOpen(true)}>?</button>
           <a className={styles.instellingen} href="#/instellingen" aria-label="Instellingen" aria-current={route.scherm === 'instellingen' ? 'page' : undefined} title="Instellingen">
             <span aria-hidden="true">&#9881;</span>
           </a>
@@ -41,6 +68,7 @@ export default function App() {
       {route.scherm === 'detail' && <SpotDetail id={route.id} groep={route.groep} versies={route.versies} melding={route.melding} />}
       {route.scherm === 'speler' && <Speler releaseId={route.releaseId} context={route.context} />}
       {route.scherm === 'nzb' && <NzbDetail id={route.id} />}
+      {hulpOpen && <SneltoetsHulp sluiten={() => setHulpOpen(false)} />}
     </div>
   )
 }

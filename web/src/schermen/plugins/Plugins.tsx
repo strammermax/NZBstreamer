@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiFout, api } from '../../api/client'
 import type { PluginInstelling, PluginManifest, PluginStatus } from '../../api/typen'
 import styles from './Plugins.module.css'
+import { useDialoogFocus } from '../../onderdelen/useDialoogFocus'
 
 export function Plugins() {
   const cache = useQueryClient()
@@ -282,8 +283,10 @@ function PluginVerwijderDialoog({ plugin, bezig, fout, annuleren, bevestigen }: 
   bevestigen: (gegevens: boolean) => void
 }) {
   const [gegevens, zetGegevens] = useState(false)
+  const dialoog = useRef<HTMLElement | null>(null)
+  useDialoogFocus(dialoog, annuleren)
   return <div className={styles.dialoogAchtergrond}>
-    <section className={styles.dialoog} role="dialog" aria-modal="true" aria-labelledby="plugin-verwijderen-titel">
+    <section ref={dialoog} className={styles.dialoog} role="dialog" aria-modal="true" aria-labelledby="plugin-verwijderen-titel" tabIndex={-1}>
       <h3 id="plugin-verwijderen-titel">Plugin verwijderen</h3>
       <p>Weet je zeker dat je {plugin.naam} wilt verwijderen?</p>
       <label><input type="checkbox" checked={gegevens} onChange={e => zetGegevens(e.target.checked)} /> Ook instellingen en gegevens wissen</label>

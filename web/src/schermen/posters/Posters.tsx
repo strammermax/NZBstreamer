@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiFout } from '../../api/client'
 import type { Categorie, FilmInfo, Spot, SpotVraag, Zoekvraag } from '../../api/typen'
@@ -83,6 +83,7 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
   const [vraag, zetVraag] = useState<Zoekvraag>(bewaard)
   const [zoek, zetZoek] = useState(vraag.tekst ?? '')
   const [q, zetQ] = useState(zoek)
+  const zoekveld = useRef<HTMLInputElement>(null)
   const [weergave, zetWeergave] = useState<SpotWeergaveInstellingen>(leesWeergave)
   const [afzenderState, zetAfzenderState] = useState(() => ({ route: routePoster, value: routePoster ?? '' }))
   const afzender = afzenderState.route === routePoster ? afzenderState.value : routePoster ?? ''
@@ -94,6 +95,19 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
     window.addEventListener(WEERGAVE_EVENT, wijzig)
     return () => window.removeEventListener(WEERGAVE_EVENT, wijzig)
   }, [])
+  useEffect(() => {
+    const toets = (event: KeyboardEvent) => {
+      const doel = event.target instanceof HTMLElement ? event.target : null
+      const typen = doel?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')
+      if (event.key === '/' && !typen) { event.preventDefault(); zoekveld.current?.focus(); return }
+      if (event.key === 'Escape') {
+        if (zoek) { event.preventDefault(); zetZoek(''); zoekveld.current?.blur() }
+        else if (doel === zoekveld.current) { event.preventDefault(); zoekveld.current?.blur() }
+      }
+    }
+    window.addEventListener('keydown', toets)
+    return () => window.removeEventListener('keydown', toets)
+  }, [zoek])
   const wijzig = (v: Zoekvraag) => { bewaard = v; zetVraag(v) }
   const categorieen = CATEGORIEEN.filter(c => zichtbareCategorie(c.id, weergave))
   const gekozenCategorie = categorieen.some(c => c.id === vraag.categorie) ? vraag.categorie : undefined
@@ -120,7 +134,7 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
 
   return <>
     <div className={styles.zoekbalk}>
-      <input className={styles.zoek} type="search" placeholder="Zoek op titel…" aria-label="Zoekterm" value={zoek} onChange={e => zetZoek(e.target.value)} />
+      <input ref={zoekveld} className={styles.zoek} type="search" placeholder="Zoek op titel…" aria-label="Zoekterm" value={zoek} onChange={e => zetZoek(e.target.value)} />
       <label className={styles.samenvoegen}><input type="checkbox" checked={weergave.gegroepeerd} onChange={e => schrijfWeergave({ ...weergave, gegroepeerd: e.target.checked })} /> Versies samenvoegen</label>
     </div>
     <div className={styles.sync} role="status">
@@ -136,7 +150,27 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
         {lijst.isError && <p role="alert">De spots konden niet geladen worden.</p>}
         {!lijst.isPending && !lijst.isError && totaal === 0 && <p>{afzender ? `Geen spots van ${afzender} gevonden.` : q || gekozenCategorie ? 'Niets gevonden.' : 'Nog geen spots — eerste keer ophalen duurt enkele minuten'}</p>}
         {!lijst.isPending && !lijst.isError && totaal > 0 && spots.length === 0 && <p>Geen zichtbare spots in deze resultaten.</p>}
-        <ul className={weergave.indeling === 'lijst' ? styles.lijstWeergave : styles.raster}>{spots.map(spot => weergave.indeling === 'lijst'
+      <ul aria-label="Spots" className={weergave.indeling === 'lijst' ? styles.lijstWeergave : styles.raster} onKeyDown={event => {
+        if (event.key === 'Enter' && (event.target as HTMLElement).closest('li')) { event.preventDefault(); (event.target as HTMLElement).click(); return }
+        if (!event.key.startsWith('Arrow')) return
+        const huidig = event.target as HTMLElement
+        const kaart = huidig.closest('li')
+        if (!kaart) return
+        const kaarten = [...(event.currentTarget.children as HTMLCollectionOf<HTMLElement>)]
+        const huidigIndex = kaarten.indexOf(kaart as HTMLElement)
+        const kandidaten = kaarten.map((item, index) => ({ index, knop: item.querySelector<HTMLElement>(':scope > button'), rect: item.getBoundingClientRect() })).filter(item => item.knop && item.index !== huidigIndex)
+        const bron = kaart.getBoundingClientRect()
+        const dx = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+        const dy = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
+        const volgend = kandidaten.map(item => {
+          const x = item.rect.left + item.rect.width / 2 - (bron.left + bron.width / 2)
+          const y = item.rect.top + item.rect.height / 2 - (bron.top + bron.height / 2)
+          const hoofdas = dx ? x * dx : y * dy
+          const zijAs = dx ? Math.abs(y) : Math.abs(x)
+          return { ...item, score: hoofdas > 0 ? hoofdas * 1000 + zijAs : Infinity }
+        }).sort((a, b) => a.score - b.score)[0]
+        if (volgend && Number.isFinite(volgend.score)) { event.preventDefault(); volgend.knop?.focus() }
+      }}>{spots.map(spot => weergave.indeling === 'lijst'
           ? <SpotRij key={spot.messageId} spot={spot} info={infoPerSpot.get(spot.messageId) ?? null} instellingen={weergave} />
           : <Kaart key={spot.messageId} spot={spot} info={infoPerSpot.get(spot.messageId) ?? null} instellingen={weergave} />)}</ul>
         {lijst.hasNextPage && <button className={styles.meer} onClick={() => void lijst.fetchNextPage()} disabled={lijst.isFetchingNextPage}>{lijst.isFetchingNextPage ? 'Laden…' : 'Meer laden'}</button>}

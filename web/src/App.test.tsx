@@ -1,0 +1,22 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import App from './App'
+
+describe('sneltoetshulp', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+  it('? opent de hulp; Escape sluit en herstelt focus', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404, json: async () => ({ melding: 'Niet gevonden' }) })))
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><App /></QueryClientProvider>)
+    const openen = await screen.findByRole('button', { name: 'Sneltoetshulp openen' })
+    openen.focus()
+    fireEvent.keyDown(window, { key: '?' })
+    const dialoog = await screen.findByRole('dialog', { name: 'Sneltoetsen' })
+    expect(dialoog).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sneltoetshulp sluiten' })).toHaveFocus()
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Sneltoetshulp sluiten' }), { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Sneltoetsen' })).not.toBeInTheDocument()
+    expect(openen).toHaveFocus()
+  })
+})

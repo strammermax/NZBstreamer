@@ -107,7 +107,7 @@ export function Detail({ id }: { id: string }) {
         {f.naarSab && <span className={`${styles.label} ${styles.ok}`}>✓ Naar SAB verzonden</span>}
         <h2>{f.titel} {f.jaar && <span className={styles.jaar}>({f.jaar})</span>}</h2>
         <nav className={styles.bladeren}>
-          <button aria-pressed={opWatchlist} title="Watchlist" onClick={() => wissel('watchlist', f.id)}>{opWatchlist ? '⭐' : '☆'}</button>
+          <button aria-label={opWatchlist ? 'Van watchlist verwijderen' : 'Aan watchlist toevoegen'} aria-pressed={opWatchlist} title="Watchlist" onClick={() => wissel('watchlist', f.id)}>{opWatchlist ? '⭐' : '☆'}</button>
           <button disabled={!vorige} onClick={() => naar(vorige)}>◀ Vorige</button>
           <button disabled={!volgende} onClick={() => naar(volgende)}>Volgende ▶</button>
           <button aria-label="Sluiten" title="Sluiten (Esc)" onClick={() => ga('/')}>✕</button>
@@ -126,7 +126,7 @@ export function Detail({ id }: { id: string }) {
       )}
 
       <div className={styles.meta}>
-        <span>👤 {f.afzender} <button className={styles.klein} aria-pressed={favoriet} title="Favoriete afzender aan/uit" onClick={() => wissel('favorieten', f.afzender)}>{favoriet ? '💖' : '🤍'}</button></span>
+        <span>👤 {f.afzender} <button className={styles.klein} aria-label={favoriet ? 'Afzender uit favorieten verwijderen' : 'Afzender aan favorieten toevoegen'} aria-pressed={favoriet} title="Favoriete afzender aan/uit" onClick={() => wissel('favorieten', f.afzender)}>{favoriet ? '💖' : '🤍'}</button></span>
         <span>📦 {grootte(release.grootte)}</span>
         <span>📅 {datum(f.datum)}</span>
         {f.duurMin && <span>⏱ {f.duurMin} min</span>}

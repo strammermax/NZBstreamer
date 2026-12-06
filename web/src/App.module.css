@@ -7,3 +7,10 @@
 .navlink { color: #cbd5e1; text-decoration: none; padding: .35rem .5rem; border-radius: .35rem; }
 .navlink:hover,.navlink[aria-current="page"] { background: #1e293b; color: #f59e0b; }
 .instellingen:hover, .instellingen[aria-current="page"] { background: #1e293b; color: #f59e0b; }
+:global(:focus-visible) { outline: 2px solid #f59e0b; outline-offset: 3px; }
+.hulpKnop { width: 2rem; height: 2rem; border: 1px solid #475569; border-radius: 50%; color: #e2e8f0; background: #1e293b; font-weight: 700; cursor: pointer; }
+.hulpAchtergrond { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 1rem; background: #000b; }
+.hulp { width: min(36rem, 100%); max-height: 90vh; overflow: auto; padding: 1.25rem; color: #e2e8f0; background: #111827; border: 1px solid #475569; border-radius: .75rem; box-shadow: 0 1rem 3rem #0008; }
+.hulp h2 { margin-top: 0; }
+.hulp h3 { margin-bottom: .35rem; }
+.hulp ul { margin-top: 0; color: #cbd5e1; }

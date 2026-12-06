@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiFout, DownloadGeenRuimte } from '../../api/client'
 import type { GeenRuimte, GevondenOndertitel, NzbInfo, Ondertitel, StreamMelding } from '../../api/typen'
@@ -6,6 +6,7 @@ import type { SpelerContext } from '../../onderdelen/route'
 import { bewaarSpelerWeergave, leesSpelerWeergave, type SpelerWeergave } from './spelerWeergave'
 import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur } from '../../onderdelen/voorkeuren'
 import { bouwOndertitelZoekvraag } from './onlineOndertitelZoekvraag'
+import { useDialoogFocus } from '../../onderdelen/useDialoogFocus'
 import styles from './Speler.module.css'
 import { UsenetBeschikbaarheid } from '../../onderdelen/UsenetBeschikbaarheid'
 
@@ -35,6 +36,8 @@ export function Speler({ releaseId, standalone = false, context }: { releaseId: 
   const [onlineActief, setOnlineActief] = useState(false)
   const [onlineFout, setOnlineFout] = useState('')
   const popupSluitKnop = useRef<HTMLButtonElement>(null)
+  const popupDialoog = useRef<HTMLElement | null>(null)
+  const laatsteOndertitel = useRef<number | null>(null)
   const [omgezet, setOmgezet] = useState(false)
   const [mp4Start, setMp4Start] = useState(0)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -101,6 +104,7 @@ export function Speler({ releaseId, standalone = false, context }: { releaseId: 
       : -1
     const keuze = index >= 0 ? String(index) : 'uit'
     setOndertitelKeuze(keuze)
+    if (index >= 0) laatsteOndertitel.current = index
   }, [url, ondertitels, ondertitelVoorkeur.aan, ondertitelVoorkeur.taal])
 
   useEffect(() => {
@@ -114,16 +118,17 @@ export function Speler({ releaseId, standalone = false, context }: { releaseId: 
     }
   }, [url, ondertitels, ondertitelKeuze, onlineGeselecteerd, onlineActief])
 
-  const kiesOndertitel = (keuze: string) => {
+  const kiesOndertitel = useCallback((keuze: string) => {
     setOndertitelKeuze(keuze)
     setOnlineActief(false)
     const index = keuze === 'uit' ? -1 : Number(keuze)
+    if (index >= 0) laatsteOndertitel.current = index
     const voorkeur = index < 0
       ? { aan: false, taal: 'uit' as const }
       : { aan: true, taal: ondertitels[index]?.taal === 'nl' ? 'nl' as const : 'en' as const }
     setOndertitelVoorkeur(voorkeur)
     bewaarOndertitelVoorkeur(voorkeur)
-  }
+  }, [ondertitels])
 
   const kopieer = async () => {
     const volledig = new URL(api.streamUrl(releaseId), location.origin).toString()
@@ -140,17 +145,54 @@ export function Speler({ releaseId, standalone = false, context }: { releaseId: 
     }
     setPopupOpen(false)
   }
-  const sluitPopup = () => {
+  const sluitPopup = useCallback(() => {
     videoRef.current?.pause()
     setPopupOpen(false)
-  }
+  }, [])
+  useDialoogFocus(popupDialoog, sluitPopup)
   useEffect(() => { if (!popupOpen && weergave === 'popup') popupSluitKnop.current?.focus() }, [popupOpen, weergave])
   useEffect(() => {
     if (!popupOpen) return
-    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); sluitPopup() } }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); sluitPopup() } }
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
-  }, [popupOpen])
+  }, [popupOpen, sluitPopup])
+  useEffect(() => {
+    const toets = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable="true"]')) return
+      const video = videoRef.current
+      if (!video) return
+      const key = e.key.toLowerCase()
+      if (key === ' ' || key === 'k') {
+        e.preventDefault()
+        if (video.paused) void video.play().catch(() => {})
+        else video.pause()
+      } else if (e.key === 'ArrowLeft' || key === 'j' || e.key === 'ArrowRight' || key === 'l') {
+        e.preventDefault()
+        video.currentTime = Math.max(0, video.currentTime + (e.key === 'ArrowLeft' ? -10 : key === 'j' ? -30 : e.key === 'ArrowRight' ? 10 : 30))
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault()
+        video.volume = Math.max(0, Math.min(1, video.volume + (e.key === 'ArrowUp' ? .05 : -.05)))
+      } else if (key === 'm') video.muted = !video.muted
+      else if (key === 'f') {
+        e.preventDefault()
+        if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+        else void video.requestFullscreen?.().catch(() => {})
+      } else if (key === 'c') {
+        e.preventDefault()
+        if (onlineGeselecteerd) {
+          if (!onlineActief) setOndertitelKeuze('uit')
+          setOnlineActief(actief => !actief)
+        } else if (ondertitels.length) {
+          const huidig = ondertitelKeuze === 'uit' ? -1 : Number(ondertitelKeuze)
+          const volgend = huidig >= 0 ? -1 : (laatsteOndertitel.current ?? 0)
+          kiesOndertitel(volgend < 0 ? 'uit' : String(volgend))
+        }
+      }
+    }
+    window.addEventListener('keydown', toets)
+    return () => window.removeEventListener('keydown', toets)
+  }, [onlineActief, onlineGeselecteerd, ondertitelKeuze, ondertitels, kiesOndertitel])
   const videoFout = async () => {
     if (gedownload) { setFout('De gedownloade video kan niet worden afgespeeld in deze browser.'); setLaden(false); return }
     try {
@@ -287,6 +329,6 @@ export function Speler({ releaseId, standalone = false, context }: { releaseId: 
     <button ref={popupSluitKnop} className={styles.terug} onClick={() => setPopupOpen(true)}>Pop-up opnieuw openen</button>
     <button className={styles.terug} onClick={() => { setWeergave('pagina'); bewaarSpelerWeergave('pagina') }}>Terug naar speler in de pagina</button>
   </div>
-  if (weergave === 'popup' && popupOpen) return <div className={styles.overlay} role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) sluitPopup() }}><section className={styles.popup} role="dialog" aria-modal="true" aria-label="Videospeler"><button ref={popupSluitKnop} className={styles.terug} onClick={sluitPopup}>Sluiten</button>{spelerInhoud}</section></div>
+  if (weergave === 'popup' && popupOpen) return <div className={styles.overlay} role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) sluitPopup() }}><section ref={popupDialoog} className={styles.popup} role="dialog" aria-modal="true" aria-label="Videospeler" tabIndex={-1}><button ref={popupSluitKnop} className={styles.terug} onClick={sluitPopup}>Sluiten</button>{spelerInhoud}</section></div>
   return <div className={standalone ? styles.solo : styles.pagina}>{spelerInhoud}</div>
 }

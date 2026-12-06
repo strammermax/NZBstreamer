@@ -147,6 +147,38 @@ describe('posters → detail → speler', () => {
   })
 })
 
+describe('sneltoetsen posterlijst', () => {
+  it('slash focust zoeken en Escape leegt en sluit het zoekveld', async () => {
+    vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 0, spots: [] })
+    toon(<Posters />)
+    const zoek = screen.getByRole('searchbox', { name: 'Zoekterm' })
+    fireEvent.keyDown(window, { key: '/' })
+    expect(zoek).toHaveFocus()
+    fireEvent.change(zoek, { target: { value: 'Dune' } })
+    fireEvent.keyDown(zoek, { key: 'Escape' })
+    expect(zoek).toHaveValue('')
+    expect(zoek).not.toHaveFocus()
+  })
+
+  it('pijltje focust de volgende kaart en Enter opent die', async () => {
+    vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 2, spots: [spot('kaart-a', 'Film A'), spot('kaart-b', 'Film B')] })
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const index = this.tagName === 'LI' ? [...(this.parentElement?.children ?? [])].indexOf(this) : -1
+      return { x: index * 250, y: 0, left: index * 250, top: 0, right: index * 250 + 200, bottom: 300, width: 200, height: 300, toJSON: () => ({}) }
+    })
+    toon(<Posters />)
+    const lijst = await screen.findByRole('list', { name: 'Spots' })
+    const eerste = await screen.findByRole('button', { name: 'Open Film A' })
+    const tweede = screen.getByRole('button', { name: 'Open Film B' })
+    eerste.focus()
+    fireEvent.keyDown(eerste, { key: 'ArrowRight' })
+    expect(tweede).toHaveFocus()
+    fireEvent.keyDown(tweede, { key: 'Enter' })
+    await waitFor(() => expect(window.location.hash).toBe('#/detail/kaart-b'))
+    expect(lijst).toBeInTheDocument()
+  })
+})
+
 describe('echte spotdetails', () => {
   it('toont TMDB-informatie en alleen met imdbId een IMDb-link', async () => {
     vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig())
@@ -354,9 +386,9 @@ describe('detail extra', () => {
   })
   it('watchlist-ster wisselt', async () => {
     toon(<Detail id="f1" />)
-    const ster = await screen.findByRole('button', { name: '☆' })
+    const ster = await screen.findByRole('button', { name: 'Aan watchlist toevoegen' })
     fireEvent.click(ster)
-    expect(screen.getByRole('button', { name: '⭐' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Van watchlist verwijderen' })).toHaveAttribute('aria-pressed', 'true')
   })
 })
 
