@@ -30,6 +30,15 @@ function Rooktest($url) {
 }
 
 Stap 'NUnit-tests' { dotnet test -c Release --nologo }
+Stap 'Webclient (lint, tests, build)' {
+    Push-Location web
+    try {
+        if (-not (Test-Path node_modules)) { npm ci --silent }
+        npm run lint
+        npm test
+        npm run build
+    } finally { Pop-Location }
+}
 
 if (-not $Snel) {
     $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"

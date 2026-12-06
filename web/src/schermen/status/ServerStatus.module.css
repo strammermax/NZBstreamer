@@ -1,0 +1,3 @@
+.status { font-size: 0.9rem; padding: 0.2rem 0.6rem; border-radius: 999px; background: #334155; color: #e2e8f0; }
+.ok { background: #14532d; }
+.fout { background: #7f1d1d; }
