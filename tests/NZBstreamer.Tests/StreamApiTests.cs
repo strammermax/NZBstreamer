@@ -99,6 +99,36 @@ public class StreamApiTests
         });
     }
 
+    [TestCase("bytes=-1000", 299_000, 299_999)]          // laatste 1000 bytes
+    [TestCase("bytes=299990-", 299_990, 299_999)]         // open einde
+    [TestCase("bytes=0-0", 0, 0)]                         // één byte
+    [TestCase("bytes=299999-400000", 299_999, 299_999)]   // einde voorbij de film: afgekapt
+    public async Task Range_Randgevallen(string range, int van, int tot)
+    {
+        var id = await UploadAsync(Nzb());
+        using var vraag = new HttpRequestMessage(HttpMethod.Get, $"/api/stream/{id}");
+        vraag.Headers.TryAddWithoutValidation("Range", range);
+        using var r = await client.SendAsync(vraag);
+        var bytes = await r.Content.ReadAsByteArrayAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(r.StatusCode, Is.EqualTo(HttpStatusCode.PartialContent));
+            Assert.That(r.Content.Headers.ContentRange?.ToString(), Is.EqualTo($"bytes {van}-{tot}/{film.Length}"));
+            Assert.That(bytes, Is.EqualTo(film[van..(tot + 1)]));
+        });
+    }
+
+    [Test]
+    public async Task Range_VoorbijHetEinde_Geeft416()
+    {
+        var id = await UploadAsync(Nzb());
+        using var vraag = new HttpRequestMessage(HttpMethod.Get, $"/api/stream/{id}");
+        vraag.Headers.Range = new RangeHeaderValue(film.Length, film.Length + 10);
+        using var r = await client.SendAsync(vraag);
+        Assert.That(r.StatusCode, Is.EqualTo(HttpStatusCode.RequestedRangeNotSatisfiable));
+        Assert.That(r.Content.Headers.ContentRange?.ToString(), Is.EqualTo($"bytes */{film.Length}"));
+    }
+
     [Test]
     public async Task ZelfdeNzb_ZelfdeId()
     {

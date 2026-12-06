@@ -96,4 +96,30 @@ public class NntpTests
         YencDecoder.Decodeer(body, doel, out var n);
         Assert.That(doel.AsSpan(0, n).SequenceEqual(data), Is.True);
     }
+
+    [Test]
+    public async Task Pool_AfgebrokenWachtendVerzoek_LektGeenPlek()
+    {
+        await using var server = new NepNewsserver();
+        server.Artikelen["a@test"] = Encoding.ASCII.GetBytes("hoi\r\n");
+        await using var pool = new NntpPool(Inst(server, max: 1));
+        using var stop = new CancellationTokenSource();
+        stop.Cancel();
+        Assert.That(async () => await pool.HaalBodyAsync("a@test", stop.Token), Throws.InstanceOf<OperationCanceledException>());
+        // De enige plek is weer vrij: deze lukt binnen redelijke tijd.
+        var body = await pool.HaalBodyAsync("a@test").WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.That(body, Has.Length.EqualTo(5));
+    }
+
+    [Test]
+    public async Task Pool_430_HoudtVerbindingVoorVolgendeVerzoeken()
+    {
+        await using var server = new NepNewsserver();
+        server.Artikelen["a@test"] = Encoding.ASCII.GetBytes("hoi\r\n");
+        await using var pool = new NntpPool(Inst(server, max: 1));
+        for (var i = 0; i < 5; i++)
+            Assert.That(async () => await pool.HaalBodyAsync($"weg{i}@test"), Throws.TypeOf<ArtikelNietGevonden>());
+        Assert.That(await pool.HaalBodyAsync("a@test"), Has.Length.EqualTo(5));
+        Assert.That(pool.Open, Is.EqualTo(1), "430 gooit de verbinding niet weg");
+    }
 }
