@@ -35,6 +35,8 @@ builder.Services.AddSingleton(sp => new SpotSync(sp.GetRequiredService<SpotIndex
 builder.Services.AddSingleton(sp => new SpotVoorlader(sp.GetRequiredService<SpotIndex>(), sp.GetRequiredService<AfbeeldingCache>(),
     () => sp.GetRequiredService<Verbindingen>().Overzicht, () => sp.GetRequiredService<Verbindingen>().Sync));
 
+builder.Services.AddSingleton(sp => new NZBstreamer.Core.Metadata.Tmdb(data, () => sp.GetRequiredService<InstellingenOpslag>().LeesGeheimen().TmdbSleutel,
+    () => sp.GetRequiredService<InstellingenOpslag>().LeesInstellingen().MetadataOfStandaard.Taal));
 var app = builder.Build();
 
 // Spot-sync op de achtergrond: elke N minuten (instelling Achtergrond.SyncMinuten; 0 = alleen met de hand),
@@ -86,6 +88,48 @@ app.MapGet("/api/spots/beste", (string groep, SpotIndex index, InstellingenOpsla
     ReleaseKeuze.Kies(index.Zoek(new SpotZoekVraag(Groep: groep, PerPagina: 200)).Spots, opslag.LeesInstellingen().ReleaseOfStandaard) is { } s
         ? Results.Ok(s)
         : Results.Json(new Melding("Geen versie past binnen je voorkeuren (resolutie of grootte)."), ServerJson.Default.Melding, statusCode: 404));
+// Posters en filminfo (2.5): TMDB met de eigen sleutel van de gebruiker. Sleutel nooit terugsturen of loggen.
+app.MapGet("/api/instellingen/metadata", (InstellingenOpslag opslag) =>
+{
+    var m = opslag.LeesInstellingen().MetadataOfStandaard;
+    return new MetadataDto(m.Aan, m.Taal, !string.IsNullOrEmpty(opslag.LeesGeheimen().TmdbSleutel));
+});
+app.MapPut("/api/instellingen/metadata", (MetadataWijziging w, InstellingenOpslag opslag) =>
+{
+    if (w.Taal is not { Length: >= 2 and <= 10 } || !w.Taal.All(ch => char.IsAsciiLetter(ch) || ch == '-'))
+        return Results.BadRequest(new Fouten(new() { ["taal"] = "Taal als nl-NL of en-US." }));
+    if (w.Sleutel is { Length: > 1000 }) return Results.BadRequest(new Fouten(new() { ["sleutel"] = "Sleutel is te lang." }));
+    var geheimen = opslag.LeesGeheimen();
+    if (w.Sleutel is not null) geheimen = geheimen with { TmdbSleutel = w.Sleutel.Trim().Length == 0 ? null : w.Sleutel.Trim() };
+    opslag.Bewaar(opslag.LeesInstellingen() with { Metadata = new MetadataInstellingen(w.Aan, w.Taal) }, geheimen);
+    return Results.NoContent();
+});
+app.MapPost("/api/instellingen/metadata/test", async (NZBstreamer.Core.Metadata.Tmdb tmdb, CancellationToken ct) =>
+{
+    if (!tmdb.Ingesteld) return Results.Json(new Melding("Vul eerst een TMDB-sleutel in."), ServerJson.Default.Melding, statusCode: 400);
+    try { await tmdb.TestAsync(ct); return Results.Ok(new Melding("TMDB-sleutel werkt.")); }
+    catch (NZBstreamer.Core.Metadata.TmdbFout e) when (e.Status == System.Net.HttpStatusCode.Unauthorized)
+    { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 400); }
+    catch (Exception e) when (e is NZBstreamer.Core.Metadata.TmdbFout or HttpRequestException or TaskCanceledException)
+    { return Results.Json(new Melding("TMDB niet bereikbaar."), ServerJson.Default.Melding, statusCode: 502); }
+});
+// Info per spot (alleen beeld, categorie 0). Meerdere tegelijk voor de posterwand: POST met ids (max 50), 4 tegelijk.
+app.MapPost("/api/spots/info", async (InfoVerzoek v, SpotIndex index, InstellingenOpslag opslag, NZBstreamer.Core.Metadata.Tmdb tmdb, CancellationToken ct) =>
+{
+    if (!opslag.LeesInstellingen().MetadataOfStandaard.Aan || !tmdb.Ingesteld)
+        return Results.Json(new Melding("Posters staan uit of er is geen TMDB-sleutel."), ServerJson.Default.Melding, statusCode: 503);
+    var ids = (v.Ids ?? []).Where(i => !string.IsNullOrWhiteSpace(i)).Distinct().Take(50).ToList();
+    var uit = new System.Collections.Concurrent.ConcurrentDictionary<string, NZBstreamer.Core.Metadata.FilmInfo?>();
+    try
+    {
+        await Parallel.ForEachAsync(ids, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct }, async (id, c) =>
+            uit[id] = index.TitelVan(id) is { Categorie: 0 } s ? await tmdb.ZoekAsync(s.Titel, c) : null);
+    }
+    catch (NZBstreamer.Core.Metadata.TmdbFout e) when (e.Status == System.Net.HttpStatusCode.Unauthorized)
+    { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 503); }
+    catch (Exception e) when (e is NZBstreamer.Core.Metadata.TmdbFout or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested) { }  // wat lukte gaat mee
+    return Results.Ok(ids.Select(i => new SpotInfo(i, uit.GetValueOrDefault(i))).ToList());
+});
 // Wachtwoordboek (5.7). Wachtwoorden nooit loggen; DELETE met query-parameters (geen pad: geen wachtwoord in route-logs).
 app.MapGet("/api/wachtwoorden", (WachtwoordBoek boek) => boek.Lijst());
 app.MapPost("/api/wachtwoorden", (WachtwoordVerzoek v, WachtwoordBoek boek) =>
@@ -352,6 +396,10 @@ public sealed record NzbBestandInfo(string Naam, long Grootte, int Segmenten, in
 /// <summary><c>Wachtwoord</c> = de NZB bevat een wachtwoord (de waarde zelf wordt niet teruggestuurd).</summary>
 /// <summary>507: download past niet; <c>Alternatief</c> = beste andere versie die wel past (of null).</summary>
 public sealed record GeenRuimte(string Melding, long Nodig, long Vrij, SpotRij? Alternatief);
+public sealed record MetadataDto(bool Aan, string Taal, bool SleutelIngesteld);
+public sealed record MetadataWijziging(bool Aan, string? Taal, string? Sleutel);
+public sealed record InfoVerzoek(List<string>? Ids);
+public sealed record SpotInfo(string MessageId, NZBstreamer.Core.Metadata.FilmInfo? Info);
 public sealed record WachtwoordVerzoek(string? Wachtwoord);
 public sealed record BlokkeerVerzoek(string? SpotterId, string? Poster, string? Reden);
 public sealed record NzbInfo(string Id, IReadOnlyList<NzbBestandInfo> Bestanden, string? Video, bool Wachtwoord = false)
@@ -401,6 +449,10 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(WachtwoordInstellingen))]
 [JsonSerializable(typeof(List<BekendWachtwoord>))]
 [JsonSerializable(typeof(GeenRuimte))]
+[JsonSerializable(typeof(MetadataDto))]
+[JsonSerializable(typeof(MetadataWijziging))]
+[JsonSerializable(typeof(InfoVerzoek))]
+[JsonSerializable(typeof(List<SpotInfo>))]
 internal sealed partial class ServerJson : JsonSerializerContext;
 
 public partial class Program;

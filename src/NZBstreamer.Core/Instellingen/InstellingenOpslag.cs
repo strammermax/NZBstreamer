@@ -33,7 +33,10 @@ public sealed record ReleaseVoorkeur(int MaxResolutie = 2160, string? Codec = nu
 /// <summary>Wachtwoordboek (5.7): onthouden en automatisch proberen; hoeveel kandidaten maximaal.</summary>
 public sealed record WachtwoordInstellingen(bool Aan = true, int MaxKandidaten = 10);
 
-public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null, ReleaseVoorkeur? Release = null, WachtwoordInstellingen? Wachtwoorden = null)
+/// <summary>Posters en filminfo van TMDB (2.5) met de eigen API-sleutel van de gebruiker (sleutel in secrets.json).</summary>
+public sealed record MetadataInstellingen(bool Aan = true, string Taal = "nl-NL");
+
+public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null, ReleaseVoorkeur? Release = null, WachtwoordInstellingen? Wachtwoorden = null, MetadataInstellingen? Metadata = null)
 {
     public static Instellingen Standaard { get; } = new(new VerbindingInstellingen());
 
@@ -41,10 +44,11 @@ public sealed record Instellingen(VerbindingInstellingen Verbindingen, Achtergro
     [JsonIgnore] public AchtergrondInstellingen AchtergrondOfStandaard => Achtergrond ?? new();
     [JsonIgnore] public ReleaseVoorkeur ReleaseOfStandaard => Release ?? new();
     [JsonIgnore] public WachtwoordInstellingen WachtwoordenOfStandaard => Wachtwoorden ?? new();
+    [JsonIgnore] public MetadataInstellingen MetadataOfStandaard => Metadata ?? new();
 }
 
 /// <summary>Geheimen apart (secrets.json, op Linux rechten 600). Nooit in API-antwoorden of logs.</summary>
-public sealed record Geheimen(string? NewsWachtwoord = null)
+public sealed record Geheimen(string? NewsWachtwoord = null, string? TmdbSleutel = null)
 {
     public override string ToString() => "Geheimen { *** }";
 }

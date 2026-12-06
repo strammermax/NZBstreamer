@@ -1,0 +1,139 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using Microsoft.AspNetCore.Mvc.Testing;
+using NZBstreamer.Core.Metadata;
+
+namespace NZBstreamer.Tests;
+
+public class TmdbTests
+{
+    private string map = "";
+
+    [SetUp] public void Maak() => map = Directory.CreateTempSubdirectory("tmdb").FullName;
+    [TearDown] public void Ruim() { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); try { Directory.Delete(map, true); } catch (IOException) { } }
+
+    /// <summary>Nep-TMDB: geeft per pad een antwoord en onthoudt de verzoeken.</summary>
+    private sealed class NepTmdb(Func<HttpRequestMessage, (HttpStatusCode, string)> antwoord) : HttpMessageHandler
+    {
+        public List<HttpRequestMessage> Verzoeken { get; } = [];
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            Verzoeken.Add(r);
+            var (s, body) = antwoord(r);
+            return Task.FromResult(new HttpResponseMessage(s) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+        }
+    }
+
+    private const string Film = """
+        {"id":634649,"title":"Spider-Man: No Way Home","release_date":"2021-12-15","overview":"Peter...","poster_path":"/p.jpg",
+         "backdrop_path":"/a.jpg","vote_average":7.94,"vote_count":20000,"genres":[{"name":"Actie"},{"name":"Avontuur"}],
+         "external_ids":{"imdb_id":"tt10872600"}}
+        """;
+
+    private static (HttpStatusCode, string) Standaard(HttpRequestMessage r)
+    {
+        var pad = r.RequestUri!.AbsolutePath;
+        if (pad.EndsWith("/search/movie")) return (HttpStatusCode.OK, """{"results":[{"id":634649}]}""");
+        if (pad.EndsWith("/search/tv")) return (HttpStatusCode.OK, """{"results":[{"id":2}]}""");
+        if (pad.EndsWith("/movie/634649")) return (HttpStatusCode.OK, Film);
+        if (pad.EndsWith("/tv/2")) return (HttpStatusCode.OK, """{"id":2,"name":"Top Gear","first_air_date":"2002-10-20","genres":[]}""");
+        return (HttpStatusCode.NotFound, "{}");
+    }
+
+    [Test]
+    public async Task Film_LeestAllesEnBewaartInCache()
+    {
+        var nep = new NepTmdb(Standaard);
+        var tmdb = new Tmdb(map, () => "abc123", () => "nl-NL", nep);
+        var info = await tmdb.ZoekAsync("Spider-Man.No.Way.Home.2021.2160p.WEB-DL.x265");
+        Assert.Multiple(() =>
+        {
+            Assert.That(info!.Titel, Is.EqualTo("Spider-Man: No Way Home"));
+            Assert.That(info.Jaar, Is.EqualTo(2021));
+            Assert.That(info.ImdbId, Is.EqualTo("tt10872600"));
+            Assert.That(info.Poster, Is.EqualTo("https://image.tmdb.org/t/p/w342/p.jpg"));
+            Assert.That(info.Achtergrond, Is.EqualTo("https://image.tmdb.org/t/p/w1280/a.jpg"));
+            Assert.That(info.Waardering, Is.EqualTo(7.9));
+            Assert.That(info.Genres, Is.EqualTo(new[] { "Actie", "Avontuur" }));
+            Assert.That(nep.Verzoeken[0].RequestUri!.Query, Does.Contain("year=2021").And.Contain("api_key=abc123").And.Contain("language=nl-NL"));
+        });
+        var tel = nep.Verzoeken.Count;
+        var weer = await new Tmdb(map, () => "abc123", () => "nl-NL", nep).ZoekAsync("Spider Man No Way Home 2021 1080p");
+        Assert.That(nep.Verzoeken, Has.Count.EqualTo(tel), "tweede keer uit de cache");
+        Assert.That(weer, Is.EqualTo(info).Using<FilmInfo>((a, b) => a.Titel == b.Titel && a.Poster == b.Poster && a.ImdbId == b.ImdbId
+            && a.Jaar == b.Jaar && a.Waardering == b.Waardering && a.Genres.SequenceEqual(b.Genres) && a.Achtergrond == b.Achtergrond));
+    }
+
+    [Test]
+    public async Task V4Token_GaatInKopNietInAdres()
+    {
+        var nep = new NepTmdb(Standaard);
+        await new Tmdb(map, () => "eyJhbGciOi.x.y", () => "nl-NL", nep).ZoekAsync("Spider Man No Way Home 2021");
+        Assert.That(nep.Verzoeken[0].Headers.Authorization!.Scheme, Is.EqualTo("Bearer"));
+        Assert.That(nep.Verzoeken.All(r => !r.RequestUri!.Query.Contains("api_key")), Is.True);
+    }
+
+    [Test]
+    public async Task Serie_ZoektOpTvZonderAflevering_EenCacheregelPerSerie()
+    {
+        var nep = new NepTmdb(Standaard);
+        var tmdb = new Tmdb(map, () => "k", () => "nl-NL", nep);
+        var a = await tmdb.ZoekAsync("Top.Gear.S01E02.720p");
+        var tel = nep.Verzoeken.Count;
+        await tmdb.ZoekAsync("Top Gear S05E07 1080p");
+        Assert.Multiple(() =>
+        {
+            Assert.That(a!.Soort, Is.EqualTo("serie"));
+            Assert.That(a.Jaar, Is.EqualTo(2002));
+            Assert.That(nep.Verzoeken[0].RequestUri!.AbsolutePath, Does.EndWith("/search/tv"));
+            Assert.That(nep.Verzoeken, Has.Count.EqualTo(tel));
+        });
+    }
+
+    [Test]
+    public async Task JaarKlopNiet_ProbeertZonderJaar()
+    {
+        var nep = new NepTmdb(r => r.RequestUri!.AbsolutePath.EndsWith("/search/movie") && r.RequestUri.Query.Contains("year=")
+            ? (HttpStatusCode.OK, """{"results":[]}""") : Standaard(r));
+        var info = await new Tmdb(map, () => "k", () => "nl-NL", nep).ZoekAsync("Spider Man No Way Home 2022");
+        Assert.That(info?.TmdbId, Is.EqualTo(634649));
+    }
+
+    [Test]
+    public async Task NietGevonden_WordtOnthouden()
+    {
+        var nep = new NepTmdb(_ => (HttpStatusCode.OK, """{"results":[]}"""));
+        var tmdb = new Tmdb(map, () => "k", () => "nl-NL", nep);
+        Assert.That(await tmdb.ZoekAsync("Bestaat Niet 1999"), Is.Null);
+        var tel = nep.Verzoeken.Count;
+        Assert.That(await tmdb.ZoekAsync("Bestaat Niet 1999"), Is.Null);
+        Assert.That(nep.Verzoeken, Has.Count.EqualTo(tel));
+    }
+
+    [Test]
+    public void FouteSleutel_GeeftTmdbFout401()
+    {
+        var tmdb = new Tmdb(map, () => "fout", () => "nl-NL", new NepTmdb(_ => (HttpStatusCode.Unauthorized, "{}")));
+        var e = Assert.ThrowsAsync<TmdbFout>(() => tmdb.ZoekAsync("Iets 2020"));
+        Assert.That(e!.Status, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task Api_SleutelWordtNooitTeruggestuurd()
+    {
+        await using var fabriek = new WebApplicationFactory<Program>().WithWebHostBuilder(b => { b.UseSetting("Data", map); b.UseSetting("SpotSyncMinuten", "0"); });
+        using var client = fabriek.CreateClient();
+        var r = await client.PutAsJsonAsync("/api/instellingen/metadata", new { aan = true, taal = "en-US", sleutel = "geheim123" });
+        Assert.That(r.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        var tekst = await client.GetStringAsync("/api/instellingen/metadata");
+        Assert.That(tekst, Does.Contain("\"sleutelIngesteld\":true").And.Contain("en-US").And.Not.Contain("geheim123"));
+        // Zonder sleutel-veld blijft de sleutel staan; met "" gaat hij weg.
+        await client.PutAsJsonAsync("/api/instellingen/metadata", new { aan = false, taal = "nl-NL" });
+        Assert.That(await client.GetStringAsync("/api/instellingen/metadata"), Does.Contain("\"sleutelIngesteld\":true"));
+        await client.PutAsJsonAsync("/api/instellingen/metadata", new { aan = true, taal = "nl-NL", sleutel = "" });
+        Assert.That(await client.GetStringAsync("/api/instellingen/metadata"), Does.Contain("\"sleutelIngesteld\":false"));
+        Assert.That((await client.PutAsJsonAsync("/api/instellingen/metadata", new { aan = true, taal = "x; drop" })).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That((await client.PostAsJsonAsync("/api/spots/info", new { ids = new[] { "a@b" } })).StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+    }
+}

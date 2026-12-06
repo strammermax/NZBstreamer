@@ -63,3 +63,33 @@ export interface ReleaseVoorkeur { maxResolutie: 480 | 576 | 720 | 1080 | 2160; 
 export interface BekendWachtwoord { wachtwoord: string; afzender: string | null; categorie: number | null; keren: number; laatst: string; eigen: boolean }
 export interface WachtwoordInstellingen { aan: boolean; maxKandidaten: number }
 export interface GeenRuimte { melding: string; nodig: number; vrij: number; alternatief: Spot | null }
+
+// 2.5 Posters en filminfo (TMDB, eigen sleutel). GET/PUT /api/instellingen/metadata, POST …/metadata/test,
+// POST /api/spots/info { ids: string[] (max 50) } → SpotInfo[] (503 = uit of geen sleutel).
+export interface MetadataInstellingen {
+  aan: boolean
+  taal: string
+  sleutelIngesteld: boolean
+}
+export interface MetadataWijziging {
+  aan: boolean
+  taal: string
+  sleutel?: string | null   // weglaten/null = houden, "" = wissen
+}
+export interface FilmInfo {
+  tmdbId: number
+  soort: 'film' | 'serie'
+  titel: string
+  jaar: number | null
+  overzicht: string | null
+  poster: string | null       // volledig adres op image.tmdb.org (w342)
+  achtergrond: string | null  // w1280
+  imdbId: string | null
+  waardering: number | null
+  stemmen: number | null
+  genres: string[]
+}
+export interface SpotInfo {
+  messageId: string
+  info: FilmInfo | null
+}

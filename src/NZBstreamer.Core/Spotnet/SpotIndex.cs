@@ -342,6 +342,17 @@ public sealed class SpotIndex : IDisposable
         return cmd.ExecuteScalar() as string;
     }
 
+    /// <summary>Titel en categorie van een spot (voor TMDB, 2.5); null = onbekend.</summary>
+    public (string Titel, int Categorie)? TitelVan(string messageId)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT titel, categorie FROM spots WHERE messageid = $a";
+        cmd.Parameters.AddWithValue("$a", messageId.Trim().Trim('<', '>'));
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? (r.GetString(0), r.GetInt32(1)) : null;
+    }
+
     /// <summary>Afzender en categorie van de spot waar deze NZB uit komt (voor het wachtwoordboek); null = geen spot.</summary>
     public (string Afzender, int Categorie)? Herkomst(string nzbId)
     {
