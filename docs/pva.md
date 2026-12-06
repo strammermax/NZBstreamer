@@ -52,7 +52,7 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 | 3.4 | Plex (serverkant) | C | 2.3 |
 | 3.5 | Desktop-client (optioneel ingebouwde server) | X | 2.4 |
 | 3.6 | SABnzbd-koppeling en downloaden | A/X | 2.3 |
-| 3.7 | Weergave-instellingen (categorieën, subfilters; bezig: Codex 026) | X | 2.4 |
+| 3.7 | Weergave-instellingen (categorieën, subfilters ✔ Codex 026) | X | 2.4 |
 | 3.8 | **Mooimaken (to do, pas als alles werkt):** webclient op SmartAdmin-layout (Control Center-dashboard, kaartweergave zoals usercontact). Betaalde template: `HTML-template/` nooit in git, repo blijft privé tot licentiecheck (zie 4.2) | X | 2.4, werkende schermen |
 
 ## Fase 4 — Openbaar
@@ -85,7 +85,7 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 | 5.9 | UsenetTurbo | Kern: snelle yEnc ✔; snelheidstest per aantal verbindingen | Knop "snelheidstest" bij Verbindingen | C/X (bezig: codex 010) | 2 |
 | 5.10 | Lezer PDF/CBR/CBZ (PdfCbrLezer) | Plugin "lezer": pagina's als afbeelding leveren | Lezerscherm | A/X | 3 |
 | 5.11 | Spot publiceren (SpotToevoegen) | Plugin "publiceren": RAR/7z, PAR2, posten via eigen postserver; geheimen alleen hier | Formulier (NZB of bestanden, categorie, afbeelding) | C/X | 3 |
-| 5.12 | Pluginbeheer | Kern: ZIP installeren/up-/downgraden ✔, verwijderen met behoud van instellingen ✔, versleuteld export/import ✔ | Pluginscherm | C/X | 3 |
+| 5.12 | Pluginbeheer | Kern: ZIP installeren/up-/downgraden ✔, verwijderen met behoud van instellingen ✔, versleuteld export/import ✔ | Pluginscherm status/schema ✔ (Codex 024); installeren, verwijderen en export/import (bezig: Codex 027) | C/X | 3 |
 | 5.13 | Plugin-updater | Kern: ondertekende releases controleren en installeren | Melding + knop "bijwerken", auto aan/uit | C/X | 3 |
 | 5.14 | Plex (StartPlexStreamer) | Plugin "plex": virtuele map (FUSE/WinFsp), exacte grootte meten | Status + instellingen; Plex is de speler | C | 3 |
 | 5.15 | Jellyfin (StartJellyfinStreamer) | Plugin "jellyfin" (server-API) | Jellyfin-plugin (C#): zoeken, trailers, intro, opslaan | C | 3 |
@@ -96,6 +96,7 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 ## Recent afgerond
 | Opdracht | Wie | Resultaat | Commit | Verificatie |
 |---|---|---|---|---|
+| 026 | Codex | Weergavevoorkeuren, categorie- en subcategoriefilters, lijst/kaarten, paging en kaartvelden | `05adb12` | `pwsh build.ps1 -Snel`: 331 server- en 98 webtests groen |
 | 025 | Codex | Automatische bibliotheekinstellingen en filter voor automatisch/zelf toegevoegd | `2eab7f2` | `pwsh build.ps1 -Snel`: 315 server- en 91 webtests groen |
 | 024 | Codex | Pluginstatus en schemaformulier met veilige geheime velden | `69c7860` | `pwsh build.ps1 -Snel`: 314 server- en 88 webtests groen |
 | 023 | Codex | Streamingbibliotheek: instellingen, toevoegen/verwijderen vanaf spot en NZB, overzichtsscherm | `f4d0a39` | `pwsh build.ps1 -Snel`: 310 server- en 86 webtests groen |
