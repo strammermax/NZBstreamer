@@ -33,7 +33,7 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 ## Fase 2 — Spots zoeken
 | # | Taak | Wie | Hangt af van |
 |---|---|---|---|
-| 2.1 | Spotnet-sync (headers/XOVER, spot-XML) | C | 1.4 |
+| 2.1 | Spotnet-sync (headers/XOVER, spot-XML, RSA-handtekening controleren, categorieën, reacties, reports). Spotweb (BSD-3) als referentie: `Services_Format_Parsing/Util`, `Services_Signing`, `SpotCategories`, `Services_Retriever_*` — logica nieuw in C# schrijven, bron noemen in THIRD-PARTY.md | C | 1.4 |
 | 2.2 | SQLite + FTS5 zoeken (snel, weinig geheugen) | C | 2.1 |
 | 2.3 | API: lijst, zoeken, filters, detail, reacties | C | 2.2 |
 | 2.4 | Webclient: nepdata vervangen door echte API | X | 2.3 |
