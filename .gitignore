@@ -13,3 +13,6 @@ out/
 # externe hulpprogramma's: alleen README in git (zie tools/README.md)
 tools/**/*.exe
 tools/**/*.dll
+
+# Betaalde template (SmartAdmin): alleen lokaal als voorbeeld, nooit in git
+HTML-template/
