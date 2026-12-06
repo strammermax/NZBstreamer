@@ -131,7 +131,7 @@ export function Speler({ releaseId, standalone = false, context, bestand }: { re
   }, [ondertitels])
 
   const kopieer = async () => {
-    const volledig = new URL(api.streamUrl(releaseId), location.origin).toString()
+    const volledig = new URL(api.streamUrl(releaseId, wachtwoord || undefined, bestand), location.origin).toString()
     try { await navigator.clipboard.writeText(volledig); setFout('Gekopieerd') }
     catch { setFout('Kopiëren is niet beschikbaar in deze browser.') }
   }
@@ -261,8 +261,8 @@ export function Speler({ releaseId, standalone = false, context, bestand }: { re
       <label className={styles.keuze}>Weergave <select aria-label="Weergave speler" value={weergave} onChange={e => kiesWeergave(e.target.value as SpelerWeergave)}>
         <option value="pagina">In de pagina</option><option value="popup">Pop-up</option><option value="venster">Nieuw venster</option><option value="tabblad">Nieuw tabblad</option>
       </select></label>
-      <a className={styles.terug} href={`vlc://${new URL(api.streamUrl(releaseId), location.origin).toString()}`} onClick={() => { setExternTip(false); window.setTimeout(() => setExternTip(true), 1500) }}>Open in VLC</a>
-      {navigator.userAgent.includes('Windows') && <a className={styles.terug} href={`potplayer://${new URL(api.streamUrl(releaseId), location.origin).toString()}`} onClick={() => { setExternTip(false); window.setTimeout(() => setExternTip(true), 1500) }}>Open in PotPlayer</a>}
+      <a className={styles.terug} href={`vlc://${new URL(api.streamUrl(releaseId, wachtwoord || undefined, bestand), location.origin).toString()}`} onClick={() => { setExternTip(false); window.setTimeout(() => setExternTip(true), 1500) }}>Open in VLC</a>
+      {navigator.userAgent.includes('Windows') && <a className={styles.terug} href={`potplayer://${new URL(api.streamUrl(releaseId, wachtwoord || undefined, bestand), location.origin).toString()}`} onClick={() => { setExternTip(false); window.setTimeout(() => setExternTip(true), 1500) }}>Open in PotPlayer</a>}
       <button className={styles.terug} onClick={() => void kopieer()}>Kopieer streamadres</button>
       {externTip && <p role="status">Werkt de knop niet? Kopieer het adres en plak het in VLC → Media → Netwerkstream openen.</p>}
       {wachtwoordIngevoerd && <p role="status">Speel eerst kort af, dan werkt het adres ook in VLC.</p>}
