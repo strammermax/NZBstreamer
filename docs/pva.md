@@ -24,7 +24,7 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 | 1.5 | ✔ NzbStream: lezen met Range (seek) over segmenten, vooruit-lezen, cache | C | 1.2 |
 | 1.6 | ✔ RAR-opslag (store, meerdelig) als stream uitpakken | Codex | 1.5 |
 | 1.7 | ✔ `/api/stream/{id}` met HTTP Range | C | 1.5 |
-| 1.8 | Extra tests (randgevallen parser, Range, pool) | A | 1.2, 1.7 |
+| 1.8 | Extra tests (randgevallen parser, Range, pool) (bezig: aider/001) | A | 1.2, 1.7 |
 | 1.9 | Webclient: Instellingen-scherm + NZB openen, bestanden tonen en speler op echte stream (bezig; opdracht 005) | X | 1.4, 1.7 |
 | 1.10 | Testen met echte newsserver en NZB (bezig: verbinding, parser en RAR-headers werken met echte data; 73 volumes in 3,4 s; nog een streambare release afspelen) | E | 1.7 |
 | 1.11 | ✔ (RAR5; RAR4-wachtwoord nog niet) RAR met wachtwoord streamen: RAR5 AES-256-CBC (sleutel via PBKDF2) en RAR4 AES-128, ontsleutelen tijdens lezen met doorspoelen (IV = vorig blok); wachtwoord uit NZB-metadata, spot of gebruiker | C | 1.6, 5.7 |
@@ -95,7 +95,7 @@ proces met `plugin.json`. Wie: zie legenda bovenaan. Nieuw geschreven, niet geko
    Een taak met `(bezig)` van een ander laat je liggen.
 3. **Eigen mappen per taak.** Een opdracht noemt de bestanden/mappen die erbij horen; daarbuiten alleen na overleg.
    Vaste verdeling: Claude = `src/` (server, Core) + review; Codex = `web/` en opdrachten uit `docs/opdrachten/`;
-   Aider = `tests/` en `docs/` (aanvullingen, geen bestaande tests herschrijven).
+   Aider = `tests/` en `docs/` (aanvullingen, geen bestaande tests herschrijven); opdrachten in `docs/opdrachten/aider/`, starten met `pwsh aider.ps1 -Opdracht <bestand>`.
 4. **Gedeelde contracten** (API-vormen, `typen.ts`, `plugin.json`) wijzigt alleen Claude, en eerst in de opdracht.
 5. **Klein en vaak committen**, met een duidelijke boodschap. Vóór je begint: `git status` moet schoon zijn.
 6. **Klaar = melden** ("opdracht 00X klaar, N tests groen"); Claude pusht en zet de taak in het PvA op klaar.
