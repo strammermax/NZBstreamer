@@ -1,4 +1,4 @@
-# Ollama gebruikt standaard maar 2–4k tokens context: te weinig voor code.
+# 8k context: past met het model (~10 GB) in de 16 GB van de RTX 4080 (16k liep over: 6 i.p.v. 66 tokens/s).
 - name: ollama_chat/qwen2.5-coder:14b
   extra_params:
-    num_ctx: 16384
+    num_ctx: 8192
