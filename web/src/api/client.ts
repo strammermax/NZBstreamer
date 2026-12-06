@@ -35,5 +35,5 @@ export const api = {
   blokkeer: nep.blokkeer,
   isGeblokkeerd: nep.isGeblokkeerd,
   nzbUrl: (id: string, bestand?: string) => `/api/nzb/${encodeURIComponent(id)}${bestand ? `?bestand=${encodeURIComponent(bestand)}` : ''}`,
-  streamUrl: (releaseId: string) => `/api/stream/${encodeURIComponent(releaseId)}`,
+  streamUrl: (releaseId: string, wachtwoord?: string) => `/api/stream/${encodeURIComponent(releaseId)}${wachtwoord ? `?wachtwoord=${encodeURIComponent(wachtwoord)}` : ''}`,
 }

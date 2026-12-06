@@ -10,6 +10,7 @@ export function NzbDetail({ id }: { id: string }) {
   const rar = q.data.bestanden.some(b => /\.rar$|\.r\d{2,3}$/i.test(b.naam))
   return <main className={styles.pagina}>
     <a href="#/">← Terug</a><h2>{q.data.video || q.data.bestanden[0]?.naam || 'NZB'}</h2>
+    {q.data.wachtwoord && <p className={styles.uitleg} role="status">🔑 Wachtwoord zit in de NZB</p>}
     {q.data.video === null && rar && <p className={styles.uitleg}>Film zit in een RAR-archief; de server pakt hem tijdens het kijken uit.</p>}
     <button className={styles.play} onClick={() => { window.location.hash = `/afspelen/${encodeURIComponent(id)}` }}>▶ Afspelen</button>
     <h3>Bestanden ({q.data.bestanden.length})</h3>
