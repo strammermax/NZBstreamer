@@ -94,13 +94,13 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 | 5.18 | Pluginvoorbeeld + uitlegpagina's (_voorbeeld, uitleg.html) | Voorbeeldplugin + `plugin.json`-documentatie | Uitleg per instelling in de client | A | 3 |
 
 ## Werkafspraak (niet in elkaars vaarwater)
-1. **Eén pusher: Claude.** Codex en Aider committen alleen lokaal op `main`, ze pushen niet. Claude bekijkt de
+1. **Eén pusher: Claude.** Codex commit alleen lokaal op `main` en pusht niet. Claude bekijkt de
    commits, draait `pwsh build.ps1 -Snel` en pusht. Geen branches of PR's.
 2. **Claimen vóór beginnen:** zet je naam in de kolom *Wie* en `(bezig)` achter de taak in dit PvA, en commit dat.
    Een taak met `(bezig)` van een ander laat je liggen.
 3. **Eigen mappen per taak.** Een opdracht noemt de bestanden/mappen die erbij horen; daarbuiten alleen na overleg.
-   Vaste verdeling: Claude = `src/` (server, Core) + review; Codex = `web/` en opdrachten uit `docs/opdrachten/`;
-   Aider = `tests/` en `docs/` (aanvullingen, geen bestaande tests herschrijven); opdrachten in `docs/opdrachten/aider/`, starten met `pwsh aider.ps1 -Opdracht <bestand>`.
+   Vaste verdeling: Claude = `src/` (server, Core), `tests/`, `docs/` + review; Codex = `web/` en opdrachten uit `docs/opdrachten/`.
+   Aider (de PC) doet sinds 6 dec 2026 niet meer mee; de opdrachten in `docs/opdrachten/aider/` zijn vervallen (Claude doet ze).
 4. **Gedeelde contracten** (API-vormen, `typen.ts`, `plugin.json`) wijzigt alleen Claude, en eerst in de opdracht.
 5. **Klein en vaak committen**, met een duidelijke boodschap. Vóór je begint: `git status` moet schoon zijn.
 6. **Klaar = melden** ("opdracht 00X klaar, N tests groen"); Claude pusht en zet de taak in het PvA op klaar.
