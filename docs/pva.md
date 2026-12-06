@@ -22,7 +22,7 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 | 1.3 | ✔ Instellingen-opslag: `settings.json` + `secrets.json` (rechten 600) | C | — |
 | 1.4 | ✔ Verbindingen: `GET/PUT /api/instellingen/verbindingen` + testknop-endpoint; aparte sync- en streampool | C | 1.3 |
 | 1.5 | ✔ NzbStream: lezen met Range (seek) over segmenten, vooruit-lezen, cache | C | 1.2 |
-| 1.6 | RAR-opslag (store, meerdelig) als stream uitpakken | X | 1.5 |
+| 1.6 | RAR-opslag (store, meerdelig) als stream uitpakken (bezig) | Codex | 1.5 |
 | 1.7 | ✔ `/api/stream/{id}` met HTTP Range | C | 1.5 |
 | 1.8 | Extra tests (randgevallen parser, Range, pool) | A | 1.2, 1.7 |
 | 1.9 | ✔ Webclient: Instellingen-scherm (Verbindingen) + speler op echte stream | X | 1.4, 1.7 |
