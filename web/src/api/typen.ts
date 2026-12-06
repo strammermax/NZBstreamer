@@ -22,6 +22,8 @@ export interface NzbBestand { naam: string; grootte: number }
 export interface NzbBestandInfo { naam: string; grootte: number; segmenten: number; ontbrekend: number }
 export interface NzbInfo { id: string; bestanden: NzbBestandInfo[]; video: string | null; wachtwoord: boolean }
 export interface StreamMelding { melding: string; wachtwoordNodig?: boolean }
+export type DownloadFase = 'wachten' | 'downloaden' | 'herstellen' | 'uitpakken' | 'klaar' | 'fout'
+export interface DownloadStatus { fase: DownloadFase; procent: number; melding: string | null; wachtwoordNodig: boolean; video: string | null; grootte: number }
 
 export interface FilmDetail extends FilmKaart {
   duurMin?: number

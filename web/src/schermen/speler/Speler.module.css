@@ -5,5 +5,10 @@
 .wachtwoord input { max-width: 24rem; width: 100%; padding: 0.55rem 0.7rem; color: #e2e8f0; background: #111827; border: 1px solid #475569; border-radius: 6px; }
 .wachtwoord button { padding: 0.5rem 0.8rem; color: #111827; background: #f59e0b; border: 0; border-radius: 6px; cursor: pointer; }
 .wachtwoord button:disabled { opacity: 0.55; cursor: not-allowed; }
+.download { display: grid; gap: 0.4rem; margin: 1rem 0; }
+.download progress { width: min(500px, 100%); accent-color: #f59e0b; }
+.actie,.verwijderen { margin: 0 0.6rem 1rem 0; padding: 0.55rem 0.8rem; color: #111827; background: #f59e0b; border: 0; border-radius: 6px; cursor: pointer; }
+.verwijderen { color: #e2e8f0; background: #475569; }
+.actie:disabled,.verwijderen:disabled { opacity: 0.55; cursor: not-allowed; }
 .wacht { display: grid; place-items: center; gap: 0.5rem; padding: 4rem 1rem; background: #111827; border-radius: 8px; }
 .wacht progress { width: min(500px, 90%); accent-color: #f59e0b; }

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Speler } from './Speler'
 
 describe('wachtwoord in de speler', () => {
@@ -24,7 +25,7 @@ describe('wachtwoord in de speler', () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
   async function vraagWachtwoord() {
-    const video = render(<Speler releaseId="release-1" />).container.querySelector('video')!
+    const video = render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Speler releaseId="release-1" /></QueryClientProvider>).container.querySelector('video')!
     fireEvent.error(video)
     expect(await screen.findByLabelText(/Dit archief heeft een wachtwoord/)).toBeInTheDocument()
     return video
@@ -54,5 +55,60 @@ describe('wachtwoord in de speler', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Het wachtwoord klopt niet.')
     expect(screen.getByLabelText(/Dit archief heeft een wachtwoord/)).toHaveValue('')
+  })
+})
+
+describe('eerst downloaden, dan afspelen', () => {
+  let fetchMock: ReturnType<typeof vi.fn>
+  let eindStatus: { fase: string; procent: number; melding: string | null; wachtwoordNodig: boolean; video: string | null; grootte: number }
+  let verwijdering = false
+
+  beforeEach(() => {
+    eindStatus = { fase: 'downloaden', procent: 42, melding: null, wachtwoordNodig: false, video: null, grootte: 0 }
+    verwijdering = false
+    fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url.includes('/api/nzb/')) return { ok: true, status: 200, json: async () => ({ id: 'release-1', bestanden: [], video: null, wachtwoord: false }) }
+      if (url.includes('/api/download/')) {
+        if (method === 'DELETE') { verwijdering = true; return { ok: true, status: 204, json: async () => ({}) } }
+        if (method === 'POST') return { ok: true, status: 202, json: async () => eindStatus }
+        return { ok: false, status: 404, json: async () => ({}) }
+      }
+      return { ok: false, status: 409, json: async () => ({ melding: 'Dit RAR-bestand is gecomprimeerd.' }) }
+    })
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.location.hash = '' })
+
+  function renderPlayer() {
+    return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Speler releaseId="release-1" /></QueryClientProvider>)
+  }
+
+  async function beginDownload() {
+    renderPlayer()
+    fireEvent.error(document.querySelector('video')!)
+    fireEvent.click(await screen.findByRole('button', { name: /Eerst downloaden/ }))
+  }
+
+  it('biedt downloaden aan als streamen 409 teruggeeft', async () => {
+    renderPlayer()
+    fireEvent.error(document.querySelector('video')!)
+    expect(await screen.findByRole('button', { name: /Eerst downloaden/ })).toBeInTheDocument()
+  })
+
+  it('toont de fase en voortgang van de download', async () => {
+    await beginDownload()
+    expect(await screen.findByText('Downloaden… 42%')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar')).toHaveAttribute('value', '42')
+  })
+
+  it('speelt de gedownloade video af en verwijdert de download', async () => {
+    eindStatus = { fase: 'klaar', procent: 100, melding: null, wachtwoordNodig: false, video: 'film.mkv', grootte: 1234 }
+    await beginDownload()
+    await waitFor(() => expect(document.querySelector('video')).toHaveAttribute('src', '/api/download/release-1/stream'))
+    fireEvent.click(screen.getByRole('button', { name: /Download verwijderen/ }))
+    await waitFor(() => expect(verwijdering).toBe(true))
   })
 })

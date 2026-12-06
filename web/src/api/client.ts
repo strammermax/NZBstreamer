@@ -1,6 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { NzbInfo } from './typen'
+import type { DownloadStatus, NzbInfo } from './typen'
 
 export class ApiFout extends Error {
   readonly status: number
@@ -36,4 +36,16 @@ export const api = {
   isGeblokkeerd: nep.isGeblokkeerd,
   nzbUrl: (id: string, bestand?: string) => `/api/nzb/${encodeURIComponent(id)}${bestand ? `?bestand=${encodeURIComponent(bestand)}` : ''}`,
   streamUrl: (releaseId: string, wachtwoord?: string) => `/api/stream/${encodeURIComponent(releaseId)}${wachtwoord ? `?wachtwoord=${encodeURIComponent(wachtwoord)}` : ''}`,
+  downloadStatus: async (id: string, signal?: AbortSignal): Promise<DownloadStatus | null> => {
+    const r = await fetch(`/api/download/${encodeURIComponent(id)}`, { headers: { Accept: 'application/json' }, signal })
+    if (r.status === 404) return null
+    if (!r.ok) throw new ApiFout(r.status, `Downloadstatus ophalen mislukt (${r.status}).`)
+    return await r.json() as DownloadStatus
+  },
+  downloadStart: (id: string, wachtwoord?: string) => haal<DownloadStatus>(`/api/download/${encodeURIComponent(id)}${wachtwoord ? `?wachtwoord=${encodeURIComponent(wachtwoord)}` : ''}`, { method: 'POST' }),
+  downloadVerwijderen: async (id: string) => {
+    const r = await fetch(`/api/download/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    if (!r.ok) throw new ApiFout(r.status, `Download verwijderen mislukt (${r.status}).`)
+  },
+  downloadStreamUrl: (id: string) => `/api/download/${encodeURIComponent(id)}/stream`,
 }
