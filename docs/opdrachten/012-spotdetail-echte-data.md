@@ -29,6 +29,7 @@ interface SpotVolledig {
    **niet** automatisch laden (privacy); knop "Externe afbeelding tonen".
 3. Knop **▶ Afspelen**: POST `/nzb` → met `id` naar `#/afspelen/<id>` (de speler regelt stream/omzetten/downloaden al).
    Knop **📄 NZB-bestanden**: naar `#/nzb/<id>`.
-4. Postersvoorbeeld (011) mag nu de echte afbeelding tonen (`loading="lazy"`), alleen als de kaart in beeld komt.
+4. Postersvoorbeeld (011) mag nu de echte afbeelding tonen: `/api/spots/<id>/afbeelding?breedte=200` (verkleind, server-cache,
+   browser-cache 1 week), `loading="lazy"`. Het detailscherm gebruikt `?breedte=400`; klik = origineel zonder `breedte`.
 5. Tests (vitest): gegevens tonen, beschrijving als tekst (een `<script>` in de tekst wordt niet uitgevoerd), afspelen navigeert,
    502 toont melding.

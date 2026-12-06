@@ -24,6 +24,8 @@ var par2 = new Lazy<IHersteller?>(Par2.Zoek);
 builder.Services.AddSingleton(sp => new DownloadBeheer(data, () => sp.GetRequiredService<Verbindingen>().Stream, () => zevenZip.Value, () => par2.Value));
 
 builder.Services.AddSingleton(_ => new SpotIndex(data));      // via fabriek: DI ruimt hem op
+builder.Services.AddSingleton(sp => new AfbeeldingCache(Path.Combine(data, "afbeeldingen"), () => sp.GetRequiredService<Verbindingen>().Overzicht,
+    () => sp.GetRequiredService<Verbindingen>().Sync, () => NZBstreamer.Core.Downloaden.Programma.Zoek(["ffmpeg"], [])));
 builder.Services.AddSingleton(sp => new SpotSync(sp.GetRequiredService<SpotIndex>(), () => sp.GetRequiredService<Verbindingen>().Overzicht));
 
 var app = builder.Build();
@@ -105,19 +107,17 @@ spot.MapPost("/nzb", async (string messageId, Verbindingen verbindingen, NzbOpsl
     catch (Exception e) when (e is InvalidDataException or NzbFout) { return Results.Json(new Melding($"NZB van de spot is onleesbaar: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
     catch (NntpFout e) { return Results.Json(new Melding($"Newsserver: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
 });
-spot.MapGet("/afbeelding", async (string messageId, Verbindingen verbindingen, CancellationToken ct) =>
+// Afbeelding uit de cache (data/afbeeldingen); ?breedte=200|400 = verkleind (poster). Inhoud per message-id verandert nooit.
+spot.MapGet("/afbeelding", async (string messageId, int? breedte, HttpContext ctx, Verbindingen verbindingen, AfbeeldingCache cache, CancellationToken ct) =>
 {
     if (!verbindingen.Ingesteld) return Results.StatusCode(503);
     try
     {
-        if (await SpotDetail.LeesAsync(verbindingen.Overzicht, messageId, ct) is not { Afbeelding.Count: > 0 } s) return Results.NotFound();
-        var bytes = await SpotDetail.LeesBinairAsync(verbindingen.Sync, s.Afbeelding, gecomprimeerd: false, 5 * 1024 * 1024, ct);
-        var type = bytes is [0xFF, 0xD8, ..] ? "image/jpeg" : bytes is [0x89, 0x50, 0x4E, 0x47, ..] ? "image/png" : bytes is [0x47, 0x49, 0x46, ..] ? "image/gif"
-            : bytes is [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x45, 0x42, 0x50, ..] ? "image/webp" : null;
-        if (type is null) return Results.NotFound();                 // geen afbeelding: niet als willekeurige bytes doorgeven
-        return Results.File(bytes, type);
+        if (await cache.HaalAsync(messageId, breedte, ct) is not { } a) return Results.NotFound();
+        ctx.Response.Headers.CacheControl = "public, max-age=604800, immutable";
+        return Results.File(a.Pad, a.Type);
     }
-    catch (Exception e) when (e is ArtikelNietGevonden or ArgumentException or InvalidDataException or NntpFout) { return Results.NotFound(); }
+    catch (NntpFout) { return Results.StatusCode(502); }
 });
 app.MapPost("/api/spots/sync", (SpotSync sync, Verbindingen verbindingen) =>
 {

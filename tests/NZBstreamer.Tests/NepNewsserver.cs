@@ -17,6 +17,13 @@ public sealed class NepNewsserver : IAsyncDisposable
 
     /// <summary>Overzicht per groep: artikelnummer → XOVER-velden (onderwerp, van, datum, message-id), Latin-1.</summary>
     public ConcurrentDictionary<string, SortedDictionary<long, string[]>> Groepen { get; } = new();
+
+    private int heads;
+    /// <summary>Aantal HEAD-opdrachten (om caching te testen).</summary>
+    public int Heads => Volatile.Read(ref heads);
+
+    /// <summary>Headers per Message-ID (voor HEAD), Latin-1 regels.</summary>
+    public ConcurrentDictionary<string, List<string>> Koppen { get; } = new();
     public string? Gebruiker { get; init; }
     public string? Wachtwoord { get; init; }
     /// <summary>Sluit de verbinding na zoveel BODY-opdrachten (0 = nooit): test voor herstel.</summary>
@@ -77,6 +84,16 @@ public sealed class NepNewsserver : IAsyncDisposable
                         uit.Write(r);
                         uit.Write("\r\n"u8);
                     }
+                    uit.Write(".\r\n"u8);
+                    await s.WriteAsync(uit.ToArray());
+                }
+                else if (regel.StartsWith("HEAD <") && regel.EndsWith('>'))
+                {
+                    Interlocked.Increment(ref heads);
+                    if (!Koppen.TryGetValue(regel[6..^1], out var kop)) { await Zeg("430 niet gevonden"); continue; }
+                    var uit = new MemoryStream();
+                    uit.Write(Encoding.ASCII.GetBytes($"221 0 {regel[5..]}\r\n"));
+                    foreach (var k in kop) uit.Write(Encoding.Latin1.GetBytes(k + "\r\n"));
                     uit.Write(".\r\n"u8);
                     await s.WriteAsync(uit.ToArray());
                 }

@@ -109,3 +109,49 @@ public class SpotDetailTests
     public void Ontsnap_Bytes()
         => Assert.That(SpotDetail.Ontsnap("a=Ab=Bc=Cd=De=X"u8), Is.EqualTo(new byte[] { (byte)'a', 0, (byte)'b', (byte)'\r', (byte)'c', (byte)'\n', (byte)'d', (byte)'=', (byte)'e', (byte)'=', (byte)'X' }));
 }
+
+public class AfbeeldingCacheTests
+{
+    [Test]
+    public async Task HaaltEenKeer_EnVerkleint()
+    {
+        var ffmpeg = NZBstreamer.Core.Downloaden.Programma.Zoek(["ffmpeg"], []);
+        if (ffmpeg is null) Assert.Ignore("ffmpeg is niet beschikbaar.");
+        var map = Path.Combine(Path.GetTempPath(), "nzbs-img-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(map);
+        try
+        {
+            var bron = Path.Combine(map, "bron.jpg");
+            var (code, uit) = await NZBstreamer.Core.Downloaden.Programma.DraaiAsync(ffmpeg!, ["-hide_banner", "-loglevel", "error", "-y",
+                "-f", "lavfi", "-i", "testsrc=size=800x600", "-frames:v", "1", bron], CancellationToken.None);
+            Assert.That(code, Is.Zero, uit);
+            var jpg = await File.ReadAllBytesAsync(bron);
+
+            await using var server = new NepNewsserver();
+            using var rsa = RSA.Create(768);
+            var xml = "<Spotnet><Posting><Key>7</Key><Title>T</Title><Image Width='800' Height='600'><Segment>img@spot.net</Segment></Image><Category>01</Category></Posting></Spotnet>";
+            server.Koppen["s@spot.net"] = [.. xml.Chunk(900).Select(c => "X-XML: " + new string(c))];
+            var gecodeerd = new List<byte>();
+            foreach (var b in jpg) gecodeerd.AddRange(b switch { (byte)'=' => "=D"u8.ToArray(), (byte)'\n' => "=C"u8.ToArray(), (byte)'\r' => "=B"u8.ToArray(), 0 => "=A"u8.ToArray(), _ => [b] });
+            server.Artikelen["img@spot.net"] = [.. gecodeerd.Chunk(900).SelectMany(r => r.Concat("\r\n"u8.ToArray()))];
+            await using var pool = new NntpPool(new NntpInstellingen("127.0.0.1", server.Poort, false, null, null, 2));
+            var cache = new AfbeeldingCache(Path.Combine(map, "cache"), () => pool, () => pool, () => ffmpeg);
+
+            var a = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => cache.HaalAsync("s@spot.net", null)));
+            var klein = await cache.HaalAsync("s@spot.net", 200);
+            var geen = await cache.HaalAsync("onbekend@spot.net", null);
+            Assert.Multiple(async () =>
+            {
+                Assert.That(server.Heads, Is.EqualTo(2), "één keer voor de spot (5 tegelijk), één keer voor de onbekende");
+                Assert.That(await File.ReadAllBytesAsync(a[0]!.Pad), Is.EqualTo(jpg));
+                Assert.That(a[0]!.Type, Is.EqualTo("image/jpeg"));
+                Assert.That(klein!.Pad, Does.EndWith("-200.jpg"));
+                Assert.That(new FileInfo(klein.Pad).Length, Is.LessThan(jpg.Length));
+                Assert.That(geen, Is.Null);
+                Assert.That(await cache.HaalAsync("onbekend@spot.net", null), Is.Null);
+                Assert.That(server.Heads, Is.EqualTo(2), "'geen afbeelding' wordt onthouden");
+            });
+        }
+        finally { Directory.Delete(map, recursive: true); }
+    }
+}
