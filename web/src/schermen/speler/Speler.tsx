@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '../../api/client'
-import type { StreamMelding } from '../../api/typen'
+import { api, DownloadGeenRuimte } from '../../api/client'
+import type { GeenRuimte, StreamMelding } from '../../api/typen'
 import styles from './Speler.module.css'
 
 const faseTekst = (fase: string) => ({ wachten: 'Wachten…', downloaden: 'Downloaden…', herstellen: 'Herstellen…', uitpakken: 'Uitpakken…' }[fase] || fase)
@@ -15,6 +15,8 @@ export function Speler({ releaseId }: { releaseId: string }) {
   const [wachtwoordBron, setWachtwoordBron] = useState<'stream' | 'download' | null>(null)
   const [nzbBevatWachtwoord, setNzbBevatWachtwoord] = useState(false)
   const [downloadAanbieden, setDownloadAanbieden] = useState(false)
+  const [geenRuimte, setGeenRuimte] = useState<GeenRuimte | null>(null)
+  const [alternatiefBezig, setAlternatiefBezig] = useState(false)
   const [omgezet, setOmgezet] = useState(false)
   const [mp4Start, setMp4Start] = useState(0)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -27,8 +29,11 @@ export function Speler({ releaseId }: { releaseId: string }) {
   })
   const starten = useMutation({
     mutationFn: (ww?: string) => api.downloadStart(releaseId, ww),
-    onSuccess: data => { cache.setQueryData(downloadKey, data); setFout(''); setDownloadAanbieden(false) },
-    onError: e => setFout(e instanceof Error ? e.message : 'Download starten is mislukt.'),
+    onSuccess: data => { cache.setQueryData(downloadKey, data); setFout(''); setGeenRuimte(null); setDownloadAanbieden(false) },
+    onError: e => {
+      if (e instanceof DownloadGeenRuimte) { setGeenRuimte(e.ruimte); setFout('') }
+      else setFout(e instanceof Error ? e.message : 'Download starten is mislukt.')
+    },
   })
   const verwijderen = useMutation({
     mutationFn: () => api.downloadVerwijderen(releaseId),
@@ -94,6 +99,19 @@ export function Speler({ releaseId }: { releaseId: string }) {
   const vraagWachtwoord = wachtwoordBron !== null || (status.data?.fase === 'fout' && status.data.wachtwoordNodig)
   const downloadLoopt = status.data && !['klaar', 'fout'].includes(status.data.fase)
   const downloadFout = status.data?.fase === 'fout' ? status.data.melding : null
+  const neemAlternatief = async () => {
+    if (!geenRuimte?.alternatief) return
+    setAlternatiefBezig(true)
+    setFout('')
+    try {
+      const nzb = await api.spotNzb(geenRuimte.alternatief.messageId)
+      await api.downloadStart(nzb.id, wachtwoord || undefined)
+      window.location.hash = `/afspelen/${encodeURIComponent(nzb.id)}`
+    } catch (e) {
+      if (e instanceof DownloadGeenRuimte) setGeenRuimte(e.ruimte)
+      else setFout(e instanceof Error ? e.message : 'De kleinere versie starten is mislukt.')
+    } finally { setAlternatiefBezig(false) }
+  }
   const verspring = (seconden: number) => {
     const positie = videoRef.current?.currentTime ?? 0
     setMp4Start(Math.max(0, Math.floor(mp4Start + positie + seconden)))
@@ -111,6 +129,12 @@ export function Speler({ releaseId }: { releaseId: string }) {
         <progress max={100} value={status.data?.procent ?? 0} />
       </div>}
       {fout && <p role="alert">{fout} {fout.includes('newsserver') && <a href="#/instellingen">Naar instellingen</a>}</p>}
+      {geenRuimte && <section role="alert">
+        <p>{geenRuimte.melding} Vrij: {(geenRuimte.vrij / 1024 ** 3).toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} GB; nodig: {(geenRuimte.nodig / 1024 ** 3).toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} GB.</p>
+        {geenRuimte.alternatief
+          ? <button className={styles.actie} onClick={() => void neemAlternatief()} disabled={alternatiefBezig}>{alternatiefBezig ? 'Kleinere versie ophalen…' : `Neem ${geenRuimte.alternatief.titel} (${(geenRuimte.alternatief.grootte / 1024 ** 3).toLocaleString('nl-NL', { maximumFractionDigits: 1 })} GB)`}</button>
+          : <p>Er is geen kleinere versie die past. Maak ruimte vrij of kies een andere film.</p>}
+      </section>}
       {downloadFout && !vraagWachtwoord && <p role="alert">{downloadFout}</p>}
       {omgezet && !gedownload && <>
         <p role="status">Omgezet voor de browser</p>

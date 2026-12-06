@@ -1,6 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { AchtergrondInstellingen, BekendWachtwoord, Blokkade, DownloadStatus, NzbInfo, PluginManifest, ReleaseVoorkeur, Spot, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, WachtwoordInstellingen } from './typen'
+import type { AchtergrondInstellingen, BekendWachtwoord, Blokkade, DownloadStatus, GeenRuimte, NzbInfo, PluginManifest, ReleaseVoorkeur, Spot, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, WachtwoordInstellingen } from './typen'
 
 export class ApiFout extends Error {
   readonly status: number
@@ -9,6 +9,14 @@ export class ApiFout extends Error {
     super(bericht)
     this.status = status
     this.fouten = fouten
+  }
+}
+
+export class DownloadGeenRuimte extends ApiFout {
+  readonly ruimte: GeenRuimte
+  constructor(ruimte: GeenRuimte) {
+    super(507, ruimte.melding)
+    this.ruimte = ruimte
   }
 }
 
@@ -103,7 +111,13 @@ export const api = {
     if (!r.ok) throw new ApiFout(r.status, `Downloadstatus ophalen mislukt (${r.status}).`)
     return await r.json() as DownloadStatus
   },
-  downloadStart: (id: string, wachtwoord?: string) => haal<DownloadStatus>(`/api/download/${encodeURIComponent(id)}${wachtwoord ? `?wachtwoord=${encodeURIComponent(wachtwoord)}` : ''}`, { method: 'POST' }),
+  downloadStart: async (id: string, wachtwoord?: string): Promise<DownloadStatus> => {
+    const pad = `/api/download/${encodeURIComponent(id)}${wachtwoord ? `?wachtwoord=${encodeURIComponent(wachtwoord)}` : ''}`
+    const r = await fetch(pad, { method: 'POST', headers: { Accept: 'application/json' } })
+    if (r.status === 507) throw new DownloadGeenRuimte(await r.json() as GeenRuimte)
+    if (!r.ok) throw new ApiFout(r.status, await foutMelding(r, `Download starten mislukt (${r.status}).`))
+    return await r.json() as DownloadStatus
+  },
   downloadVerwijderen: async (id: string) => {
     const r = await fetch(`/api/download/${encodeURIComponent(id)}`, { method: 'DELETE' })
     if (!r.ok) throw new ApiFout(r.status, `Download verwijderen mislukt (${r.status}).`)

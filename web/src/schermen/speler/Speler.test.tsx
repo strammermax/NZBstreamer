@@ -113,6 +113,56 @@ describe('eerst downloaden, dan afspelen', () => {
   })
 })
 
+describe('te weinig schijfruimte', () => {
+  let fetchMock: ReturnType<typeof vi.fn>
+  const alternatief = { messageId: 'spot-kleiner', titel: 'Film kleiner', tag: '', poster: '', categorie: 1, subCats: [], grootte: 5 * 1024 ** 3, datum: '', spotterId: null }
+  let gekozenAlternatief: typeof alternatief | null = alternatief
+
+  beforeEach(() => {
+    gekozenAlternatief = alternatief
+    fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url.includes('/api/nzb/')) return { ok: true, status: 200, json: async () => ({ id: 'release-1', bestanden: [], video: null, wachtwoord: false }) }
+      if (url === '/api/download/release-kleiner' && method === 'POST') return { ok: true, status: 202, json: async () => ({ fase: 'downloaden', procent: 0, melding: null, wachtwoordNodig: false, video: null, grootte: 0 }) }
+      if (url.includes('/api/download/') && method === 'POST') return { ok: false, status: 507, json: async () => ({ melding: 'Onvoldoende schijfruimte.', nodig: 10 * 1024 ** 3, vrij: 3 * 1024 ** 3, alternatief: gekozenAlternatief }) }
+      if (url.includes('/api/download/')) return { ok: false, status: 404, json: async () => ({}) }
+      if (url.includes('/api/spots/spot-kleiner/nzb') && method === 'POST') return { ok: true, status: 200, json: async () => ({ id: 'release-kleiner', bestanden: [], video: null, wachtwoord: false }) }
+      return { ok: false, status: 409, json: async () => ({ melding: 'Gecomprimeerd bestand.' }) }
+    })
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.location.hash = '' })
+
+  function renderPlayer() {
+    return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Speler releaseId="release-1" /></QueryClientProvider>)
+  }
+
+  async function triggerRuimtegebrek() {
+    renderPlayer()
+    fireEvent.error(document.querySelector('video')!)
+    fireEvent.click(await screen.findByRole('button', { name: /Eerst downloaden/ }))
+    expect(await screen.findByText(/Onvoldoende schijfruimte/)).toBeInTheDocument()
+  }
+
+  it('biedt een kleinere versie aan en haalt die op en start die', async () => {
+    await triggerRuimtegebrek()
+    expect(screen.getByText(/Vrij: 3,0 GB; nodig: 10,0 GB/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Neem Film kleiner/ }))
+    await waitFor(() => expect(window.location.hash).toBe('#/afspelen/release-kleiner'))
+    expect(fetchMock).toHaveBeenCalledWith('/api/spots/spot-kleiner/nzb', expect.objectContaining({ method: 'POST' }))
+    expect(fetchMock).toHaveBeenCalledWith('/api/download/release-kleiner', expect.objectContaining({ method: 'POST' }))
+  })
+
+  it('meldt wanneer er geen kleinere versie is', async () => {
+    gekozenAlternatief = null
+    await triggerRuimtegebrek()
+    expect(screen.getByText('Er is geen kleinere versie die past. Maak ruimte vrij of kies een andere film.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Neem / })).not.toBeInTheDocument()
+  })
+})
+
 describe('automatische MP4-omzetting', () => {
   let fetchMock: ReturnType<typeof vi.fn>
   let mp4Status = 200
