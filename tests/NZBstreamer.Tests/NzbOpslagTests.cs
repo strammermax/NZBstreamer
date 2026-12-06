@@ -69,39 +69,32 @@ namespace NZBstreamer.Tests
             Assert.That(StreamSessies.IsRarVolume(fileName), Is.EqualTo(expected));
         }
 
+        private const string GeldigeNzb = """<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file poster="p" date="1700000000" subject="&quot;film.mkv&quot; yEnc (1/1)"><groups><group>a.b.test</group></groups><segments><segment bytes="100" number="1">a@b</segment></segments></file></nzb>""";
+
         [Test]
-        public async Task Bewaar_TweeKeerGelijk_IdEnDocumentGelijk()
+        public void Bewaar_TweeKeerGelijk_ZelfdeId_EnTeLezen()
         {
-            var nzbBytes = Encoding.UTF8.GetBytes("<nzb xmlns=\"http://www.newzbin.com/DTD/2003/nzb\"><file><segment bytes=\"100\" number=\"1\" url=\"http://example.com/segment1\"/></file></nzb>");
             var opslag = new NzbOpslag(tempDir);
-
-            var (id1, document1) = await opslag.Bewaar(nzbBytes);
-            var (id2, document2) = await opslag.Bewaar(nzbBytes);
-
-            Assert.That(id1, Is.EqualTo(id2));
-
-            var document = await opslag.Lees(id1);
-            Assert.That(document, Is.Not.Null);
-            Assert.That(document.Bestanden.Count, Is.EqualTo(1));
+            var (id1, _) = opslag.Bewaar(Encoding.UTF8.GetBytes(GeldigeNzb));
+            var (id2, _) = opslag.Bewaar(Encoding.UTF8.GetBytes(GeldigeNzb));
+            var document = opslag.Lees(id1);
+            Assert.Multiple(() =>
+            {
+                Assert.That(id2, Is.EqualTo(id1));
+                Assert.That(NzbOpslag.GeldigId(id1), Is.True);
+                Assert.That(document?.Bestanden, Has.Count.EqualTo(1));
+            });
         }
 
         [Test]
-        public async Task Bewaar_LegemNZB_GeeftNzbFout()
+        public void Bewaar_LegeNzb_GeeftNzbFout()
         {
-            var nzbBytes = Encoding.UTF8.GetBytes("<nzb xmlns=\"http://www.newzbin.com/DTD/2003/nzb\"/>");
             var opslag = new NzbOpslag(tempDir);
-
-            var ex = await Assert.ThrowsAsync<NzbFout>(async () => await opslag.Bewaar(nzbBytes));
-            Assert.That(ex, Is.Not.Null);
+            Assert.Throws<NzbFout>(() => opslag.Bewaar(Encoding.UTF8.GetBytes("""<nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"/>""")));
         }
 
         [Test]
-        public async Task Lees_OnbekendId_GeeftNull()
-        {
-            var opslag = new NzbOpslag(tempDir);
-
-            var document = await opslag.Lees("onbekend");
-            Assert.That(document, Is.Null);
-        }
+        public void Lees_OnbekendId_GeeftNull()
+            => Assert.That(new NzbOpslag(tempDir).Lees("0123456789abcdef"), Is.Null);
     }
 }

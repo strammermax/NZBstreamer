@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using NZBstreamer.Core.Downloaden;
 using NZBstreamer.Core.Instellingen;
 using NZBstreamer.Core.Nntp;
 using NZBstreamer.Core.Nzb;
@@ -16,6 +17,10 @@ builder.Services.AddSingleton(new InstellingenOpslag(data));
 builder.Services.AddSingleton<Verbindingen>();
 builder.Services.AddSingleton(new NzbOpslag(data));
 builder.Services.AddSingleton(sp => new StreamSessies(() => sp.GetRequiredService<Verbindingen>().Stream));
+// Downloaden gebruikt de stream-pool (spots houden de sync-pool). Hulpprogramma's één keer zoeken.
+var zevenZip = new Lazy<IUitpakker?>(ZevenZip.Zoek);
+var par2 = new Lazy<IHersteller?>(Par2.Zoek);
+builder.Services.AddSingleton(sp => new DownloadBeheer(data, () => sp.GetRequiredService<Verbindingen>().Stream, () => zevenZip.Value, () => par2.Value));
 
 var app = builder.Build();
 
@@ -81,6 +86,29 @@ app.MapGet("/api/stream/{id}", async (string id, string? bestand, string? wachtw
     catch (NntpFout e) { return Results.Json(new Melding($"Newsserver: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
 });
 
+// Eerst downloaden, dan afspelen (gecomprimeerde releases). Wachtwoord zoals bij /api/stream.
+var dl = app.MapGroup("/api/download/{id}");
+dl.MapPost("", (string id, string? wachtwoord, HttpRequest req, NzbOpslag opslag, Verbindingen verbindingen, DownloadBeheer beheer) =>
+{
+    if (opslag.Lees(id) is not { } nzb) return Results.NotFound();
+    if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
+    var ww = req.Headers["X-Wachtwoord"].FirstOrDefault() ?? wachtwoord;
+    var status = beheer.Start(id, nzb, WachtwoordKandidaten.Maak([ww, StreamSessies.WachtwoordUit(nzb)]));
+    return Results.Json(status, ServerJson.Default.DownloadStatus, statusCode: 202);
+});
+dl.MapGet("", (string id, DownloadBeheer beheer) =>
+    NzbOpslag.GeldigId(id) && beheer.Status(id) is { } s ? Results.Ok(s) : Results.NotFound());
+dl.MapGet("/stream", (string id, DownloadBeheer beheer) =>
+    NzbOpslag.GeldigId(id) && beheer.VideoPad(id) is { } pad
+        ? Results.File(pad, NzbOpslag.ContentType(pad), enableRangeProcessing: true)
+        : Results.NotFound());
+dl.MapDelete("", (string id, DownloadBeheer beheer) =>
+{
+    if (!NzbOpslag.GeldigId(id)) return Results.NotFound();
+    beheer.Verwijder(id);
+    return Results.NoContent();
+});
+
 app.Run();
 
 public sealed record Gezondheid(string Status, string Versie);
@@ -120,6 +148,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(TestUitslag))]
 [JsonSerializable(typeof(NzbInfo))]
 [JsonSerializable(typeof(Melding))]
+[JsonSerializable(typeof(DownloadStatus))]
 internal sealed partial class ServerJson : JsonSerializerContext;
 
 public partial class Program;

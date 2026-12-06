@@ -24,11 +24,11 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 | 1.5 | ✔ NzbStream: lezen met Range (seek) over segmenten, vooruit-lezen, cache | C | 1.2 |
 | 1.6 | ✔ RAR-opslag (store, meerdelig) als stream uitpakken | Codex | 1.5 |
 | 1.7 | ✔ `/api/stream/{id}` met HTTP Range | C | 1.5 |
-| 1.8 | Extra tests (randgevallen parser, Range, pool) (bezig: aider/001) | A | 1.2, 1.7 |
+| 1.8 | Extra tests (randgevallen parser, Range, pool) (aider/001 ✔ opslag; parser/Range/pool nog open) | A | 1.2, 1.7 |
 | 1.9 | Webclient: Instellingen-scherm + NZB openen, bestanden tonen en speler op echte stream ✔ | X | 1.4, 1.7 |
 | 1.10 | Testen met echte newsserver en NZB (bezig: verbinding, parser en RAR-headers werken met echte data; 73 volumes in 3,4 s; nog een streambare release afspelen) | E | 1.7 |
 | 1.11 | ✔ (RAR5; RAR4-wachtwoord nog niet) RAR met wachtwoord streamen: RAR5 AES-256-CBC (sleutel via PBKDF2) en RAR4 AES-128, ontsleutelen tijdens lezen met doorspoelen (IV = vorig blok); wachtwoord uit NZB-metadata, spot of gebruiker | C | 1.6, 5.7 |
-| 1.12 | (bezig: claude) Eerst downloaden, dan afspelen (gecomprimeerde RAR): downloaden + PAR2-controle/herstel + uitpakken naar tijdelijke map, voortgang via API, daarna afspelen; opruimen na kijken | C/X | 1.7 |
+| 1.12 | ✔ (server; scherm nog: Codex) Eerst downloaden, dan afspelen (gecomprimeerde RAR): downloaden + PAR2-controle/herstel + uitpakken naar tijdelijke map, voortgang via API, daarna afspelen; opruimen na kijken | C/X | 1.7 |
 
 ## Fase 2 — Spots zoeken
 | # | Taak | Wie | Hangt af van |

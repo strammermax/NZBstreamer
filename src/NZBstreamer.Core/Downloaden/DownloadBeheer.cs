@@ -1,0 +1,189 @@
+using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
+using NZBstreamer.Core.Nntp;
+using NZBstreamer.Core.Nzb;
+using NZBstreamer.Core.Streamen;
+using NZBstreamer.Core.Yenc;
+
+namespace NZBstreamer.Core.Downloaden;
+
+/// <summary>Fase: wachten, downloaden, herstellen, uitpakken, klaar, fout.</summary>
+public sealed record DownloadStatus(string Fase, int Procent, string? Melding = null, bool WachtwoordNodig = false, string? Video = null, long Grootte = 0);
+
+/// <summary>
+/// "Eerst downloaden, dan afspelen" voor releases die niet te streamen zijn (gecomprimeerde RAR, 7z, ZIP).
+/// Stappen: bestanden ophalen (zonder PAR2) → alleen bij beschadigde/ontbrekende stukken PAR2 ophalen en herstellen
+/// → uitpakken zonder uitvoerbare bestanden → grootste video afspelen. Per NZB een map onder <c>data/download/{id}</c>;
+/// na een herstart blijft een klare download bruikbaar (bestand <c>video.txt</c>).
+/// </summary>
+public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, Func<IUitpakker?> uitpakker, Func<IHersteller?> hersteller, int parallel = 8)
+{
+    private sealed class Taak
+    {
+        public volatile DownloadStatus Status = new("wachten", 0);
+        public readonly CancellationTokenSource Stop = new();
+    }
+
+    private readonly ConcurrentDictionary<string, Taak> taken = new();
+
+    private string Map(string id) => Path.Combine(map, "download", id);
+
+    /// <summary>Start (of hergebruikt) de download. Een mislukte download start opnieuw.</summary>
+    public DownloadStatus Start(string id, NzbDocument nzb, IReadOnlyList<string> wachtwoorden)
+    {
+        if (Status(id) is { Fase: not "fout" } bestaand) return bestaand;
+        var taak = new Taak();
+        taken[id] = taak;
+        _ = Task.Run(async () =>
+        {
+            try { taak.Status = await VoerUitAsync(id, nzb, wachtwoorden, taak).ConfigureAwait(false); }
+            catch (OperationCanceledException) { taak.Status = new("fout", 0, "Gestopt."); }
+            catch (Exception e) when (e is IOException or NntpFout or InvalidDataException or UnauthorizedAccessException)
+            { taak.Status = new("fout", 0, e.Message); }
+        });
+        return taak.Status;
+    }
+
+    public DownloadStatus? Status(string id)
+    {
+        if (taken.TryGetValue(id, out var t)) return t.Status;
+        var vlag = Path.Combine(Map(id), "video.txt");
+        if (!File.Exists(vlag)) return null;
+        var pad = Path.Combine(Map(id), File.ReadAllText(vlag).Trim());
+        return File.Exists(pad) ? new("klaar", 100, null, false, Path.GetFileName(pad), new FileInfo(pad).Length) : null;
+    }
+
+    /// <summary>Pad van de afspeelbare video, of null als de download nog niet klaar is.</summary>
+    public string? VideoPad(string id)
+    {
+        if (Status(id) is not { Fase: "klaar" }) return null;
+        var vlag = Path.Combine(Map(id), "video.txt");
+        var pad = Path.GetFullPath(Path.Combine(Map(id), File.ReadAllText(vlag).Trim()));
+        return pad.StartsWith(Path.GetFullPath(Map(id)) + Path.DirectorySeparatorChar, StringComparison.Ordinal) && File.Exists(pad) ? pad : null;
+    }
+
+    /// <summary>Stopt de download en wist alles (opruimen na kijken).</summary>
+    public void Verwijder(string id)
+    {
+        if (taken.TryRemove(id, out var t)) t.Stop.Cancel();
+        for (var i = 0; i < 5; i++)
+        {
+            try { if (Directory.Exists(Map(id))) Directory.Delete(Map(id), recursive: true); return; }
+            catch (IOException) { Thread.Sleep(200); }        // proces laat bestand net los
+        }
+    }
+
+    private async Task<DownloadStatus> VoerUitAsync(string id, NzbDocument nzb, IReadOnlyList<string> wachtwoorden, Taak taak)
+    {
+        var ct = taak.Stop.Token;
+        var basis = Map(id);
+        var bestanden = Path.Combine(basis, "bestanden");
+        var uitgepakt = Path.Combine(basis, "uitgepakt");
+        if (Directory.Exists(basis)) Directory.Delete(basis, recursive: true);
+        Directory.CreateDirectory(bestanden);
+
+        var par2 = nzb.Bestanden.Where(b => IsPar2(b.Bestandsnaam)).ToList();
+        var gewoon = nzb.Bestanden.Where(b => !IsPar2(b.Bestandsnaam)).ToList();
+        var totaal = Math.Max(1, gewoon.Sum(b => b.TotaleGrootte));
+        var nodig = (long)(totaal * 2.2);                              // archief + uitgepakt + marge
+        var vrij = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(basis))!).AvailableFreeSpace;
+        if (vrij < nodig) return new("fout", 0, $"Te weinig schijfruimte: {vrij >> 20} MB vrij, ongeveer {nodig >> 20} MB nodig.");
+
+        long binnen = 0;
+        var beschadigd = await HaalAsync(gewoon, bestanden, n => taak.Status = new("downloaden", (int)(Interlocked.Add(ref binnen, n) * 100 / totaal)), ct).ConfigureAwait(false);
+
+        if (beschadigd > 0)
+        {
+            if (par2.Count == 0) return new("fout", 0, $"{beschadigd} stukken ontbreken en er is geen PAR2 om te herstellen.");
+            if (hersteller() is not { } h) return new("fout", 0, $"{beschadigd} stukken ontbreken; installeer par2 om te herstellen.");
+            taak.Status = new("herstellen", 0);
+            await HaalAsync(par2, bestanden, _ => { }, ct).ConfigureAwait(false);
+            var index = par2.OrderBy(b => b.TotaleGrootte).First().Bestandsnaam;
+            if (!await h.HerstelAsync(Path.Combine(bestanden, Veilig(index)), ct).ConfigureAwait(false))
+                return new("fout", 0, "Herstellen met PAR2 is mislukt: te veel stukken ontbreken.");
+        }
+
+        string video;
+        if (NzbOpslag.KiesVideo(nzb) is { } los)
+            video = Path.Combine("bestanden", Veilig(los.Bestandsnaam));
+        else
+        {
+            if (EersteArchief(gewoon) is not { } archief) return new("fout", 0, "Geen video of archief in deze NZB.");
+            if (uitpakker() is not { } u) return new("fout", 0, "Installeer 7-Zip om deze release uit te pakken.");
+            taak.Status = new("uitpakken", 0);
+            var uitslag = (UitpakUitslag.Mislukt, "");
+            foreach (var ww in wachtwoorden.Count == 0 ? [null] : wachtwoorden.Cast<string?>())
+            {
+                if (Directory.Exists(uitgepakt)) Directory.Delete(uitgepakt, recursive: true);
+                uitslag = await u.PakUitAsync(Path.Combine(bestanden, Veilig(archief.Bestandsnaam)), uitgepakt, ww, ct).ConfigureAwait(false);
+                if (uitslag.Item1 != UitpakUitslag.WachtwoordFout) break;
+            }
+            if (uitslag.Item1 == UitpakUitslag.WachtwoordFout)
+                return new("fout", 0, wachtwoorden.Count == 0 ? "Dit archief heeft een wachtwoord." : "Het wachtwoord voor dit archief klopt niet.", WachtwoordNodig: true);
+            if (uitslag.Item1 == UitpakUitslag.Mislukt) return new("fout", 0, uitslag.Item2);
+            var gevonden = Directory.Exists(uitgepakt)
+                ? Directory.EnumerateFiles(uitgepakt, "*", SearchOption.AllDirectories).Where(NzbOpslag.IsVideo).MaxBy(f => new FileInfo(f).Length)
+                : null;
+            if (gevonden is null) return new("fout", 0, "Geen videobestand in het archief.");
+            Directory.Delete(bestanden, recursive: true);              // archief niet meer nodig
+            video = Path.GetRelativePath(basis, gevonden);
+        }
+
+        await File.WriteAllTextAsync(Path.Combine(basis, "video.txt"), video, ct).ConfigureAwait(false);
+        var pad = Path.Combine(basis, video);
+        return new("klaar", 100, null, false, Path.GetFileName(pad), new FileInfo(pad).Length);
+    }
+
+    /// <summary>Haalt alle segmenten parallel op en schrijft ze op hun plek. Geeft het aantal ontbrekende/kapotte segmenten.</summary>
+    private async Task<int> HaalAsync(IReadOnlyList<NzbBestand> lijst, string doel, Action<long> voortgang, CancellationToken ct)
+    {
+        var beschadigd = lijst.Sum(b => b.OntbrekendeSegmenten.Count);
+        var handles = lijst.ToDictionary(b => b, b => File.OpenHandle(Path.Combine(doel, Veilig(b.Bestandsnaam)), FileMode.Create, FileAccess.Write, FileShare.Read, FileOptions.Asynchronous));
+        try
+        {
+            var werk = lijst.SelectMany(b => b.Segmenten.Select(s => (b, s)));
+            var b0 = bron();
+            await Parallel.ForEachAsync(werk, new ParallelOptions { MaxDegreeOfParallelism = parallel, CancellationToken = ct }, async (w, c) =>
+            {
+                try
+                {
+                    var artikel = await b0.HaalBodyAsync(w.s.MessageId, c).ConfigureAwait(false);
+                    var buf = new byte[artikel.Length];
+                    var info = YencDecoder.Decodeer(artikel, buf, out var n);
+                    await RandomAccess.WriteAsync(handles[w.b], buf.AsMemory(0, n), info.Begin - 1, c).ConfigureAwait(false);
+                    voortgang(n);
+                }
+                catch (Exception e) when (e is ArtikelNietGevonden or YencFout)
+                {
+                    Interlocked.Increment(ref beschadigd);
+                    voortgang(w.s.Bytes);
+                }
+            }).ConfigureAwait(false);
+        }
+        finally { foreach (var h in handles.Values) h.Dispose(); }
+        return beschadigd;
+    }
+
+    /// <summary>Het archief waar 7-Zip mee moet beginnen: .part1.rar, .rar, .7z(.001) of .zip.</summary>
+    public static NzbBestand? EersteArchief(IEnumerable<NzbBestand> lijst)
+    {
+        var l = lijst.ToList();
+        return l.FirstOrDefault(b => DeelEen().IsMatch(b.Bestandsnaam))
+            ?? l.FirstOrDefault(b => b.Bestandsnaam.EndsWith(".rar", StringComparison.OrdinalIgnoreCase) && !DeelN().IsMatch(b.Bestandsnaam))
+            ?? l.FirstOrDefault(b => b.Bestandsnaam.EndsWith(".7z", StringComparison.OrdinalIgnoreCase) || b.Bestandsnaam.EndsWith(".7z.001", StringComparison.OrdinalIgnoreCase))
+            ?? l.FirstOrDefault(b => b.Bestandsnaam.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static bool IsPar2(string naam) => naam.EndsWith(".par2", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Alleen de bestandsnaam, zonder mappen of ongeldige tekens (NZB-namen zijn niet te vertrouwen).</summary>
+    internal static string Veilig(string naam)
+    {
+        var n = Path.GetFileName(naam.Replace('\\', '/'));
+        foreach (var c in Path.GetInvalidFileNameChars()) n = n.Replace(c, '_');
+        return n is "" or "." or ".." ? "_" : n;
+    }
+
+    [GeneratedRegex(@"\.part0*1\.rar$", RegexOptions.IgnoreCase)] private static partial Regex DeelEen();
+    [GeneratedRegex(@"\.part\d+\.rar$", RegexOptions.IgnoreCase)] private static partial Regex DeelN();
+}
