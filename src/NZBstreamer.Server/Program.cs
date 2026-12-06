@@ -37,6 +37,7 @@ builder.Services.AddSingleton(sp => new SpotVoorlader(sp.GetRequiredService<Spot
 
 builder.Services.AddSingleton(sp => new NZBstreamer.Core.Metadata.Tmdb(data, () => sp.GetRequiredService<InstellingenOpslag>().LeesGeheimen().TmdbSleutel,
     () => sp.GetRequiredService<InstellingenOpslag>().LeesInstellingen().MetadataOfStandaard.Taal));
+builder.Services.AddSingleton(_ => new NZBstreamer.Core.Controle.Beschikbaarheid(data));
 var app = builder.Build();
 
 // Spot-sync op de achtergrond: elke N minuten (instelling Achtergrond.SyncMinuten; 0 = alleen met de hand),
@@ -64,6 +65,33 @@ if (builder.Configuration.GetValue("SpotSyncMinuten", 1) > 0)
                     catch (Exception e) when (e is NntpFout or IOException) { }   // volgende ronde opnieuw
                 }
                 await Task.Delay(TimeSpan.FromMinutes(Math.Max(1, a.SyncMinuten)), stop);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }));
+
+// Usenet-controle (5.8): 's nachts (instelling Controle.Uur) elke opgeslagen NZB die aan de beurt is, één voor één.
+if (builder.Configuration.GetValue("SpotSyncMinuten", 1) > 0)
+    app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+    {
+        var stop = app.Lifetime.ApplicationStopping;
+        try
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromMinutes(10), stop);
+                var c = app.Services.GetRequiredService<InstellingenOpslag>().LeesInstellingen().ControleOfStandaard;
+                var verbindingen = app.Services.GetRequiredService<Verbindingen>();
+                if (!c.Aan || !verbindingen.Ingesteld || DateTime.Now.Hour != c.Uur) continue;
+                var controle = app.Services.GetRequiredService<NZBstreamer.Core.Controle.Beschikbaarheid>();
+                var nzbs = app.Services.GetRequiredService<NzbOpslag>();
+                foreach (var id in nzbs.Ids().ToList())
+                {
+                    if (stop.IsCancellationRequested || DateTime.Now.Hour != c.Uur) break;      // binnen het uur blijven
+                    if (!controle.IsAanDeBeurt(id, c.Dagen) || nzbs.Lees(id) is not { } nzb) continue;
+                    try { await controle.ControleerAsync(id, nzb, verbindingen.Sync, stop); }
+                    catch (Exception e) when (e is NntpFout or IOException) { break; }                   // morgen verder
+                }
             }
         }
         catch (OperationCanceledException) { }
@@ -129,6 +157,28 @@ app.MapPost("/api/spots/info", async (InfoVerzoek v, SpotIndex index, Instelling
     { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 503); }
     catch (Exception e) when (e is NZBstreamer.Core.Metadata.TmdbFout or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested) { }  // wat lukte gaat mee
     return Results.Ok(ids.Select(i => new SpotInfo(i, uit.GetValueOrDefault(i))).ToList());
+});
+// Usenet-beschikbaarheid (5.8): uitslagen, nu controleren, en bij gaten de beste andere versie van dezelfde film.
+app.MapGet("/api/beschikbaarheid", (NZBstreamer.Core.Controle.Beschikbaarheid controle) => controle.Lijst());
+app.MapGet("/api/nzb/{id}/beschikbaarheid", (string id, NZBstreamer.Core.Controle.Beschikbaarheid controle, SpotIndex index, InstellingenOpslag opslag) =>
+    controle.Laatste(id) is { } u ? Results.Ok(BeschikbaarheidDto.Van(u, index, opslag)) : Results.NotFound());
+app.MapPost("/api/nzb/{id}/beschikbaarheid", async (string id, NzbOpslag nzbs, Verbindingen verbindingen, NZBstreamer.Core.Controle.Beschikbaarheid controle,
+    SpotIndex index, InstellingenOpslag opslag, CancellationToken ct) =>
+{
+    if (nzbs.Lees(id) is not { } nzb) return Results.NotFound();
+    if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
+    try { return Results.Ok(BeschikbaarheidDto.Van(await controle.ControleerAsync(id, nzb, verbindingen.Sync, ct), index, opslag)); }
+    catch (NntpFout e) { return Results.Json(new Melding($"Newsserver: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
+});
+app.MapGet("/api/instellingen/controle", (InstellingenOpslag opslag) => opslag.LeesInstellingen().ControleOfStandaard);
+app.MapPut("/api/instellingen/controle", (ControleInstellingen c, InstellingenOpslag opslag) =>
+{
+    var fouten = new Dictionary<string, string>();
+    if (c.Uur is < 0 or > 23) fouten["uur"] = "Kies een uur van 0 tot 23.";
+    if (c.Dagen is < 1 or > 365) fouten["dagen"] = "Kies 1 tot 365 dagen.";
+    if (fouten.Count > 0) return Results.BadRequest(new Fouten(fouten));
+    opslag.Bewaar(opslag.LeesInstellingen() with { Controle = c }, opslag.LeesGeheimen());
+    return Results.NoContent();
 });
 // Wachtwoordboek (5.7). Wachtwoorden nooit loggen; DELETE met query-parameters (geen pad: geen wachtwoord in route-logs).
 app.MapGet("/api/wachtwoorden", (WachtwoordBoek boek) => boek.Lijst());
@@ -396,6 +446,18 @@ public sealed record NzbBestandInfo(string Naam, long Grootte, int Segmenten, in
 /// <summary><c>Wachtwoord</c> = de NZB bevat een wachtwoord (de waarde zelf wordt niet teruggestuurd).</summary>
 /// <summary>507: download past niet; <c>Alternatief</c> = beste andere versie die wel past (of null).</summary>
 public sealed record GeenRuimte(string Melding, long Nodig, long Vrij, SpotRij? Alternatief);
+public sealed record BeschikbaarheidDto(string NzbId, int Getest, int Ontbrekend, double Percentage, bool Compleet, DateTimeOffset Wanneer, SpotRij? Alternatief)
+{
+    /// <summary>Alternatief alleen bij gaten: de beste andere versie uit dezelfde groep volgens de releasevoorkeur.</summary>
+    public static BeschikbaarheidDto Van(NZBstreamer.Core.Controle.Uitslag u, SpotIndex index, InstellingenOpslag opslag)
+    {
+        SpotRij? alt = null;
+        if (!u.Compleet && index.SpotVanNzb(u.NzbId) is { } spot && index.GroepVan(spot) is { } groep)
+            alt = ReleaseKeuze.Kies(index.Zoek(new SpotZoekVraag(Groep: groep, PerPagina: 200)).Spots.Where(s => s.MessageId != spot),
+                opslag.LeesInstellingen().ReleaseOfStandaard);
+        return new(u.NzbId, u.Getest, u.Ontbrekend, u.Percentage, u.Compleet, u.Wanneer, alt);
+    }
+}
 public sealed record MetadataDto(bool Aan, string Taal, bool SleutelIngesteld);
 public sealed record MetadataWijziging(bool Aan, string? Taal, string? Sleutel);
 public sealed record InfoVerzoek(List<string>? Ids);
@@ -450,6 +512,9 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(List<BekendWachtwoord>))]
 [JsonSerializable(typeof(GeenRuimte))]
 [JsonSerializable(typeof(MetadataDto))]
+[JsonSerializable(typeof(BeschikbaarheidDto))]
+[JsonSerializable(typeof(List<NZBstreamer.Core.Controle.Uitslag>))]
+[JsonSerializable(typeof(ControleInstellingen))]
 [JsonSerializable(typeof(MetadataWijziging))]
 [JsonSerializable(typeof(InfoVerzoek))]
 [JsonSerializable(typeof(List<SpotInfo>))]

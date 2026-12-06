@@ -76,6 +76,15 @@ public sealed class NntpVerbinding : IAsyncDisposable
         return uit.ToArray();
     }
 
+    /// <summary>STAT: bestaat het artikel nog (223) of niet (430)? Haalt niets op (5.8).</summary>
+    public async Task<bool> StatAsync(string messageId, CancellationToken ct)
+    {
+        var id = messageId.Trim().Trim('<', '>');
+        if (id.Length == 0 || id.AsSpan().IndexOfAny("\r\n <>") >= 0) throw new ArgumentException("Ongeldige Message-ID", nameof(messageId));
+        var (code, tekst) = await OpdrachtAsync($"STAT <{id}>", ct).ConfigureAwait(false);
+        return code switch { 223 => true, 430 => false, _ => throw new NntpFout(code, $"STAT mislukt: {tekst}") };
+    }
+
     /// <summary>HEAD: headerregels (Latin-1); vervolgregels (beginnend met spatie/tab) aan de vorige geplakt.</summary>
     public async Task<List<string>> KopAsync(string messageId, CancellationToken ct)
     {

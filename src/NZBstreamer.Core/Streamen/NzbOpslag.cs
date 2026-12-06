@@ -29,6 +29,10 @@ public sealed class NzbOpslag(string map)
         return NzbParser.Lees(f).Sorteer();
     }
 
+    /// <summary>Alle opgeslagen NZB-ids (voor de nachtelijke controle, 5.8).</summary>
+    public IEnumerable<string> Ids() => Directory.Exists(Map)
+        ? Directory.EnumerateFiles(Map, "*.nzb").Select(Path.GetFileNameWithoutExtension).OfType<string>().Where(GeldigId) : [];
+
     public static bool GeldigId(string id) => id.Length == 16 && id.All(char.IsAsciiHexDigitLower);
     private string Pad(string id) => Path.Combine(Map, id + ".nzb");
 

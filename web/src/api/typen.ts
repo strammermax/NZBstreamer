@@ -93,3 +93,23 @@ export interface SpotInfo {
   messageId: string
   info: FilmInfo | null
 }
+
+// 5.8 Usenet-beschikbaarheid. GET /api/beschikbaarheid → Uitslag[] (slechtste eerst);
+// GET|POST /api/nzb/{id}/beschikbaarheid → Beschikbaarheid (GET 404 = nog nooit; POST = nu controleren, 503/502);
+// GET/PUT /api/instellingen/controle → ControleInstellingen (uur 0–23, dagen 1–365).
+export interface Uitslag {
+  nzbId: string
+  getest: number
+  ontbrekend: number
+  wanneer: string
+  compleet: boolean
+  percentage: number
+}
+export interface Beschikbaarheid extends Uitslag {
+  alternatief: Spot | null   // alleen bij gaten: beste andere versie van dezelfde film
+}
+export interface ControleInstellingen {
+  aan: boolean
+  uur: number
+  dagen: number
+}

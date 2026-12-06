@@ -4,6 +4,13 @@ namespace NZBstreamer.Core.Nntp;
 public interface IArtikelBron
 {
     Task<byte[]> HaalBodyAsync(string messageId, CancellationToken ct = default);
+
+    /// <summary>Bestaat het artikel nog? Standaard via BODY; de pool gebruikt het lichte STAT.</summary>
+    async Task<bool> BestaatAsync(string messageId, CancellationToken ct = default)
+    {
+        try { await HaalBodyAsync(messageId, ct).ConfigureAwait(false); return true; }
+        catch (ArtikelNietGevonden) { return false; }
+    }
 }
 
 public class NntpFout(int code, string bericht) : Exception(bericht)

@@ -87,6 +87,8 @@ public sealed class NepNewsserver : IAsyncDisposable
                     uit.Write(".\r\n"u8);
                     await s.WriteAsync(uit.ToArray());
                 }
+                else if (regel.StartsWith("STAT <") && regel.EndsWith('>'))
+                    await Zeg(Artikelen.ContainsKey(regel[6..^1]) ? $"223 0 {regel[5..]}" : "430 niet gevonden");
                 else if (regel.StartsWith("HEAD <") && regel.EndsWith('>'))
                 {
                     Interlocked.Increment(ref heads);
