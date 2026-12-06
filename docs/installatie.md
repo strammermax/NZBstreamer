@@ -37,6 +37,26 @@ pwsh start.ps1 -Alleen web     # alleen de webclient
 Stoppen: sluit de vensters. De gegevens (instellingen, spots, NZB's, downloads) staan in
 `src/NZBstreamer.Server/bin/Release/net10.0/data`.
 
+
+## Met Docker
+Eén image met server, webclient en de hulpprogramma's (7-Zip, par2, ffmpeg):
+```sh
+docker build -t nzbstreamer .
+docker run -d --name nzbstreamer -p 8100:8100 -v nzbstreamer-data:/data nzbstreamer
+```
+Open daarna http://localhost:8100. Alle gegevens staan in het volume `/data`.
+Na een release staat het image ook op GitHub Packages: `ghcr.io/strammermax/nzbstreamer:latest`.
+
+Voor de streamingbibliotheek (Jellyfin/Kodi) koppel je ook een map, bijvoorbeeld `-v /media/nzb:/bibliotheek`,
+en vul je in Instellingen → Bibliotheek `/bibliotheek` en het adres van de server in.
+
+## Kant-en-klaar pakket
+Bij elke release (tag `v…`) staan op GitHub per platform pakketten (`linux-x64`, `linux-arm64`, `win-x64`) met de server
+en de webclient. Uitpakken en `nzbstreamer` (of `nzbstreamer.exe`) starten; de webclient zit erin op poort 8100:
+```sh
+./nzbstreamer --urls http://0.0.0.0:8100
+```
+Zet de hulpprogramma's ernaast in `tools/` of installeer ze (zie hierboven).
 ## Eerste keer
 1. Open http://localhost:5173 in je browser.
 2. Ga naar **Instellingen → Verbindingen**.
