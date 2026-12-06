@@ -75,7 +75,7 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 | # | Functie (Start-plugin) | Server | Client | Wie | Fase |
 |---|---|---|---|---|---|
 | 5.1 | Streamen + releasekeuze (MovieSeriesStreamer) (server ✔: `GET/PUT /api/instellingen/release`, `GET /api/spots/beste?groep=`) | Kern: stream met Range, RAR, releasekeuze op max. resolutie, codec, grootte | Instellingen voor de voorkeuren (bezig: Codex 017) | C | 1 |
-| 5.2 | Webspeler (MovieSeriesWebSpeler) | Kern: FFmpeg-omzetting naar MP4 (video kopiëren, geluid AAC) als de browser het niet kan | Speler in pagina/pop-up/venster/tabblad, VLC/PotPlayer-knop (bezig: Codex 020) | C/X | 1 |
+| 5.2 | Webspeler (MovieSeriesWebSpeler) | Kern: FFmpeg-omzetting naar MP4 (video kopiëren, geluid AAC) als de browser het niet kan | Speler in pagina/pop-up/venster/tabblad, VLC/PotPlayer; client klaar (Codex 020) | C/X | 1 |
 | 5.3 | Bioscooptrailers tijdens voorbereiden | Kern: trailer-cache | Trailer tonen, uitfaden naar de film | C/X | 3 |
 | 5.4 | Streamingbibliotheek | Plugin "bibliotheek": automatisch toevoegen, terugkijkperiode, `.strm` voor Jellyfin/Kodi/Emby | Bibliotheekscherm + instellingen | C/X | 3 |
 | 5.5 | Ontdubbelaar (server ✔: `/api/spots?gegroepeerd=true`, `?groep=`) | Kern (zoekindex): releases van dezelfde film groeperen (titel+jaar) | Eén poster per film, versie kiezen (resolutie, grootte, afzender; bezig: Codex 017) | C/X | 2 |
@@ -89,11 +89,11 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 | 5.13 | Plugin-updater | Kern: ondertekende releases controleren en installeren | Melding + knop "bijwerken", auto aan/uit | C/X | 3 |
 | 5.14 | Plex (StartPlexStreamer) | Plugin "plex": virtuele map (FUSE/WinFsp), exacte grootte meten | Status + instellingen; Plex is de speler | C | 3 |
 | 5.15 | Jellyfin (StartJellyfinStreamer) | Plugin "jellyfin" (server-API) | Jellyfin-plugin (C#): zoeken, trailers, intro, opslaan | C | 3 |
-| 5.16 | Te weinig schijfruimte (server ✔: download → 507 met beste versie die past) | Kern: andere release van dezelfde film proberen | Melding met alternatief (bezig: Codex 019) | C/X | 2 |
+| 5.16 | Te weinig schijfruimte (server ✔: download → 507 met beste versie die past) | Kern: andere release van dezelfde film proberen | Melding met alternatief; client klaar (Codex 019) | C/X | 2 |
 | 5.17 | Series herkennen/samenvoegen (server ✔: SxxEyy in groep) | Kern (zoekindex) | Serieweergave (bezig: Codex 017) | C/X | 2 |
 | 5.18 | Pluginvoorbeeld + uitlegpagina's (_voorbeeld, uitleg.html) | Voorbeeldplugin + `plugin.json`-documentatie | Uitleg per instelling in de client | A | 3 |
 
-## Werkafspraak (niet in elkaars vaarwater)
+## Recent afgerond\n| Opdracht | Wie | Resultaat | Commit | Verificatie |\n|---|---|---|---|---|\n| 019 | Codex | Ruimtegebrek met kleinere versie, alternatief starten | `a8b2408` | 258 server- en 62 webtests groen |\n| 020 | Codex | Spelerweergave en externe spelers | `bd904cd` | `pwsh build.ps1 -Snel`: 279 server- en 67 webtests groen |\n\n## Werkafspraak (niet in elkaars vaarwater)
 1. **Eén pusher: Claude.** Codex commit alleen lokaal op `main` en pusht niet. Claude bekijkt de
    commits, draait `pwsh build.ps1 -Snel` en pusht. Geen branches of PR's.
 2. **Claimen vóór beginnen:** zet je naam in de kolom *Wie* en `(bezig)` achter de taak in dit PvA, en commit dat.
