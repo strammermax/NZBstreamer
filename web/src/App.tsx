@@ -1,6 +1,6 @@
 import { ServerStatus } from './schermen/status/ServerStatus'
 import { Posters } from './schermen/posters/Posters'
-import { Detail } from './schermen/detail/Detail'
+import { SpotDetail } from './schermen/detail/SpotDetail'
 import { Instellingen } from './schermen/instellingen/Instellingen'
 import { Plugins } from './schermen/plugins/Plugins'
 import { Speler } from './schermen/speler/Speler'
@@ -34,7 +34,7 @@ export default function App() {
       {route.scherm === 'instellingen' && <Instellingen />}
       {route.scherm === 'plugins' && <Plugins />}
       {route.scherm === 'posters' && <Posters />}
-      {route.scherm === 'detail' && <Detail id={route.id} />}
+      {route.scherm === 'detail' && <SpotDetail id={route.id} />}
       {route.scherm === 'speler' && <Speler releaseId={route.releaseId} />}
       {route.scherm === 'nzb' && <NzbDetail id={route.id} />}
     </div>

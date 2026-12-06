@@ -1,9 +1,10 @@
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../../api/client'
+import { api, ApiFout } from '../../api/client'
 import { Posters } from './Posters'
 import { Detail } from '../detail/Detail'
+import { SpotDetail } from '../detail/SpotDetail'
 import { Speler } from '../speler/Speler'
 import { leesRoute } from '../../onderdelen/route'
 afterEach(cleanup)
@@ -13,6 +14,11 @@ beforeEach(() => {
 })
 
 const spot = (messageId: string, titel: string) => ({ messageId, titel, tag: '1080p', poster: 'Afzender', categorie: 0, subCats: ['z0'], grootte: 1_000_000_000, datum: new Date().toISOString(), spotterId: null })
+const spotVolledig = (overrides: Partial<import('../../api/typen').SpotVolledig> = {}) => ({
+  messageId: 'message-1@example.test', titel: 'Echte spot', beschrijving: 'Regel één\nRegel twee', tag: '1080p', poster: 'Spotter', website: 'https://example.test', categorie: 0, subCats: ['z0'], grootte: 2_000_000_000,
+  bestandsnaam: 'release.mkv', nzb: ['article@example.test'], afbeelding: [], afbeeldingUrl: null, afbeeldingBreedte: null, afbeeldingHoogte: null,
+  geverifieerd: true, spotterId: 'spotter-id', datum: new Date().toISOString(), ...overrides,
+})
 
 const toon = (ui: React.ReactNode) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>)
@@ -20,9 +26,11 @@ const toon = (ui: React.ReactNode) => render(
 describe('posters → detail → speler', () => {
   it('toont spots uit de API', async () => {
     vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 1, spots: [spot('msg-1', 'Echte film')] })
-    toon(<Posters />)
-    expect(await screen.findAllByRole('button', { name: 'Echte film' })).toHaveLength(2)
+    const { container } = toon(<Posters />)
+    expect(await screen.findByRole('button', { name: 'Echte film' })).toBeInTheDocument()
     expect(screen.getByText('Afzender')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Originele afbeelding openen' })).toHaveAttribute('href', '/api/spots/msg-1/afbeelding')
+    expect(container.querySelector('img')).toHaveAttribute('src', '/api/spots/msg-1/afbeelding?breedte=200')
   })
 
   it('stuurt de zoekterm na debounce naar de spots-API', async () => {
@@ -44,9 +52,9 @@ describe('posters → detail → speler', () => {
     const spots = vi.spyOn(api, 'spots').mockImplementation(async vraag => ({ totaal: 51, spots: vraag?.pagina === 1 ? [spot('1', 'Eerste')] : [spot('51', 'Volgende')] }))
     toon(<Posters />)
     fireEvent.click(screen.getByRole('button', { name: /Alles/ }))
-    expect(await screen.findAllByRole('button', { name: 'Eerste' })).toHaveLength(2)
+    expect(await screen.findByRole('button', { name: 'Eerste' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Meer laden' }))
-    expect(await screen.findAllByRole('button', { name: 'Volgende' })).toHaveLength(2)
+    expect(await screen.findByRole('button', { name: 'Volgende' })).toBeInTheDocument()
     expect(spots).toHaveBeenLastCalledWith(expect.objectContaining({ pagina: 2 }))
   })
 
@@ -72,8 +80,45 @@ describe('posters → detail → speler', () => {
 
   it('routes worden goed gelezen', () => {
     expect(leesRoute('#/film/f3')).toEqual({ scherm: 'detail', id: 'f3' })
+    expect(leesRoute('#/detail/msg%40example.test')).toEqual({ scherm: 'detail', id: 'msg@example.test' })
     expect(leesRoute('#/afspelen/f3-a')).toEqual({ scherm: 'speler', releaseId: 'f3-a' })
     expect(leesRoute('')).toEqual({ scherm: 'posters' })
+  })
+})
+
+describe('echte spotdetails', () => {
+  it('toont spotgegevens en beschrijving veilig als tekst', async () => {
+    vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig({ beschrijving: '<script>window.spotXss = true</script>' }))
+    const { container } = toon(<SpotDetail id="message-1@example.test" />)
+    expect(await screen.findByRole('heading', { name: 'Echte spot' })).toBeInTheDocument()
+    expect(screen.getByText('<script>window.spotXss = true</script>')).toBeInTheDocument()
+    expect(container.querySelector('script')).toBeNull()
+    expect(screen.getByText(/Spotter-id: spotter-id/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Website ↗' })).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
+  it('maakt na Afspelen een NZB en navigeert naar de speler', async () => {
+    vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig())
+    vi.spyOn(api, 'spotNzb').mockResolvedValue({ id: 'nzb-123', bestanden: [], video: 'release.mkv', wachtwoord: false })
+    toon(<SpotDetail id="message-1@example.test" />)
+    fireEvent.click(await screen.findByRole('button', { name: '▶ Afspelen' }))
+    await waitFor(() => expect(window.location.hash).toBe('#/afspelen/nzb-123'))
+    expect(api.spotNzb).toHaveBeenCalledWith('message-1@example.test')
+  })
+
+  it('toont de servermelding bij een 502', async () => {
+    vi.spyOn(api, 'spot').mockRejectedValue(new ApiFout(502, 'Newsserver: artikel is niet beschikbaar'))
+    toon(<SpotDetail id="message-1@example.test" />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Newsserver: artikel is niet beschikbaar')
+  })
+
+  it('laadt een externe afbeelding pas na een expliciete klik', async () => {
+    vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig({ afbeeldingUrl: 'https://images.example.test/poster.jpg' }))
+    toon(<SpotDetail id="message-1@example.test" />)
+    expect(await screen.findByRole('button', { name: 'Externe afbeelding tonen' })).toBeInTheDocument()
+    expect(document.querySelector('img[src="https://images.example.test/poster.jpg"]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Externe afbeelding tonen' }))
+    expect(await screen.findByRole('img', { name: 'Afbeelding: Echte spot' })).toHaveAttribute('src', 'https://images.example.test/poster.jpg')
   })
 })
 

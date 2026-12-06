@@ -24,9 +24,14 @@ const relatief = (iso: string) => {
 }
 
 function Kaart({ spot }: { spot: Spot }) {
-  const open = () => ga(`/film/${encodeURIComponent(spot.messageId)}`)
+  const [afbeeldingFout, zetAfbeeldingFout] = useState(false)
+  const open = () => ga(`/detail/${encodeURIComponent(spot.messageId)}`)
   return <li className={styles.kaart}>
-    <button className={`${styles.beeld} ${styles.plaatshouder}`} onClick={open} aria-label={spot.titel}>{spot.titel.trim().charAt(0).toUpperCase() || '?'}</button>
+    {!afbeeldingFout
+      ? <a className={styles.beeld} href={api.spotAfbeeldingUrl(spot.messageId)} target="_blank" rel="noopener noreferrer" title="Originele afbeelding openen">
+        <img src={api.spotAfbeeldingUrl(spot.messageId, 200)} alt="" loading="lazy" onError={() => zetAfbeeldingFout(true)} />
+      </a>
+      : <button className={`${styles.beeld} ${styles.plaatshouder}`} onClick={open} aria-label={spot.titel}>{spot.titel.trim().charAt(0).toUpperCase() || '?'}</button>}
     <span className={styles.grootte}>{grootte(spot.grootte)}</span>
     <div className={styles.onder}>
       <small className={styles.datum} title={new Date(spot.datum).toLocaleString('nl-NL')}>{relatief(spot.datum)}</small>
