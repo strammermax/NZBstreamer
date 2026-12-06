@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Plugin "ondertitels" (5.6): online ondertitels zoeken (eerst OpenSubtitles). Publiceren: dotnet publish -c Release -r <rid> -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ondertitels</AssemblyName>
+    <RootNamespace>NZBstreamer.Plugins.Ondertitels</RootNamespace>
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\NZBstreamer.PluginSdk\NZBstreamer.PluginSdk.csproj" />
+    <None Update="plugin.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

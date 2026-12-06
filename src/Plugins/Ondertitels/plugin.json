@@ -1,0 +1,11 @@
+{
+  "id": "ondertitels",
+  "naam": "Ondertitels",
+  "versie": "0.1.0",
+  "programma": "ondertitels",
+  "omschrijving": "Zoekt ondertitels online (OpenSubtitles) als de release er zelf geen heeft.",
+  "instellingen": [
+    { "sleutel": "opensubtitlesSleutel", "soort": "geheim", "label": "OpenSubtitles API-sleutel", "uitleg": "Gratis aan te maken op opensubtitles.com (Consumers)." },
+    { "sleutel": "talen", "soort": "tekst", "label": "Talen", "standaard": "nl,en", "uitleg": "Taalcodes in volgorde van voorkeur, met komma's." }
+  ]
+}

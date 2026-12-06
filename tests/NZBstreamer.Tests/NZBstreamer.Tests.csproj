@@ -26,6 +26,7 @@
     <ProjectReference Include="..\..\src\NZBstreamer.Server\NZBstreamer.Server.csproj" />
     <!-- Alleen mee laten bouwen (eind-tot-eindtest van plugins), niet als assembly gebruiken. -->
     <ProjectReference Include="..\..\src\Plugins\Voorbeeld\Voorbeeld.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\src\Plugins\Ondertitels\Ondertitels.csproj" Aliases="ondertitels" />
   </ItemGroup>
 
 </Project>

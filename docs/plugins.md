@@ -68,3 +68,12 @@ en of het programma erin zit, en maakt het op Linux/macOS uitvoerbaar. Pas daarn
 - `POST /api/plugins/export` met `{ wachtwoord }` (min. 8 tekens): alle plugininstellingen, geheimen inbegrepen, als
   versleuteld bestand (AES-GCM, sleutel via PBKDF2-SHA256, 600 000 rondes).
 - `POST /api/plugins/import` met `{ wachtwoord, bestand }` (base64): zet ze terug; antwoord = lijst met plugin-ids.
+
+## Plugin "ondertitels" (5.6)
+`src/Plugins/Ondertitels`. Zoekt online als de release zelf geen ondertitel heeft (die levert de kern:
+`/api/nzb/{id}/ondertitels`). Nu: OpenSubtitles; Subdl, SubSource en Bazarr volgen (zoals in onze Start-plugin).
+- Instellingen: `opensubtitlesSleutel` (geheim), `talen` (standaard `nl,en`).
+- `GET /api/plugin/ondertitels/zoek?titel=&jaar=&seizoen=&aflevering=&imdb=&tmdb=&release=&hash=` → lijst, beste eerst:
+  taal van voorkeur → moviehash klopt → best passende release (gedeelde woorden, +5 voor de releasegroep) → niet voor
+  slechthorenden → meest gedownload. "Alleen buitenlandse delen" valt af.
+- `GET /api/plugin/ondertitels/ondertitel/{id}` → WebVTT. Zoekresultaten 12 uur in de cache, ondertitels blijvend.
