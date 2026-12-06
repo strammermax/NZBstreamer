@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { verbindingenApi, VeldenFout, type SnelheidMeting, type Verbindingen, type VerbindingenWijziging, type VerbindingsTest } from '../../api/verbindingen'
 import { leesRecenteNzbs, type RecenteNzb } from '../../api/recenteNzbs'
+import { api } from '../../api/client'
+import type { AchtergrondInstellingen } from '../../api/typen'
 import styles from './Instellingen.module.css'
 
 const later = ['Synchroniseren', 'Filters', 'Weergave', 'Downloaden', 'Server', 'Plugins']
@@ -28,9 +30,17 @@ function beginwaarden(bron: Verbindingen) {
 
 export function Instellingen() {
   const cache = useQueryClient()
+  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond'>('verbindingen')
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => verbindingenApi.lees(signal),
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  const achtergrond = useQuery({
+    queryKey: ['instellingen', 'achtergrond'],
+    queryFn: api.achtergrondInstellingen,
+    enabled: tab === 'achtergrond',
     retry: false,
     refetchOnWindowFocus: false,
   })
@@ -39,10 +49,11 @@ export function Instellingen() {
     <main className={styles.scherm}>
       <h2>Instellingen</h2>
       <div className={styles.tabs} role="tablist" aria-label="Instellingen">
-        <button type="button" role="tab" id="verbindingen-tab" aria-selected="true" aria-controls="verbindingen-paneel">Verbindingen</button>
+        <button type="button" role="tab" id="verbindingen-tab" aria-selected={tab === 'verbindingen'} aria-controls="verbindingen-paneel" onClick={() => zetTab('verbindingen')}>Verbindingen</button>
+        <button type="button" role="tab" id="achtergrond-tab" aria-selected={tab === 'achtergrond'} aria-controls="achtergrond-paneel" onClick={() => zetTab('achtergrond')}>Achtergrond</button>
         {later.map(tab => <button key={tab} type="button" role="tab" aria-selected="false" disabled title="Komt later">{tab}<small>Komt later</small></button>)}
       </div>
-      <section id="verbindingen-paneel" role="tabpanel" aria-labelledby="verbindingen-tab" className={styles.paneel}>
+      {tab === 'verbindingen' && <section id="verbindingen-paneel" role="tabpanel" aria-labelledby="verbindingen-tab" className={styles.paneel}>
         {query.isPending && <p role="status">Verbindingen laden…</p>}
         {query.isError && !query.data && (
           <div role="alert">
@@ -51,9 +62,85 @@ export function Instellingen() {
           </div>
         )}
         {query.data && <Formulier bron={query.data} bijwerken={waarden => cache.setQueryData(queryKey, waarden)} />}
-      </section>
+      </section>}
+      {tab === 'achtergrond' && <section id="achtergrond-paneel" role="tabpanel" aria-labelledby="achtergrond-tab" className={styles.paneel}>
+        {achtergrond.isPending && <p role="status">Achtergrondinstellingen laden…</p>}
+        {achtergrond.isError && !achtergrond.data && <div role="alert"><p>De achtergrondinstellingen konden niet worden geladen.</p><button type="button" onClick={() => void achtergrond.refetch()}>Opnieuw proberen</button></div>}
+        {achtergrond.data && <AchtergrondFormulier bron={achtergrond.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'achtergrond'], waarden)} />}
+      </section>}
     </main>
   )
+}
+
+const periodes = [
+  { dagen: 7, label: '1 week' }, { dagen: 30, label: '1 maand' }, { dagen: 90, label: '3 maanden' },
+  { dagen: 180, label: '6 maanden' }, { dagen: 365, label: '1 jaar' }, { dagen: 730, label: '2 jaar' }, { dagen: 1825, label: '5 jaar' },
+]
+
+function AchtergrondFormulier({ bron, bijwerken }: { bron: AchtergrondInstellingen; bijwerken: (waarden: AchtergrondInstellingen) => void }) {
+  const [waarden, zetWaarden] = useState(bron)
+  const [bezig, zetBezig] = useState(false)
+  const [melding, zetMelding] = useState('')
+  const [fout, zetFout] = useState('')
+  const gewijzigd = JSON.stringify(waarden) !== JSON.stringify(bron)
+  const periodeWaarde = waarden.periodeDagen === null ? 'alles' : String(waarden.periodeDagen)
+  const afwijkendePeriode = waarden.periodeDagen !== null && !periodes.some(p => p.dagen === waarden.periodeDagen)
+
+  function wijzig<K extends keyof AchtergrondInstellingen>(naam: K, waarde: AchtergrondInstellingen[K]) {
+    zetWaarden(huidig => ({ ...huidig, [naam]: waarde }))
+    zetMelding('')
+    zetFout('')
+  }
+
+  async function opslaan(event: FormEvent) {
+    event.preventDefault()
+    if (!gewijzigd || bezig) return
+    if (!Number.isInteger(waarden.syncMinuten) || waarden.syncMinuten < 0 || waarden.syncMinuten > 1440) {
+      zetFout('Vul een geheel getal van 0 tot en met 1440 in.')
+      return
+    }
+    zetBezig(true)
+    zetMelding('')
+    zetFout('')
+    try {
+      const opgeslagen = await api.achtergrondInstellingenOpslaan(waarden)
+      zetWaarden(opgeslagen)
+      bijwerken(opgeslagen)
+      zetMelding('Opgeslagen')
+    } catch (e) {
+      zetFout(e instanceof Error ? e.message : 'Opslaan is mislukt.')
+    } finally { zetBezig(false) }
+  }
+
+  return <form noValidate onSubmit={opslaan}>
+    <fieldset disabled={bezig} className={styles.velden}>
+      <legend>Achtergrond</legend>
+      <div className={styles.veld}>
+        <label htmlFor="achtergrond-periode">Periode</label>
+        <select id="achtergrond-periode" value={periodeWaarde} onChange={e => wijzig('periodeDagen', e.target.value === 'alles' ? null : Number(e.target.value))}>
+          {afwijkendePeriode && <option value={periodeWaarde}>{waarden.periodeDagen} dagen</option>}
+          {periodes.map(p => <option key={p.dagen} value={p.dagen}>{p.label}</option>)}
+          <option value="alles">Alles</option>
+        </select>
+        <small>Geldt voor de eerste synchronisatie; een langere periode haalt geen oudere spots alsnog op.</small>
+      </div>
+      {([
+        ['afbeeldingen', 'Afbeeldingen'], ['beschrijvingen', 'Beschrijvingen'], ['reacties', 'Reacties'],
+      ] as const).map(([naam, label]) => <div className={styles.veld} key={naam}>
+        <label htmlFor={`achtergrond-${naam}`}>{label}</label>
+        <input id={`achtergrond-${naam}`} type="checkbox" checked={waarden[naam]} onChange={e => wijzig(naam, e.target.checked)} />
+        <small>Vooraf laden kost schijfruimte en verbindingen.</small>
+      </div>)}
+      <div className={styles.veld}>
+        <label htmlFor="achtergrond-sync">Synchroniseren elke (minuten)</label>
+        <input id="achtergrond-sync" type="number" min={0} max={1440} step={1} value={waarden.syncMinuten} onChange={e => wijzig('syncMinuten', e.target.value === '' ? 0 : Number(e.target.value))} />
+        <small>0 = alleen handmatig</small>
+      </div>
+      <div className={styles.acties}><button type="submit" disabled={!gewijzigd || bezig}>{bezig ? 'Opslaan…' : 'Opslaan'}</button></div>
+    </fieldset>
+    {melding && <p role="status">{melding}</p>}
+    {fout && <p role="alert" className={styles.fout}>{fout}</p>}
+  </form>
 }
 
 function Veld({ naam, label, fout, kinderen }: { naam: string; label: string; fout?: string; kinderen: ReactNode }) {

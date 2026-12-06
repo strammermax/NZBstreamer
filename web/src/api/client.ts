@@ -1,6 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { DownloadStatus, NzbInfo, PluginManifest, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig } from './typen'
+import type { AchtergrondInstellingen, DownloadStatus, NzbInfo, PluginManifest, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig } from './typen'
 
 export class ApiFout extends Error {
   readonly status: number
@@ -24,6 +24,8 @@ export interface Gezondheid { status: string; versie: string }
 
 export const api = {
   gezondheid: () => haal<Gezondheid>('/api/health'),
+  achtergrondInstellingen: () => haal<AchtergrondInstellingen>('/api/instellingen/achtergrond'),
+  achtergrondInstellingenOpslaan: (waarden: AchtergrondInstellingen) => haal<AchtergrondInstellingen>('/api/instellingen/achtergrond', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) }),
   plugins: () => haal<PluginManifest[]>('/api/plugins'),
   films: nep.films,
   aantallen: nep.aantallen,

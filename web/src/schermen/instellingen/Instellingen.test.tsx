@@ -5,6 +5,8 @@ import { Instellingen } from './Instellingen'
 import { leesRoute } from '../../onderdelen/route'
 
 const pad = '/api/instellingen/verbindingen'
+const achtergrondPad = '/api/instellingen/achtergrond'
+const achtergrondWaarden = { periodeDagen: 90, afbeeldingen: true, beschrijvingen: false, reacties: true, syncMinuten: 20 }
 const opgeslagen = {
   host: 'news.example.org', poort: 563, ssl: true, gebruiker: 'gebruiker',
   wachtwoordIngesteld: true, maxVerbindingen: 12, syncVerbindingen: 3,
@@ -18,6 +20,20 @@ async function toon(antwoord = new Response(null, { status: 204 })) {
   const client = new QueryClient()
   render(<QueryClientProvider client={client}><Instellingen /></QueryClientProvider>)
   await screen.findByDisplayValue(opgeslagen.host)
+  return fetchMock
+}
+
+async function toonAchtergrond(antwoord = Response.json(achtergrondWaarden)) {
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === achtergrondPad) return init?.method === 'PUT' ? antwoord.clone() : Response.json(achtergrondWaarden)
+    return Response.json(opgeslagen)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(<QueryClientProvider client={client}><Instellingen /></QueryClientProvider>)
+  await screen.findByDisplayValue(opgeslagen.host)
+  fireEvent.click(screen.getByRole('tab', { name: 'Achtergrond' }))
+  await screen.findByLabelText('Periode')
   return fetchMock
 }
 
@@ -132,5 +148,37 @@ describe('Snelheidstest', () => {
     await screen.findByDisplayValue(opgeslagen.host)
     fireEvent.click(screen.getByRole('button', { name: 'Meten' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Stel eerst een newsserver in.')
+  })
+})
+
+describe('Achtergrondinstellingen', () => {
+  it('laadt periode, vooraf laden en synchronisatie-interval', async () => {
+    const fetchMock = await toonAchtergrond()
+    expect(fetchMock).toHaveBeenCalledWith(achtergrondPad, expect.anything())
+    expect(screen.getByLabelText('Periode')).toHaveValue('90')
+    expect(screen.getByLabelText('Afbeeldingen')).toBeChecked()
+    expect(screen.getByLabelText('Beschrijvingen')).not.toBeChecked()
+    expect(screen.getByLabelText('Reacties')).toBeChecked()
+    expect(screen.getByLabelText('Synchroniseren elke (minuten)')).toHaveValue(20)
+    expect(screen.getByRole('button', { name: 'Opslaan' })).toBeDisabled()
+  })
+
+  it('stuurt Alles als null en slaat vinkje en interval mee op', async () => {
+    const fetchMock = await toonAchtergrond()
+    fireEvent.change(screen.getByLabelText('Periode'), { target: { value: 'alles' } })
+    fireEvent.click(screen.getByLabelText('Afbeeldingen'))
+    fireEvent.change(screen.getByLabelText('Synchroniseren elke (minuten)'), { target: { value: '45' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Opgeslagen')
+    const call = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(call?.[0]).toBe(achtergrondPad)
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ periodeDagen: null, afbeeldingen: false, beschrijvingen: false, reacties: true, syncMinuten: 45 })
+  })
+
+  it('toont de melding bij een 400-validatiefout', async () => {
+    await toonAchtergrond(Response.json({ melding: 'Periode buiten bereik' }, { status: 400 }))
+    fireEvent.change(screen.getByLabelText('Synchroniseren elke (minuten)'), { target: { value: '60' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Periode buiten bereik')
   })
 })
