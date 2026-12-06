@@ -21,24 +21,13 @@ namespace NZBstreamer.Tests
             return DownloadBeheer.IsPar2(fileName);
         }
 
-        [Test]
-        public void EersteArchief_ShouldReturnCorrectFile()
-        {
-            var testCases = new Dictionary<List<NzbBestand>, string?>
-            {
-                { new List<NzbBestand> { B("x.part2.rar"), B("x.part1.rar"), B("x.part3.rar") }, "x.part1.rar" },
-                { new List<NzbBestand> { B("x.part02.rar"), B("x.part01.rar") }, "x.part01.rar" },
-                { new List<NzbBestand> { B("x.r00"), B("x.r01"), B("x.rar") }, "x.rar" },
-                { new List<NzbBestand> { B("x.7z.002"), B("x.7z.001") }, "x.7z.001" },
-                { new List<NzbBestand> { B("film.zip"), B("x.nfo") }, "film.zip" },
-                { new List<NzbBestand> { B("film.mkv"), B("x.nfo") }, null }
-            };
-
-            foreach (var testCase in testCases)
-            {
-                var result = DownloadBeheer.EersteArchief(testCase.Key);
-                Assert.AreEqual(testCase.Value, result?.Bestandsnaam);
-            }
-        }
+        [TestCase("x.part2.rar|x.part1.rar|x.part3.rar", "x.part1.rar")]
+        [TestCase("x.part02.rar|x.part01.rar", "x.part01.rar")]
+        [TestCase("x.r00|x.r01|x.rar", "x.rar")]
+        [TestCase("x.7z.002|x.7z.001", "x.7z.001")]
+        [TestCase("film.zip|x.nfo", "film.zip")]
+        [TestCase("film.mkv|x.nfo", null)]
+        public void EersteArchief_KiestBeginVanHetArchief(string namen, string? verwacht)
+            => Assert.That(DownloadBeheer.EersteArchief(namen.Split('|').Select(B))?.Bestandsnaam, Is.EqualTo(verwacht));
     }
 }

@@ -182,6 +182,31 @@ public class StreamApiTests
     }
 
     [Test]
+    public async Task Mp4_ZetMkvMetAc3OmVoorDeBrowser()
+    {
+        var ffmpeg = NZBstreamer.Core.Downloaden.Programma.Zoek(["ffmpeg"], []);
+        if (ffmpeg is null) Assert.Ignore("ffmpeg is niet beschikbaar.");
+        var mkv = Path.Combine(map, "proef.mkv");
+        Directory.CreateDirectory(map);
+        var (code, uitvoer) = await NZBstreamer.Core.Downloaden.Programma.DraaiAsync(ffmpeg!, ["-hide_banner", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i", "testsrc=size=160x90:rate=10:duration=2", "-f", "lavfi", "-i", "sine=duration=2",
+            "-c:v", "mpeg4", "-c:a", "ac3", "-shortest", mkv], CancellationToken.None);
+        Assert.That(code, Is.Zero, uitvoer);
+        film = await File.ReadAllBytesAsync(mkv);
+
+        var id = await UploadAsync(Nzb(deel: 20_000));
+        using var r = await client.GetAsync($"/api/stream/{id}/mp4");
+        var bytes = await r.Content.ReadAsByteArrayAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(r.StatusCode, Is.EqualTo(HttpStatusCode.OK), Encoding.UTF8.GetString(bytes.Take(300).ToArray()));
+            Assert.That(r.Content.Headers.ContentType?.MediaType, Is.EqualTo("video/mp4"));
+            Assert.That(Encoding.ASCII.GetString(bytes, 4, 4), Is.EqualTo("ftyp"));
+            Assert.That(bytes, Has.Length.GreaterThan(5_000));
+        });
+    }
+
+    [Test]
     public async Task RarGecomprimeerd_Geeft409MetMelding()
     {
         using var up = await client.PostAsync("/api/nzb", new StringContent(NzbVan([("r5-compressed.rar", Testdata("r5-compressed.rar"))])));

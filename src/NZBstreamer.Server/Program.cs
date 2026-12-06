@@ -86,6 +86,45 @@ app.MapGet("/api/stream/{id}", async (string id, string? bestand, string? wachtw
     catch (NntpFout e) { return Results.Json(new Melding($"Newsserver: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
 });
 
+// Omzetten voor de browser (5.2): MP4 met AAC. ?start=seconden om door te spoelen. Bron = eigen /api/stream via
+// loopback (ffmpeg zoekt dan zelf met Range); zonder echte poort (tests) via stdin vanaf het begin.
+var omzetter = new Lazy<Omzetter?>(Omzetter.Zoek);
+app.MapGet("/api/stream/{id}/mp4", async (string id, string? bestand, string? wachtwoord, double? start, HttpContext ctx, NzbOpslag opslag, Verbindingen verbindingen, StreamSessies sessies, CancellationToken ct) =>
+{
+    if (opslag.Lees(id) is not { } nzb) return Results.NotFound();
+    if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
+    if (omzetter.Value is not { } o) return Results.Json(new Melding("ffmpeg ontbreekt; zet het in tools/ of installeer het."), ServerJson.Default.Melding, statusCode: 501);
+    var ww = ctx.Request.Headers["X-Wachtwoord"].FirstOrDefault() ?? wachtwoord;
+    Stream stroom;
+    try { (stroom, _) = await sessies.OpenAsync(id, nzb, bestand, ww, ct); }      // fouten (wachtwoord, gecomprimeerd) als JSON
+    catch (RarWachtwoordNodig e) { return Results.Json(new Melding(e.Message, WachtwoordNodig: true), ServerJson.Default.Melding, statusCode: 409); }
+    catch (Exception e) when (e is GeenVideo or NotSupportedException) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 409); }
+
+    string? url = null;
+    if (LoopbackAdres(ctx) is { } lus)
+    {
+        await stroom.DisposeAsync();
+        stroom = Stream.Null;
+        url = $"{lus}/api/stream/{id}" + (bestand is null ? "" : "?bestand=" + Uri.EscapeDataString(bestand));
+    }
+    var headers = ww is null ? new Dictionary<string, string>() : new() { ["X-Wachtwoord"] = ww };
+    return Results.Stream(async uit =>
+    {
+        await using (stroom) await o.ZetOmAsync(url, url is null ? stroom : null, start ?? 0, headers, uit, ct);
+    }, "video/mp4");
+});
+
+static string? LoopbackAdres(HttpContext ctx)
+{
+    if (ctx.Connection.LocalPort == 0) return null;                  // TestServer: geen echte poort
+    var http = ctx.RequestServices.GetService<Microsoft.AspNetCore.Hosting.Server.IServer>()?.Features
+        .Get<Microsoft.AspNetCore.Hosting.Server.Features.IServerAddressesFeature>()?.Addresses
+        .FirstOrDefault(a => a.StartsWith("http://", StringComparison.Ordinal));
+    if (http is null) return null;
+    var poort = http[(http.LastIndexOf(':') + 1)..].TrimEnd('/');
+    return int.TryParse(poort, out var p) ? $"http://127.0.0.1:{p}" : null;
+}
+
 // Eerst downloaden, dan afspelen (gecomprimeerde releases). Wachtwoord zoals bij /api/stream.
 var dl = app.MapGroup("/api/download/{id}");
 dl.MapPost("", (string id, string? wachtwoord, HttpRequest req, NzbOpslag opslag, Verbindingen verbindingen, DownloadBeheer beheer) =>

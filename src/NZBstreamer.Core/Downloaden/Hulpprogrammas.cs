@@ -48,7 +48,7 @@ public sealed class Par2(string programma) : IHersteller
         => (await Programma.DraaiAsync(programma, ["r", "-q", par2Index], ct).ConfigureAwait(false)).Code == 0;
 }
 
-internal static class Programma
+public static class Programma
 {
     /// <summary>Mappen met meegeleverde hulpprogramma's (zie tools/README.md): naast de server, dan bovenliggend (ontwikkelen).</summary>
     public static IEnumerable<string> ToolMappen()
