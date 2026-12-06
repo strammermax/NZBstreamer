@@ -81,7 +81,7 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 | 5.5 | Ontdubbelaar (server ✔: `/api/spots?gegroepeerd=true`, `?groep=`) | Kern (zoekindex): releases van dezelfde film groeperen (titel+jaar) | Eén poster per film, versie kiezen (resolutie, grootte, afzender; bezig: Codex 017) | C/X | 2 |
 | 5.6 | Ondertitels | Plugin "ondertitels": eerst uit release, dan OpenSubtitles/Subdl/SubSource/Bazarr op prioriteit, cache + "niets gevonden" 12 u, volgende aflevering vooraf, VobSub → SRT (OCR); API-sleutels alleen hier | Diensten aan/uit + prioriteit, taal kiezen in de speler | X (+C contract) | 3 |
 | 5.7 | Wachtwoorden (PasswordGrabber) (server ✔: wachtwoordboek, `/api/wachtwoorden`, `/api/instellingen/wachtwoorden`) | Kern: kandidaten in volgorde NZB → spottekst → zelfde afzender+soort → zelfde afzender → eigen lijst → vaakst gezien (max. instelbaar); tabel met tellingen; streamen probeert de hele lijst | Wachtwoordvraag als niets past; tabel bekijken; instellingen (aan/uit, aantal; bezig: Codex 018) | C/X | 1 (NZB+tekst ✔), 2 (tabel) |
-| 5.8 | Usenet-beschikbaarheid (UsenetControle) (server ✔: STAT-steekproef, nachtelijke controle, `/api/beschikbaarheid`, `/api/nzb/{id}/beschikbaarheid`, `/api/instellingen/controle`; scherm: bezig: Codex 022) | Kern (taak): steekproef op compleetheid, kapotte vervangen, 's nachts | Status/melding in bibliotheek | C/X | 2 |
+| 5.8 | ✔ Usenet-beschikbaarheid (server ✔: STAT-steekproef, nachtelijke controle, uitslagen/API; scherm klaar: Codex 022) | Kern (taak): steekproef op compleetheid, kapotte vervangen, 's nachts | Status, handmatige controle en alternatief | C/X | 2 |
 | 5.9 | UsenetTurbo | Kern: snelle yEnc ✔; snelheidstest per aantal verbindingen | Knop "snelheidstest" bij Verbindingen | C/X (bezig: codex 010) | 2 |
 | 5.10 | Lezer PDF/CBR/CBZ (PdfCbrLezer) | Plugin "lezer": pagina's als afbeelding leveren | Lezerscherm | A/X | 3 |
 | 5.11 | Spot publiceren (SpotToevoegen) | Plugin "publiceren": RAR/7z, PAR2, posten via eigen postserver; geheimen alleen hier | Formulier (NZB of bestanden, categorie, afbeelding) | C/X | 3 |
@@ -99,6 +99,7 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 | 019 | Codex | Ruimtegebrek met kleinere versie, alternatief starten | `a8b2408` | 258 server- en 62 webtests groen |
 | 020 | Codex | Spelerweergave en externe spelers | `bd904cd` | `pwsh build.ps1 -Snel`: 279 server- en 67 webtests groen |
 | 021 | Codex | TMDB-instellingen, posters en detailmetadata/IMDb | `57937ee` | `pwsh build.ps1 -Snel`: 295 server- en 75 webtests groen |
+| 022 | Codex | Beschikbaarheidschip, nu controleren, alternatief, instellingen en overzicht | `2ee6313` | `pwsh build.ps1 -Snel`: 306 server- en 81 webtests groen |
 
 ## Werkafspraak (niet in elkaars vaarwater)
 1. **Eén pusher: Claude.** Codex commit alleen lokaal op `main` en pusht niet. Claude bekijkt de
