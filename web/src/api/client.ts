@@ -1,6 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { AchtergrondInstellingen, DownloadStatus, NzbInfo, PluginManifest, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig } from './typen'
+import type { AchtergrondInstellingen, Blokkade, DownloadStatus, NzbInfo, PluginManifest, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie } from './typen'
 
 export class ApiFout extends Error {
   readonly status: number
@@ -8,6 +8,10 @@ export class ApiFout extends Error {
     super(bericht)
     this.status = status
   }
+}
+
+async function foutMelding(antwoord: Response, standaard: string) {
+  try { const data = await antwoord.json(); return data.melding ?? standaard } catch { return standaard }
 }
 
 export async function haal<T>(pad: string, init?: RequestInit): Promise<T> {
@@ -37,8 +41,18 @@ export const api = {
   spotsSyncStatus: () => haal<SpotSyncStatus>('/api/spots/sync'),
   spotsSyncStart: () => haal<SpotSyncStatus>('/api/spots/sync', { method: 'POST' }),
   spot: (messageId: string) => haal<SpotVolledig>(`/api/spots/${encodeURIComponent(messageId)}`),
+  spotReacties: (messageId: string) => haal<SpotReactie[]>(`/api/spots/${encodeURIComponent(messageId)}/reacties`),
   spotNzb: (messageId: string) => haal<NzbInfo>(`/api/spots/${encodeURIComponent(messageId)}/nzb`, { method: 'POST' }),
   spotAfbeeldingUrl: (messageId: string, breedte?: 200 | 400) => `/api/spots/${encodeURIComponent(messageId)}/afbeelding${breedte ? `?breedte=${breedte}` : ''}`,
+  geblokkeerdeSpotters: () => haal<Blokkade[]>('/api/spots/geblokkeerd'),
+  spotterBlokkeren: async (body: { spotterId: string; poster?: string; reden?: string }) => {
+    const r = await fetch('/api/spots/geblokkeerd', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    if (!r.ok) throw new ApiFout(r.status, await foutMelding(r, 'Spotter blokkeren mislukt.'))
+  },
+  spotterDeblokkeer: async (spotterId: string) => {
+    const r = await fetch(`/api/spots/geblokkeerd/${encodeURIComponent(spotterId)}`, { method: 'DELETE', headers: { Accept: 'application/json' } })
+    if (!r.ok && r.status !== 404) throw new ApiFout(r.status, await foutMelding(r, 'Blokkade opheffen mislukt.'))
+  },
   film: nep.film,
   streamStatus: nep.streamStatus,
   nzbOpenen: async (bestand: File) => haal<NzbInfo>('/api/nzb', { method: 'POST', headers: { 'Content-Type': 'application/x-nzb' }, body: bestand }),

@@ -30,7 +30,7 @@ function beginwaarden(bron: Verbindingen) {
 
 export function Instellingen() {
   const cache = useQueryClient()
-  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond'>('verbindingen')
+  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd'>('verbindingen')
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => verbindingenApi.lees(signal),
@@ -44,6 +44,13 @@ export function Instellingen() {
     retry: false,
     refetchOnWindowFocus: false,
   })
+  const geblokkeerd = useQuery({
+    queryKey: ['instellingen', 'geblokkeerd'],
+    queryFn: api.geblokkeerdeSpotters,
+    enabled: tab === 'geblokkeerd',
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
 
   return (
     <main className={styles.scherm}>
@@ -51,6 +58,7 @@ export function Instellingen() {
       <div className={styles.tabs} role="tablist" aria-label="Instellingen">
         <button type="button" role="tab" id="verbindingen-tab" aria-selected={tab === 'verbindingen'} aria-controls="verbindingen-paneel" onClick={() => zetTab('verbindingen')}>Verbindingen</button>
         <button type="button" role="tab" id="achtergrond-tab" aria-selected={tab === 'achtergrond'} aria-controls="achtergrond-paneel" onClick={() => zetTab('achtergrond')}>Achtergrond</button>
+        <button type="button" role="tab" id="geblokkeerd-tab" aria-selected={tab === 'geblokkeerd'} aria-controls="geblokkeerd-paneel" onClick={() => zetTab('geblokkeerd')}>Geblokkeerd</button>
         {later.map(tab => <button key={tab} type="button" role="tab" aria-selected="false" disabled title="Komt later">{tab}<small>Komt later</small></button>)}
       </div>
       {tab === 'verbindingen' && <section id="verbindingen-paneel" role="tabpanel" aria-labelledby="verbindingen-tab" className={styles.paneel}>
@@ -68,8 +76,33 @@ export function Instellingen() {
         {achtergrond.isError && !achtergrond.data && <div role="alert"><p>De achtergrondinstellingen konden niet worden geladen.</p><button type="button" onClick={() => void achtergrond.refetch()}>Opnieuw proberen</button></div>}
         {achtergrond.data && <AchtergrondFormulier bron={achtergrond.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'achtergrond'], waarden)} />}
       </section>}
+      {tab === 'geblokkeerd' && <section id="geblokkeerd-paneel" role="tabpanel" aria-labelledby="geblokkeerd-tab" className={styles.paneel}>
+        {geblokkeerd.isPending && <p role="status">Geblokkeerde spotters laden…</p>}
+        {geblokkeerd.isError && !geblokkeerd.data && <div role="alert"><p>De blokkadelijst kon niet worden geladen.</p><button type="button" onClick={() => void geblokkeerd.refetch()}>Opnieuw proberen</button></div>}
+        {geblokkeerd.data && <GeblokkeerdPaneel blokkades={geblokkeerd.data} />}
+      </section>}
     </main>
   )
+}
+
+function GeblokkeerdPaneel({ blokkades }: { blokkades: import('../../api/typen').Blokkade[] }) {
+  const cache = useQueryClient()
+  const deblokkeren = useMutation({
+    mutationFn: api.spotterDeblokkeer,
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['instellingen', 'geblokkeerd'] }),
+  })
+  if (blokkades.length === 0) return <p>Je hebt niemand geblokkeerd.</p>
+  return <div className={styles.blokkades}>
+    <h3>Geblokkeerde spotters</h3>
+    {deblokkeren.isError && <p role="alert">{deblokkeren.error.message || 'Blokkade opheffen mislukt.'}</p>}
+    <table>
+      <thead><tr><th>Afzender</th><th>Spotter-id</th><th>Reden</th><th>Sinds</th><th>Actie</th></tr></thead>
+      <tbody>{blokkades.map(b => <tr key={b.spotterId}>
+        <td>{b.poster || 'Onbekend'}</td><td>{b.spotterId}</td><td>{b.reden || '—'}</td><td>{new Date(b.sinds).toLocaleDateString('nl-NL')}</td>
+        <td><button type="button" onClick={() => deblokkeren.mutate(b.spotterId)} disabled={deblokkeren.isPending}>Opheffen</button></td>
+      </tr>)}</tbody>
+    </table>
+  </div>
 }
 
 const periodes = [

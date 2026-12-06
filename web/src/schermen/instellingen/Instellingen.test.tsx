@@ -37,6 +37,22 @@ async function toonAchtergrond(antwoord = Response.json(achtergrondWaarden)) {
   return fetchMock
 }
 
+async function toonGeblokkeerd() {
+  let verwijderd = false
+  const blokkade = { spotterId: 'key/with space', poster: 'SpamPoster', reden: 'spam', sinds: '2026-12-01T10:00:00Z' }
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.startsWith('/api/spots/geblokkeerd/') && init?.method === 'DELETE') { verwijderd = true; return new Response(null, { status: 204 }) }
+    if (url === '/api/spots/geblokkeerd') return Response.json(verwijderd ? [] : [blokkade])
+    return Response.json(opgeslagen)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Instellingen /></QueryClientProvider>)
+  await screen.findByDisplayValue(opgeslagen.host)
+  fireEvent.click(screen.getByRole('tab', { name: 'Geblokkeerd' }))
+  await screen.findByText('SpamPoster')
+  return fetchMock
+}
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
@@ -180,5 +196,16 @@ describe('Achtergrondinstellingen', () => {
     fireEvent.change(screen.getByLabelText('Synchroniseren elke (minuten)'), { target: { value: '60' } })
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Periode buiten bereik')
+  })
+})
+
+describe('Geblokkeerde spotters', () => {
+  it('toont blokkades en heft ze op met een ge-encode spotter-id', async () => {
+    const fetchMock = await toonGeblokkeerd()
+    expect(screen.getByText('key/with space')).toBeInTheDocument()
+    expect(screen.getByText('spam')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Opheffen' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/spots/geblokkeerd/key%2Fwith%20space', expect.objectContaining({ method: 'DELETE' })))
+    expect(await screen.findByText('Je hebt niemand geblokkeerd.')).toBeInTheDocument()
   })
 })

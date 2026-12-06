@@ -11,6 +11,7 @@ afterEach(cleanup)
 beforeEach(() => {
   vi.restoreAllMocks()
   vi.spyOn(api, 'spotsSyncStatus').mockResolvedValue({ bezig: false, laatste: 1, hoogste: 1, spots: 1, nieuwLaatsteRonde: 0, laatsteRonde: null, fout: null })
+  vi.spyOn(api, 'spotReacties').mockResolvedValue([])
 })
 
 const spot = (messageId: string, titel: string) => ({ messageId, titel, tag: '1080p', poster: 'Afzender', categorie: 0, subCats: ['z0'], grootte: 1_000_000_000, datum: new Date().toISOString(), spotterId: null })
@@ -119,6 +120,48 @@ describe('echte spotdetails', () => {
     expect(document.querySelector('img[src="https://images.example.test/poster.jpg"]')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Externe afbeelding tonen' }))
     expect(await screen.findByRole('img', { name: 'Afbeelding: Echte spot' })).toHaveAttribute('src', 'https://images.example.test/poster.jpg')
+  })
+
+  it('vraagt bevestiging, stuurt de blokkade en gaat terug naar de spotlijst', async () => {
+    const blokkeren = vi.spyOn(api, 'spotterBlokkeren').mockResolvedValue()
+    vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig())
+    toon(<SpotDetail id="message-1@example.test" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Blokkeer spotter' }))
+    expect(await screen.findByText('Alle spots en reacties van Spotter (spotter-id) verbergen?')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Reden (optioneel)'), { target: { value: 'spam' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Bevestig blokkeren' }))
+    await waitFor(() => expect(blokkeren).toHaveBeenCalledWith({ spotterId: 'spotter-id', poster: 'Spotter', reden: 'spam' }))
+    await waitFor(() => expect(window.location.hash).toBe('#/'))
+  })
+
+  it('toont geen blokkeerknop zonder spotter-id', async () => {
+    vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig({ spotterId: null }))
+    toon(<SpotDetail id="message-1@example.test" />)
+    expect(await screen.findByRole('heading', { name: 'Echte spot' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Blokkeer spotter' })).toBeNull()
+  })
+
+  it('toont reactieblokkade voor reacties met spotter-id', async () => {
+    const blokkeren = vi.spyOn(api, 'spotterBlokkeren').mockResolvedValue()
+    vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig())
+    vi.spyOn(api, 'spotReacties').mockResolvedValue([{ messageId: 'reply-1', poster: 'Reageerder', datum: new Date().toISOString(), waardering: 1, tekst: 'rommel', geverifieerd: true, spotterId: 'reply-key' }])
+    toon(<SpotDetail id="message-1@example.test" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Blokkeer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bevestig blokkeren' }))
+    await waitFor(() => expect(blokkeren).toHaveBeenCalledWith({ spotterId: 'reply-key', poster: 'Reageerder' }))
+    expect(await screen.findByText('Reacties')).toBeInTheDocument()
+  })
+
+  it('toont een 422-melding als waarschuwing en biedt terugkeer naar de lijst', async () => {
+    vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig())
+    vi.spyOn(api, 'spotNzb').mockRejectedValue(new ApiFout(422, 'Deze spot bevat een programma (.exe e.d.) en is verborgen.'))
+    toon(<SpotDetail id="message-1@example.test" />)
+    fireEvent.click(await screen.findByRole('button', { name: '▶ Afspelen' }))
+    const melding = await screen.findByText('Deze spot bevat een programma (.exe e.d.) en is verborgen.')
+    expect(melding.parentElement).toHaveAttribute('role', 'status')
+    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Terug naar spotlijst' }))
+    await waitFor(() => expect(window.location.hash).toBe('#/'))
   })
 })
 

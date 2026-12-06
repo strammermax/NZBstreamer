@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { api } from '../../api/client'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, ApiFout } from '../../api/client'
 import { grootte } from '../../onderdelen/opmaak'
 import styles from './Detail.module.css'
 
 const datum = (iso: string) => new Date(iso).toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short' })
 const subCategorie = (code: string) => ({ z0: 'Film', z1: 'Serie', z2: 'Boek', z3: 'Erotiek' })[code] ?? code
 type Actie = 'afspelen' | 'nzb'
+type BlokkadeDoel = { spotterId: string; poster: string; soort: 'spot' | 'reactie' }
 
 export function SpotDetail({ id }: { id: string }) {
   const spot = useQuery({ queryKey: ['spot', id], queryFn: () => api.spot(id), retry: false })
@@ -16,11 +17,31 @@ export function SpotDetail({ id }: { id: string }) {
 }
 
 function SpotDetailInhoud({ id, f }: { id: string; f: import('../../api/typen').SpotVolledig }) {
+  const cache = useQueryClient()
   const [externeAfbeelding, zetExterneAfbeelding] = useState(false)
   const [afbeeldingFout, zetAfbeeldingFout] = useState(false)
+  const [blokkadeDoel, zetBlokkadeDoel] = useState<BlokkadeDoel | null>(null)
+  const [reden, zetReden] = useState('')
+  const [blokkeerFout, zetBlokkeerFout] = useState('')
+  const [waarschuwing, zetWaarschuwing] = useState('')
+  const reacties = useQuery({ queryKey: ['spot-reacties', id], queryFn: () => api.spotReacties(id), retry: false })
   const nzb = useMutation({
-    mutationFn: () => api.spotNzb(id),
+    mutationFn: (_actie: Actie) => api.spotNzb(id),
     onSuccess: (data, actie: Actie) => { window.location.hash = `/${actie === 'afspelen' ? 'afspelen' : 'nzb'}/${encodeURIComponent(data.id)}` },
+    onMutate: () => zetWaarschuwing(''),
+    onError: (error) => { if (error instanceof ApiFout && error.status === 422) { zetWaarschuwing(error.message); void cache.invalidateQueries({ queryKey: ['spots'] }) } },
+  })
+  const blokkeren = useMutation({
+    mutationFn: (doel: BlokkadeDoel) => api.spotterBlokkeren({ spotterId: doel.spotterId, poster: doel.poster, ...(reden.trim() ? { reden: reden.trim() } : {}) }),
+    onSuccess: async (_data, doel) => {
+      await cache.invalidateQueries({ queryKey: ['spots'] })
+      if (doel.soort === 'spot') window.location.hash = '/'
+      else await cache.invalidateQueries({ queryKey: ['spot-reacties', id] })
+      zetBlokkadeDoel(null)
+      zetReden('')
+      zetBlokkeerFout('')
+    },
+    onError: error => zetBlokkeerFout(error instanceof Error ? error.message : 'Spotter blokkeren mislukt.'),
   })
   const intern = f.afbeelding.length > 0
   const afbeeldingSrc = intern ? api.spotAfbeeldingUrl(id, 400) : externeAfbeelding ? f.afbeeldingUrl : null
@@ -30,6 +51,8 @@ function SpotDetailInhoud({ id, f }: { id: string; f: import('../../api/typen').
     try { const url = new URL(f.website); return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null } catch { return null }
   })()
   const labels = f.subCats.map(subCategorie)
+  const isVerborgenProgramma = nzb.error instanceof ApiFout && nzb.error.status === 422
+  const vraagBlokkade = (doel: BlokkadeDoel) => { zetBlokkadeDoel(doel); zetReden(''); zetBlokkeerFout('') }
 
   return <main className={styles.pagina}>
     <header className={styles.kop}>
@@ -45,7 +68,18 @@ function SpotDetailInhoud({ id, f }: { id: string; f: import('../../api/typen').
       <span>📦 {grootte(f.grootte)}</span>
       {labels.map((label, index) => <span className={styles.label} key={`${f.subCats[index]}-${index}`}>{label}</span>)}
       {website && <a href={website} target="_blank" rel="noopener noreferrer">Website ↗</a>}
+      {f.spotterId && <button type="button" onClick={() => vraagBlokkade({ spotterId: f.spotterId!, poster: f.poster, soort: 'spot' })}>Blokkeer spotter</button>}
     </section>
+    {blokkadeDoel && <section className={styles.blok} aria-label="Bevestig blokkeren">
+      <p>Alle spots en reacties van {blokkadeDoel.poster} ({blokkadeDoel.spotterId}) verbergen?</p>
+      <label htmlFor="blokkeer-reden">Reden (optioneel)</label>
+      <input id="blokkeer-reden" value={reden} onChange={e => zetReden(e.target.value)} />
+      {blokkeerFout && <p role="alert">{blokkeerFout}</p>}
+      <div className={styles.spotActies}>
+        <button type="button" onClick={() => zetBlokkadeDoel(null)}>Annuleren</button>
+        <button type="button" onClick={() => blokkeren.mutate(blokkadeDoel)} disabled={blokkeren.isPending}>{blokkeren.isPending ? 'Blokkeren…' : 'Bevestig blokkeren'}</button>
+      </div>
+    </section>}
     <div className={styles.spotInhoud}>
       <section className={styles.spotAfbeelding} aria-label="Spotafbeelding">
         {afbeeldingSrc && !afbeeldingFout && <a href={afbeeldingLink ?? undefined} target="_blank" rel="noopener noreferrer" title="Originele afbeelding openen">
@@ -57,12 +91,25 @@ function SpotDetailInhoud({ id, f }: { id: string; f: import('../../api/typen').
       <section className={styles.spotBeschrijving}>
         <h3>Beschrijving</h3>
         <p>{f.beschrijving || 'Geen beschrijving.'}</p>
-        {nzb.isError && <p role="alert">{nzb.error.message || 'De NZB kon niet worden opgehaald.'}</p>}
+        {nzb.isError && !isVerborgenProgramma && <p role="alert">{nzb.error.message || 'De NZB kon niet worden opgehaald.'}</p>}
+        {waarschuwing && <div className={styles.waarschuwingSpot} role="status"><p>{waarschuwing}</p><button type="button" onClick={() => { void cache.invalidateQueries({ queryKey: ['spots'] }); window.location.hash = '/' }}>Terug naar spotlijst</button></div>}
         <div className={styles.spotActies}>
           <button className={styles.afspelen} onClick={() => nzb.mutate('afspelen')} disabled={!f.nzb.length || nzb.isPending}>{nzb.isPending ? 'NZB ophalen…' : '▶ Afspelen'}</button>
           <button onClick={() => nzb.mutate('nzb')} disabled={!f.nzb.length || nzb.isPending}>📄 NZB-bestanden</button>
         </div>
       </section>
     </div>
+    <section className={styles.reacties} aria-label="Spotreacties">
+      <h3>Reacties</h3>
+      {reacties.isPending && <p role="status">Reacties laden…</p>}
+      {reacties.isError && <p role="alert">Reacties konden niet worden geladen.</p>}
+      {reacties.data?.length === 0 && <p className={styles.stil}>Nog geen reacties.</p>}
+      {reacties.data && reacties.data.length > 0 && <ul>{reacties.data.map(r => <li className={styles.reactie} key={r.messageId}>
+        <div className={styles.reactieKop}><strong>{r.poster}</strong><small>{datum(r.datum)}</small><span className={styles.ruimte} />
+          {r.spotterId && <button type="button" onClick={() => vraagBlokkade({ spotterId: r.spotterId!, poster: r.poster, soort: 'reactie' })}>Blokkeer</button>}
+        </div>
+        <p className={styles.tekst}>{r.tekst || 'Reactietekst nog niet beschikbaar.'}</p>
+      </li>)}</ul>}
+    </section>
   </main>
 }

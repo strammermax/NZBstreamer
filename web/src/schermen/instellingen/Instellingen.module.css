@@ -29,3 +29,8 @@
 .metingen button { white-space: nowrap; }
 .balk { height: .3rem; margin-top: .2rem; background: #1e293b; border-radius: 999px; overflow: hidden; }
 .balk span { display: block; height: 100%; background: #f59e0b; border-radius: inherit; }
+.blokkades { overflow-x: auto; }
+.blokkades h3 { margin-top: 0; }
+.blokkades table { width: 100%; border-collapse: collapse; }
+.blokkades th, .blokkades td { padding: .5rem; border-bottom: 1px solid #334155; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.blokkades th { color: #94a3b8; font-weight: 500; }
