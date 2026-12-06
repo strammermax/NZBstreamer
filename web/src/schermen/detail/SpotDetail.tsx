@@ -10,6 +10,10 @@ import styles from './Detail.module.css'
 
 const datum = (iso: string) => new Date(iso).toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short' })
 const subCategorie = (code: string) => ({ z0: 'Film', z1: 'Serie', z2: 'Boek', z3: 'Erotiek' })[code] ?? code
+function BeschrijvingTekst({ tekst }: { tekst: string }) {
+  return <>{tekst.split(/(https?:\/\/[^\s]+)/g).map((deel, i) =>
+    /^https?:\/\//.test(deel) ? <a key={i} href={deel} target="_blank" rel="noopener noreferrer">{deel}</a> : deel)}</>
+}
 type Actie = 'afspelen' | 'nzb'
 type BlokkadeDoel = { spotterId: string; poster: string; soort: 'spot' | 'reactie' }
 
@@ -124,7 +128,7 @@ function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id
       </section>
       <section className={styles.spotBeschrijving}>
         <h3>Beschrijving</h3>
-        <p>{f.beschrijving || 'Geen beschrijving.'}</p>
+        <p><BeschrijvingTekst tekst={f.beschrijving || 'Geen beschrijving.'} /></p>
         {nzb.isError && !isVerborgenProgramma && <p role="alert">{nzb.error.message || 'De NZB kon niet worden opgehaald.'}</p>}
         {waarschuwing && <div className={styles.waarschuwingSpot} role="status"><p>{waarschuwing}</p><button type="button" onClick={() => { void cache.invalidateQueries({ queryKey: ['spots'] }); window.location.hash = '/' }}>Terug naar spotlijst</button></div>}
         <div className={styles.spotActies}>
