@@ -138,7 +138,7 @@ public sealed class NzbParserTests
         var start = Stopwatch.GetTimestamp();
         var bestand = NzbParser.Lees(invoer).Bestanden.Single();
         var duur = Stopwatch.GetElapsedTime(start);
-        TestContext.WriteLine($"75.000 segmenten in {duur.TotalMilliseconds:F1} ms");
+        TestContext.Out.WriteLine($"75.000 segmenten in {duur.TotalMilliseconds:F1} ms");
 
         Assert.Multiple(() =>
         {
