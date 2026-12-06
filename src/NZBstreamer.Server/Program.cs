@@ -1,7 +1,9 @@
 using System.Text.Json.Serialization;
 using NZBstreamer.Core.Instellingen;
 using NZBstreamer.Core.Nntp;
+using NZBstreamer.Core.Nzb;
 using NZBstreamer.Core.Plugins;
+using NZBstreamer.Core.Streamen;
 
 var builder = WebApplication.CreateSlimBuilder(args);
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(0, ServerJson.Default));
@@ -10,6 +12,7 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResol
 var data = builder.Configuration["Data"] ?? Path.Combine(AppContext.BaseDirectory, "data");
 builder.Services.AddSingleton(new InstellingenOpslag(data));
 builder.Services.AddSingleton<Verbindingen>();
+builder.Services.AddSingleton(new NzbOpslag(data));
 
 var app = builder.Build();
 
@@ -40,9 +43,47 @@ inst.MapPost("/test", async (VerbindingenWijziging w, InstellingenOpslag opslag,
     return Results.Ok(await Verbindingen.TestAsync(v, string.IsNullOrEmpty(ww) ? null : ww, ct));
 });
 
+// NZB uploaden (tot er een spotindex is) en streamen met HTTP Range.
+app.MapPost("/api/nzb", async (HttpRequest req, NzbOpslag opslag, CancellationToken ct) =>
+{
+    if (req.ContentLength > NzbOpslag.MaxGrootte) return Results.StatusCode(413);
+    using var buffer = new MemoryStream();
+    await req.Body.CopyToAsync(buffer, ct);
+    try
+    {
+        var (id, nzb) = opslag.Bewaar(buffer.ToArray());
+        return Results.Ok(NzbInfo.Van(id, nzb));
+    }
+    catch (NzbFout e) { return Results.BadRequest(new Fouten(new() { ["nzb"] = e.Message })); }
+});
+app.MapGet("/api/nzb/{id}", (string id, NzbOpslag opslag) =>
+    opslag.Lees(id) is { } nzb ? Results.Ok(NzbInfo.Van(id, nzb)) : Results.NotFound());
+app.MapGet("/api/stream/{id}", async (string id, string? bestand, NzbOpslag opslag, Verbindingen verbindingen, CancellationToken ct) =>
+{
+    if (opslag.Lees(id) is not { } nzb) return Results.NotFound();
+    var b = bestand is null ? NzbOpslag.KiesVideo(nzb) : nzb.Bestanden.FirstOrDefault(x => x.Bestandsnaam == bestand);
+    if (b is null) return Results.Json(new Melding("Geen los videobestand in deze NZB (RAR-streamen volgt)."), ServerJson.Default.Melding, statusCode: 409);
+    if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
+    try
+    {
+        var stroom = await NzbStream.OpenAsync(b, verbindingen.Stream, ct: ct);
+        return Results.Stream(stroom, NzbOpslag.ContentType(b.Bestandsnaam), enableRangeProcessing: true);
+    }
+    catch (IOException e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
+    catch (NntpFout e) { return Results.Json(new Melding($"Newsserver: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
+});
+
 app.Run();
 
 public sealed record Gezondheid(string Status, string Versie);
+public sealed record Melding(string melding);
+public sealed record NzbBestandInfo(string Naam, long Grootte, int Segmenten, int Ontbrekend);
+public sealed record NzbInfo(string Id, IReadOnlyList<NzbBestandInfo> Bestanden, string? Video)
+{
+    public static NzbInfo Van(string id, NzbDocument nzb) => new(id,
+        nzb.Bestanden.Select(b => new NzbBestandInfo(b.Bestandsnaam, b.TotaleGrootte, b.Segmenten.Count, b.OntbrekendeSegmenten.Count)).ToArray(),
+        NzbOpslag.KiesVideo(nzb)?.Bestandsnaam);
+}
 public sealed record Fouten(Dictionary<string, string> fouten);
 
 public sealed record VerbindingenDto(string Host, int Poort, bool Ssl, string? Gebruiker, bool WachtwoordIngesteld,
@@ -66,6 +107,8 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(VerbindingenDto))]
 [JsonSerializable(typeof(VerbindingenWijziging))]
 [JsonSerializable(typeof(TestUitslag))]
+[JsonSerializable(typeof(NzbInfo))]
+[JsonSerializable(typeof(Melding))]
 internal sealed partial class ServerJson : JsonSerializerContext;
 
 public partial class Program;
