@@ -19,6 +19,8 @@ export interface Reactie { id: string; afzender: string; tekst: string; datum: s
 export interface Nummer { nr: number; titel: string; duurSec: number; fragment?: string }
 
 export interface NzbBestand { naam: string; grootte: number }
+export interface NzbBestandInfo { naam: string; grootte: number; segmenten: number; ontbrekend: number }
+export interface NzbInfo { id: string; bestanden: NzbBestandInfo[]; video: string | null }
 
 export interface FilmDetail extends FilmKaart {
   duurMin?: number

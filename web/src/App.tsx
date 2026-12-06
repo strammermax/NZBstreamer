@@ -3,16 +3,26 @@ import { Posters } from './schermen/posters/Posters'
 import { Detail } from './schermen/detail/Detail'
 import { Instellingen } from './schermen/instellingen/Instellingen'
 import { Speler } from './schermen/speler/Speler'
+import { NzbDetail } from './schermen/nzb/NzbDetail'
+import { NzbKnop } from './schermen/nzb/NzbKnop'
 import { useRoute } from './onderdelen/route'
+import { useEffect } from 'react'
 import styles from './App.module.css'
 
 export default function App() {
   const route = useRoute()
+  useEffect(() => {
+    const drop = (e: DragEvent) => { if (e.dataTransfer?.files.length) { e.preventDefault(); window.dispatchEvent(new CustomEvent('nzb-drop', { detail: e.dataTransfer.files[0] })) } }
+    const over = (e: DragEvent) => e.preventDefault()
+    window.addEventListener('dragover', over); window.addEventListener('drop', drop)
+    return () => { window.removeEventListener('dragover', over); window.removeEventListener('drop', drop) }
+  }, [])
   return (
     <div className={styles.app}>
       <header className={styles.kop}>
         <h1><a href="#/">NZBstreamer</a></h1>
         <div className={styles.kopActies}>
+          <NzbKnop />
           <ServerStatus />
           <a className={styles.instellingen} href="#/instellingen" aria-label="Instellingen" aria-current={route.scherm === 'instellingen' ? 'page' : undefined} title="Instellingen">
             <span aria-hidden="true">&#9881;</span>
@@ -23,6 +33,7 @@ export default function App() {
       {route.scherm === 'posters' && <Posters />}
       {route.scherm === 'detail' && <Detail id={route.id} />}
       {route.scherm === 'speler' && <Speler releaseId={route.releaseId} />}
+      {route.scherm === 'nzb' && <NzbDetail id={route.id} />}
     </div>
   )
 }

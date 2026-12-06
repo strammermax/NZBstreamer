@@ -26,9 +26,10 @@ describe('posters → detail → speler', () => {
     expect(screen.getAllByRole('tab')).toHaveLength(3)
   })
 
-  it('speler toont eerst het wachtscherm', async () => {
+  it('speler toont de echte stream direct met laadstatus', async () => {
     toon(<Speler releaseId="f6-a" />)
-    expect(await screen.findByRole('status')).toHaveTextContent('Wordt voorbereid')
+    expect(await screen.findByRole('status')).toHaveTextContent('Laden')
+    expect(screen.getByRole('button', { name: /Open in VLC/ })).toBeInTheDocument()
   })
 
   it('routes worden goed gelezen', () => {

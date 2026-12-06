@@ -1,5 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
+import type { NzbInfo } from './typen'
 
 export class ApiFout extends Error {
   readonly status: number
@@ -11,7 +12,11 @@ export class ApiFout extends Error {
 
 export async function haal<T>(pad: string, init?: RequestInit): Promise<T> {
   const antwoord = await fetch(pad, { headers: { Accept: 'application/json' }, ...init })
-  if (!antwoord.ok) throw new ApiFout(antwoord.status, `${pad}: ${antwoord.status} ${antwoord.statusText}`)
+  if (!antwoord.ok) {
+    let bericht = `${pad}: ${antwoord.status} ${antwoord.statusText}`
+    try { const data = await antwoord.json(); bericht = data.melding ?? data.fouten?.nzb ?? bericht } catch {}
+    throw new ApiFout(antwoord.status, bericht)
+  }
   return (await antwoord.json()) as T
 }
 
@@ -23,6 +28,8 @@ export const api = {
   aantallen: nep.aantallen,
   film: nep.film,
   streamStatus: nep.streamStatus,
+  nzbOpenen: async (bestand: File) => haal<NzbInfo>('/api/nzb', { method: 'POST', headers: { 'Content-Type': 'application/x-nzb' }, body: bestand }),
+  nzb: (id: string) => haal<NzbInfo>(`/api/nzb/${encodeURIComponent(id)}`),
   plaatsReactie: nep.plaatsReactie,
   naarSab: nep.naarSab,
   blokkeer: nep.blokkeer,
