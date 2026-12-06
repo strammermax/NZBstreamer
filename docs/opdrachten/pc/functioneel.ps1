@@ -81,6 +81,8 @@ Beschrijf in het NEDERLANDS en in EIGEN WOORDEN welke functies dit stuk de GEBRU
 Geef GEEN code, geen variabelenamen en geen letterlijke teksten uit de code.
 Schrijf per functie één regel in precies dit formaat:
 - [Pagina of scherm] Functie: wat de gebruiker kan doen of ziet | Instellingen: welke (of -) | Server: wat er op de achtergrond gebeurt (of -)
+Wees UITGEBREID en CONCREET: elke knop, keuzelijst (met de mogelijke keuzes), schakelaar, standaardwaarde, grens,
+melding en sneltoets is een eigen regel. Liever 30 precieze regels dan 5 algemene.
 Gebruik als pagina bijvoorbeeld: Hoofdscherm, Zoeken, Filters, Spotdetail, Instellingen > <tab>, Watchlist, Ranglijst,
 Downloads/SABnzbd, Speler, Pluginbeheer, of de naam van de plugin. Bevat dit stuk alleen opmaak of hulpcode zonder
 functie voor de gebruiker, schrijf dan precies: GEEN
@@ -91,11 +93,15 @@ $teller = 0
 foreach ($b in $bronnen) {
     $tekst = [IO.File]::ReadAllText($b.Pad)
     $naam = if ($b.PSObject.Properties['Naam']) { $b.Naam } else { ($b.Groep + '__' + ($b.Pad.Substring(([string]$(if ($b.Groep -eq 'Start') { $Loek } else { $Plugins })).Length).TrimStart('\') -replace '[\\/:]', '_')) }
-    for ($i = 0; $i * $Stuk -lt $tekst.Length; $i++) {
+    # Handleiding en site-bediening zijn compact en rijk: kleinere stukken (eigen bestandsnamen, oude notities blijven ongebruikt).
+    $klein = $b.Pad -like '*Help_Handleiding*' -or $b.PSObject.Properties['Naam']
+    $grootte = if ($klein) { 3000 } else { $Stuk }
+    if ($klein) { $naam += '__fijn' }
+    for ($i = 0; $i * $grootte -lt $tekst.Length; $i++) {
         $doel = Join-Path $notities ('{0}__{1:000}.md' -f $naam, $i)
         $teller++
         if (Test-Path $doel) { continue }
-        $deel = $tekst.Substring($i * $Stuk, [Math]::Min($Stuk, $tekst.Length - $i * $Stuk))
+        $deel = $tekst.Substring($i * $grootte, [Math]::Min($grootte, $tekst.Length - $i * $grootte))
         Write-Host ("[{0}] {1} stuk {2}" -f $teller, $naam, $i) -ForegroundColor Cyan
         $antwoord = Vraag "$opdracht`n`nBron: $($b.Groep) / $([IO.Path]::GetFileName($b.Pad))`n---`n$deel`n---"
         [IO.File]::WriteAllText($doel, "<!-- $($b.Groep) | $([IO.Path]::GetFileName($b.Pad)) | stuk $i -->`n$antwoord`n")
