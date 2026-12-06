@@ -1,6 +1,7 @@
 # Start NZBstreamer om te ontwikkelen/testen: server (poort 8100) en webclient (poort 5173), elk in een eigen venster.
 #   pwsh start.ps1            server + webclient
 #   pwsh start.ps1 -Alleen server|web
+# Opent daarna zelf de browser. Of dubbelklik start.cmd.
 # Gegevens (instellingen, spots.db, NZB's, downloads): src/NZBstreamer.Server/bin/Release/net10.0/data
 param([ValidateSet('beide', 'server', 'web')][string]$Alleen = 'beide')
 $ErrorActionPreference = 'Stop'
@@ -24,5 +25,13 @@ if ($Alleen -in 'beide', 'web') {
         Write-Host 'Webclient start op http://localhost:5173'
     }
 }
-Write-Host ''
-Write-Host 'Open http://localhost:5173 in je browser. Stoppen: sluit de vensters.'
+# Wachten tot alles luistert (max 3 minuten: de eerste keer bouwen duurt even), dan de browser openen.
+$adres = if ($Alleen -eq 'server') { 'http://localhost:8100' } else { 'http://localhost:5173' }
+$poorten = switch ($Alleen) { 'server' { , 8100 } 'web' { , 5173 } default { 8100, 5173 } }
+Write-Host 'Wachten tot alles klaar is…'
+for ($i = 0; $i -lt 180 -and @($poorten | Where-Object { -not (Test-Poort $_) }).Count -gt 0; $i++) { Start-Sleep 1 }
+if (@($poorten | Where-Object { -not (Test-Poort $_) }).Count -gt 0) {
+    Write-Host 'Nog niet alles draait; kijk in de vensters voor fouten. De browser opent toch.' -ForegroundColor Yellow
+}
+Start-Process $adres
+Write-Host "Geopend: $adres. Stoppen: sluit de vensters."
