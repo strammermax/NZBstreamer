@@ -134,6 +134,7 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   window.location.hash = ''
+  localStorage.removeItem('nzbstreamer.weergave')
 })
 
 describe('Instellingen voor verbindingen', () => {
@@ -319,6 +320,36 @@ describe('Bibliotheekinstellingen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
     expect(await screen.findByText('Vul eerst map en serveradres in.')).toBeInTheDocument()
     expect(screen.getByLabelText('Automatisch toevoegen')).toHaveAttribute('aria-invalid', 'true')
+  })
+})
+
+describe('Weergave-instellingen', () => {
+  it('bewaart filters en presentatie direct en herstelt de standaardwaarden', async () => {
+    await toon()
+    fireEvent.click(screen.getByRole('tab', { name: 'Weergave' }))
+    fireEvent.click(screen.getByLabelText('Beeld'))
+    fireEvent.click(screen.getByLabelText('Erotiek'))
+    fireEvent.change(screen.getByLabelText('Standaardweergave'), { target: { value: 'lijst' } })
+    fireEvent.change(screen.getByLabelText('Aantal per pagina'), { target: { value: '100' } })
+    fireEvent.click(screen.getByLabelText('Versies groeperen'))
+    fireEvent.click(screen.getByLabelText('IMDb-cijfer'))
+    const opgeslagen = JSON.parse(localStorage.getItem('nzbstreamer.weergave') ?? '{}')
+    expect(opgeslagen.versie).toBe(1)
+    expect(opgeslagen.hoofdcategorieen.beeld).toBe(false)
+    expect(opgeslagen.subcategorieen.erotiek).toBe(false)
+    expect(opgeslagen.indeling).toBe('lijst')
+    expect(opgeslagen.perPagina).toBe(100)
+    expect(opgeslagen.gegroepeerd).toBe(false)
+    expect(opgeslagen.kaartvelden.imdb).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Standaard herstellen' }))
+    const hersteld = JSON.parse(localStorage.getItem('nzbstreamer.weergave') ?? '{}')
+    expect(hersteld.hoofdcategorieen.beeld).toBe(true)
+    expect(hersteld.subcategorieen.erotiek).toBe(true)
+    expect(hersteld.indeling).toBe('kaarten')
+    expect(hersteld.perPagina).toBe(50)
+    expect(hersteld.gegroepeerd).toBe(true)
+    expect(hersteld.kaartvelden.imdb).toBe(true)
   })
 })
 

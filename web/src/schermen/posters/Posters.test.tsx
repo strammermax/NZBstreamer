@@ -7,7 +7,8 @@ import { Detail } from '../detail/Detail'
 import { SpotDetail } from '../detail/SpotDetail'
 import { Speler } from '../speler/Speler'
 import { leesRoute } from '../../onderdelen/route'
-afterEach(() => { cleanup(); localStorage.removeItem('nzbstreamer.spots.gegroepeerd') })
+import { STANDAARD_WEERGAVE, type SpotWeergaveInstellingen } from './weergaveInstellingen'
+afterEach(() => { cleanup(); localStorage.removeItem('nzbstreamer.spots.gegroepeerd'); localStorage.removeItem('nzbstreamer.weergave') })
 beforeEach(() => {
   vi.restoreAllMocks()
   vi.spyOn(api, 'spotsSyncStatus').mockResolvedValue({ bezig: false, laatste: 1, hoogste: 1, spots: 1, nieuwLaatsteRonde: 0, laatsteRonde: null, fout: null })
@@ -67,6 +68,44 @@ describe('posters → detail → speler', () => {
     toon(<Posters />)
     fireEvent.click(screen.getByRole('button', { name: /Series/ }))
     await waitFor(() => expect(spots).toHaveBeenLastCalledWith(expect.objectContaining({ categorie: 0, sub: 'z1' })))
+  })
+
+  it('verbergt uitgezette hoofdcategorieën en sluit verborgen subcategorieën lokaal uit', async () => {
+    const voorkeur: SpotWeergaveInstellingen = { ...STANDAARD_WEERGAVE, hoofdcategorieen: { ...STANDAARD_WEERGAVE.hoofdcategorieen, geluid: false }, subcategorieen: { ...STANDAARD_WEERGAVE.subcategorieen, erotiek: false } }
+    localStorage.setItem('nzbstreamer.weergave', JSON.stringify(voorkeur))
+    vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 3, spots: [
+      { ...spot('film-z0', 'Zichtbare film'), categorie: 0, subCats: ['z0'] },
+      { ...spot('erotiek-z3', 'Verborgen erotiek'), categorie: 0, subCats: ['z3'] },
+      { ...spot('muziek', 'Verborgen muziek'), categorie: 1, subCats: [] },
+    ] })
+    toon(<Posters />)
+    expect(await screen.findByRole('button', { name: 'Zichtbare film' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Verborgen erotiek' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Verborgen muziek' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Muziek/ })).not.toBeInTheDocument()
+    expect(screen.getByText('ongeveer 3 spots')).toBeInTheDocument()
+  })
+
+  it('stuurt paginaformaat en groeperingsvoorkeur mee en kiest lijstweergave', async () => {
+    const voorkeur: SpotWeergaveInstellingen = { ...STANDAARD_WEERGAVE, indeling: 'lijst', perPagina: 25, gegroepeerd: false }
+    localStorage.setItem('nzbstreamer.weergave', JSON.stringify(voorkeur))
+    const ophalen = vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 1, spots: [spot('rij-1', 'Lijstfilm')] })
+    const { container } = toon(<Posters />)
+    expect(await screen.findByRole('button', { name: 'Lijstfilm' })).toBeInTheDocument()
+    await waitFor(() => expect(ophalen.mock.calls.at(-1)?.[0]).toMatchObject({ perPagina: 25 }))
+    expect(ophalen.mock.calls.at(-1)?.[0]).not.toHaveProperty('gegroepeerd')
+    expect(container.querySelector('ul')?.className).toContain('lijstWeergave')
+  })
+
+  it('verbergt kaartvelden die in de weergave-instellingen zijn uitgezet', async () => {
+    localStorage.setItem('nzbstreamer.weergave', JSON.stringify({ ...STANDAARD_WEERGAVE, kaartvelden: { imdb: false, reacties: false, grootte: false, afzender: false, datum: false } }))
+    vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 1, spots: [spot('kaart', 'Kaart zonder details')] })
+    toon(<Posters />)
+    expect(await screen.findByRole('button', { name: 'Kaart zonder details' })).toBeInTheDocument()
+    expect(screen.queryByText('💬 3')).not.toBeInTheDocument()
+    expect(screen.queryByText('★ 7,5')).not.toBeInTheDocument()
+    expect(screen.queryByText('953.7 MB')).not.toBeInTheDocument()
+    expect(screen.queryByText('Afzender')).not.toBeInTheDocument()
   })
 
   it('laadt de volgende pagina bij Meer laden', async () => {
@@ -250,7 +289,7 @@ describe('echte spotdetails', () => {
     expect(schakelaar).toBeChecked()
     fireEvent.click(schakelaar)
     await waitFor(() => expect(spots).toHaveBeenLastCalledWith(expect.not.objectContaining({ gegroepeerd: true })))
-    expect(localStorage.getItem('nzbstreamer.spots.gegroepeerd')).toBe('false')
+    expect(JSON.parse(localStorage.getItem('nzbstreamer.weergave')!).gegroepeerd).toBe(false)
     cleanup()
     toon(<Posters />)
     expect(await screen.findByRole('checkbox', { name: 'Versies samenvoegen' })).not.toBeChecked()

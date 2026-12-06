@@ -6,8 +6,10 @@ import { api, ApiFout } from '../../api/client'
 import type { AchtergrondInstellingen, BibliotheekInstellingen, ControleInstellingen, MetadataInstellingen, ReleaseVoorkeur, WachtwoordInstellingen } from '../../api/typen'
 import styles from './Instellingen.module.css'
 import { bewaarSpelerWeergave, leesSpelerWeergave } from '../speler/spelerWeergave'
+import { CATEGORIEEN } from '../posters/categorieen'
+import { CATEGORIE_SUBCODE, STANDAARD_WEERGAVE, leesWeergave, schrijfWeergave, type Hoofdcategorie, type SpotWeergaveInstellingen } from '../posters/weergaveInstellingen'
 
-const later = ['Synchroniseren', 'Filters', 'Weergave', 'Downloaden', 'Server', 'Plugins']
+const later = ['Synchroniseren', 'Filters', 'Downloaden', 'Server', 'Plugins']
 const queryKey = ['instellingen', 'verbindingen'] as const
 const getalvelden = [
   { naam: 'poort', label: 'Poort', min: 1, max: 65535 },
@@ -31,7 +33,7 @@ function beginwaarden(bron: Verbindingen) {
 
 export function Instellingen() {
   const cache = useQueryClient()
-  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd' | 'release' | 'wachtwoorden' | 'speler' | 'posters' | 'controle' | 'bibliotheek'>(() => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('tab') === 'bibliotheek' ? 'bibliotheek' : 'verbindingen')
+  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd' | 'release' | 'wachtwoorden' | 'speler' | 'posters' | 'controle' | 'bibliotheek' | 'weergave'>(() => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('tab') === 'bibliotheek' ? 'bibliotheek' : 'verbindingen')
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => verbindingenApi.lees(signal),
@@ -76,6 +78,7 @@ export function Instellingen() {
         <button type="button" role="tab" id="posters-tab" aria-selected={tab === 'posters'} aria-controls="posters-paneel" onClick={() => zetTab('posters')}>Posters (TMDB)</button>
         <button type="button" role="tab" id="controle-tab" aria-selected={tab === 'controle'} aria-controls="controle-paneel" onClick={() => zetTab('controle')}>Usenet-controle</button>
         <button type="button" role="tab" id="bibliotheek-tab" aria-selected={tab === 'bibliotheek'} aria-controls="bibliotheek-paneel" onClick={() => zetTab('bibliotheek')}>Bibliotheek</button>
+        <button type="button" role="tab" id="weergave-tab" aria-selected={tab === 'weergave'} aria-controls="weergave-paneel" onClick={() => zetTab('weergave')}>Weergave</button>
         {later.map(tab => <button key={tab} type="button" role="tab" aria-selected="false" disabled title="Komt later">{tab}<small>Komt later</small></button>)}
       </div>
       {tab === 'verbindingen' && <section id="verbindingen-paneel" role="tabpanel" aria-labelledby="verbindingen-tab" className={styles.paneel}>
@@ -120,6 +123,7 @@ export function Instellingen() {
         {bibliotheek.isError && !bibliotheek.data && <div role="alert"><p>Bibliotheekinstellingen konden niet worden geladen.</p><button type="button" onClick={() => void bibliotheek.refetch()}>Opnieuw proberen</button></div>}
         {bibliotheek.data && <BibliotheekFormulier bron={bibliotheek.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'bibliotheek'], waarden)} />}
       </section>}
+      {tab === 'weergave' && <section id="weergave-paneel" role="tabpanel" aria-labelledby="weergave-tab" className={styles.paneel}><WeergaveInstellingenFormulier /></section>}
     </main>
   )
 }
@@ -243,6 +247,49 @@ function BibliotheekFormulier({ bron, bijwerken }: { bron: BibliotheekInstelling
     {melding && <p role="status">{melding}</p>}
     <button type="submit" disabled={opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
   </form>
+}
+
+function WeergaveInstellingenFormulier() {
+  const [waarden, zetWaarden] = useState(leesWeergave)
+  const wijzig = (nieuw: SpotWeergaveInstellingen) => { zetWaarden(nieuw); schrijfWeergave(nieuw) }
+  const wijzigHoofd = (sleutel: Hoofdcategorie, aan: boolean) => wijzig({ ...waarden, hoofdcategorieen: { ...waarden.hoofdcategorieen, [sleutel]: aan } })
+  const wijzigSub = (sleutel: keyof SpotWeergaveInstellingen['subcategorieen'], aan: boolean) => wijzig({ ...waarden, subcategorieen: { ...waarden.subcategorieen, [sleutel]: aan } })
+  const wijzigKaart = (sleutel: keyof SpotWeergaveInstellingen['kaartvelden'], aan: boolean) => wijzig({ ...waarden, kaartvelden: { ...waarden.kaartvelden, [sleutel]: aan } })
+  const hoofdcategorieen: { sleutel: Hoofdcategorie; label: string }[] = [
+    { sleutel: 'beeld', label: 'Beeld' }, { sleutel: 'geluid', label: 'Geluid' },
+    { sleutel: 'spellen', label: 'Spellen' }, { sleutel: 'applicaties', label: 'Applicaties' },
+  ]
+  return <div>
+    <h3>Weergave</h3>
+    <fieldset className={styles.velden}>
+      <legend>Hoofdcategorieën</legend>
+      {hoofdcategorieen.map(c => <label key={c.sleutel}><input type="checkbox" checked={waarden.hoofdcategorieen[c.sleutel]} onChange={e => wijzigHoofd(c.sleutel, e.target.checked)} /> {c.label}</label>)}
+    </fieldset>
+    <fieldset className={styles.velden}>
+      <legend>Subcategorieën</legend>
+      {CATEGORIEEN.filter(c => CATEGORIE_SUBCODE[c.id]).map(c => <label key={c.id}><input type="checkbox" checked={waarden.subcategorieen[c.id as keyof SpotWeergaveInstellingen['subcategorieen']]} onChange={e => wijzigSub(c.id as keyof SpotWeergaveInstellingen['subcategorieen'], e.target.checked)} /> {c.naam}</label>)}
+    </fieldset>
+    <div className={styles.veld}>
+      <label htmlFor="weergave-indeling">Standaardweergave</label>
+      <select id="weergave-indeling" value={waarden.indeling} onChange={e => wijzig({ ...waarden, indeling: e.target.value as SpotWeergaveInstellingen['indeling'] })}>
+        <option value="kaarten">Kaarten</option><option value="lijst">Lijst</option>
+      </select>
+    </div>
+    <div className={styles.veld}>
+      <label htmlFor="weergave-per-pagina">Aantal per pagina</label>
+      <select id="weergave-per-pagina" value={waarden.perPagina} onChange={e => wijzig({ ...waarden, perPagina: Number(e.target.value) as SpotWeergaveInstellingen['perPagina'] })}>
+        {[25, 50, 100, 200].map(aantal => <option key={aantal} value={aantal}>{aantal}</option>)}
+      </select>
+    </div>
+    <label><input type="checkbox" checked={waarden.gegroepeerd} onChange={e => wijzig({ ...waarden, gegroepeerd: e.target.checked })} /> Versies groeperen</label>
+    <fieldset className={styles.velden}>
+      <legend>Op kaarten tonen</legend>
+      {([["imdb", "IMDb-cijfer"], ["reacties", "Reacties"], ["grootte", "Grootte"], ["afzender", "Afzender"], ["datum", "Datum"]] as const).map(([sleutel, label]) =>
+        <label key={sleutel}><input type="checkbox" checked={waarden.kaartvelden[sleutel]} onChange={e => wijzigKaart(sleutel, e.target.checked)} /> {label}</label>)}
+    </fieldset>
+    <button type="button" onClick={() => wijzig({ ...STANDAARD_WEERGAVE, hoofdcategorieen: { ...STANDAARD_WEERGAVE.hoofdcategorieen }, subcategorieen: { ...STANDAARD_WEERGAVE.subcategorieen }, kaartvelden: { ...STANDAARD_WEERGAVE.kaartvelden } })}>Standaard herstellen</button>
+    <p>Wijzigingen worden op dit apparaat meteen bewaard.</p>
+  </div>
 }
 
 const wachtwoordRijSleutel = (r: import('../../api/typen').BekendWachtwoord) => JSON.stringify([r.wachtwoord, r.afzender, r.categorie])

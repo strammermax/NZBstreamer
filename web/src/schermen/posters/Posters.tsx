@@ -8,6 +8,8 @@ import { ga } from '../../onderdelen/route'
 import { Zijbalk } from './Zijbalk'
 import { onthoudLijst } from '../../onderdelen/lijst'
 import styles from './Posters.module.css'
+import { CATEGORIEEN } from './categorieen'
+import { filteringActief, leesWeergave, zichtbareCategorie, toonSpot, schrijfWeergave, WEERGAVE_EVENT, type SpotWeergaveInstellingen } from './weergaveInstellingen'
 
 let bewaard: Zoekvraag = {}
 const mapping: Record<Categorie, { categorie: number; sub?: string }> = {
@@ -24,46 +26,56 @@ const relatief = (iso: string) => {
   return dagen < 30 ? `${dagen} dagen geleden` : new Date(iso).toLocaleDateString('nl-NL')
 }
 
-const GROEPEREN_SLEUTEL = 'nzbstreamer.spots.gegroepeerd'
-const leesGroeperen = () => localStorage.getItem(GROEPEREN_SLEUTEL) !== 'false'
-function Kaart({ spot, info }: { spot: Spot; info: FilmInfo | null }) {
+async function openSpot(spot: Spot) {
+  let id = spot.messageId
+  let melding: string | undefined
+  if (spot.groep && (spot.versies ?? 0) > 1) {
+    try { id = (await api.spotBeste(spot.groep)).messageId }
+    catch (error) { melding = error instanceof ApiFout && error.status === 404 ? error.message : error instanceof Error ? error.message : 'Er past geen versie bij de releasevoorkeur.' }
+  }
+  const params = new URLSearchParams()
+  if (spot.groep) params.set('groep', spot.groep)
+  if (spot.versies !== undefined) params.set('versies', String(spot.versies))
+  if (melding) params.set('melding', melding)
+  ga(`/detail/${encodeURIComponent(id)}${params.size ? `?${params}` : ''}`)
+}
+
+function Kaart({ spot, info, instellingen }: { spot: Spot; info: FilmInfo | null; instellingen: SpotWeergaveInstellingen }) {
   const [afbeeldingFout, zetAfbeeldingFout] = useState(false)
   const [tmdbFout, zetTmdbFout] = useState(false)
   const poster = info?.poster && !tmdbFout ? info.poster : null
-  const open = async () => {
-    let id = spot.messageId
-    let melding: string | undefined
-    if (spot.groep && (spot.versies ?? 0) > 1) {
-      try { id = (await api.spotBeste(spot.groep)).messageId }
-      catch (error) { melding = error instanceof ApiFout && error.status === 404 ? error.message : error instanceof Error ? error.message : 'Er past geen versie bij de releasevoorkeur.' }
-    }
-    const params = new URLSearchParams()
-    if (spot.groep) params.set('groep', spot.groep)
-    if (spot.versies !== undefined) params.set('versies', String(spot.versies))
-    if (melding) params.set('melding', melding)
-    ga(`/detail/${encodeURIComponent(id)}${params.size ? `?${params}` : ''}`)
-  }
   return <li className={styles.kaart}>
     {!afbeeldingFout
-      ? <button className={styles.beeld} onClick={() => void open()} aria-label={`Open ${spot.titel}`}>
+      ? <button className={styles.beeld} onClick={() => void openSpot(spot)} aria-label={`Open ${spot.titel}`}>
         <img src={poster ?? api.spotAfbeeldingUrl(spot.messageId, 200)} alt="" loading="lazy" onError={() => poster ? zetTmdbFout(true) : zetAfbeeldingFout(true)} />
       </button>
-      : <button className={`${styles.beeld} ${styles.plaatshouder}`} onClick={() => void open()} aria-label={spot.titel}>{spot.titel.trim().charAt(0).toUpperCase() || '?'}</button>}
+      : <button className={`${styles.beeld} ${styles.plaatshouder}`} onClick={() => void openSpot(spot)} aria-label={spot.titel}>{spot.titel.trim().charAt(0).toUpperCase() || '?'}</button>}
     {!afbeeldingFout && <a className={styles.origineel} href={poster ?? api.spotAfbeeldingUrl(spot.messageId)} target="_blank" rel="noopener noreferrer" title="Originele afbeelding openen" aria-label="Originele afbeelding openen">↗</a>}
-    <span className={styles.grootte}>{grootte(spot.grootte)}</span>
+    {instellingen.kaartvelden.grootte && <span className={styles.grootte}>{grootte(spot.grootte)}</span>}
     {(spot.versies ?? 0) > 1 && <span className={styles.versiesBadge}>{spot.versies} versies</span>}
     <div className={styles.onder}>
-      <small className={styles.datum} title={new Date(spot.datum).toLocaleString('nl-NL')}>{relatief(spot.datum)}</small>
-      <button className={styles.titel} onClick={() => void open()}>{spot.titel}</button>
+      {instellingen.kaartvelden.datum && <small className={styles.datum} title={new Date(spot.datum).toLocaleString('nl-NL')}>{relatief(spot.datum)}</small>}
+      <button className={styles.titel} onClick={() => void openSpot(spot)}>{spot.titel}</button>
       <div className={styles.regel}>
-        <span className={styles.afzender}>{spot.poster || 'Onbekende afzender'}</span>
+        {instellingen.kaartvelden.afzender && <span className={styles.afzender}>{spot.poster || 'Onbekende afzender'}</span>}
         <span className={styles.kwaliteit}>{spot.tag}</span>
       </div>
       <div className={styles.spotStats}>
-        {spot.reacties !== undefined && <span>💬 {spot.reacties}</span>}
-        {spot.waardering != null && <span>★ {spot.waardering.toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>}
+        {instellingen.kaartvelden.reacties && spot.reacties !== undefined && <span>💬 {spot.reacties}</span>}
+        {instellingen.kaartvelden.imdb && (info?.waardering ?? spot.waardering) != null && <span>★ {(info?.waardering ?? spot.waardering)!.toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>}
       </div>
     </div>
+  </li>
+}
+
+function SpotRij({ spot, info, instellingen }: { spot: Spot; info: FilmInfo | null; instellingen: SpotWeergaveInstellingen }) {
+  return <li className={styles.spotRij}>
+    <button className={styles.titel} onClick={() => void openSpot(spot)}>{spot.titel}</button>
+    {instellingen.kaartvelden.imdb && (info?.waardering ?? spot.waardering) != null && <span>IMDb ★ {(info?.waardering ?? spot.waardering)!.toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>}
+    {instellingen.kaartvelden.reacties && spot.reacties !== undefined && <span>💬 {spot.reacties}</span>}
+    {instellingen.kaartvelden.grootte && <span>{grootte(spot.grootte)}</span>}
+    {instellingen.kaartvelden.afzender && <span>{spot.poster || 'Onbekende afzender'}</span>}
+    {instellingen.kaartvelden.datum && <time dateTime={spot.datum}>{relatief(spot.datum)}</time>}
   </li>
 }
 
@@ -71,20 +83,27 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
   const [vraag, zetVraag] = useState<Zoekvraag>(bewaard)
   const [zoek, zetZoek] = useState(vraag.tekst ?? '')
   const [q, zetQ] = useState(zoek)
-  const [groeperen, zetGroeperen] = useState(leesGroeperen)
+  const [weergave, zetWeergave] = useState<SpotWeergaveInstellingen>(leesWeergave)
   const [afzenderState, zetAfzenderState] = useState(() => ({ route: routePoster, value: routePoster ?? '' }))
   const afzender = afzenderState.route === routePoster ? afzenderState.value : routePoster ?? ''
   const zetAfzender = (value: string) => zetAfzenderState({ route: routePoster, value })
   const queryClient = useQueryClient()
   useEffect(() => { const timer = window.setTimeout(() => zetQ(zoek.trim()), 300); return () => window.clearTimeout(timer) }, [zoek])
-  useEffect(() => { localStorage.setItem(GROEPEREN_SLEUTEL, String(groeperen)) }, [groeperen])
+  useEffect(() => {
+    const wijzig = (event: Event) => zetWeergave((event as CustomEvent<SpotWeergaveInstellingen>).detail ?? leesWeergave())
+    window.addEventListener(WEERGAVE_EVENT, wijzig)
+    return () => window.removeEventListener(WEERGAVE_EVENT, wijzig)
+  }, [])
   const wijzig = (v: Zoekvraag) => { bewaard = v; zetVraag(v) }
-  const categorie = vraag.categorie && vraag.categorie !== 'nieuw' && vraag.categorie !== 'laatste24' ? mapping[vraag.categorie] : undefined
-  const basis: Omit<SpotVraag, 'pagina'> = { ...(q ? { q } : {}), ...(categorie ? { categorie: categorie.categorie, ...(categorie.sub ? { sub: categorie.sub } : {}) } : {}), ...(afzender ? { poster: afzender } : {}), ...(groeperen ? { gegroepeerd: true } : {}) }
-  const lijst = useInfiniteQuery({ queryKey: ['spots', basis], initialPageParam: 1, queryFn: ({ pageParam }) => api.spots({ ...basis, pagina: pageParam, perPagina: 50 }), getNextPageParam: (last, pages) => pages.flatMap(p => p.spots).length < last.totaal ? pages.length + 1 : undefined, placeholderData: keepPreviousData })
+  const categorieen = CATEGORIEEN.filter(c => zichtbareCategorie(c.id, weergave))
+  const gekozenCategorie = categorieen.some(c => c.id === vraag.categorie) ? vraag.categorie : undefined
+  const categorie = gekozenCategorie && gekozenCategorie !== 'nieuw' && gekozenCategorie !== 'laatste24' ? mapping[gekozenCategorie] : undefined
+  const basis: Omit<SpotVraag, 'pagina'> = { ...(q ? { q } : {}), ...(categorie ? { categorie: categorie.categorie, ...(categorie.sub ? { sub: categorie.sub } : {}) } : {}), ...(afzender ? { poster: afzender } : {}), ...(weergave.gegroepeerd ? { gegroepeerd: true } : {}) }
+  const lijst = useInfiniteQuery({ queryKey: ['spots', basis, weergave.perPagina], initialPageParam: 1, queryFn: ({ pageParam }) => api.spots({ ...basis, pagina: pageParam, perPagina: weergave.perPagina }), getNextPageParam: (last, pages) => pages.flatMap(p => p.spots).length < last.totaal ? pages.length + 1 : undefined, placeholderData: keepPreviousData })
   const sync = useQuery({ queryKey: ['spots-sync'], queryFn: api.spotsSyncStatus, refetchInterval: 5000 })
   const startSync = async () => { await api.spotsSyncStart(); await queryClient.invalidateQueries({ queryKey: ['spots-sync'] }) }
-  const spots = lijst.data?.pages.flatMap(p => p.spots) ?? []
+  const opgehaald = lijst.data?.pages.flatMap(p => p.spots) ?? []
+  const spots = opgehaald.filter(spot => toonSpot(spot, weergave))
   const metadataPagina = useQueries({ queries: (lijst.data?.pages ?? []).map(page => {
     const ids = page.spots.map(spot => spot.messageId)
     return { queryKey: ['spots-info', ids], queryFn: async () => {
@@ -95,13 +114,14 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
   const infoPerSpot = new Map(metadataPagina.flatMap(q => q.data ?? []).map(result => [result.messageId, result.info]))
   if (spots.length) onthoudLijst(spots.map(s => s.messageId))
   const totaal = lijst.data?.pages[0]?.totaal ?? 0
+  const ongeveer = filteringActief(weergave)
   const laatst = sync.data?.laatsteRonde ? relatief(sync.data.laatsteRonde) : null
   const wisAfzender = () => { zetAfzender(''); window.location.hash = '/' }
 
   return <>
     <div className={styles.zoekbalk}>
       <input className={styles.zoek} type="search" placeholder="Zoek op titel…" aria-label="Zoekterm" value={zoek} onChange={e => zetZoek(e.target.value)} />
-      <label className={styles.samenvoegen}><input type="checkbox" checked={groeperen} onChange={e => zetGroeperen(e.target.checked)} /> Versies samenvoegen</label>
+      <label className={styles.samenvoegen}><input type="checkbox" checked={weergave.gegroepeerd} onChange={e => schrijfWeergave({ ...weergave, gegroepeerd: e.target.checked })} /> Versies samenvoegen</label>
     </div>
     <div className={styles.sync} role="status">
       <span>{sync.data?.bezig ? 'Bezig met ophalen…' : sync.data?.fout ? `Fout bij ophalen: ${sync.data.fout}` : laatst ? `Spots bijgewerkt ${laatst}` : 'Spotsynchronisatie nog niet uitgevoerd'}</span>
@@ -109,13 +129,16 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
     </div>
     {afzender && <div className={styles.afzenderFilter}><span>Afzender: {afzender}</span><button type="button" aria-label="Afzenderfilter wissen" onClick={wisAfzender}>✕</button></div>}
     <div className={styles.indeling}>
-      <Zijbalk vraag={vraag} wijzig={wijzig} />
+      <Zijbalk vraag={gekozenCategorie === vraag.categorie ? vraag : { ...vraag, categorie: undefined }} wijzig={wijzig} categorieen={categorieen} />
       <section className={styles.rechts}>
-        {totaal > 0 && <p className={styles.totaal}>{totaal.toLocaleString('nl-NL')} spots</p>}
+        {totaal > 0 && <p className={styles.totaal}>{ongeveer ? 'ongeveer ' : ''}{totaal.toLocaleString('nl-NL')} spots</p>}
         {lijst.isPending && <p>Laden…</p>}
         {lijst.isError && <p role="alert">De spots konden niet geladen worden.</p>}
-        {!lijst.isPending && !lijst.isError && totaal === 0 && <p>{afzender ? `Geen spots van ${afzender} gevonden.` : q || vraag.categorie ? 'Niets gevonden.' : 'Nog geen spots — eerste keer ophalen duurt enkele minuten'}</p>}
-        <ul className={styles.raster}>{spots.map(spot => <Kaart key={spot.messageId} spot={spot} info={infoPerSpot.get(spot.messageId) ?? null} />)}</ul>
+        {!lijst.isPending && !lijst.isError && totaal === 0 && <p>{afzender ? `Geen spots van ${afzender} gevonden.` : q || gekozenCategorie ? 'Niets gevonden.' : 'Nog geen spots — eerste keer ophalen duurt enkele minuten'}</p>}
+        {!lijst.isPending && !lijst.isError && totaal > 0 && spots.length === 0 && <p>Geen zichtbare spots in deze resultaten.</p>}
+        <ul className={weergave.indeling === 'lijst' ? styles.lijstWeergave : styles.raster}>{spots.map(spot => weergave.indeling === 'lijst'
+          ? <SpotRij key={spot.messageId} spot={spot} info={infoPerSpot.get(spot.messageId) ?? null} instellingen={weergave} />
+          : <Kaart key={spot.messageId} spot={spot} info={infoPerSpot.get(spot.messageId) ?? null} instellingen={weergave} />)}</ul>
         {lijst.hasNextPage && <button className={styles.meer} onClick={() => void lijst.fetchNextPage()} disabled={lijst.isFetchingNextPage}>{lijst.isFetchingNextPage ? 'Laden…' : 'Meer laden'}</button>}
       </section>
     </div>

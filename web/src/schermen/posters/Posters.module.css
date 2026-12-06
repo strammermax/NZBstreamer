@@ -29,6 +29,10 @@
 
 .rechts { min-width: 0; }
 .raster { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.9rem; }
+.lijstWeergave { display: grid; list-style: none; margin: 0; padding: 0; gap: .45rem; }
+.spotRij { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .65rem .8rem; color: #cbd5e1; background: #111827; border: 1px solid #1f2937; border-radius: 7px; }
+.spotRij .titel { flex: 1 1 18rem; min-width: 10rem; }
+.spotRij time { color: #94a3b8; font-size: .82rem; }
 .kaart { position: relative; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: #111827; border: 1px solid #1f2937; }
 .kaart:hover, .kaart:focus-within { border-color: #475569; }
 .beeld { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; }
