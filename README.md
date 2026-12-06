@@ -9,16 +9,31 @@ Eerste stap: de interface los van de backend.
 
 ## Opzet
 
+Eén **server** praat met Usenet (news) en levert streams; elke kijk-app sluit erop aan met een eigen koppeling.
+
 ```
-Browser / exe-client ──► NZBstreamer Web (frontend)        ──► Start-backend (headless, --server)
-                         • serveert de webinterface          • API + streaming + plugins
-                         • reverse proxy /api/* → backend    • allowed_hosts = naam van de frontend
-                         • later: inloggen, HTTPS
+news ◄──► server ◄──► webclient ◄──► extra plugins (webspeler, ondertitels, …)
+news ◄──► server ◄──► Jellyfin-plugin ◄──► Jellyfin
+news ◄──► server ◄──► Kodi-plugin ◄──► Kodi
+news ◄──► server ◄──► Plex-plugin (op de server) ◄──► Plex
 ```
 
-- Start blijft ongewijzigd: de backend accepteert de frontend via de bestaande instelling `allowed_hosts`
-  (proxy-hosts in `controleer_lokale_api_herkomst`). Geen CORS: voor de browser komt alles van één adres.
-- Frontend-server: Caddy (statisch + reverse proxy + streaming/Range + later automatisch HTTPS).
+| Koppeling | Waar draait hij | Hoe kijkt de app | Bestaat al? |
+|---|---|---|---|
+| Webclient | browser / exe | webinterface + webspeler via de API | Start.html + movieserieswebspeler (nog vast aan de backend) |
+| Jellyfin-plugin | in Jellyfin | `.strm` + live intro | StartJellyfinStreamer |
+| Kodi-plugin | in Kodi (add-on) | Kodi speelt de stream-URL van de server | nee, nieuw |
+| Plex-plugin | op de server | virtuele map (FUSE/WinFsp), Plex leest echte bestanden | StartPlexStreamer |
+
+### Server
+- Start (Loek) headless (`--server`) + de streaming-kern: MovieSeriesStreamer (index, `.strm`, `/api/video/stream` met Range),
+  StartPlexStreamer (virtuele map).
+- Start blijft ongewijzigd; de webclient komt binnen via de bestaande instelling `allowed_hosts`
+  (proxy-hosts in `controleer_lokale_api_herkomst`).
+
+### Webclient
+- Losse frontend: serveert de interface en stuurt `/api/*` door naar de server (reverse proxy, Caddy voorgesteld).
+  Geen CORS: voor de browser komt alles van één adres. Later: inloggen, HTTPS, exe-client (WebView2).
 
 ## Stappen
 
