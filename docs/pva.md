@@ -79,7 +79,7 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 | 5.3 | Bioscooptrailers tijdens voorbereiden | Kern: trailer-cache | Trailer tonen, uitfaden naar de film | C/X | 3 |
 | 5.4 | Streamingbibliotheek (server ✔: `.strm` in Films/Series, `/api/bibliotheek`, `/api/instellingen/bibliotheek`; automatische ronde en terugkijkperiode ✔) | Plugin "bibliotheek": automatisch toevoegen, terugkijkperiode, `.strm` voor Jellyfin/Kodi/Emby | Bibliotheekscherm, automatische opties en filter ✔ (Codex 023/025) | C/X | 3 |
 | 5.5 | Ontdubbelaar (server ✔: `/api/spots?gegroepeerd=true`, `?groep=`) | Kern (zoekindex): releases van dezelfde film groeperen (titel+jaar) | Eén poster per film, versie kiezen (resolutie, grootte, afzender; bezig: Codex 017) | C/X | 2 |
-| 5.6 | Ondertitels | Kern: losse .srt/.vtt uit de release als WebVTT ✔. Plugin "ondertitels" (OpenSubtitles, Subdl, SubSource ✔; Bazarr niet): daarna, dan OpenSubtitles/Subdl/SubSource/Bazarr op prioriteit, cache + "niets gevonden" 12 u, volgende aflevering vooraf, VobSub → SRT (OCR); API-sleutels alleen hier | Ondertitels uit release in de speler ✔ (Codex 028); online zoeken (bezig: Codex 029); diensten aan/uit en prioriteit volgen | X (+C contract) | 3 |
+| 5.6 | Ondertitels | Kern: losse .srt/.vtt uit de release als WebVTT ✔. Plugin "ondertitels": OpenSubtitles, Subdl en SubSource; Bazarr niet passend bij streamen; cache + "niets gevonden" 12 u, volgende aflevering vooraf, VobSub → SRT (OCR); API-sleutels alleen hier | Ondertitels uit release ✔ (Codex 028); online zoeken ✔ (Codex 029); diensten aan/uit en prioriteit volgen | X (+C contract) | 3 |
 | 5.7 | Wachtwoorden (PasswordGrabber) (server ✔: wachtwoordboek, `/api/wachtwoorden`, `/api/instellingen/wachtwoorden`) | Kern: kandidaten in volgorde NZB → spottekst → zelfde afzender+soort → zelfde afzender → eigen lijst → vaakst gezien (max. instelbaar); tabel met tellingen; streamen probeert de hele lijst | Wachtwoordvraag als niets past; tabel bekijken; instellingen (aan/uit, aantal; bezig: Codex 018) | C/X | 1 (NZB+tekst ✔), 2 (tabel) |
 | 5.8 | ✔ Usenet-beschikbaarheid (server ✔: STAT-steekproef, nachtelijke controle, uitslagen/API; scherm klaar: Codex 022) | Kern (taak): steekproef op compleetheid, kapotte vervangen, 's nachts | Status, handmatige controle en alternatief | C/X | 2 |
 | 5.9 | UsenetTurbo | Kern: snelle yEnc ✔; snelheidstest per aantal verbindingen | Knop "snelheidstest" bij Verbindingen | C/X (bezig: codex 010) | 2 |
@@ -93,9 +93,15 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 | 5.17 | Series herkennen/samenvoegen (server ✔: SxxEyy in groep) | Kern (zoekindex) | Serieweergave (bezig: Codex 017) | C/X | 2 |
 | 5.18 | Pluginvoorbeeld + uitlegpagina's (_voorbeeld, uitleg.html) | Voorbeeldplugin + `plugin.json`-documentatie | Uitleg per instelling in de client | A | 3 |
 
+## Nu bezig
+| Opdracht | Wie | Werk |
+|---|---|---|
+| 030 | Codex (bezig) | Sneltoetsen en toegankelijkheid in de webclient |
+
 ## Recent afgerond
 | Opdracht | Wie | Resultaat | Commit | Verificatie |
 |---|---|---|---|---|
+| 029 | Codex | Online ondertitels zoeken met film-/seriecontext en moviehash; resultaten/badges, selectie en foutmeldingen | `34af69f` | `pwsh build.ps1 -Snel`: 335 server- en 116 webtests groen; lint en productiebuild groen |
 | 028 | Codex | Release-ondertitels, selectie in de speler en onthouden van taalvoorkeur | `abed9bc` | `pwsh build.ps1 -Snel`: 331 server- en 109 webtests groen |
 | 027 | Codex | Plugin installeren/upgraden/terugzetten, verwijderen met bevestiging, versleutelde export/import | `5277597` | `pwsh build.ps1 -Snel`: 331 server- en 104 webtests groen |
 | 026 | Codex | Weergavevoorkeuren, categorie- en subcategoriefilters, lijst/kaarten, paging en kaartvelden | `05adb12` | `pwsh build.ps1 -Snel`: 331 server- en 98 webtests groen |
