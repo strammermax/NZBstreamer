@@ -85,3 +85,7 @@ proces met `plugin.json`. Wie: zie legenda bovenaan. Nieuw geschreven, niet geko
 | 5.15 | Jellyfin: zoeken vanuit Jellyfin, trailer-cache, dynamische intro, opslaan; later series en zoeken voor gewone gebruikers (StartJellyfinStreamer) | Plugin "jellyfin" | C/X | 3 |
 | 5.16 | Te weinig schijfruimte: andere release van dezelfde film proberen | Kern | C | 2 |
 | 5.17 | Series herkennen en dubbele series samenvoegen (tools) | Kern (zoekindex) | X | 2 |
+
+## Werkafspraak
+Geen branches of pull requests: iedereen (Claude, Codex, Aider) commit en pusht direct naar `main`, na een groene
+`pwsh build.ps1 -Snel`. Werk zo verdeeld dat niemand tegelijk in dezelfde bestanden zit.
