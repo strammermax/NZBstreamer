@@ -70,6 +70,21 @@ public class StreamApiTests
     }
 
     [Test]
+    public async Task Ondertitels_UitDeRelease_AlsVtt()
+    {
+        var srt = Encoding.Latin1.GetBytes("1\r\n00:00:01,500 --> 00:00:03,000\r\nHé daar\r\n");
+        var id = await UploadAsync(NzbVan([("film.mkv", film), ("Film.2020.eng.srt", "1\n00:00:01,000 --> 00:00:02,000\nHi\n"u8.ToArray()), ("Film.2020.nl.srt", srt)]));
+        var lijst = await client.GetFromJsonAsync<JsonElement>($"/api/nzb/{id}/ondertitels");
+        Assert.That(lijst.GetArrayLength(), Is.EqualTo(2));
+        Assert.That(lijst[0].GetProperty("taal").GetString(), Is.EqualTo("nl"), "Nederlands eerst");
+        using var r = await client.GetAsync($"/api/nzb/{id}/ondertitel?bestand=Film.2020.nl.srt");
+        Assert.That(r.Content.Headers.ContentType!.MediaType, Is.EqualTo("text/vtt"));
+        var vtt = await r.Content.ReadAsStringAsync();
+        Assert.That(vtt, Does.StartWith("WEBVTT\n\n").And.Contain("00:00:01.500 --> 00:00:03.000").And.Contain("Hé daar"));
+        Assert.That((await client.GetAsync($"/api/nzb/{id}/ondertitel?bestand=film.mkv")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound), "alleen ondertitels");
+    }
+
+    [Test]
     public async Task HeleFilm_ViaStream()
     {
         var id = await UploadAsync(Nzb());

@@ -145,3 +145,6 @@ export interface PluginInstallatie { plugin: PluginManifest; vorigeVersie: strin
 // 5.12 Versleutelde export: POST /api/plugins/export { wachtwoord } (min. 8 tekens) → bestand nzbstreamer-plugins.nzbsp.
 // Import: POST /api/plugins/import { wachtwoord, bestand: base64 } → string[] (ids); 400 → { melding } (o.a. verkeerd wachtwoord).
 export interface PluginImport { wachtwoord: string; bestand: string }
+n// 5.6 Ondertitels uit de release. GET /api/nzb/{id}/ondertitels → Ondertitel[] (Nederlands eerst);
+// GET /api/nzb/{id}/ondertitel?bestand=… → text/vtt (bruikbaar als <track src>); 404 = geen ondertitel, 503 = geen newsserver.
+export interface Ondertitel { bestand: string; taal: string | null; label: string }

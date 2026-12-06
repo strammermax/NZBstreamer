@@ -499,6 +499,20 @@ app.MapPost("/api/nzb", async (HttpRequest req, NzbOpslag opslag, CancellationTo
 });
 app.MapGet("/api/nzb/{id}", (string id, NzbOpslag opslag) =>
     opslag.Lees(id) is { } nzb ? Results.Ok(NzbInfo.Van(id, nzb)) : Results.NotFound());
+// Ondertitels uit de release (5.6): losse .srt/.vtt in de NZB, als WebVTT voor <track>.
+app.MapGet("/api/nzb/{id}/ondertitels", (string id, NzbOpslag opslag) =>
+    opslag.Lees(id) is { } nzb ? Results.Ok(NZBstreamer.Core.Streamen.Ondertitels.Lijst(nzb)) : Results.NotFound());
+app.MapGet("/api/nzb/{id}/ondertitel", async (string id, string bestand, NzbOpslag opslag, Verbindingen verbindingen, CancellationToken ct) =>
+{
+    if (opslag.Lees(id) is not { } nzb) return Results.NotFound();
+    if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
+    try
+    {
+        return await NZBstreamer.Core.Streamen.Ondertitels.AlsVttAsync(nzb, bestand, verbindingen.Stream, ct) is { } vtt
+            ? Results.Text(vtt, "text/vtt; charset=utf-8") : Results.NotFound();
+    }
+    catch (Exception e) when (e is NntpFout or IOException) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
+});
 // wachtwoord: ?wachtwoord= (of header X-Wachtwoord, blijft uit logs/geschiedenis); anders uit de NZB-metadata.
 app.MapGet("/api/stream/{id}", async (string id, string? bestand, string? wachtwoord, HttpRequest req, NzbOpslag opslag, Verbindingen verbindingen, StreamSessies sessies, SpotVoorlader spots, BekendeWachtwoorden bekend, CancellationToken ct) =>
 {
@@ -665,6 +679,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(MetadataDto))]
 [JsonSerializable(typeof(PluginWaarden))]
 [JsonSerializable(typeof(PluginInstallatie))]
+[JsonSerializable(typeof(List<NZBstreamer.Core.Streamen.Ondertitel>))]
 [JsonSerializable(typeof(PluginWachtwoord))]
 [JsonSerializable(typeof(PluginImport))]
 [JsonSerializable(typeof(List<string>))]

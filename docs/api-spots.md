@@ -103,3 +103,9 @@ Een blokkade opheffen.
 Antwoorden:
 - 204: opgeheven
 - 404: deze spotter was niet geblokkeerd
+
+## Ondertitels (5.6)
+- `GET /api/nzb/{id}/ondertitels`: losse `.srt`/`.vtt` in de NZB, als `{ bestand, taal, label }` (taal uit de naam:
+  `nl`, `en`, `de`, `fr`, `es`; Nederlands eerst).
+- `GET /api/nzb/{id}/ondertitel?bestand=…`: de ondertitel als WebVTT (`text/vtt`), SRT wordt omgezet; Latin-1 en
+  UTF-8 worden allebei goed gelezen. Max 5 MB.
