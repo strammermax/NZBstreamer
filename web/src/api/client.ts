@@ -1,6 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { AchtergrondInstellingen, BekendWachtwoord, Blokkade, DownloadStatus, GeenRuimte, NzbInfo, PluginManifest, ReleaseVoorkeur, Spot, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, WachtwoordInstellingen } from './typen'
+import type { AchtergrondInstellingen, BekendWachtwoord, Blokkade, DownloadStatus, GeenRuimte, MetadataInstellingen, MetadataWijziging, NzbInfo, PluginManifest, ReleaseVoorkeur, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, WachtwoordInstellingen } from './typen'
 
 export class ApiFout extends Error {
   readonly status: number
@@ -38,6 +38,18 @@ export interface Gezondheid { status: string; versie: string }
 
 export const api = {
   gezondheid: () => haal<Gezondheid>('/api/health'),
+  metadataInstellingen: () => haal<MetadataInstellingen>('/api/instellingen/metadata'),
+  metadataInstellingenOpslaan: async (waarden: MetadataWijziging) => {
+    const r = await fetch('/api/instellingen/metadata', { method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) })
+    if (!r.ok) {
+      let melding = `Posters opslaan mislukt (${r.status}).`
+      let fouten: Record<string, string> | undefined
+      try { const data = await r.json(); melding = data.melding ?? melding; fouten = data.fouten } catch {}
+      throw new ApiFout(r.status, melding, fouten)
+    }
+  },
+  metadataTesten: () => haal<{ melding: string }>('/api/instellingen/metadata/test', { method: 'POST' }),
+  spotsInfo: (ids: string[]) => haal<SpotInfo[]>('/api/spots/info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) }),
   releaseVoorkeur: () => haal<ReleaseVoorkeur>('/api/instellingen/release'),
   releaseVoorkeurOpslaan: async (waarden: ReleaseVoorkeur) => {
     const r = await fetch('/api/instellingen/release', { method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) })

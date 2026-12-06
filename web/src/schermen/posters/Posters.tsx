@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiFout } from '../../api/client'
-import type { Categorie, Spot, SpotVraag, Zoekvraag } from '../../api/typen'
+import type { Categorie, FilmInfo, Spot, SpotVraag, Zoekvraag } from '../../api/typen'
+import { metadataBeschikbaar, metadataNietBeschikbaar } from '../../api/metadataSessie'
 import { grootte } from '../../onderdelen/opmaak'
 import { ga } from '../../onderdelen/route'
 import { Zijbalk } from './Zijbalk'
@@ -25,9 +26,10 @@ const relatief = (iso: string) => {
 
 const GROEPEREN_SLEUTEL = 'nzbstreamer.spots.gegroepeerd'
 const leesGroeperen = () => localStorage.getItem(GROEPEREN_SLEUTEL) !== 'false'
-
-function Kaart({ spot }: { spot: Spot }) {
+function Kaart({ spot, info }: { spot: Spot; info: FilmInfo | null }) {
   const [afbeeldingFout, zetAfbeeldingFout] = useState(false)
+  const [tmdbFout, zetTmdbFout] = useState(false)
+  const poster = info?.poster && !tmdbFout ? info.poster : null
   const open = async () => {
     let id = spot.messageId
     let melding: string | undefined
@@ -44,10 +46,10 @@ function Kaart({ spot }: { spot: Spot }) {
   return <li className={styles.kaart}>
     {!afbeeldingFout
       ? <button className={styles.beeld} onClick={() => void open()} aria-label={`Open ${spot.titel}`}>
-        <img src={api.spotAfbeeldingUrl(spot.messageId, 200)} alt="" loading="lazy" onError={() => zetAfbeeldingFout(true)} />
+        <img src={poster ?? api.spotAfbeeldingUrl(spot.messageId, 200)} alt="" loading="lazy" onError={() => poster ? zetTmdbFout(true) : zetAfbeeldingFout(true)} />
       </button>
       : <button className={`${styles.beeld} ${styles.plaatshouder}`} onClick={() => void open()} aria-label={spot.titel}>{spot.titel.trim().charAt(0).toUpperCase() || '?'}</button>}
-    {!afbeeldingFout && <a className={styles.origineel} href={api.spotAfbeeldingUrl(spot.messageId)} target="_blank" rel="noopener noreferrer" title="Originele afbeelding openen" aria-label="Originele afbeelding openen">↗</a>}
+    {!afbeeldingFout && <a className={styles.origineel} href={poster ?? api.spotAfbeeldingUrl(spot.messageId)} target="_blank" rel="noopener noreferrer" title="Originele afbeelding openen" aria-label="Originele afbeelding openen">↗</a>}
     <span className={styles.grootte}>{grootte(spot.grootte)}</span>
     {(spot.versies ?? 0) > 1 && <span className={styles.versiesBadge}>{spot.versies} versies</span>}
     <div className={styles.onder}>
@@ -83,6 +85,14 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
   const sync = useQuery({ queryKey: ['spots-sync'], queryFn: api.spotsSyncStatus, refetchInterval: 5000 })
   const startSync = async () => { await api.spotsSyncStart(); await queryClient.invalidateQueries({ queryKey: ['spots-sync'] }) }
   const spots = lijst.data?.pages.flatMap(p => p.spots) ?? []
+  const metadataPagina = useQueries({ queries: (lijst.data?.pages ?? []).map(page => {
+    const ids = page.spots.map(spot => spot.messageId)
+    return { queryKey: ['spots-info', ids], queryFn: async () => {
+      try { return await api.spotsInfo(ids) }
+      catch (error) { if (error instanceof ApiFout && error.status === 503) metadataNietBeschikbaar(); throw error }
+    }, enabled: ids.length > 0 && metadataBeschikbaar(), retry: false }
+  }) })
+  const infoPerSpot = new Map(metadataPagina.flatMap(q => q.data ?? []).map(result => [result.messageId, result.info]))
   if (spots.length) onthoudLijst(spots.map(s => s.messageId))
   const totaal = lijst.data?.pages[0]?.totaal ?? 0
   const laatst = sync.data?.laatsteRonde ? relatief(sync.data.laatsteRonde) : null
@@ -105,7 +115,7 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
         {lijst.isPending && <p>Laden…</p>}
         {lijst.isError && <p role="alert">De spots konden niet geladen worden.</p>}
         {!lijst.isPending && !lijst.isError && totaal === 0 && <p>{afzender ? `Geen spots van ${afzender} gevonden.` : q || vraag.categorie ? 'Niets gevonden.' : 'Nog geen spots — eerste keer ophalen duurt enkele minuten'}</p>}
-        <ul className={styles.raster}>{spots.map(spot => <Kaart key={spot.messageId} spot={spot} />)}</ul>
+        <ul className={styles.raster}>{spots.map(spot => <Kaart key={spot.messageId} spot={spot} info={infoPerSpot.get(spot.messageId) ?? null} />)}</ul>
         {lijst.hasNextPage && <button className={styles.meer} onClick={() => void lijst.fetchNextPage()} disabled={lijst.isFetchingNextPage}>{lijst.isFetchingNextPage ? 'Laden…' : 'Meer laden'}</button>}
       </section>
     </div>

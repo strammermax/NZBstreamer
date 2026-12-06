@@ -70,6 +70,20 @@ async function toonRelease(antwoord = new Response(null, { status: 204 })) {
   return fetchMock
 }
 
+async function toonMetadata(waarden = { aan: false, taal: 'nl-NL', sleutelIngesteld: false }) {
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/instellingen/metadata') return init?.method === 'PUT' ? new Response(null, { status: 204 }) : Response.json(waarden)
+    if (url === '/api/instellingen/metadata/test') return Response.json({ melding: 'TMDB werkt.' })
+    return Response.json(opgeslagen)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Instellingen /></QueryClientProvider>)
+  await screen.findByDisplayValue(opgeslagen.host)
+  fireEvent.click(screen.getByRole('tab', { name: 'Posters (TMDB)' }))
+  await screen.findByLabelText('TMDB API-sleutel')
+  return fetchMock
+}
+
 async function toonWachtwoorden(antwoord = new Response(null, { status: 204 })) {
   let rijen = [...wachtwoordLijst]
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -172,6 +186,42 @@ describe('instelling voor spelerweergave', () => {
     expect(keuze).toHaveValue('pagina')
     fireEvent.change(keuze, { target: { value: 'popup' } })
     expect(localStorage.getItem('nzbstreamer.speler.weergave')).toBe('popup')
+  })
+})
+
+describe('TMDB-posterinstellingen', () => {
+  it('stuurt geen lege sleutel mee en bewaart de sleutel niet in de browser', async () => {
+    localStorage.clear()
+    const fetchMock = await toonMetadata()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Posters en filminfo ophalen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    await screen.findByText('Opgeslagen')
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ aan: true, taal: 'nl-NL' })
+    expect(localStorage.getItem('tmdb')).toBeNull()
+  })
+
+  it('stuurt een ingevulde sleutel alleen met de opslaan-aanvraag mee', async () => {
+    const fetchMock = await toonMetadata()
+    const sleutel = screen.getByLabelText('TMDB API-sleutel')
+    fireEvent.change(sleutel, { target: { value: 'geheime-tmdb-sleutel' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    await screen.findByText('Opgeslagen')
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ aan: false, taal: 'nl-NL', sleutel: 'geheime-tmdb-sleutel' })
+    expect(localStorage.getItem('geheime-tmdb-sleutel')).toBeNull()
+  })
+
+  it('stuurt een lege sleutel om de opgeslagen sleutel te wissen en kan de verbinding testen', async () => {
+    const fetchMock = await toonMetadata({ aan: true, taal: 'nl-NL', sleutelIngesteld: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Testen' }))
+    expect(await screen.findByText('TMDB werkt.')).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/instellingen/metadata/test', expect.objectContaining({ method: 'POST' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sleutel wissen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    await screen.findByText('Opgeslagen')
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ aan: true, taal: 'nl-NL', sleutel: '' })
   })
 })
 

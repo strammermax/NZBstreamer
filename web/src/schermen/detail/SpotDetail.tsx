@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiFout } from '../../api/client'
+import { metadataBeschikbaar, metadataNietBeschikbaar } from '../../api/metadataSessie'
 import { grootte } from '../../onderdelen/opmaak'
 import { ga } from '../../onderdelen/route'
 import styles from './Detail.module.css'
@@ -19,6 +20,11 @@ export function SpotDetail({ id, groep, versies, melding }: { id: string; groep?
 
 function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id: string; f: import('../../api/typen').SpotVolledig; groep?: string; versies?: number; melding?: string }) {
   const cache = useQueryClient()
+  const metadata = useQuery({ queryKey: ['spot-info-detail', id], queryFn: async () => {
+    try { return await api.spotsInfo([id]) }
+    catch (error) { if (error instanceof ApiFout && error.status === 503) metadataNietBeschikbaar(); throw error }
+  }, enabled: metadataBeschikbaar(), retry: false })
+  const info = metadata.data?.find(result => result.messageId === id)?.info ?? null
   const [externeAfbeelding, zetExterneAfbeelding] = useState(false)
   const [afbeeldingFout, zetAfbeeldingFout] = useState(false)
   const [blokkadeDoel, zetBlokkadeDoel] = useState<BlokkadeDoel | null>(null)
@@ -66,12 +72,18 @@ function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id
   }
 
   return <main className={styles.pagina}>
-    <header className={styles.kop}>
+    <header className={`${styles.kop} ${styles.spotKop}`} style={info?.achtergrond ? { backgroundImage: `linear-gradient(90deg, #0b1120 15%, #0b1120dd 70%, #0b1120aa), url("${info.achtergrond}")` } : undefined}>
       <button onClick={() => history.back()}>← Terug</button>
       <span className={styles.label}>{f.tag}</span>
       {f.geverifieerd && <span className={`${styles.label} ${styles.ok}`}>✓ Geverifieerd</span>}
-      <h2>{f.titel}</h2>
+      <h2>{info?.titel ?? f.titel}{info?.jaar ? <span className={styles.jaar}> ({info.jaar})</span> : null}</h2>
     </header>
+    {info && <section className={styles.metaTmdb} aria-label="Filminformatie">
+      {info.overzicht && <p>{info.overzicht}</p>}
+      {info.genres.length > 0 && <p>Genres: {info.genres.join(', ')}</p>}
+      {info.waardering != null && <span>★ {info.waardering.toLocaleString('nl-NL', { maximumFractionDigits: 1 })}{info.stemmen != null ? ` · ${info.stemmen.toLocaleString('nl-NL')} stemmen` : ''}</span>}
+      {info.imdbId && <a href={`https://www.imdb.com/title/${encodeURIComponent(info.imdbId)}/`} target="_blank" rel="noreferrer">IMDb ↗</a>}
+    </section>}
     <section className={styles.spotMeta} aria-label="Spotgegevens">
       <a href={`#/?poster=${encodeURIComponent(f.poster)}`} onClick={e => { e.preventDefault(); ga(`/?poster=${encodeURIComponent(f.poster)}`) }}>Alle spots van {f.poster}</a>
       {f.spotterId && <small>Spotter-id: {f.spotterId}</small>}

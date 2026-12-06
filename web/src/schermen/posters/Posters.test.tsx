@@ -12,6 +12,7 @@ beforeEach(() => {
   vi.restoreAllMocks()
   vi.spyOn(api, 'spotsSyncStatus').mockResolvedValue({ bezig: false, laatste: 1, hoogste: 1, spots: 1, nieuwLaatsteRonde: 0, laatsteRonde: null, fout: null })
   vi.spyOn(api, 'spotReacties').mockResolvedValue([])
+  vi.spyOn(api, 'spotsInfo').mockResolvedValue([])
 })
 
 const spot = (messageId: string, titel: string, waardering: number | null = 7.5) => ({ messageId, titel, tag: '1080p', poster: 'Afzender', categorie: 0, subCats: ['z0'], grootte: 1_000_000_000, datum: new Date().toISOString(), spotterId: null, reacties: 3, waardering })
@@ -35,6 +36,22 @@ describe('posters → detail → speler', () => {
     expect(screen.getByText('★ 7,5')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Originele afbeelding openen' })).toHaveAttribute('href', '/api/spots/msg-1/afbeelding')
     expect(container.querySelector('img')).toHaveAttribute('src', '/api/spots/msg-1/afbeelding?breedte=200')
+  })
+
+  it('gebruikt de TMDB-poster bij een spot en vraagt metadata per pagina op', async () => {
+    vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 1, spots: [spot('tmdb-1', 'Film')] })
+    const info = { tmdbId: 7, soort: 'film' as const, titel: 'Film', jaar: 2020, overzicht: null, poster: 'https://image.tmdb.org/t/p/w342/poster.jpg', achtergrond: null, imdbId: null, waardering: null, stemmen: null, genres: [] }
+    const ophalen = vi.spyOn(api, 'spotsInfo').mockResolvedValue([{ messageId: 'tmdb-1', info }])
+    const { container } = toon(<Posters />)
+    await waitFor(() => expect(container.querySelector('img')).toHaveAttribute('src', info.poster!))
+    expect(ophalen).toHaveBeenCalledWith(['tmdb-1'])
+  })
+
+  it('valt terug op de spotafbeelding als TMDB geen info heeft', async () => {
+    vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 1, spots: [spot('tmdb-null', 'Spotafbeelding')] })
+    vi.spyOn(api, 'spotsInfo').mockResolvedValue([{ messageId: 'tmdb-null', info: null }])
+    const { container } = toon(<Posters />)
+    await waitFor(() => expect(container.querySelector('img')).toHaveAttribute('src', '/api/spots/tmdb-null/afbeelding?breedte=200'))
   })
 
   it('stuurt de zoekterm na debounce naar de spots-API', async () => {
@@ -92,6 +109,33 @@ describe('posters → detail → speler', () => {
 })
 
 describe('echte spotdetails', () => {
+  it('toont TMDB-informatie en alleen met imdbId een IMDb-link', async () => {
+    vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig())
+    vi.spyOn(api, 'spotsInfo').mockResolvedValue([{ messageId: 'message-1@example.test', info: {
+      tmdbId: 42, soort: 'film', titel: 'TMDB-titel', jaar: 2022, overzicht: 'Filmbeschrijving', poster: null, achtergrond: 'https://image.tmdb.org/t/p/w1280/backdrop.jpg', imdbId: 'tt1234567', waardering: 8.4, stemmen: 1250, genres: ['Drama', 'Mysterie'],
+    } }])
+    const { container } = toon(<SpotDetail id="message-1@example.test" />)
+    expect(await screen.findByText('TMDB-titel', { selector: 'h2' })).toBeInTheDocument()
+    expect(screen.getByText('TMDB-titel', { selector: 'h2' })).toHaveTextContent('TMDB-titel (2022)')
+    expect(screen.getByText('Filmbeschrijving')).toBeInTheDocument()
+    expect(screen.getByText('Genres: Drama, Mysterie')).toBeInTheDocument()
+    const imdb = screen.getByRole('link', { name: 'IMDb ↗' })
+    expect(imdb).toHaveAttribute('href', 'https://www.imdb.com/title/tt1234567/')
+    expect(imdb).toHaveAttribute('rel', 'noreferrer')
+    expect(imdb).toHaveAttribute('target', '_blank')
+    expect(container.querySelector('header')).toHaveStyle({ backgroundImage: expect.stringContaining('backdrop.jpg') })
+  })
+
+  it('toont geen IMDb-link als TMDB geen imdbId heeft', async () => {
+    vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig())
+    vi.spyOn(api, 'spotsInfo').mockResolvedValue([{ messageId: 'message-1@example.test', info: {
+      tmdbId: 42, soort: 'serie', titel: 'Serie', jaar: null, overzicht: null, poster: null, achtergrond: null, imdbId: null, waardering: null, stemmen: null, genres: [],
+    } }])
+    toon(<SpotDetail id="message-1@example.test" />)
+    expect(await screen.findByRole('heading', { name: 'Serie' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'IMDb ↗' })).not.toBeInTheDocument()
+  })
+
   it('toont spotgegevens en beschrijving veilig als tekst', async () => {
     vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig({ beschrijving: '<script>window.spotXss = true</script>' }))
     const { container } = toon(<SpotDetail id="message-1@example.test" />)
@@ -274,5 +318,19 @@ describe('detail extra', () => {
     const ster = await screen.findByRole('button', { name: '☆' })
     fireEvent.click(ster)
     expect(screen.getByRole('button', { name: '⭐' })).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
+describe('TMDB niet beschikbaar', () => {
+  it('valt bij HTTP 503 stil terug op spotafbeeldingen zonder opnieuw te proberen', async () => {
+    vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 1, spots: [spot('tmdb-503', 'Terugval')] })
+    const info = vi.spyOn(api, 'spotsInfo').mockRejectedValue(new ApiFout(503, 'Posters uitgeschakeld.'))
+    const { container } = toon(<Posters />)
+    await waitFor(() => expect(container.querySelector('img')).toHaveAttribute('src', '/api/spots/tmdb-503/afbeelding?breedte=200'))
+    expect(info).toHaveBeenCalledTimes(1)
+    cleanup()
+    toon(<Posters />)
+    expect(await screen.findByRole('button', { name: 'Terugval' })).toBeInTheDocument()
+    expect(info).toHaveBeenCalledTimes(1)
   })
 })

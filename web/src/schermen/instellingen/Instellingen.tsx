@@ -3,7 +3,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { verbindingenApi, VeldenFout, type SnelheidMeting, type Verbindingen, type VerbindingenWijziging, type VerbindingsTest } from '../../api/verbindingen'
 import { leesRecenteNzbs, type RecenteNzb } from '../../api/recenteNzbs'
 import { api, ApiFout } from '../../api/client'
-import type { AchtergrondInstellingen, ReleaseVoorkeur, WachtwoordInstellingen } from '../../api/typen'
+import type { AchtergrondInstellingen, MetadataInstellingen, ReleaseVoorkeur, WachtwoordInstellingen } from '../../api/typen'
 import styles from './Instellingen.module.css'
 import { bewaarSpelerWeergave, leesSpelerWeergave } from '../speler/spelerWeergave'
 
@@ -31,7 +31,7 @@ function beginwaarden(bron: Verbindingen) {
 
 export function Instellingen() {
   const cache = useQueryClient()
-  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd' | 'release' | 'wachtwoorden' | 'speler'>('verbindingen')
+  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd' | 'release' | 'wachtwoorden' | 'speler' | 'posters'>('verbindingen')
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => verbindingenApi.lees(signal),
@@ -59,6 +59,7 @@ export function Instellingen() {
     retry: false,
     refetchOnWindowFocus: false,
   })
+  const metadata = useQuery({ queryKey: ['instellingen', 'metadata'], queryFn: api.metadataInstellingen, enabled: tab === 'posters', retry: false, refetchOnWindowFocus: false })
 
   return (
     <main className={styles.scherm}>
@@ -70,6 +71,7 @@ export function Instellingen() {
         <button type="button" role="tab" id="release-tab" aria-selected={tab === 'release'} aria-controls="release-paneel" onClick={() => zetTab('release')}>Releasekeuze</button>
         <button type="button" role="tab" id="wachtwoorden-tab" aria-selected={tab === 'wachtwoorden'} aria-controls="wachtwoorden-paneel" onClick={() => zetTab('wachtwoorden')}>Wachtwoorden</button>
         <button type="button" role="tab" id="speler-tab" aria-selected={tab === 'speler'} aria-controls="speler-paneel" onClick={() => zetTab('speler')}>Speler</button>
+        <button type="button" role="tab" id="posters-tab" aria-selected={tab === 'posters'} aria-controls="posters-paneel" onClick={() => zetTab('posters')}>Posters (TMDB)</button>
         {later.map(tab => <button key={tab} type="button" role="tab" aria-selected="false" disabled title="Komt later">{tab}<small>Komt later</small></button>)}
       </div>
       {tab === 'verbindingen' && <section id="verbindingen-paneel" role="tabpanel" aria-labelledby="verbindingen-tab" className={styles.paneel}>
@@ -99,6 +101,11 @@ export function Instellingen() {
       </section>}
       {tab === 'wachtwoorden' && <section id="wachtwoorden-paneel" role="tabpanel" aria-labelledby="wachtwoorden-tab" className={styles.paneel}><WachtwoordenPaneel /></section>}
       {tab === 'speler' && <section id="speler-paneel" role="tabpanel" aria-labelledby="speler-tab" className={styles.paneel}><SpelerVoorkeur /></section>}
+      {tab === 'posters' && <section id="posters-paneel" role="tabpanel" aria-labelledby="posters-tab" className={styles.paneel}>
+        {metadata.isPending && <p role="status">Posterinstellingen laden…</p>}
+        {metadata.isError && !metadata.data && <div role="alert"><p>Posterinstellingen konden niet worden geladen.</p><button type="button" onClick={() => void metadata.refetch()}>Opnieuw proberen</button></div>}
+        {metadata.data && <MetadataFormulier bron={metadata.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'metadata'], waarden)} />}
+      </section>}
     </main>
   )
 }
@@ -113,6 +120,41 @@ function SpelerVoorkeur() {
     </select>
     <p>Je keuze wordt op dit apparaat bewaard.</p>
   </div>
+}
+
+function MetadataFormulier({ bron, bijwerken }: { bron: MetadataInstellingen; bijwerken: (waarden: MetadataInstellingen) => void }) {
+  const [aan, zetAan] = useState(bron.aan)
+  const [taal, zetTaal] = useState(bron.taal)
+  const [sleutel, zetSleutel] = useState('')
+  const [wissen, zetWissen] = useState(false)
+  const [melding, zetMelding] = useState('')
+  const [fout, zetFout] = useState('')
+  const [veldfouten, zetVeldfouten] = useState<Record<string, string>>({})
+  const opslaan = useMutation({
+    mutationFn: () => api.metadataInstellingenOpslaan({ aan, taal, ...(wissen ? { sleutel: '' } : sleutel ? { sleutel } : {}) }),
+    onSuccess: () => {
+      bijwerken({ aan, taal, sleutelIngesteld: wissen ? false : Boolean(sleutel) || bron.sleutelIngesteld })
+      zetSleutel(''); zetWissen(false); zetMelding('Opgeslagen'); zetFout(''); zetVeldfouten({})
+    },
+    onError: error => { if (error instanceof ApiFout && error.fouten) zetVeldfouten(error.fouten); else zetFout(error instanceof Error ? error.message : 'Posters opslaan mislukt.') },
+  })
+  const testen = useMutation({ mutationFn: api.metadataTesten, onSuccess: r => { zetMelding(r.melding); zetFout('') }, onError: error => { zetFout(error instanceof Error ? error.message : 'TMDB-test mislukt.'); zetMelding('') } })
+  return <form className={styles.formulier} onSubmit={e => { e.preventDefault(); opslaan.mutate() }}>
+    <h3>Posters en filminfo (TMDB)</h3>
+    <p>Gebruik je eigen TMDB API-sleutel. <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer">TMDB API-instellingen</a></p>
+    <label><input type="checkbox" checked={aan} onChange={e => zetAan(e.target.checked)} /> Posters en filminfo ophalen</label>
+    <label htmlFor="metadata-taal">Taal</label>
+    <select id="metadata-taal" value={taal} onChange={e => zetTaal(e.target.value)}><option value="nl-NL">Nederlands</option><option value="en-US">English</option><option value="de-DE">Deutsch</option><option value="fr-FR">Français</option></select>
+    <label htmlFor="metadata-sleutel">TMDB API-sleutel</label>
+    <input id="metadata-sleutel" type="password" autoComplete="new-password" value={sleutel} placeholder={bron.sleutelIngesteld && !wissen ? 'Sleutel ingesteld; leeg laten om te behouden' : 'Voer je API-sleutel in'} onChange={e => { zetSleutel(e.target.value); zetWissen(false) }} />
+    {sleutel.trim() && <p>Een nieuwe sleutel wordt getest nadat je hem hebt opgeslagen.</p>}
+    {veldfouten.sleutel && <p role="alert">{veldfouten.sleutel}</p>}
+    {bron.sleutelIngesteld && <button type="button" onClick={() => { zetSleutel(''); zetWissen(true); zetMelding('') }}>Sleutel wissen</button>}
+    {veldfouten.taal && <p role="alert">{veldfouten.taal}</p>}
+    {fout && <p role="alert">{fout}</p>}{melding && <p role="status">{melding}</p>}
+    <button type="submit" disabled={opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
+    <button type="button" onClick={() => testen.mutate()} disabled={testen.isPending || !bron.sleutelIngesteld || Boolean(sleutel.trim()) || wissen}>{testen.isPending ? 'Testen…' : 'Testen'}</button>
+  </form>
 }
 
 const wachtwoordRijSleutel = (r: import('../../api/typen').BekendWachtwoord) => JSON.stringify([r.wachtwoord, r.afzender, r.categorie])
