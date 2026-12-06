@@ -47,30 +47,47 @@ export default function App() {
     return () => { window.removeEventListener('dragover', over); window.removeEventListener('drop', drop) }
   }, [])
   if (route.scherm === 'speler' && route.los) return <main className={styles.app}><Speler releaseId={route.releaseId} standalone /></main>
+  const pagina = ({ posters: 'Spots', detail: 'Spots', nzb: 'NZB', speler: 'Speler', bibliotheek: 'Bibliotheek', status: 'Overzicht', plugins: 'Plugins', instellingen: 'Instellingen' } as Record<string, string>)[route.scherm]
   return (
     <div className={styles.app}>
       <header className={styles.kop}>
-        <h1><a href="#/">NZBstreamer</a></h1>
+        <h1><a href="#/" aria-label="NZBstreamer, naar Spots">NZBstreamer</a></h1>
         <div className={styles.kopActies}>
+          <span className={styles.paginatitel}>{pagina}</span>
           <NzbKnop />
           <ServerStatus />
-          <a className={styles.navlink} href="#/plugins" aria-current={route.scherm === 'plugins' ? 'page' : undefined}>Plugins</a>
-          <a className={styles.navlink} href="#/bibliotheek" aria-current={route.scherm === 'bibliotheek' ? 'page' : undefined}>Bibliotheek</a>
-          <a className={styles.navlink} href="#/status" aria-current={route.scherm === 'status' ? 'page' : undefined}>Overzicht</a>
-          <button type="button" className={styles.hulpKnop} aria-label="Sneltoetshulp openen" title="Sneltoetsen (?)" onClick={() => setHulpOpen(true)}>?</button>
-          <a className={styles.instellingen} href="#/instellingen" aria-label="Instellingen" aria-current={route.scherm === 'instellingen' ? 'page' : undefined} title="Instellingen">
-            <span aria-hidden="true">&#9881;</span>
-          </a>
+          <div className={styles.hulpmiddelen}>
+            <button type="button" className={styles.hulpKnop} aria-label="Sneltoetshulp openen" title="Sneltoetsen (?)" onClick={() => setHulpOpen(true)}>?</button>
+            <a className={styles.instellingen} href="#/instellingen" aria-label="Instellingen" aria-current={route.scherm === 'instellingen' ? 'page' : undefined} title="Instellingen">
+              <span aria-hidden="true">&#9881;</span>
+            </a>
+          </div>
         </div>
       </header>
-      {route.scherm === 'instellingen' && <Instellingen />}
-      {route.scherm === 'plugins' && <Plugins />}
-      {route.scherm === 'bibliotheek' && <Bibliotheek />}
-      {route.scherm === 'status' && <StatusOverzicht />}
-      {route.scherm === 'posters' && <Posters poster={route.poster} />}
-      {route.scherm === 'detail' && <SpotDetail id={route.id} groep={route.groep} versies={route.versies} melding={route.melding} />}
-      {route.scherm === 'speler' && <Speler releaseId={route.releaseId} context={route.context} />}
-      {route.scherm === 'nzb' && <NzbDetail id={route.id} />}
+      <aside className={styles.zijbalk} aria-label="Navigatie">
+        <div className={styles.navLabel}>WERKRUIMTE</div>
+        <nav className={styles.navigatie} aria-label="Hoofdnavigatie">
+          <a className={styles.navlink} href="#/" aria-current={['posters', 'detail'].includes(route.scherm) ? 'page' : undefined}><span aria-hidden="true">▦</span> Spots</a>
+          <a className={styles.navlink} href="#/bibliotheek" aria-current={route.scherm === 'bibliotheek' ? 'page' : undefined}><span aria-hidden="true">▤</span> Bibliotheek</a>
+          <a className={styles.navlink} href="#/status" aria-current={route.scherm === 'status' ? 'page' : undefined}><span aria-hidden="true">◫</span> Overzicht</a>
+        </nav>
+        <div className={styles.navLabel}>BEHEER</div>
+        <nav className={styles.navigatie} aria-label="Beheer">
+          <a className={styles.navlink} href="#/plugins" aria-current={route.scherm === 'plugins' ? 'page' : undefined}><span aria-hidden="true">⌘</span> Plugins</a>
+          <a className={styles.navlink} href="#/instellingen" aria-current={route.scherm === 'instellingen' ? 'page' : undefined}><span aria-hidden="true">⚙</span> Instellingen</a>
+        </nav>
+        <div className={styles.zijbalkVoet}><span className={styles.punt} /> NZBstreamer</div>
+      </aside>
+      <div className={styles.inhoud}>
+        {route.scherm === 'instellingen' && <Instellingen />}
+        {route.scherm === 'plugins' && <Plugins />}
+        {route.scherm === 'bibliotheek' && <Bibliotheek />}
+        {route.scherm === 'status' && <StatusOverzicht />}
+        {route.scherm === 'posters' && <Posters poster={route.poster} />}
+        {route.scherm === 'detail' && <SpotDetail id={route.id} groep={route.groep} versies={route.versies} melding={route.melding} />}
+        {route.scherm === 'speler' && <Speler releaseId={route.releaseId} context={route.context} />}
+        {route.scherm === 'nzb' && <NzbDetail id={route.id} />}
+      </div>
       {hulpOpen && <SneltoetsHulp sluiten={() => setHulpOpen(false)} />}
     </div>
   )
