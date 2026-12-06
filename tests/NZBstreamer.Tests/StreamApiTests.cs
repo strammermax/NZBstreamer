@@ -38,9 +38,17 @@ public class StreamApiTests
     }
 
     /// <summary>Zet de film als yEnc-delen op de nepserver en geeft een bijpassende NZB.</summary>
-    private string Nzb(string naam = "film.mkv", int deel = 50_000)
+    private string Nzb(string naam = "film.mkv", int deel = 50_000) => NzbVan([(naam, film)], deel);
+
+    private string NzbVan(IEnumerable<(string Naam, byte[] Data)> bestanden, int deel = 50_000)
     {
         var sb = new StringBuilder("""<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">""");
+        foreach (var (naam, data) in bestanden) Bestand(sb, naam, data, deel);
+        return sb.Append("</nzb>").ToString();
+    }
+
+    private void Bestand(StringBuilder sb, string naam, byte[] film, int deel)
+    {
         sb.Append($"""<file poster="p" date="1700000000" subject="&quot;{naam}&quot; yEnc"><groups><group>a.b.test</group></groups><segments>""");
         for (int nr = 1, begin = 0; begin < film.Length; nr++, begin += deel)
         {
@@ -48,7 +56,7 @@ public class StreamApiTests
             server.Artikelen[$"{naam}.{nr}@t"] = YencDecoderTests.Encodeer(stuk, naam, nr, begin + 1, film.Length);
             sb.Append($"""<segment bytes="{stuk.Length}" number="{nr}">{naam}.{nr}@t</segment>""");
         }
-        return sb.Append("</segments></file></nzb>").ToString();
+        sb.Append("</segments></file>");
     }
 
     private async Task<string> UploadAsync(string nzb)
@@ -114,12 +122,44 @@ public class StreamApiTests
         Assert.That(r.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
 
-    [Test]
-    public async Task AlleenRar_Geeft409()
+    private static byte[] Testdata(string naam) => File.ReadAllBytes(Path.Combine(TestContext.CurrentContext.TestDirectory, "..", "..", "..", "testdata", "rar", naam));
+
+    /// <summary>Inhoud zoals testdata/rar/maak.ps1 die maakt.</summary>
+    private static byte[] RarFilm(int lengte) => Enumerable.Range(0, lengte).Select(i => (byte)((i * 17 + (i >> 8)) % 251)).ToArray();
+
+    [TestCase("r4-multi", 3)]
+    [TestCase("r5-multi", 4)]
+    public async Task RarMeerdelig_StreamtFilmUitArchief(string archief, int delen)
     {
-        using var r = await client.PostAsync("/api/nzb", new StringContent(Nzb("film.part01.rar")));
-        var id = (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
+        var volumes = Enumerable.Range(1, delen).Select(i => ($"{archief}.part{i}.rar", Testdata($"{archief}.part{i}.rar"))).ToList();
+        using var up = await client.PostAsync("/api/nzb", new StringContent(NzbVan(volumes.AsEnumerable().Reverse(), deel: 7_000)));
+        var id = (await up.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
+        var verwacht = RarFilm(61_000);
+
+        using var heel = await client.GetAsync($"/api/stream/{id}");
+        Assert.That(heel.StatusCode, Is.EqualTo(HttpStatusCode.OK), await heel.Content.ReadAsStringAsync());
+        Assert.That(await heel.Content.ReadAsByteArrayAsync(), Is.EqualTo(verwacht));
+
+        using var vraag = new HttpRequestMessage(HttpMethod.Get, $"/api/stream/{id}");
+        vraag.Headers.Range = new RangeHeaderValue(19_000, 41_999);           // over volumegrenzen
+        using var r = await client.SendAsync(vraag);
+        Assert.Multiple(async () =>
+        {
+            Assert.That(r.StatusCode, Is.EqualTo(HttpStatusCode.PartialContent));
+            Assert.That(await r.Content.ReadAsByteArrayAsync(), Is.EqualTo(verwacht[19_000..42_000]));
+        });
+    }
+
+    [Test]
+    public async Task RarGecomprimeerd_Geeft409MetMelding()
+    {
+        using var up = await client.PostAsync("/api/nzb", new StringContent(NzbVan([("r5-compressed.rar", Testdata("r5-compressed.rar"))])));
+        var id = (await up.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
         using var s = await client.GetAsync($"/api/stream/{id}");
-        Assert.That(s.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+        Assert.Multiple(async () =>
+        {
+            Assert.That(s.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(await s.Content.ReadAsStringAsync(), Does.Contain("gecomprimeerd"));
+        });
     }
 }

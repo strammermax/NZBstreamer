@@ -79,11 +79,25 @@ public class NzbStreamTests
     [Test]
     public async Task VooruitLaden_HaaltVolgendeSegmentenAlOp()
     {
-        var (b, bron, _) = Maak(100_000, 7_000);
+        var (b, bron, _) = Maak(1_000_000, 7_000);
         await using var s = await NzbStream.OpenAsync(b, bron, vooruit: 3);
-        _ = await s.ReadAsync(new byte[10]);
+        var buf = new byte[4096];
+        while (s.Position < NzbStream.DoorlopendVoorVooruit + 10_000) _ = await s.ReadAsync(buf);
+        var nu = (int)(s.Position / 7_000) + 1;
         await Task.Delay(200);
-        Assert.That(bron.Gehaald.Keys, Is.SupersetOf(new[] { "s2@test", "s3@test", "s4@test" }));
+        Assert.That(bron.Gehaald.Keys, Is.SupersetOf(Enumerable.Range(nu + 1, 2).Select(i => $"s{i}@test")));
+    }
+
+    [Test]
+    public async Task LosseKleineLezingen_LadenNietVooruit()
+    {
+        var (b, bron, _) = Maak(1_000_000, 7_000);
+        await using var s = await NzbStream.OpenAsync(b, bron, vooruit: 8);
+        _ = await s.ReadAsync(new byte[20]);
+        s.Position = 500_000;
+        _ = await s.ReadAsync(new byte[20]);
+        await Task.Delay(200);
+        Assert.That(bron.Gehaald.Count, Is.EqualTo(2));
     }
 
     [Test]

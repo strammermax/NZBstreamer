@@ -13,6 +13,7 @@ var data = builder.Configuration["Data"] ?? Path.Combine(AppContext.BaseDirector
 builder.Services.AddSingleton(new InstellingenOpslag(data));
 builder.Services.AddSingleton<Verbindingen>();
 builder.Services.AddSingleton(new NzbOpslag(data));
+builder.Services.AddSingleton(sp => new StreamSessies(() => sp.GetRequiredService<Verbindingen>().Stream));
 
 var app = builder.Build();
 
@@ -25,13 +26,14 @@ inst.MapGet("", (InstellingenOpslag opslag) =>
     var v = opslag.LeesInstellingen().Verbindingen;
     return VerbindingenDto.Van(v, !string.IsNullOrEmpty(opslag.LeesGeheimen().NewsWachtwoord));
 });
-inst.MapPut("", async (VerbindingenWijziging w, InstellingenOpslag opslag, Verbindingen verbindingen) =>
+inst.MapPut("", async (VerbindingenWijziging w, InstellingenOpslag opslag, Verbindingen verbindingen, StreamSessies sessies) =>
 {
     var v = w.NaarInstellingen();
     if (Verbindingen.Controleer(v) is { Count: > 0 } fouten) return Results.BadRequest(new Fouten(fouten));
     var geheimen = opslag.LeesGeheimen();
     if (w.Wachtwoord is not null) geheimen = geheimen with { NewsWachtwoord = w.Wachtwoord.Length == 0 ? null : w.Wachtwoord };
     opslag.Bewaar(opslag.LeesInstellingen() with { Verbindingen = v }, geheimen);
+    sessies.Leeg();
     await verbindingen.VernieuwAsync();
     return Results.NoContent();
 });
@@ -58,17 +60,18 @@ app.MapPost("/api/nzb", async (HttpRequest req, NzbOpslag opslag, CancellationTo
 });
 app.MapGet("/api/nzb/{id}", (string id, NzbOpslag opslag) =>
     opslag.Lees(id) is { } nzb ? Results.Ok(NzbInfo.Van(id, nzb)) : Results.NotFound());
-app.MapGet("/api/stream/{id}", async (string id, string? bestand, NzbOpslag opslag, Verbindingen verbindingen, CancellationToken ct) =>
+app.MapGet("/api/stream/{id}", async (string id, string? bestand, NzbOpslag opslag, Verbindingen verbindingen, StreamSessies sessies, CancellationToken ct) =>
 {
     if (opslag.Lees(id) is not { } nzb) return Results.NotFound();
-    var b = bestand is null ? NzbOpslag.KiesVideo(nzb) : nzb.Bestanden.FirstOrDefault(x => x.Bestandsnaam == bestand);
-    if (b is null) return Results.Json(new Melding("Geen los videobestand in deze NZB (RAR-streamen volgt)."), ServerJson.Default.Melding, statusCode: 409);
     if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
     try
     {
-        var stroom = await NzbStream.OpenAsync(b, verbindingen.Stream, ct: ct);
-        return Results.Stream(stroom, NzbOpslag.ContentType(b.Bestandsnaam), enableRangeProcessing: true);
+        var (stroom, info) = await sessies.OpenAsync(id, nzb, bestand, ct);
+        return Results.Stream(stroom, NzbOpslag.ContentType(info.Naam), enableRangeProcessing: true);
     }
+    catch (GeenVideo e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 409); }
+    catch (NotSupportedException e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 409); }
+    catch (InvalidDataException e) { return Results.Json(new Melding($"RAR-archief: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
     catch (IOException e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
     catch (NntpFout e) { return Results.Json(new Melding($"Newsserver: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
 });

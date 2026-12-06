@@ -22,6 +22,11 @@ public sealed class NzbStream : System.IO.Stream
     private readonly ConcurrentDictionary<int, Task<Deel>> cache = new();
     private readonly long deelGrootte;
     private long positie;
+    private long doorlopend;          // bytes achter elkaar gelezen sinds de laatste sprong
+    private long vorigeEinde = -1;
+
+    /// <summary>Pas vooruitladen na zoveel doorlopend gelezen bytes (niet bij losse headers, zoals RAR-koppen).</summary>
+    public const int DoorlopendVoorVooruit = 256 * 1024;
 
     private NzbStream(NzbBestand bestand, IArtikelBron bron, int vooruit, Deel eerste, long lengte)
     {
@@ -79,18 +84,27 @@ public sealed class NzbStream : System.IO.Stream
         if (positie < deel.Begin || positie >= deel.Begin + deel.Lengte)
             throw new IOException($"Positie {positie} valt in geen enkel segment.");
 
-        VooruitLaden(nummer, ct);
+        doorlopend = positie == vorigeEinde ? doorlopend : 0;
+        if (doorlopend >= DoorlopendVoorVooruit) VooruitLaden(nummer, ct);
+        else Opruimen(nummer);
         var vanaf = (int)(positie - deel.Begin);
         var aantal = Math.Min(buffer.Length, deel.Lengte - vanaf);
         deel.Data.AsMemory(vanaf, aantal).CopyTo(buffer);
         positie += aantal;
+        doorlopend += aantal;
+        vorigeEinde = positie;
         return aantal;
+    }
+
+    private void Opruimen(int nummer)
+    {
+        foreach (var oud in cache.Keys)                          // cache klein houden
+            if (oud < nummer - 2 || oud > nummer + vooruit + 2) cache.TryRemove(oud, out _);
     }
 
     private void VooruitLaden(int nummer, CancellationToken ct)
     {
-        foreach (var oud in cache.Keys)                          // cache klein houden
-            if (oud < nummer - 2 || oud > nummer + vooruit + 2) cache.TryRemove(oud, out _);
+        Opruimen(nummer);
         for (var i = 1; i <= vooruit; i++)
             if (perNummer.ContainsKey(nummer + i)) _ = Segment(nummer + i, ct).ContinueWith(static t => _ = t.Exception, TaskScheduler.Default);
     }
