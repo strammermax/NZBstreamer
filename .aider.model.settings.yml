@@ -1,0 +1,4 @@
+# Ollama gebruikt standaard maar 2–4k tokens context: te weinig voor code.
+- name: ollama_chat/qwen2.5-coder:14b
+  extra_params:
+    num_ctx: 16384

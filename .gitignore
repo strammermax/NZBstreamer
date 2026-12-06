@@ -7,3 +7,5 @@ obj/
 *.user
 .vs/
 out/
+.aider*
+!.aider.model.settings.yml
