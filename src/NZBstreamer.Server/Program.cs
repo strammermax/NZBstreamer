@@ -361,16 +361,13 @@ spot.MapPost("/nzb", async (string messageId, Verbindingen verbindingen, NzbOpsl
     if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
     try
     {
-        if (await voorlader.DetailAsync(messageId, ct) is not { Nzb.Count: > 0 } s) return Results.NotFound();
-        var bytes = await SpotDetail.LeesBinairAsync(verbindingen.Sync, s.Nzb, gecomprimeerd: true, NzbOpslag.MaxGrootte, ct);
-        var (id, nzb) = opslag.Bewaar(bytes);
-        await index.ZetNzbSpotAsync(id, messageId, ct);
-        if (SpotIndex.HeeftUitvoerbaar(nzb.Bestanden.Select(b => b.Bestandsnaam)))
+        var (uitslag, id, nzb) = await SpotNzb.HaalAsync(voorlader, verbindingen.Sync, opslag, index, messageId, ct);
+        return uitslag switch
         {
-            await index.VerbergAsync(messageId, "uitvoerbaar bestand", ct);
-            return Results.Json(new Melding("Deze spot bevat een programma (.exe e.d.) en is verborgen: vrijwel zeker malware."), ServerJson.Default.Melding, statusCode: 422);
-        }
-        return Results.Ok(NzbInfo.Van(id, nzb));
+            SpotNzbUitslag.Geen => Results.NotFound(),
+            SpotNzbUitslag.Uitvoerbaar => Results.Json(new Melding("Deze spot bevat een programma (.exe e.d.) en is verborgen: vrijwel zeker malware."), ServerJson.Default.Melding, statusCode: 422),
+            _ => Results.Ok(NzbInfo.Van(id!, nzb!)),
+        };
     }
     catch (ArtikelNietGevonden) { return Results.Json(new Melding("De NZB van deze spot staat niet meer op de newsserver."), ServerJson.Default.Melding, statusCode: 404); }
     catch (Exception e) when (e is InvalidDataException or NzbFout) { return Results.Json(new Melding($"NZB van de spot is onleesbaar: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
