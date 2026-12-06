@@ -53,7 +53,7 @@ public sealed record SabnzbdInstellingen(string Url = "")
     [JsonIgnore] public bool Ingesteld => Uri.TryCreate(Url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps) && string.IsNullOrEmpty(u.UserInfo) && string.IsNullOrEmpty(u.Query) && string.IsNullOrEmpty(u.Fragment);
 }
 
-public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null, ReleaseVoorkeur? Release = null, WachtwoordInstellingen? Wachtwoorden = null, MetadataInstellingen? Metadata = null, ControleInstellingen? Controle = null, BibliotheekInstellingen? Bibliotheek = null, SabnzbdInstellingen? Sabnzbd = null)
+public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null, ReleaseVoorkeur? Release = null, WachtwoordInstellingen? Wachtwoorden = null, MetadataInstellingen? Metadata = null, ControleInstellingen? Controle = null, BibliotheekInstellingen? Bibliotheek = null, SabnzbdInstellingen? Sabnzbd = null, string Bijnaam = "Anoniem")
 {
     public static Instellingen Standaard { get; } = new(new VerbindingInstellingen());
 

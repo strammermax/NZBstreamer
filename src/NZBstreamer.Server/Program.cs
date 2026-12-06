@@ -387,15 +387,18 @@ var inst = app.MapGroup("/api/instellingen/verbindingen");
 inst.MapGet("", (InstellingenOpslag opslag) =>
 {
     var v = opslag.LeesInstellingen().Verbindingen;
-    return VerbindingenDto.Van(v, !string.IsNullOrEmpty(opslag.LeesGeheimen().NewsWachtwoord));
+    return VerbindingenDto.Van(v, !string.IsNullOrEmpty(opslag.LeesGeheimen().NewsWachtwoord), opslag.LeesInstellingen().Bijnaam);
 });
 inst.MapPut("", async (VerbindingenWijziging w, InstellingenOpslag opslag, Verbindingen verbindingen, StreamSessies sessies) =>
 {
     var v = w.NaarInstellingen();
-    if (Verbindingen.Controleer(v) is { Count: > 0 } fouten) return Results.BadRequest(new Fouten(fouten));
+    var fouten = Verbindingen.Controleer(v);
+    if (w.Bijnaam?.Trim().Length > 64) fouten["bijnaam"] = "De bijnaam mag maximaal 64 tekens bevatten.";
+    if (fouten.Count > 0) return Results.BadRequest(new Fouten(fouten));
     var geheimen = opslag.LeesGeheimen();
     if (w.Wachtwoord is not null) geheimen = geheimen with { NewsWachtwoord = w.Wachtwoord.Length == 0 ? null : w.Wachtwoord };
-    opslag.Bewaar(opslag.LeesInstellingen() with { Verbindingen = v }, geheimen);
+    var huidig = opslag.LeesInstellingen();
+    opslag.Bewaar(huidig with { Verbindingen = v, Bijnaam = w.Bijnaam is null ? huidig.Bijnaam : w.Bijnaam.Trim() is { Length: > 0 } naam ? naam : "Anoniem" }, geheimen);
     sessies.Leeg();
     await verbindingen.VernieuwAsync();
     return Results.NoContent();
@@ -723,15 +726,16 @@ public sealed record NzbInfo(string Id, IReadOnlyList<NzbBestandInfo> Bestanden,
 public sealed record Fouten(Dictionary<string, string> fouten);
 
 public sealed record VerbindingenDto(string Host, int Poort, bool Ssl, string? Gebruiker, bool WachtwoordIngesteld,
+    string Bijnaam,
     int MaxVerbindingen, int SyncVerbindingen, int StreamVerbindingen, int? RetentieJaren)
 {
-    public static VerbindingenDto Van(VerbindingInstellingen v, bool ww)
-        => new(v.Host, v.Poort, v.Ssl, v.Gebruiker, ww, v.MaxVerbindingen, v.SyncVerbindingen, v.StreamVerbindingen, v.RetentieJaren);
+    public static VerbindingenDto Van(VerbindingInstellingen v, bool ww, string bijnaam)
+        => new(v.Host, v.Poort, v.Ssl, v.Gebruiker, ww, bijnaam, v.MaxVerbindingen, v.SyncVerbindingen, v.StreamVerbindingen, v.RetentieJaren);
 }
 
 /// <summary>Wachtwoord: null = ongewijzigd, "" = wissen.</summary>
 public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, string? Gebruiker, string? Wachtwoord,
-    int MaxVerbindingen, int SyncVerbindingen, int? RetentieJaren)
+    int MaxVerbindingen, int SyncVerbindingen, int? RetentieJaren, string? Bijnaam = null)
 {
     public VerbindingInstellingen NaarInstellingen()
         => new(Host?.Trim() ?? "", Poort, Ssl, string.IsNullOrWhiteSpace(Gebruiker) ? null : Gebruiker.Trim(), MaxVerbindingen, SyncVerbindingen, RetentieJaren);

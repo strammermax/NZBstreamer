@@ -9,6 +9,7 @@ export interface VerbindingenWijziging {
   maxVerbindingen: number
   syncVerbindingen: number
   retentieJaren: number | null
+  bijnaam?: string
 }
 
 export interface Verbindingen extends Omit<VerbindingenWijziging, 'wachtwoord'> {
