@@ -1,0 +1,4 @@
+.rij { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin: .6rem 0; }
+.rij button:first-child { background: #f59e0b; color: #111827; border: 0; font-weight: 700; }
+.rij p { flex-basis: 100%; margin: 0; color: #fca5a5; }
+.rij a { color: #93c5fd; }

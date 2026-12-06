@@ -1,0 +1,6 @@
+.pagina { padding: 1.25rem; max-width: 1000px; margin: auto; }
+.lijst { list-style: none; margin: 0; padding: 0; }
+.lijst li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .8rem .25rem; border-bottom: 1px solid #1e293b; }
+.lijst li div { display: grid; gap: .2rem; min-width: 0; }
+.lijst small,.lijst time { color: #94a3b8; overflow-wrap: anywhere; }
+.lijst button { flex: none; }

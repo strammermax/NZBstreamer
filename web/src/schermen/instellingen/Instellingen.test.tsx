@@ -98,6 +98,19 @@ async function toonControle(antwoord = new Response(null, { status: 204 })) {
   return fetchMock
 }
 
+async function toonBibliotheek(antwoord = new Response(null, { status: 204 })) {
+  const waarden = { map: 'D:/Media', basisUrl: 'http://server:8100' }
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/instellingen/bibliotheek') return init?.method === 'PUT' ? antwoord.clone() : Response.json(waarden)
+    return Response.json(opgeslagen)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  window.location.hash = '#/instellingen?tab=bibliotheek'
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Instellingen /></QueryClientProvider>)
+  await screen.findByLabelText('Map op de server')
+  return fetchMock
+}
+
 async function toonWachtwoorden(antwoord = new Response(null, { status: 204 })) {
   let rijen = [...wachtwoordLijst]
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -120,6 +133,7 @@ async function toonWachtwoorden(antwoord = new Response(null, { status: 204 })) 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  window.location.hash = ''
 })
 
 describe('Instellingen voor verbindingen', () => {
@@ -260,6 +274,28 @@ describe('Usenet-controle-instellingen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
     expect(await screen.findByText('Kies minimaal 1 dag.')).toBeInTheDocument()
     expect(screen.getByLabelText('Elke hoeveel dagen (1–365)')).toHaveAttribute('aria-invalid', 'true')
+  })
+})
+
+describe('Bibliotheekinstellingen', () => {
+  it('laadt via de directe instellingenlink en slaat map en serveradres op', async () => {
+    const fetchMock = await toonBibliotheek()
+    expect(screen.getByRole('tab', { name: 'Bibliotheek' })).toHaveAttribute('aria-selected', 'true')
+    fireEvent.change(screen.getByLabelText('Map op de server'), { target: { value: 'D:/Films' } })
+    fireEvent.change(screen.getByLabelText('Serveradres'), { target: { value: 'http://192.168.1.10:8100' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    await screen.findByText('Opgeslagen')
+    const put = fetchMock.mock.calls.find(([url, init]) => url === '/api/instellingen/bibliotheek' && init?.method === 'PUT')
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ map: 'D:/Films', basisUrl: 'http://192.168.1.10:8100' })
+  })
+
+  it('toont server-validatiefouten op de juiste velden', async () => {
+    await toonBibliotheek(Response.json({ fouten: { map: 'Map is ongeldig.', basisUrl: 'Gebruik een bereikbaar adres.' } }, { status: 400 }))
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    expect(await screen.findByText('Map is ongeldig.')).toBeInTheDocument()
+    expect(screen.getByText('Gebruik een bereikbaar adres.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Map op de server')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Serveradres')).toHaveAttribute('aria-invalid', 'true')
   })
 })
 

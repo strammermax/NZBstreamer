@@ -1,7 +1,7 @@
 // Minimale hash-router (geen extra pakket): #/  #/detail/<id>  #/afspelen/<releaseId>  #/instellingen
 import { useSyncExternalStore } from 'react'
 
-export type Route = { scherm: 'posters'; poster?: string } | { scherm: 'instellingen' } | { scherm: 'plugins' } | { scherm: 'detail'; id: string; groep?: string; versies?: number; melding?: string } | { scherm: 'speler'; releaseId: string; los?: boolean } | { scherm: 'nzb'; id: string }
+export type Route = { scherm: 'posters'; poster?: string } | { scherm: 'instellingen' } | { scherm: 'plugins' } | { scherm: 'bibliotheek' } | { scherm: 'detail'; id: string; groep?: string; versies?: number; melding?: string } | { scherm: 'speler'; releaseId: string; los?: boolean } | { scherm: 'nzb'; id: string }
 
 export function leesRoute(hash: string, pathname = ''): Route {
   const solo = pathname.match(/^\/speler\/([^/]+)\/?$/)
@@ -14,6 +14,7 @@ export function leesRoute(hash: string, pathname = ''): Route {
   }
   if (a === 'instellingen' && !b) return { scherm: 'instellingen' }
   if (a === 'plugins' && !b) return { scherm: 'plugins' }
+  if (a === 'bibliotheek' && !b) return { scherm: 'bibliotheek' }
   if ((a === 'detail' || a === 'film') && b) {
     const params = new URLSearchParams(zoek)
     const aantal = Number(params.get('versies'))

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiFout } from '../../api/client'
 import { metadataBeschikbaar, metadataNietBeschikbaar } from '../../api/metadataSessie'
 import { UsenetBeschikbaarheid } from '../../onderdelen/UsenetBeschikbaarheid'
+import { BibliotheekKnop } from '../../onderdelen/BibliotheekKnop'
 import { grootte } from '../../onderdelen/opmaak'
 import { ga } from '../../onderdelen/route'
 import styles from './Detail.module.css'
@@ -122,6 +123,7 @@ function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id
           <button onClick={() => nzb.mutate('nzb')} disabled={!f.nzb.length || nzb.isPending}>📄 NZB-bestanden</button>
         </div>
         <UsenetBeschikbaarheid key={id} spotId={id} />
+        <BibliotheekKnop key={`bibliotheek-${id}`} spotId={id} />
       </section>
     </div>
     {groep && (versies ?? 0) > 1 && <section className={styles.spotVersies} aria-label="Andere versies">

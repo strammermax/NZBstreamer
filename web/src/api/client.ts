@@ -1,6 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { AchtergrondInstellingen, BekendWachtwoord, Beschikbaarheid, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, MetadataInstellingen, MetadataWijziging, NzbInfo, PluginManifest, ReleaseVoorkeur, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, Uitslag, WachtwoordInstellingen } from './typen'
+import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, MetadataInstellingen, MetadataWijziging, NzbInfo, PluginManifest, ReleaseVoorkeur, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, Uitslag, WachtwoordInstellingen } from './typen'
 
 export class ApiFout extends Error {
   readonly status: number
@@ -38,6 +38,22 @@ export interface Gezondheid { status: string; versie: string }
 
 export const api = {
   gezondheid: () => haal<Gezondheid>('/api/health'),
+  bibliotheekInstellingen: () => haal<BibliotheekInstellingen>('/api/instellingen/bibliotheek'),
+  bibliotheekInstellingenOpslaan: async (waarden: BibliotheekInstellingen) => {
+    const r = await fetch('/api/instellingen/bibliotheek', { method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) })
+    if (!r.ok) {
+      let melding = `Bibliotheekinstellingen opslaan mislukt (${r.status}).`
+      let fouten: Record<string, string> | undefined
+      try { const data = await r.json(); melding = data.melding ?? melding; fouten = data.fouten } catch {}
+      throw new ApiFout(r.status, melding, fouten)
+    }
+  },
+  bibliotheek: () => haal<BibliotheekItem[]>('/api/bibliotheek'),
+  bibliotheekToevoegen: (nzbId: string) => haal<BibliotheekItem>('/api/bibliotheek', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nzbId }) }),
+  bibliotheekVerwijderen: async (nzbId: string) => {
+    const r = await fetch(`/api/bibliotheek/${encodeURIComponent(nzbId)}`, { method: 'DELETE', headers: { Accept: 'application/json' } })
+    if (!r.ok && r.status !== 404) throw new ApiFout(r.status, await foutMelding(r, `Verwijderen uit bibliotheek mislukt (${r.status}).`))
+  },
   beschikbaarheidLijst: () => haal<Uitslag[]>('/api/beschikbaarheid'),
   beschikbaarheid: async (id: string): Promise<Beschikbaarheid | null> => {
     const pad = `/api/nzb/${encodeURIComponent(id)}/beschikbaarheid`

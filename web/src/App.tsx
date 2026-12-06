@@ -6,6 +6,7 @@ import { Plugins } from './schermen/plugins/Plugins'
 import { Speler } from './schermen/speler/Speler'
 import { NzbDetail } from './schermen/nzb/NzbDetail'
 import { NzbKnop } from './schermen/nzb/NzbKnop'
+import { Bibliotheek } from './schermen/bibliotheek/Bibliotheek'
 import { useRoute } from './onderdelen/route'
 import { useEffect } from 'react'
 import styles from './App.module.css'
@@ -27,6 +28,7 @@ export default function App() {
           <NzbKnop />
           <ServerStatus />
           <a className={styles.navlink} href="#/plugins" aria-current={route.scherm === 'plugins' ? 'page' : undefined}>Plugins</a>
+          <a className={styles.navlink} href="#/bibliotheek" aria-current={route.scherm === 'bibliotheek' ? 'page' : undefined}>Bibliotheek</a>
           <a className={styles.instellingen} href="#/instellingen" aria-label="Instellingen" aria-current={route.scherm === 'instellingen' ? 'page' : undefined} title="Instellingen">
             <span aria-hidden="true">&#9881;</span>
           </a>
@@ -34,6 +36,7 @@ export default function App() {
       </header>
       {route.scherm === 'instellingen' && <Instellingen />}
       {route.scherm === 'plugins' && <Plugins />}
+      {route.scherm === 'bibliotheek' && <Bibliotheek />}
       {route.scherm === 'posters' && <Posters poster={route.poster} />}
       {route.scherm === 'detail' && <SpotDetail id={route.id} groep={route.groep} versies={route.versies} melding={route.melding} />}
       {route.scherm === 'speler' && <Speler releaseId={route.releaseId} />}

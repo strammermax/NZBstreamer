@@ -3,7 +3,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { verbindingenApi, VeldenFout, type SnelheidMeting, type Verbindingen, type VerbindingenWijziging, type VerbindingsTest } from '../../api/verbindingen'
 import { leesRecenteNzbs, type RecenteNzb } from '../../api/recenteNzbs'
 import { api, ApiFout } from '../../api/client'
-import type { AchtergrondInstellingen, ControleInstellingen, MetadataInstellingen, ReleaseVoorkeur, WachtwoordInstellingen } from '../../api/typen'
+import type { AchtergrondInstellingen, BibliotheekInstellingen, ControleInstellingen, MetadataInstellingen, ReleaseVoorkeur, WachtwoordInstellingen } from '../../api/typen'
 import styles from './Instellingen.module.css'
 import { bewaarSpelerWeergave, leesSpelerWeergave } from '../speler/spelerWeergave'
 
@@ -31,7 +31,7 @@ function beginwaarden(bron: Verbindingen) {
 
 export function Instellingen() {
   const cache = useQueryClient()
-  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd' | 'release' | 'wachtwoorden' | 'speler' | 'posters' | 'controle'>('verbindingen')
+  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd' | 'release' | 'wachtwoorden' | 'speler' | 'posters' | 'controle' | 'bibliotheek'>(() => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('tab') === 'bibliotheek' ? 'bibliotheek' : 'verbindingen')
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => verbindingenApi.lees(signal),
@@ -61,6 +61,7 @@ export function Instellingen() {
   })
   const metadata = useQuery({ queryKey: ['instellingen', 'metadata'], queryFn: api.metadataInstellingen, enabled: tab === 'posters', retry: false, refetchOnWindowFocus: false })
   const controle = useQuery({ queryKey: ['instellingen', 'controle'], queryFn: api.controleInstellingen, enabled: tab === 'controle', retry: false, refetchOnWindowFocus: false })
+  const bibliotheek = useQuery({ queryKey: ['instellingen', 'bibliotheek'], queryFn: api.bibliotheekInstellingen, enabled: tab === 'bibliotheek', retry: false, refetchOnWindowFocus: false })
 
   return (
     <main className={styles.scherm}>
@@ -74,6 +75,7 @@ export function Instellingen() {
         <button type="button" role="tab" id="speler-tab" aria-selected={tab === 'speler'} aria-controls="speler-paneel" onClick={() => zetTab('speler')}>Speler</button>
         <button type="button" role="tab" id="posters-tab" aria-selected={tab === 'posters'} aria-controls="posters-paneel" onClick={() => zetTab('posters')}>Posters (TMDB)</button>
         <button type="button" role="tab" id="controle-tab" aria-selected={tab === 'controle'} aria-controls="controle-paneel" onClick={() => zetTab('controle')}>Usenet-controle</button>
+        <button type="button" role="tab" id="bibliotheek-tab" aria-selected={tab === 'bibliotheek'} aria-controls="bibliotheek-paneel" onClick={() => zetTab('bibliotheek')}>Bibliotheek</button>
         {later.map(tab => <button key={tab} type="button" role="tab" aria-selected="false" disabled title="Komt later">{tab}<small>Komt later</small></button>)}
       </div>
       {tab === 'verbindingen' && <section id="verbindingen-paneel" role="tabpanel" aria-labelledby="verbindingen-tab" className={styles.paneel}>
@@ -112,6 +114,11 @@ export function Instellingen() {
         {controle.isPending && <p role="status">Usenet-controle laden…</p>}
         {controle.isError && !controle.data && <div role="alert"><p>Usenet-controle kon niet worden geladen.</p><button type="button" onClick={() => void controle.refetch()}>Opnieuw proberen</button></div>}
         {controle.data && <ControleFormulier bron={controle.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'controle'], waarden)} />}
+      </section>}
+      {tab === 'bibliotheek' && <section id="bibliotheek-paneel" role="tabpanel" aria-labelledby="bibliotheek-tab" className={styles.paneel}>
+        {bibliotheek.isPending && <p role="status">Bibliotheekinstellingen laden…</p>}
+        {bibliotheek.isError && !bibliotheek.data && <div role="alert"><p>Bibliotheekinstellingen konden niet worden geladen.</p><button type="button" onClick={() => void bibliotheek.refetch()}>Opnieuw proberen</button></div>}
+        {bibliotheek.data && <BibliotheekFormulier bron={bibliotheek.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'bibliotheek'], waarden)} />}
       </section>}
     </main>
   )
@@ -194,6 +201,30 @@ function ControleFormulier({ bron, bijwerken }: { bron: ControleInstellingen; bi
     <label htmlFor="controle-dagen">Elke hoeveel dagen (1–365)</label>
     <input id="controle-dagen" type="number" min="1" max="365" step="1" value={dagen} aria-invalid={Boolean(fouten.dagen)} onChange={e => zetDagen(e.target.value)} />
     {fouten.dagen && <p role="alert">{fouten.dagen}</p>}{fouten.algemeen && <p role="alert">{fouten.algemeen}</p>}
+    {melding && <p role="status">{melding}</p>}
+    <button type="submit" disabled={opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
+  </form>
+}
+
+function BibliotheekFormulier({ bron, bijwerken }: { bron: BibliotheekInstellingen; bijwerken: (waarden: BibliotheekInstellingen) => void }) {
+  const [map, zetMap] = useState(bron.map ?? '')
+  const [basisUrl, zetBasisUrl] = useState(bron.basisUrl ?? '')
+  const [fouten, zetFouten] = useState<Record<string, string>>({})
+  const [melding, zetMelding] = useState('')
+  const opslaan = useMutation({
+    mutationFn: api.bibliotheekInstellingenOpslaan,
+    onSuccess: (_data, waarden) => { bijwerken(waarden); zetMelding('Opgeslagen'); zetFouten({}) },
+    onError: error => { if (error instanceof ApiFout && error.fouten) zetFouten(error.fouten); else zetFouten({ algemeen: error instanceof Error ? error.message : 'Bibliotheekinstellingen opslaan mislukt.' }) },
+  })
+  return <form className={styles.formulier} noValidate onSubmit={e => { e.preventDefault(); zetMelding(''); opslaan.mutate({ map: map.trim() || null, basisUrl: basisUrl.trim() || null }) }}>
+    <h3>Streamingbibliotheek</h3>
+    <p>Voeg deze map in Jellyfin toe als bibliotheek (Films en Series apart). Het serveradres moet bereikbaar zijn vanaf Jellyfin; gebruik dus geen localhost als Jellyfin op een ander apparaat draait.</p>
+    <label htmlFor="bibliotheek-map">Map op de server</label>
+    <input id="bibliotheek-map" value={map} onChange={e => zetMap(e.target.value)} aria-invalid={Boolean(fouten.map)} />
+    {fouten.map && <p role="alert">{fouten.map}</p>}
+    <label htmlFor="bibliotheek-url">Serveradres</label>
+    <input id="bibliotheek-url" type="url" placeholder="http://192.168.1.10:8100" value={basisUrl} onChange={e => zetBasisUrl(e.target.value)} aria-invalid={Boolean(fouten.basisUrl)} />
+    {fouten.basisUrl && <p role="alert">{fouten.basisUrl}</p>}{fouten.algemeen && <p role="alert">{fouten.algemeen}</p>}
     {melding && <p role="status">{melding}</p>}
     <button type="submit" disabled={opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
   </form>
