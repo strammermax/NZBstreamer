@@ -13,16 +13,35 @@ public sealed record PluginManifest(
     string Versie,
     string Programma,
     IReadOnlyList<string>? Gebeurtenissen = null,
-    string? Omschrijving = null);
+    string? Omschrijving = null,
+    IReadOnlyList<PluginInstelling>? Instellingen = null);
+
+/// <summary>
+/// Eén instelling uit het schema in plugin.json (3.1). De client bouwt er het formulier mee; de kern bewaart de waarden.
+/// Soort: <c>tekst</c>, <c>getal</c>, <c>aan</c> (ja/nee), <c>keuze</c> (uit <see cref="Keuzes"/>) of <c>geheim</c>
+/// (API-sleutels: nooit terug naar de client, alleen naar de plugin zelf).
+/// </summary>
+public sealed record PluginInstelling(
+    string Sleutel,
+    string Soort,
+    string Label,
+    JsonElement? Standaard = null,
+    IReadOnlyList<string>? Keuzes = null,
+    string? Uitleg = null,
+    double? Min = null,
+    double? Max = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, ReadCommentHandling = JsonCommentHandling.Skip)]
 [JsonSerializable(typeof(PluginManifest))]
 [JsonSerializable(typeof(List<PluginManifest>))]
+[JsonSerializable(typeof(Dictionary<string, JsonElement>))]
 public sealed partial class PluginJson : JsonSerializerContext;
 
 /// <summary>Leest plugins/&lt;id&gt;/plugin.json; ongeldige plugins worden overgeslagen met een melding.</summary>
 public static class PluginCatalogus
 {
+    internal static readonly string[] Soorten = ["tekst", "getal", "aan", "keuze", "geheim"];
+
     public static (List<PluginManifest> Plugins, List<string> Fouten) Lees(string map)
     {
         var plugins = new List<PluginManifest>();
@@ -37,8 +56,12 @@ public static class PluginCatalogus
                 var m = JsonSerializer.Deserialize(File.ReadAllText(pad), PluginJson.Default.PluginManifest);
                 if (m is null || string.IsNullOrWhiteSpace(m.Id) || m.Id != Path.GetFileName(dir))
                     fouten.Add($"{Path.GetFileName(dir)}: id ontbreekt of wijkt af van de mapnaam");
+                else if (!m.Id.All(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) || ch == '-'))
+                    fouten.Add($"{m.Id}: id mag alleen kleine letters, cijfers en - bevatten");
                 else if (m.Programma.Contains("..") || Path.IsPathRooted(m.Programma))
                     fouten.Add($"{m.Id}: programma moet binnen de pluginmap staan");
+                else if (SchemaFout(m) is { } f)
+                    fouten.Add($"{m.Id}: {f}");
                 else
                     plugins.Add(m);
             }
@@ -48,5 +71,18 @@ public static class PluginCatalogus
             }
         }
         return (plugins, fouten);
+    }
+
+    private static string? SchemaFout(PluginManifest m)
+    {
+        var gezien = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var i in m.Instellingen ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(i.Sleutel) || !gezien.Add(i.Sleutel)) return $"instelling '{i.Sleutel}' ontbreekt of komt dubbel voor";
+            if (!Soorten.Contains(i.Soort)) return $"instelling '{i.Sleutel}' heeft onbekende soort '{i.Soort}'";
+            if (i.Soort == "keuze" && i.Keuzes is not { Count: > 0 }) return $"instelling '{i.Sleutel}' (keuze) heeft geen keuzes";
+            if (i.Soort == "geheim" && i.Standaard is not null) return $"instelling '{i.Sleutel}' (geheim) mag geen standaard hebben";
+        }
+        return null;
     }
 }

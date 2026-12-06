@@ -39,6 +39,7 @@ builder.Services.AddSingleton(sp => new NZBstreamer.Core.Metadata.Tmdb(data, () 
     () => sp.GetRequiredService<InstellingenOpslag>().LeesInstellingen().MetadataOfStandaard.Taal));
 builder.Services.AddSingleton(_ => new NZBstreamer.Core.Controle.Beschikbaarheid(data));
 builder.Services.AddSingleton(_ => new NZBstreamer.Core.Bibliotheek.StrmBibliotheek(data));
+builder.Services.AddSingleton(_ => new PluginInstellingen(data));
 var app = builder.Build();
 
 // Webclient meeleveren (4.3): staat er een map wwwroot naast de server (release/Docker), dan die serveren;
@@ -116,6 +117,16 @@ if (builder.Configuration.GetValue("SpotSyncMinuten", 1) > 0)
 
 app.MapGet("/api/health", () => new Gezondheid("ok", typeof(Program).Assembly.GetName().Version?.ToString() ?? "0"));
 app.MapGet("/api/plugins", () => PluginCatalogus.Lees(Path.Combine(data, "plugins")).Plugins);
+// Plugininstellingen (3.1): formulier volgens het schema in plugin.json; geheimen nooit terug naar de client.
+PluginManifest? Plugin(string id) => PluginCatalogus.Lees(Path.Combine(data, "plugins")).Plugins.FirstOrDefault(p => p.Id == id);
+app.MapGet("/api/plugins/{id}/instellingen", (string id, PluginInstellingen opslag) =>
+    Plugin(id) is { } m ? Results.Ok(opslag.VoorClient(m)) : Results.NotFound());
+app.MapPut("/api/plugins/{id}/instellingen", (string id, Dictionary<string, JsonElement> invoer, PluginInstellingen opslag) =>
+{
+    if (Plugin(id) is not { } m) return Results.NotFound();
+    var fouten = opslag.Bewaar(m, invoer);
+    return fouten.Count > 0 ? Results.BadRequest(new Fouten(fouten)) : Results.NoContent();
+});
 
 // Releasekeuze (5.1): voorkeuren en de beste versie van een groep.
 app.MapGet("/api/instellingen/release", (InstellingenOpslag opslag) => opslag.LeesInstellingen().ReleaseOfStandaard);
@@ -569,6 +580,8 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(List<BekendWachtwoord>))]
 [JsonSerializable(typeof(GeenRuimte))]
 [JsonSerializable(typeof(MetadataDto))]
+[JsonSerializable(typeof(PluginWaarden))]
+[JsonSerializable(typeof(Dictionary<string, JsonElement>))]
 [JsonSerializable(typeof(BibliotheekVerzoek))]
 [JsonSerializable(typeof(BibliotheekInstellingen))]
 [JsonSerializable(typeof(NZBstreamer.Core.Bibliotheek.BibliotheekItem))]

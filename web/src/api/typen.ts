@@ -24,7 +24,12 @@ export interface NzbInfo { id: string; bestanden: NzbBestandInfo[]; video: strin
 export interface StreamMelding { melding: string; wachtwoordNodig?: boolean }
 export type DownloadFase = 'wachten' | 'downloaden' | 'herstellen' | 'uitpakken' | 'klaar' | 'fout'
 export interface DownloadStatus { fase: DownloadFase; procent: number; melding: string | null; wachtwoordNodig: boolean; video: string | null; grootte: number }
-export interface PluginManifest { id: string; naam: string; versie: string; programma: string; gebeurtenissen?: string[] | null; omschrijving?: string | null }
+export interface PluginManifest { id: string; naam: string; versie: string; programma: string; gebeurtenissen?: string[] | null; omschrijving?: string | null; instellingen?: PluginInstelling[] | null }
+// 3.1 Instellingenschema uit plugin.json. GET /api/plugins/{id}/instellingen → PluginWaarden;
+// PUT dezelfde route met { sleutel: waarde } → 204 | 400 { fouten } | 404. Weglaten = houden, null = standaard, geheim "" = wissen.
+export type PluginSoort = "tekst" | "getal" | "aan" | "keuze" | "geheim"
+export interface PluginInstelling { sleutel: string; soort: PluginSoort; label: string; standaard?: unknown; keuzes?: string[] | null; uitleg?: string | null; min?: number | null; max?: number | null }
+export interface PluginWaarden { waarden: Record<string, unknown>; geheimen: Record<string, boolean> }
 export interface Spot { messageId: string; titel: string; tag: string; poster: string; categorie: number; subCats: string[]; grootte: number; datum: string; spotterId: string | null; reacties?: number; waardering?: number | null; groep?: string | null; versies?: number }
 export interface SpotLijst { totaal: number; spots: Spot[] }
 export interface SpotVraag { q?: string; categorie?: number; sub?: string; poster?: string; pagina?: number; perPagina?: number; gegroepeerd?: boolean; groep?: string }
