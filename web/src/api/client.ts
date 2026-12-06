@@ -1,6 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, GevondenOndertitel, MetadataInstellingen, MetadataWijziging, MovieHash, NzbInfo, Ondertitel, PluginImport, PluginInstallatie, PluginManifest, PluginStatus, PluginWaarden, ReleaseVoorkeur, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, Uitslag, WachtwoordInstellingen } from './typen'
+import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, GevondenOndertitel, MetadataInstellingen, MetadataWijziging, MovieHash, NzbInfo, Ondertitel, PluginImport, PluginInstallatie, PluginManifest, PluginStatus, PluginWaarden, ReleaseVoorkeur, SabnzbdInstellingen, SabnzbdToevoeging, SabnzbdWachtrij, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, TestUitslag, Uitslag, WachtwoordInstellingen } from './typen'
 
 export class ApiFout extends Error {
   readonly status: number
@@ -117,6 +117,13 @@ export const api = {
   },
   achtergrondInstellingen: () => haal<AchtergrondInstellingen>('/api/instellingen/achtergrond'),
   achtergrondInstellingenOpslaan: (waarden: AchtergrondInstellingen) => haal<AchtergrondInstellingen>('/api/instellingen/achtergrond', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) }),
+  sabnzbdInstellingen: () => haal<SabnzbdInstellingen>('/api/instellingen/sabnzbd'),
+  sabnzbdInstellingenOpslaan: (waarden: { url: string; apiSleutel?: string; sleutelWissen?: boolean }) => haal<SabnzbdInstellingen>('/api/instellingen/sabnzbd', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) }),
+  sabnzbdTest: () => haal<TestUitslag>('/api/instellingen/sabnzbd/test', { method: 'POST' }),
+  sabnzbdWachtrij: () => haal<SabnzbdWachtrij>('/api/sabnzbd/queue'),
+  sabnzbdNzbToevoegen: (id: string) => haal<SabnzbdToevoeging>(`/api/sabnzbd/nzb/${encodeURIComponent(id)}`, { method: 'POST' }),
+  sabnzbdWachtrijActie: async (actie: 'pause' | 'resume') => { const r = await fetch(`/api/sabnzbd/queue/${actie}`, { method: 'POST', headers: { Accept: 'application/json' } }); if (!r.ok) throw new ApiFout(r.status, await foutMelding(r, 'SABnzbd-wachtrij bijwerken mislukt.')) },
+  sabnzbdWachtrijVerwijderen: async (id: string) => { const r = await fetch(`/api/sabnzbd/queue/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Accept: 'application/json' } }); if (!r.ok) throw new ApiFout(r.status, await foutMelding(r, 'Taak uit SABnzbd verwijderen mislukt.')) },
   plugins: () => haal<PluginManifest[]>('/api/plugins'),
   pluginStatus: () => haal<PluginStatus[]>('/api/plugins/status'),
   pluginInstalleren: async (bestand: File) => {

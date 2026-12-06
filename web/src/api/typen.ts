@@ -21,6 +21,11 @@ export interface Nummer { nr: number; titel: string; duurSec: number; fragment?:
 export interface NzbBestand { naam: string; grootte: number }
 export interface NzbBestandInfo { naam: string; grootte: number; segmenten: number; ontbrekend: number }
 export interface NzbInfo { id: string; bestanden: NzbBestandInfo[]; video: string | null; wachtwoord: boolean }
+export interface TestUitslag { ok: boolean; code: number | null; melding: string; ms: number }
+export interface SabnzbdInstellingen { url: string; sleutelIngesteld: boolean }
+export interface SabnzbdItem { id: string; naam: string; status: string; procent: number; grootte: string; resterend: string; categorie: string }
+export interface SabnzbdWachtrij { status: string; snelheid: string; totaal: string; resterend: string; items: SabnzbdItem[] }
+export interface SabnzbdToevoeging { id: string; naam: string }
 export interface StreamMelding { melding: string; wachtwoordNodig?: boolean }
 export type DownloadFase = 'wachten' | 'downloaden' | 'herstellen' | 'uitpakken' | 'klaar' | 'fout'
 export interface DownloadStatus { fase: DownloadFase; procent: number; melding: string | null; wachtwoordNodig: boolean; video: string | null; grootte: number }

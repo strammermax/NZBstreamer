@@ -47,7 +47,13 @@ public sealed record BibliotheekInstellingen(string? Map = null, string? BasisUr
     [JsonIgnore] public bool Ingesteld => !string.IsNullOrWhiteSpace(Map) && !string.IsNullOrWhiteSpace(BasisUrl);
 }
 
-public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null, ReleaseVoorkeur? Release = null, WachtwoordInstellingen? Wachtwoorden = null, MetadataInstellingen? Metadata = null, ControleInstellingen? Controle = null, BibliotheekInstellingen? Bibliotheek = null)
+/// <summary>Adres van de SABnzbd-server; de API-sleutel staat apart in secrets.json.</summary>
+public sealed record SabnzbdInstellingen(string Url = "")
+{
+    [JsonIgnore] public bool Ingesteld => Uri.TryCreate(Url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps) && string.IsNullOrEmpty(u.UserInfo) && string.IsNullOrEmpty(u.Query) && string.IsNullOrEmpty(u.Fragment);
+}
+
+public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null, ReleaseVoorkeur? Release = null, WachtwoordInstellingen? Wachtwoorden = null, MetadataInstellingen? Metadata = null, ControleInstellingen? Controle = null, BibliotheekInstellingen? Bibliotheek = null, SabnzbdInstellingen? Sabnzbd = null)
 {
     public static Instellingen Standaard { get; } = new(new VerbindingInstellingen());
 
@@ -58,10 +64,11 @@ public sealed record Instellingen(VerbindingInstellingen Verbindingen, Achtergro
     [JsonIgnore] public MetadataInstellingen MetadataOfStandaard => Metadata ?? new();
     [JsonIgnore] public ControleInstellingen ControleOfStandaard => Controle ?? new();
     [JsonIgnore] public BibliotheekInstellingen BibliotheekOfStandaard => Bibliotheek ?? new();
+    [JsonIgnore] public SabnzbdInstellingen SabnzbdOfStandaard => Sabnzbd ?? new();
 }
 
 /// <summary>Geheimen apart (secrets.json, op Linux rechten 600). Nooit in API-antwoorden of logs.</summary>
-public sealed record Geheimen(string? NewsWachtwoord = null, string? TmdbSleutel = null)
+public sealed record Geheimen(string? NewsWachtwoord = null, string? TmdbSleutel = null, string? SabnzbdApiSleutel = null)
 {
     public override string ToString() => "Geheimen { *** }";
 }

@@ -8,6 +8,7 @@ import { Speler } from './schermen/speler/Speler'
 import { NzbDetail } from './schermen/nzb/NzbDetail'
 import { NzbKnop } from './schermen/nzb/NzbKnop'
 import { Bibliotheek } from './schermen/bibliotheek/Bibliotheek'
+import { Downloads } from './schermen/downloads/Downloads'
 import { useRoute } from './onderdelen/route'
 import { useEffect, useRef, useState } from 'react'
 import styles from './App.module.css'
@@ -47,7 +48,7 @@ export default function App() {
     return () => { window.removeEventListener('dragover', over); window.removeEventListener('drop', drop) }
   }, [])
   if (route.scherm === 'speler' && route.los) return <main className={styles.app}><Speler releaseId={route.releaseId} standalone /></main>
-  const pagina = ({ posters: 'Spots', detail: 'Spots', nzb: 'NZB', speler: 'Speler', bibliotheek: 'Bibliotheek', status: 'Overzicht', plugins: 'Plugins', instellingen: 'Instellingen' } as Record<string, string>)[route.scherm]
+  const pagina = ({ posters: 'Spots', detail: 'Spots', nzb: 'NZB', speler: 'Speler', bibliotheek: 'Bibliotheek', downloads: 'Downloads', status: 'Overzicht', plugins: 'Plugins', instellingen: 'Instellingen' } as Record<string, string>)[route.scherm]
   return (
     <div className={styles.app}>
       <header className={styles.kop}>
@@ -69,6 +70,7 @@ export default function App() {
         <nav className={styles.navigatie} aria-label="Hoofdnavigatie">
           <a className={styles.navlink} href="#/" aria-current={['posters', 'detail'].includes(route.scherm) ? 'page' : undefined}><span aria-hidden="true">▦</span> Spots</a>
           <a className={styles.navlink} href="#/bibliotheek" aria-current={route.scherm === 'bibliotheek' ? 'page' : undefined}><span aria-hidden="true">▤</span> Bibliotheek</a>
+          <a className={styles.navlink} href="#/downloads" aria-current={route.scherm === 'downloads' ? 'page' : undefined}><span aria-hidden="true">⇩</span> Downloads</a>
           <a className={styles.navlink} href="#/status" aria-current={route.scherm === 'status' ? 'page' : undefined}><span aria-hidden="true">◫</span> Overzicht</a>
         </nav>
         <div className={styles.navLabel}>BEHEER</div>
@@ -82,6 +84,7 @@ export default function App() {
         {route.scherm === 'instellingen' && <Instellingen />}
         {route.scherm === 'plugins' && <Plugins />}
         {route.scherm === 'bibliotheek' && <Bibliotheek />}
+        {route.scherm === 'downloads' && <Downloads />}
         {route.scherm === 'status' && <StatusOverzicht />}
         {route.scherm === 'posters' && <Posters poster={route.poster} />}
         {route.scherm === 'detail' && <SpotDetail id={route.id} groep={route.groep} versies={route.versies} melding={route.melding} />}

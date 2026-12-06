@@ -3,7 +3,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { verbindingenApi, VeldenFout, type SnelheidMeting, type Verbindingen, type VerbindingenWijziging, type VerbindingsTest } from '../../api/verbindingen'
 import { leesRecenteNzbs, type RecenteNzb } from '../../api/recenteNzbs'
 import { api, ApiFout } from '../../api/client'
-import type { AchtergrondInstellingen, BibliotheekInstellingen, ControleInstellingen, MetadataInstellingen, ReleaseVoorkeur, WachtwoordInstellingen } from '../../api/typen'
+import type { AchtergrondInstellingen, BibliotheekInstellingen, ControleInstellingen, MetadataInstellingen, ReleaseVoorkeur, SabnzbdInstellingen, WachtwoordInstellingen } from '../../api/typen'
 import styles from './Instellingen.module.css'
 import { bewaarSpelerWeergave, leesSpelerWeergave } from '../speler/spelerWeergave'
 import { CATEGORIEEN } from '../posters/categorieen'
@@ -34,7 +34,10 @@ function beginwaarden(bron: Verbindingen) {
 
 export function Instellingen() {
   const cache = useQueryClient()
-  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd' | 'release' | 'wachtwoorden' | 'speler' | 'posters' | 'controle' | 'bibliotheek' | 'weergave'>(() => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('tab') === 'bibliotheek' ? 'bibliotheek' : 'verbindingen')
+  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd' | 'release' | 'wachtwoorden' | 'speler' | 'posters' | 'controle' | 'bibliotheek' | 'weergave' | 'sabnzbd'>(() => {
+    const gevraagd = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('tab')
+    return gevraagd === 'bibliotheek' || gevraagd === 'sabnzbd' ? gevraagd : 'verbindingen'
+  })
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => verbindingenApi.lees(signal),
@@ -65,6 +68,7 @@ export function Instellingen() {
   const metadata = useQuery({ queryKey: ['instellingen', 'metadata'], queryFn: api.metadataInstellingen, enabled: tab === 'posters', retry: false, refetchOnWindowFocus: false })
   const controle = useQuery({ queryKey: ['instellingen', 'controle'], queryFn: api.controleInstellingen, enabled: tab === 'controle', retry: false, refetchOnWindowFocus: false })
   const bibliotheek = useQuery({ queryKey: ['instellingen', 'bibliotheek'], queryFn: api.bibliotheekInstellingen, enabled: tab === 'bibliotheek', retry: false, refetchOnWindowFocus: false })
+  const sabnzbd = useQuery({ queryKey: ['instellingen', 'sabnzbd'], queryFn: api.sabnzbdInstellingen, enabled: tab === 'sabnzbd', retry: false, refetchOnWindowFocus: false })
 
   return (
     <main className={styles.scherm}>
@@ -80,6 +84,7 @@ export function Instellingen() {
         <button type="button" role="tab" id="controle-tab" aria-selected={tab === 'controle'} aria-controls="controle-paneel" onClick={() => zetTab('controle')}>Usenet-controle</button>
         <button type="button" role="tab" id="bibliotheek-tab" aria-selected={tab === 'bibliotheek'} aria-controls="bibliotheek-paneel" onClick={() => zetTab('bibliotheek')}>Bibliotheek</button>
         <button type="button" role="tab" id="weergave-tab" aria-selected={tab === 'weergave'} aria-controls="weergave-paneel" onClick={() => zetTab('weergave')}>Weergave</button>
+        <button type="button" role="tab" id="sabnzbd-tab" aria-selected={tab === 'sabnzbd'} aria-controls="sabnzbd-paneel" onClick={() => zetTab('sabnzbd')}>SABnzbd</button>
         {later.map(tab => <button key={tab} type="button" role="tab" aria-selected="false" disabled title="Komt later">{tab}<small>Komt later</small></button>)}
       </div>
       {tab === 'verbindingen' && <section id="verbindingen-paneel" role="tabpanel" aria-labelledby="verbindingen-tab" className={styles.paneel}>
@@ -123,6 +128,11 @@ export function Instellingen() {
         {bibliotheek.isPending && <p role="status">Bibliotheekinstellingen laden…</p>}
         {bibliotheek.isError && !bibliotheek.data && <div role="alert"><p>Bibliotheekinstellingen konden niet worden geladen.</p><button type="button" onClick={() => void bibliotheek.refetch()}>Opnieuw proberen</button></div>}
         {bibliotheek.data && <BibliotheekFormulier bron={bibliotheek.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'bibliotheek'], waarden)} />}
+      </section>}
+      {tab === 'sabnzbd' && <section id="sabnzbd-paneel" role="tabpanel" aria-labelledby="sabnzbd-tab" className={styles.paneel}>
+        {sabnzbd.isPending && <p role="status">SABnzbd-instellingen laden…</p>}
+        {sabnzbd.isError && !sabnzbd.data && <div role="alert"><p>SABnzbd-instellingen konden niet worden geladen.</p><button type="button" onClick={() => void sabnzbd.refetch()}>Opnieuw proberen</button></div>}
+        {sabnzbd.data && <SabnzbdFormulier bron={sabnzbd.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'sabnzbd'], waarden)} />}
       </section>}
       {tab === 'weergave' && <section id="weergave-paneel" role="tabpanel" aria-labelledby="weergave-tab" className={styles.paneel}><WeergaveInstellingenFormulier /></section>}
     </main>
@@ -255,6 +265,38 @@ function BibliotheekFormulier({ bron, bijwerken }: { bron: BibliotheekInstelling
     {fouten.algemeen && <p role="alert">{fouten.algemeen}</p>}
     {melding && <p role="status">{melding}</p>}
     <button type="submit" disabled={opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
+  </form>
+}
+
+function SabnzbdFormulier({ bron, bijwerken }: { bron: SabnzbdInstellingen; bijwerken: (waarden: SabnzbdInstellingen) => void }) {
+  const [url, zetUrl] = useState(bron.url)
+  const [sleutel, zetSleutel] = useState('')
+  const [wissen, zetWissen] = useState(false)
+  const [melding, zetMelding] = useState('')
+  const [fout, zetFout] = useState('')
+  const [veldfouten, zetVeldfouten] = useState<Record<string, string>>({})
+  const opslaan = useMutation({
+    mutationFn: () => api.sabnzbdInstellingenOpslaan({ url, ...(sleutel.trim() ? { apiSleutel: sleutel.trim() } : {}), ...(wissen ? { sleutelWissen: true } : {}) }),
+    onSuccess: waarden => { bijwerken(waarden); zetUrl(waarden.url); zetSleutel(''); zetWissen(false); zetMelding('SABnzbd-instellingen opgeslagen.'); zetFout(''); zetVeldfouten({}) },
+    onError: error => { if (error instanceof ApiFout && error.fouten) zetVeldfouten(error.fouten); else zetFout(error instanceof Error ? error.message : 'SABnzbd-instellingen opslaan mislukt.') },
+  })
+  const testen = useMutation({ mutationFn: api.sabnzbdTest, onSuccess: resultaat => { zetMelding(resultaat.melding); zetFout('') }, onError: error => { zetFout(error instanceof Error ? error.message : 'SABnzbd-test mislukt.'); zetMelding('') } })
+  const gewijzigd = url !== bron.url || Boolean(sleutel.trim()) || wissen
+  return <form className={styles.formulier} onSubmit={event => { event.preventDefault(); opslaan.mutate() }}>
+    <h3>SABnzbd-verbinding</h3>
+    <p>NZBstreamer stuurt NZB-bestanden rechtstreeks naar de SABnzbd-wachtrij. De API-sleutel wordt alleen op de server opgeslagen.</p>
+    <label htmlFor="sabnzbd-url">SABnzbd-adres</label>
+    <input id="sabnzbd-url" type="url" inputMode="url" placeholder="http://192.168.1.20:8080" value={url} onChange={event => { zetUrl(event.target.value); zetMelding('') }} aria-invalid={Boolean(veldfouten.url)} />
+    {veldfouten.url && <p role="alert">{veldfouten.url}</p>}
+    <label htmlFor="sabnzbd-sleutel">API-sleutel</label>
+    <input id="sabnzbd-sleutel" type="password" autoComplete="new-password" value={sleutel} placeholder={bron.sleutelIngesteld && !wissen ? 'Sleutel ingesteld; leeg laten om te behouden' : 'Voer de SABnzbd API-sleutel in'} onChange={event => { zetSleutel(event.target.value); zetWissen(false); zetMelding('') }} />
+    {bron.sleutelIngesteld && <label><input type="checkbox" checked={wissen} onChange={event => { zetWissen(event.target.checked); zetSleutel(''); zetMelding('') }} /> API-sleutel wissen</label>}
+    {fout && <p role="alert">{fout}</p>}{melding && <p role="status">{melding}</p>}
+    <div className={styles.acties}>
+      <button type="submit" disabled={!gewijzigd || opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
+      <button type="button" onClick={() => testen.mutate()} disabled={gewijzigd || !bron.sleutelIngesteld || testen.isPending}>{testen.isPending ? 'Testen…' : 'Verbinding testen'}</button>
+    </div>
+    <p className={styles.afgeleid}>{bron.sleutelIngesteld ? 'API-sleutel is ingesteld.' : 'Nog geen API-sleutel ingesteld.'}</p>
   </form>
 }
 

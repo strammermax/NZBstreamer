@@ -1,0 +1,15 @@
+.pagina { width: min(1050px, 100%); margin: 0 auto; display: grid; gap: 1rem; }
+.kop { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.kop h1 { margin: 0; }
+.kop p { margin: .25rem 0 0; color: #94a3b8; }
+.samenvatting { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; padding: 1rem; color: #cbd5e1; background: #111827; border: 1px solid #334155; border-radius: .5rem; }
+.lijst { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.item { display: grid; gap: .65rem; min-width: 0; padding: 1rem; color: #e2e8f0; background: #111827; border: 1px solid #334155; border-radius: .5rem; }
+.itemKop,.itemVoet { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; }
+.itemKop strong { overflow-wrap: anywhere; }
+.itemKop span,.itemVoet { color: #aab6c8; font-size: .85rem; }
+.item progress { width: 100%; height: .55rem; accent-color: #886ab5; }
+.itemVoet button { margin-left: auto; }
+.melding,.leeg { padding: 1rem; color: #cbd5e1; background: #111827; border: 1px solid #334155; border-radius: .5rem; }
+.melding p { margin-top: 0; }
+.melding a { color: #c4a8ee; }

@@ -221,6 +221,32 @@ app.MapPut("/api/instellingen/release", (ReleaseVoorkeur r, InstellingenOpslag o
     opslag.Bewaar(opslag.LeesInstellingen() with { Release = r }, opslag.LeesGeheimen());
     return Results.NoContent();
 });
+app.MapGet("/api/instellingen/sabnzbd", (InstellingenOpslag opslag) =>
+{
+    var i = opslag.LeesInstellingen().SabnzbdOfStandaard;
+    var g = opslag.LeesGeheimen();
+    return Results.Json(new SabnzbdDto(i.Url, !string.IsNullOrWhiteSpace(g.SabnzbdApiSleutel)), ServerJson.Default.SabnzbdDto);
+});
+app.MapPut("/api/instellingen/sabnzbd", (SabnzbdWijziging w, InstellingenOpslag opslag) =>
+{
+    var url = w.Url?.Trim().TrimEnd('/') ?? "";
+    if (url.Length > 0 && (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(u.UserInfo) || !string.IsNullOrEmpty(u.Query) || !string.IsNullOrEmpty(u.Fragment)))
+        return Results.Json(new Fouten(new() { ["url"] = "Vul een geldig http(s)-adres in zonder gebruikersnaam of wachtwoord." }), ServerJson.Default.Fouten, statusCode: 400);
+    if (w.ApiSleutel is { Length: > 1000 }) return Results.Json(new Fouten(new() { ["apiSleutel"] = "API-sleutel is te lang." }), ServerJson.Default.Fouten, statusCode: 400);
+    var i = opslag.LeesInstellingen();
+    var g = opslag.LeesGeheimen();
+    var sleutel = w.SleutelWissen ? null : string.IsNullOrWhiteSpace(w.ApiSleutel) ? g.SabnzbdApiSleutel : w.ApiSleutel.Trim();
+    opslag.Bewaar(i with { Sabnzbd = new SabnzbdInstellingen(url) }, g with { SabnzbdApiSleutel = sleutel });
+    return Results.Json(new SabnzbdDto(url, !string.IsNullOrWhiteSpace(sleutel)), ServerJson.Default.SabnzbdDto);
+});
+app.MapPost("/api/instellingen/sabnzbd/test", async (InstellingenOpslag opslag, CancellationToken ct) =>
+{
+    var i = opslag.LeesInstellingen().SabnzbdOfStandaard;
+    var sleutel = opslag.LeesGeheimen().SabnzbdApiSleutel;
+    if (!i.Ingesteld || string.IsNullOrWhiteSpace(sleutel)) return Results.Json(new Melding("Vul eerst het SABnzbd-adres en de API-sleutel in."), ServerJson.Default.Melding, statusCode: 400);
+    try { var q = await SabnzbdApi.WachtrijAsync(i.Url, sleutel, ct); return Results.Ok(new TestUitslag(true, null, $"Verbonden met SABnzbd ({q.Items.Count} taken in de wachtrij)", 0)); }
+    catch (SabnzbdFout e) { return Results.Json(new TestUitslag(false, null, e.Message, 0), ServerJson.Default.TestUitslag, statusCode: 502); }
+});
 app.MapGet("/api/spots/beste", (string groep, SpotIndex index, InstellingenOpslag opslag) =>
     ReleaseKeuze.Kies(index.Zoek(new SpotZoekVraag(Groep: groep, PerPagina: 200)).Spots, opslag.LeesInstellingen().ReleaseOfStandaard) is { } s
         ? Results.Ok(s)
@@ -499,6 +525,47 @@ app.MapPost("/api/nzb", async (HttpRequest req, NzbOpslag opslag, CancellationTo
 });
 app.MapGet("/api/nzb/{id}", (string id, NzbOpslag opslag) =>
     opslag.Lees(id) is { } nzb ? Results.Ok(NzbInfo.Van(id, nzb)) : Results.NotFound());
+// SABnzbd (8.4): een bewaarde NZB naar de externe wachtrij sturen en die wachtrij beheren.
+app.MapGet("/api/sabnzbd/queue", async (InstellingenOpslag opslag, CancellationToken ct) =>
+{
+    var i = opslag.LeesInstellingen().SabnzbdOfStandaard;
+    var sleutel = opslag.LeesGeheimen().SabnzbdApiSleutel;
+    if (!i.Ingesteld || string.IsNullOrWhiteSpace(sleutel)) return Results.Json(new Melding("Stel SABnzbd eerst in bij Instellingen."), ServerJson.Default.Melding, statusCode: 409);
+    try { return Results.Json(await SabnzbdApi.WachtrijAsync(i.Url, sleutel, ct), ServerJson.Default.SabnzbdWachtrij); }
+    catch (SabnzbdFout e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
+});
+app.MapPost("/api/sabnzbd/nzb/{id}", async (string id, InstellingenOpslag opslag, NzbOpslag nzbs, CancellationToken ct) =>
+{
+    var i = opslag.LeesInstellingen().SabnzbdOfStandaard;
+    var sleutel = opslag.LeesGeheimen().SabnzbdApiSleutel;
+    if (!i.Ingesteld || string.IsNullOrWhiteSpace(sleutel)) return Results.Json(new Melding("Stel SABnzbd eerst in bij Instellingen."), ServerJson.Default.Melding, statusCode: 409);
+    if (nzbs.Lees(id) is not { } nzb || nzbs.LeesBytes(id) is not { } bytes) return Results.NotFound();
+    var naam = nzb.Bestanden.FirstOrDefault()?.Bestandsnaam ?? $"NZB-{id}.nzb";
+    try { return Results.Json(await SabnzbdApi.VoegToeAsync(i.Url, sleutel, naam, bytes, ct), ServerJson.Default.SabnzbdToevoeging, statusCode: 202); }
+    catch (SabnzbdFout e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
+});
+app.MapPost("/api/sabnzbd/queue/pause", async (InstellingenOpslag opslag, CancellationToken ct) =>
+{
+    var i = opslag.LeesInstellingen().SabnzbdOfStandaard; var sleutel = opslag.LeesGeheimen().SabnzbdApiSleutel;
+    if (!i.Ingesteld || string.IsNullOrWhiteSpace(sleutel)) return Results.Json(new Melding("Stel SABnzbd eerst in bij Instellingen."), ServerJson.Default.Melding, statusCode: 409);
+    try { await SabnzbdApi.ActieAsync(i.Url, sleutel, "pause", ct: ct); return Results.NoContent(); }
+    catch (SabnzbdFout e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
+});
+app.MapPost("/api/sabnzbd/queue/resume", async (InstellingenOpslag opslag, CancellationToken ct) =>
+{
+    var i = opslag.LeesInstellingen().SabnzbdOfStandaard; var sleutel = opslag.LeesGeheimen().SabnzbdApiSleutel;
+    if (!i.Ingesteld || string.IsNullOrWhiteSpace(sleutel)) return Results.Json(new Melding("Stel SABnzbd eerst in bij Instellingen."), ServerJson.Default.Melding, statusCode: 409);
+    try { await SabnzbdApi.ActieAsync(i.Url, sleutel, "resume", ct: ct); return Results.NoContent(); }
+    catch (SabnzbdFout e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
+});
+app.MapDelete("/api/sabnzbd/queue/{id}", async (string id, InstellingenOpslag opslag, CancellationToken ct) =>
+{
+    var i = opslag.LeesInstellingen().SabnzbdOfStandaard; var sleutel = opslag.LeesGeheimen().SabnzbdApiSleutel;
+    if (!i.Ingesteld || string.IsNullOrWhiteSpace(sleutel)) return Results.Json(new Melding("Stel SABnzbd eerst in bij Instellingen."), ServerJson.Default.Melding, statusCode: 409);
+    if (id.Length is < 1 or > 200 || id.Any(char.IsControl)) return Results.BadRequest(new Melding("Ongeldig SABnzbd-taaknummer."));
+    try { await SabnzbdApi.ActieAsync(i.Url, sleutel, "delete", id, ct); return Results.NoContent(); }
+    catch (SabnzbdFout e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
+});
 // Ondertitels uit de release (5.6): losse .srt/.vtt in de NZB, als WebVTT voor <track>.
 app.MapGet("/api/nzb/{id}/ondertitels", (string id, NzbOpslag opslag) =>
     opslag.Lees(id) is { } nzb ? Results.Ok(NZBstreamer.Core.Streamen.Ondertitels.Lijst(nzb)) : Results.NotFound());
@@ -641,6 +708,8 @@ public sealed record BeschikbaarheidDto(string NzbId, int Getest, int Ontbrekend
 public sealed record BibliotheekVerzoek(string? NzbId);
 public sealed record MetadataDto(bool Aan, string Taal, bool SleutelIngesteld);
 public sealed record MetadataWijziging(bool Aan, string? Taal, string? Sleutel);
+public sealed record SabnzbdDto(string Url, bool SleutelIngesteld);
+public sealed record SabnzbdWijziging(string? Url, string? ApiSleutel, bool SleutelWissen = false);
 public sealed record InfoVerzoek(List<string>? Ids);
 public sealed record SpotInfo(string MessageId, NZBstreamer.Core.Metadata.FilmInfo? Info);
 public sealed record WachtwoordVerzoek(string? Wachtwoord);
@@ -693,6 +762,10 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(List<BekendWachtwoord>))]
 [JsonSerializable(typeof(GeenRuimte))]
 [JsonSerializable(typeof(MetadataDto))]
+[JsonSerializable(typeof(SabnzbdDto))]
+[JsonSerializable(typeof(SabnzbdWijziging))]
+[JsonSerializable(typeof(NZBstreamer.Core.Downloaden.SabnzbdWachtrij))]
+[JsonSerializable(typeof(NZBstreamer.Core.Downloaden.SabnzbdToevoeging))]
 [JsonSerializable(typeof(PluginWaarden))]
 [JsonSerializable(typeof(PluginInstallatie))]
 [JsonSerializable(typeof(MovieHashAntwoord))]

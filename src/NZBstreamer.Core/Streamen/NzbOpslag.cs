@@ -29,6 +29,9 @@ public sealed class NzbOpslag(string map)
         return NzbParser.Lees(f).Sorteer();
     }
 
+    /// <summary>Leest de oorspronkelijke NZB-bytes om ze ongewijzigd naar een externe downloader te sturen.</summary>
+    public byte[]? LeesBytes(string id) => GeldigId(id) && File.Exists(Pad(id)) ? File.ReadAllBytes(Pad(id)) : null;
+
     /// <summary>Alle opgeslagen NZB-ids (voor de nachtelijke controle, 5.8).</summary>
     public IEnumerable<string> Ids() => Directory.Exists(Map)
         ? Directory.EnumerateFiles(Map, "*.nzb").Select(Path.GetFileNameWithoutExtension).OfType<string>().Where(GeldigId) : [];

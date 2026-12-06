@@ -6,6 +6,10 @@
 .tabs [aria-selected="true"], .acties button[type="submit"] { background: #f59e0b; border-color: #f59e0b; color: #0b1120; font-weight: 600; }
 .tabs small { display: block; font-size: .7rem; }
 .paneel { max-width: 34rem; padding-top: 1.25rem; }
+.formulier { display: grid; gap: .65rem; max-width: 34rem; }
+.formulier h3,.formulier p { margin: 0; }
+.formulier input:not([type="checkbox"]),.formulier select,.formulier textarea { width: 100%; box-sizing: border-box; border: 1px solid #39465e; border-radius: .35rem; background: #0f172a; color: #e2e8f0; padding: .55rem .65rem; }
+.formulier input[type="checkbox"] { accent-color: #a78bca; }
 .velden { display: grid; gap: .85rem; border: 0; margin: 0; padding: 0; min-width: 0; }
 .velden legend { font-weight: 600; margin-bottom: .85rem; }
 .velden p { margin: 0; }
