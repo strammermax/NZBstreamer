@@ -23,5 +23,10 @@ export const api = {
   aantallen: nep.aantallen,
   film: nep.film,
   streamStatus: nep.streamStatus,
+  plaatsReactie: nep.plaatsReactie,
+  naarSab: nep.naarSab,
+  blokkeer: nep.blokkeer,
+  isGeblokkeerd: nep.isGeblokkeerd,
+  nzbUrl: (id: string, bestand?: string) => `/api/nzb/${encodeURIComponent(id)}${bestand ? `?bestand=${encodeURIComponent(bestand)}` : ''}`,
   streamUrl: (releaseId: string) => `/api/stream/${encodeURIComponent(releaseId)}`,
 }

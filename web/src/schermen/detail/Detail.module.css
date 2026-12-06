@@ -33,3 +33,36 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .ruimte { flex: 1; }
 .gevaar { color: #fca5a5; border-color: #7f1d1d; }
 @media (max-width: 800px) { .midden { grid-template-columns: 1fr; } .poster { max-width: 260px; } }
+.ok { background: #14532d; color: #bbf7d0; }
+.klein { padding: 0 0.3rem; border: 0; background: none; }
+.mensen { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.8rem; margin: 0 0 0.9rem; }
+.mensen dt { color: #94a3b8; }
+.mensen dd { margin: 0; }
+.knopLink { background: #1f2937; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; padding: 0.35rem 0.75rem; text-decoration: none; font-size: 0.9rem; }
+a.label { text-decoration: none; }
+.blok, .reacties { background: #111827; border: 1px solid #1f2937; border-radius: 10px; padding: 1rem; }
+.blok h3, .reacties h3 { margin: 0 0 0.7rem; font-size: 1rem; display: flex; gap: 0.6rem; align-items: center; }
+.reacties ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.7rem; }
+.reactie { border-bottom: 1px solid #1f2937; padding-bottom: 0.7rem; }
+.reactie[data-jij] { border-left: 3px solid #f59e0b; padding-left: 0.6rem; }
+.reactieKop { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.35rem; flex-wrap: wrap; }
+.reactieKop small { color: #64748b; }
+.reactieKop button { font-size: 0.75rem; padding: 0.15rem 0.45rem; }
+.citaat { margin: 0.3rem 0; padding: 0.3rem 0.7rem; border-left: 3px solid #475569; color: #94a3b8; white-space: pre-wrap; }
+.link { background: none; border: 0; color: #f59e0b; padding: 0.2rem 0; text-decoration: underline; }
+.stil { color: #64748b; margin: 0; }
+.plaats { margin-top: 0.9rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.plaats textarea { background: #0b1220; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; padding: 0.6rem; font: inherit; resize: vertical; }
+.trailer { flex-basis: 100%; display: flex; flex-direction: column; gap: 0.4rem; }
+.trailer iframe { width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 8px; }
+.trailer div { display: flex; gap: 1rem; align-items: center; }
+.trailer a, .blok a { color: #60a5fa; }
+.nummers { margin: 0; padding-left: 1.4rem; }
+.nummers li { padding: 0.2rem 0; }
+.nummers li span { margin-right: 0.6rem; }
+.nummers small { color: #94a3b8; }
+.galerij { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
+.galerij img { max-height: 260px; border-radius: 8px; }
+.meer { display: flex; gap: 0.7rem; overflow-x: auto; }
+.meerKaart { display: flex; flex-direction: column; gap: 0.3rem; width: 120px; flex: none; padding: 0.3rem; font-size: 0.8rem; }
+.meerKaart img { width: 100%; border-radius: 6px; }

@@ -47,3 +47,24 @@ describe('detail', () => {
     expect(screen.getByText(/part01\.rar/)).toBeInTheDocument()
   })
 })
+
+describe('detail extra', () => {
+  it('reactie plaatsen en citeren', async () => {
+    toon(<Detail id="f2" />)                        // nr 2: twee reacties
+    const citeer = await screen.findAllByRole('button', { name: /Citeer/ })
+    fireEvent.click(citeer[0])
+    expect((screen.getByLabelText('Reactie') as HTMLTextAreaElement).value).toMatch(/schreef:\n> /)
+    fireEvent.click(screen.getByRole('button', { name: 'Plaatsen' }))
+    expect(await screen.findByText(/Reacties \(3\)/)).toBeInTheDocument()
+  })
+  it('lange reactie wordt ingekort met uitklapknop', async () => {
+    toon(<Detail id="f3" />)
+    expect(await screen.findByRole('button', { name: /Toon volledige reactie/ })).toBeInTheDocument()
+  })
+  it('watchlist-ster wisselt', async () => {
+    toon(<Detail id="f1" />)
+    const ster = await screen.findByRole('button', { name: '☆' })
+    fireEvent.click(ster)
+    expect(screen.getByRole('button', { name: '⭐' })).toHaveAttribute('aria-pressed', 'true')
+  })
+})

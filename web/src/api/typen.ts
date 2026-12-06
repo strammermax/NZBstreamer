@@ -15,13 +15,25 @@ export interface FilmKaart {
 
 export interface Release { id: string; naam: string; grootte: number; kwaliteit?: string }
 
+export interface Reactie { id: string; afzender: string; tekst: string; datum: string; jij?: boolean }
+export interface Nummer { nr: number; titel: string; duurSec: number; fragment?: string }
+
 export interface NzbBestand { naam: string; grootte: number }
 
 export interface FilmDetail extends FilmKaart {
   duurMin?: number
   genres: string[]
   imdb?: number
+  imdbStemmen?: number
+  regisseur?: string
+  cast?: string[]
+  trailerYoutube?: string   // YouTube-id
+  naarSab: boolean          // al naar SABnzbd gestuurd
   reacties: number
+  reactieLijst: Reactie[]
+  meerZoalsDit: FilmKaart[]
+  muziek?: { nummers: Nummer[] }
+  spel?: { steamScore: number; steamStemmen: number; afbeeldingen: string[]; steamUrl: string }
   wachtwoord?: string
   beschrijving?: string     // platte tekst uit de spot; links worden klikbaar gemaakt
   nfo?: string

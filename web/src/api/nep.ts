@@ -1,5 +1,5 @@
 // Nepdata tot de server-API er is. Zelfde vormen als de echte API (typen.ts).
-import type { Categorie, FilmDetail, FilmKaart, StreamStatus, Zoekvraag } from './typen'
+import type { Categorie, FilmDetail, Reactie, FilmKaart, StreamStatus, Zoekvraag } from './typen'
 
 const titels: [string, number, Categorie][] = [
   ['De Klokkenluider', 2026, 'beeld'], ['De Galeriehouder', 2026, 'beeld'], ['Kleigezicht', 2026, 'beeld'],
@@ -64,6 +64,12 @@ export async function film(id: string): Promise<FilmDetail> {
       ...Array.from({ length: 4 }, (_, i) => ({ naam: `${stam}.part0${i + 1}.rar`, grootte: Math.round(f.grootte / 4) })),
       { naam: `${stam}.par2`, grootte: 40_000 },
     ],
+    imdbStemmen: 1000 + nr * 517, regisseur: 'Nep Regisseur', cast: ['Acteur Een', 'Actrice Twee', 'Acteur Drie'],
+    trailerYoutube: nr % 2 ? 'aqz-KE-bpKQ' : undefined, naarSab: verzonden.has(id),
+    reactieLijst: reactiesVan(id, nr),
+    meerZoalsDit: alle.filter(x => x.categorie === f.categorie && x.id !== id).slice(0, 6),
+    muziek: f.categorie === 'muziek' ? { nummers: Array.from({ length: 8 }, (_, i) => ({ nr: i + 1, titel: `Nummer ${i + 1}`, duurSec: 180 + i * 13 })) } : undefined,
+    spel: f.categorie === 'spellen' ? { steamScore: 87, steamStemmen: 12_345, afbeeldingen: [poster('Beeld 1', 1), poster('Beeld 2', 2), poster('Beeld 3', 3)], steamUrl: 'https://store.steampowered.com/' } : undefined,
     releases: [
       { id: `${id}-a`, naam: `${f.titel.replaceAll(' ', '.')}.${f.jaar}.1080p.WEB.x264`, grootte: f.grootte, kwaliteit: f.kwaliteit },
       { id: `${id}-b`, naam: `${f.titel.replaceAll(' ', '.')}.${f.jaar}.720p.WEB.x264`, grootte: Math.round(f.grootte / 2), kwaliteit: '720p' },
@@ -78,3 +84,23 @@ export async function streamStatus(releaseId: string): Promise<StreamStatus> {
   voortgang.set(releaseId, p)
   return p >= 100 ? { status: 'klaar', procent: 100 } : { status: 'bezig', procent: p }
 }
+
+const verzonden = new Set<string>()
+const geplaatst = new Map<string, Reactie[]>()
+const geblokkeerd = new Set<string>()
+function reactiesVan(id: string, nr: number): Reactie[] {
+  const basis = Array.from({ length: nr % 6 }, (_, i) => ({
+    id: `${id}-r${i}`, afzender: ['Kijker', 'Filmfan', 'Ghost', 'Anoniem'][i % 4], datum: new Date(Date.UTC(2026, 11, 5, 10 + i)).toISOString(),
+    tekst: i === 1 ? 'Kijker schreef:\n> Werkt prima, bedankt!\nKlopt, hier ook.' : i === 2 ? Array.from({ length: 30 }, (_, j) => `Lange regel ${j + 1}`).join('\n') : 'Werkt prima, bedankt!',
+  }))
+  return [...basis, ...(geplaatst.get(id) ?? [])]
+}
+export async function plaatsReactie(id: string, tekst: string): Promise<Reactie> {
+  await wacht(100)
+  const r = { id: `${id}-j${Date.now()}`, afzender: 'Jij', tekst, datum: new Date().toISOString(), jij: true }
+  geplaatst.set(id, [...(geplaatst.get(id) ?? []), r])
+  return r
+}
+export async function naarSab(id: string) { await wacht(100); verzonden.add(id) }
+export async function blokkeer(afzender: string, aan: boolean) { await wacht(50); if (aan) geblokkeerd.add(afzender); else geblokkeerd.delete(afzender) }
+export const isGeblokkeerd = (afzender: string) => geblokkeerd.has(afzender)
