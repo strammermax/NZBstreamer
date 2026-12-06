@@ -1,21 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { api } from '../../api/client'
+import { bewaarRecenteNzb, leesRecenteNzbs } from '../../api/recenteNzbs'
 import { ga } from '../../onderdelen/route'
 import styles from './Nzb.module.css'
 
-const KEY = 'nzbstreamer.recentNzb'
-type Recent = { id: string; naam: string }
-function leesRecent(): Recent[] { try { return JSON.parse(localStorage.getItem(KEY) || '[]') as Recent[] } catch { return [] } }
-function bewaarRecent(item: Recent) {
-  const lijst = [item, ...leesRecent().filter(x => x.id !== item.id)].slice(0, 10)
-  try { localStorage.setItem(KEY, JSON.stringify(lijst)) } catch {}
-}
 export function NzbKnop() {
   const invoer = useRef<HTMLInputElement>(null)
-  const [recent, setRecent] = useState(leesRecent)
+  const [recent, setRecent] = useState(leesRecenteNzbs)
   const upload = useMutation({ mutationFn: api.nzbOpenen, onSuccess: (info, file) => {
-    bewaarRecent({ id: info.id, naam: file.name }); setRecent(leesRecent()); ga(`/nzb/${encodeURIComponent(info.id)}`)
+    bewaarRecenteNzb({ id: info.id, naam: file.name }); setRecent(leesRecenteNzbs()); ga(`/nzb/${encodeURIComponent(info.id)}`)
   } })
   const open = (file?: File) => { if (!file) return; if (!file.name.toLowerCase().endsWith('.nzb')) { upload.reset(); return }
     upload.mutate(file)

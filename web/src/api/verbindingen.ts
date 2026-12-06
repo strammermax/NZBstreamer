@@ -23,6 +23,8 @@ export interface VerbindingsTest {
   ms: number
 }
 
+export interface SnelheidMeting { verbindingen: number; mBps: number; segmenten: number; fout: string | null }
+
 export class VeldenFout extends Error {
   readonly fouten: Record<string, string>
 
@@ -55,4 +57,6 @@ export const verbindingenApi = {
     const antwoord = await verstuur(`${pad}/test`, 'POST', waarden)
     return await antwoord.json() as VerbindingsTest
   },
+  snelheidstest: (nzbId: string): Promise<SnelheidMeting[]> => haal<SnelheidMeting[]>(
+    `${pad}/snelheidstest/${encodeURIComponent(nzbId)}`, { method: 'POST' }),
 }

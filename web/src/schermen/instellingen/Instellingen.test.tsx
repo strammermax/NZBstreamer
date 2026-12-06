@@ -94,3 +94,43 @@ describe('Instellingen voor verbindingen', () => {
     expect(screen.getByText('Alleen voor tests op deze computer')).toBeInTheDocument()
   })
 })
+
+describe('Snelheidstest', () => {
+  afterEach(() => { localStorage.removeItem('nzbstreamer.recentNzb') })
+
+  it('toont metingen, snelste rij en advies; Gebruik vult het maximum zonder op te slaan', async () => {
+    localStorage.setItem('nzbstreamer.recentNzb', JSON.stringify([{ id: 'nzb-a', naam: 'film.nzb' }]))
+    const metingen = [
+      { verbindingen: 1, mBps: 9.6, segmenten: 90, fout: null },
+      { verbindingen: 2, mBps: 10, segmenten: 110, fout: null },
+      { verbindingen: 4, mBps: 5, segmenten: 50, fout: null },
+      { verbindingen: 8, mBps: 0, segmenten: 0, fout: 'Geen segmenten beschikbaar' },
+    ]
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => url.endsWith('/snelheidstest/nzb-a')
+      ? Response.json(metingen) : Response.json(opgeslagen))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Instellingen /></QueryClientProvider>)
+    await screen.findByDisplayValue(opgeslagen.host)
+    fireEvent.click(screen.getByRole('button', { name: 'Meten' }))
+
+    expect(await screen.findByText('10.00')).toBeInTheDocument()
+    expect(screen.getByText('Advies: 1 verbinding')).toBeInTheDocument()
+    expect(screen.getByText('Snelste').closest('tr')).toHaveClass(/snelste/)
+    expect(screen.getByText('Geen segmenten beschikbaar')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Gebruik 4' }))
+    expect(screen.getByLabelText('Maximum verbindingen')).toHaveValue(4)
+    expect(fetchMock).toHaveBeenCalledWith('/api/instellingen/verbindingen/snelheidstest/nzb-a', expect.objectContaining({ method: 'POST' }))
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+  })
+
+  it('toont de servermelding bij een onbeschikbare newsserver', async () => {
+    localStorage.setItem('nzbstreamer.recentNzb', JSON.stringify([{ id: 'nzb-a', naam: 'film.nzb' }]))
+    const fetchMock = vi.fn(async (url: string) => url.endsWith('/snelheidstest/nzb-a')
+      ? Response.json({ melding: 'Stel eerst een newsserver in.' }, { status: 503 }) : Response.json(opgeslagen))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Instellingen /></QueryClientProvider>)
+    await screen.findByDisplayValue(opgeslagen.host)
+    fireEvent.click(screen.getByRole('button', { name: 'Meten' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Stel eerst een newsserver in.')
+  })
+})

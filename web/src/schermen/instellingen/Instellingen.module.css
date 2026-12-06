@@ -19,3 +19,13 @@
 .fout { color: #fca5a5; }
 .waarschuwing { color: #fcd34d; }
 .afgeleid { color: #cbd5e1; }
+.snelheid { display: grid; justify-items: start; gap: .55rem; margin-top: 1.5rem; padding: 1rem; background: #111827; border: 1px solid #1e293b; border-radius: .5rem; }
+.snelheid h3,.snelheid p { margin: 0; }
+.snelheid select { max-width: 100%; min-width: 15rem; padding: .5rem; color: inherit; background: #0f172a; border: 1px solid #475569; border-radius: .35rem; }
+.metingen { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.metingen th,.metingen td { text-align: left; padding: .45rem; border-bottom: 1px solid #334155; }
+.metingen th { color: #94a3b8; font-weight: 500; }
+.metingen .snelste { color: #fbbf24; }
+.metingen button { white-space: nowrap; }
+.balk { height: .3rem; margin-top: .2rem; background: #1e293b; border-radius: 999px; overflow: hidden; }
+.balk span { display: block; height: 100%; background: #f59e0b; border-radius: inherit; }
