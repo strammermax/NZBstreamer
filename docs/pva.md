@@ -75,7 +75,7 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 | # | Functie (Start-plugin) | Server | Client | Wie | Fase |
 |---|---|---|---|---|---|
 | 5.1 | Streamen + releasekeuze (MovieSeriesStreamer) (server ✔: `GET/PUT /api/instellingen/release`, `GET /api/spots/beste?groep=`) | Kern: stream met Range, RAR, releasekeuze op max. resolutie, codec, grootte | Instellingen voor de voorkeuren (bezig: Codex 017) | C | 1 |
-| 5.2 | Webspeler (MovieSeriesWebSpeler) | Kern: FFmpeg-omzetting naar MP4 (video kopiëren, geluid AAC) als de browser het niet kan | Speler in pagina/pop-up/venster/tabblad, VLC/PotPlayer-knop | C/X  | 1 |
+| 5.2 | Webspeler (MovieSeriesWebSpeler) | Kern: FFmpeg-omzetting naar MP4 (video kopiëren, geluid AAC) als de browser het niet kan | Speler in pagina/pop-up/venster/tabblad, VLC/PotPlayer-knop (bezig: Codex 020) | C/X | 1 |
 | 5.3 | Bioscooptrailers tijdens voorbereiden | Kern: trailer-cache | Trailer tonen, uitfaden naar de film | C/X | 3 |
 | 5.4 | Streamingbibliotheek | Plugin "bibliotheek": automatisch toevoegen, terugkijkperiode, `.strm` voor Jellyfin/Kodi/Emby | Bibliotheekscherm + instellingen | C/X | 3 |
 | 5.5 | Ontdubbelaar (server ✔: `/api/spots?gegroepeerd=true`, `?groep=`) | Kern (zoekindex): releases van dezelfde film groeperen (titel+jaar) | Eén poster per film, versie kiezen (resolutie, grootte, afzender; bezig: Codex 017) | C/X | 2 |
