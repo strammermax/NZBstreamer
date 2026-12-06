@@ -1,0 +1,59 @@
+# Plugins schrijven
+
+Een plugin is een **los programma** dat de NZBstreamer-server start en in leven houdt. Crasht een plugin, dan draait de
+server gewoon door en herstart hem (wachttijd loopt op tot 60 s). Plugins mogen elke taal gebruiken; met .NET is het
+het makkelijkst via de Plugin-SDK.
+
+## Snel beginnen (.NET)
+```sh
+dotnet new install ./templates/plugin          # één keer
+cd src/Plugins
+dotnet new nzbstreamer-plugin -n Ondertitels   # maakt src/Plugins/Ondertitels
+dotnet publish Ondertitels -c Release -r linux-x64 -o <data>/plugins/ondertitels
+```
+Herstart de server: hij leest `data/plugins/*/plugin.json` en start elke geldige plugin.
+Kijk naar `src/Plugins/Voorbeeld` voor het kleinste werkende voorbeeld.
+
+## plugin.json
+```jsonc
+{
+  "id": "ondertitels",              // = mapnaam; kleine letters, cijfers en -
+  "naam": "Ondertitels",
+  "versie": "1.0.0",
+  "programma": "ondertitels",       // binnen de pluginmap; op Windows mag .exe weg
+  "omschrijving": "…",
+  "instellingen": [                 // de webclient maakt hier zelf het formulier van
+    { "sleutel": "taal", "soort": "keuze", "label": "Taal", "standaard": "nl", "keuzes": ["nl", "en"] },
+    { "sleutel": "max", "soort": "getal", "label": "Maximaal", "standaard": 3, "min": 1, "max": 10 },
+    { "sleutel": "aan", "soort": "aan", "label": "Aan", "standaard": true },
+    { "sleutel": "map", "soort": "tekst", "label": "Map", "uitleg": "Hulptekst onder het veld." },
+    { "sleutel": "apiSleutel", "soort": "geheim", "label": "API-sleutel" }
+  ]
+}
+```
+Soorten: `tekst`, `getal` (met `min`/`max`), `aan` (ja/nee), `keuze` (uit `keuzes`), `geheim`.
+Een **geheim** gaat nooit terug naar de webclient (die ziet alleen "ingevuld") en heeft geen standaard;
+alleen de plugin zelf krijgt de waarde. Waarden staan in `data/plugin-instellingen/` (geheimen apart, rechten 600).
+
+## Wat de plugin meekrijgt
+| Omgevingsvariabele | Betekenis |
+|---|---|
+| `NZBSTREAMER_POORT` | Luister op **127.0.0.1** op deze poort |
+| `NZBSTREAMER_URL` | Adres van de server (kern-API) |
+| `NZBSTREAMER_TOKEN` | Eigen token: stuur mee als kop `X-Plugin-Token` naar de kern-API |
+| `NZBSTREAMER_DATA` | Eigen gegevensmap (`data/plugin-data/<id>`); de uitvoer van de plugin staat in `plugin.log` |
+| `NZBSTREAMER_PLUGIN` | Het id |
+
+De plugin moet `GET /health` beantwoorden met 200; de server wacht daar maximaal 15 s op.
+
+## Verkeer
+- **Client → plugin:** alles onder `/api/plugin/<id>/…` stuurt de server door naar `http://127.0.0.1:<poort>/…`
+  (methode, body, query, `Accept`, `Range`; antwoord met `Content-Type`, `Content-Length`, `Content-Range`).
+  Draait de plugin niet: 503.
+- **Plugin → kern:** `GET /api/kern/instellingen` met `X-Plugin-Token` geeft de instellingen, ook geheimen.
+  Zonder geldig token: 401.
+
+## Beheer-API (voor de webclient)
+- `GET /api/plugins`: geïnstalleerde plugins met hun schema.
+- `GET /api/plugins/status`: per plugin `draait`, `herstarts`, `fout`.
+- `GET/PUT /api/plugins/<id>/instellingen`: zie opdracht 024 en `web/src/api/typen.ts`.

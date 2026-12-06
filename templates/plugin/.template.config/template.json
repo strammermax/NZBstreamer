@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "NZBstreamer",
+  "classifications": ["NZBstreamer", "Plugin"],
+  "identity": "NZBstreamer.Plugin",
+  "name": "NZBstreamer-plugin",
+  "shortName": "nzbstreamer-plugin",
+  "description": "Nieuwe NZBstreamer-plugin (los AOT-programma met plugin.json). Maak hem in src/Plugins/<Naam>.",
+  "sourceName": "MijnPlugin",
+  "preferNameDirectory": true,
+  "tags": { "language": "C#", "type": "project" },
+  "symbols": {
+    "id": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "kleineLetters",
+      "replaces": "mijnplugin"
+    }
+  },
+  "forms": {
+    "kleineLetters": { "identifier": "lowerCase" }
+  }
+}

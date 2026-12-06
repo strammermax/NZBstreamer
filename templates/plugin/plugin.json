@@ -1,0 +1,11 @@
+{
+  // id = mapnaam onder data/plugins/ (kleine letters, cijfers, -). Zie docs/plugins.md.
+  "id": "mijnplugin",
+  "naam": "MijnPlugin",
+  "versie": "0.1.0",
+  "programma": "mijnplugin",
+  "omschrijving": "Wat deze plugin doet.",
+  "instellingen": [
+    { "sleutel": "voorbeeld", "soort": "tekst", "label": "Voorbeeld", "standaard": "", "uitleg": "Uitleg bij deze instelling." }
+  ]
+}
