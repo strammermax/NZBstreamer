@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Plugin-SDK (3.1): hulp om een NZBstreamer-plugin te schrijven. Klein, AOT-geschikt, geen kern-code. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsAotCompatible>true</IsAotCompatible>
+    <PackageId>NZBstreamer.PluginSdk</PackageId>
+    <Description>Schrijf plugins voor NZBstreamer: luisteren op de toegewezen poort, /health, instellingen ophalen bij de kern.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>

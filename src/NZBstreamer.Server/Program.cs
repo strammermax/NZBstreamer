@@ -40,6 +40,12 @@ builder.Services.AddSingleton(sp => new NZBstreamer.Core.Metadata.Tmdb(data, () 
 builder.Services.AddSingleton(_ => new NZBstreamer.Core.Controle.Beschikbaarheid(data));
 builder.Services.AddSingleton(_ => new NZBstreamer.Core.Bibliotheek.StrmBibliotheek(data));
 builder.Services.AddSingleton(_ => new PluginInstellingen(data));
+builder.Services.AddSingleton(sp => new PluginBeheer(data, () =>
+{
+    // Adres waarop plugins de kern bereiken: altijd via loopback.
+    var a = sp.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>().Features.Get<Microsoft.AspNetCore.Hosting.Server.Features.IServerAddressesFeature>()?.Addresses.FirstOrDefault() ?? "http://127.0.0.1:8100";
+    return a.Replace("0.0.0.0", "127.0.0.1").Replace("[::]", "127.0.0.1").Replace("://+", "://127.0.0.1").Replace("://*", "://127.0.0.1");
+}));
 var app = builder.Build();
 
 // Webclient meeleveren (4.3): staat er een map wwwroot naast de server (release/Docker), dan die serveren;
@@ -117,6 +123,32 @@ if (builder.Configuration.GetValue("SpotSyncMinuten", 1) > 0)
 
 app.MapGet("/api/health", () => new Gezondheid("ok", typeof(Program).Assembly.GetName().Version?.ToString() ?? "0"));
 app.MapGet("/api/plugins", () => PluginCatalogus.Lees(Path.Combine(data, "plugins")).Plugins);
+// Plugins starten (3.1) zodra de server luistert; "PluginsStarten=false" zet dat uit.
+if (builder.Configuration.GetValue("PluginsStarten", true))
+    app.Lifetime.ApplicationStarted.Register(() => app.Services.GetRequiredService<PluginBeheer>().StartAlles());
+app.MapGet("/api/plugins/status", (PluginBeheer beheer) => beheer.Status());
+// Kern-API voor plugins: alleen met het eigen token van de plugin (kop X-Plugin-Token).
+app.MapGet("/api/kern/instellingen", (HttpRequest req, PluginBeheer beheer, PluginInstellingen opslag) =>
+    beheer.VanToken(req.Headers["X-Plugin-Token"].FirstOrDefault()) is { } m ? Results.Ok(opslag.VoorPlugin(m)) : Results.Unauthorized());
+// Doorsturen naar de plugin: /api/plugin/<id>/<pad> → http://127.0.0.1:<poort>/<pad>. Alleen het nodige meesturen.
+var pluginHttp = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = TimeSpan.FromMinutes(10) };
+app.Map("/api/plugin/{id}/{**pad}", async (string id, string? pad, HttpContext ctx, PluginBeheer beheer) =>
+{
+    if (beheer.Adres(id) is not { } basis) { ctx.Response.StatusCode = 503; return; }
+    using var vraag = new HttpRequestMessage(new HttpMethod(ctx.Request.Method), new Uri(basis, (pad ?? "") + ctx.Request.QueryString));
+    if (ctx.Request.ContentLength > 0 || ctx.Request.Headers.TransferEncoding.Count > 0)
+    {
+        vraag.Content = new StreamContent(ctx.Request.Body);
+        if (ctx.Request.ContentType is { } ct) vraag.Content.Headers.TryAddWithoutValidation("Content-Type", ct);
+    }
+    foreach (var k in new[] { "Accept", "Accept-Language", "Range" })
+        if (ctx.Request.Headers.TryGetValue(k, out var w)) vraag.Headers.TryAddWithoutValidation(k, (IEnumerable<string>)w!);
+    using var antwoord = await pluginHttp.SendAsync(vraag, HttpCompletionOption.ResponseHeadersRead, ctx.RequestAborted);
+    ctx.Response.StatusCode = (int)antwoord.StatusCode;
+    foreach (var (k, w) in antwoord.Content.Headers) if (k is "Content-Type" or "Content-Length" or "Content-Range" or "Content-Disposition") ctx.Response.Headers[k] = w.ToArray();
+    foreach (var (k, w) in antwoord.Headers) if (k is "Accept-Ranges" or "Cache-Control") ctx.Response.Headers[k] = w.ToArray();
+    await antwoord.Content.CopyToAsync(ctx.Response.Body, ctx.RequestAborted);
+});
 // Plugininstellingen (3.1): formulier volgens het schema in plugin.json; geheimen nooit terug naar de client.
 PluginManifest? Plugin(string id) => PluginCatalogus.Lees(Path.Combine(data, "plugins")).Plugins.FirstOrDefault(p => p.Id == id);
 app.MapGet("/api/plugins/{id}/instellingen", (string id, PluginInstellingen opslag) =>
@@ -581,6 +613,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(GeenRuimte))]
 [JsonSerializable(typeof(MetadataDto))]
 [JsonSerializable(typeof(PluginWaarden))]
+[JsonSerializable(typeof(IReadOnlyList<PluginStatus>))]
 [JsonSerializable(typeof(Dictionary<string, JsonElement>))]
 [JsonSerializable(typeof(BibliotheekVerzoek))]
 [JsonSerializable(typeof(BibliotheekInstellingen))]

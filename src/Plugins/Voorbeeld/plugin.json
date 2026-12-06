@@ -1,0 +1,12 @@
+{
+  // Voorbeeldplugin (5.18). Zet de gepubliceerde map als data/plugins/voorbeeld/ neer.
+  "id": "voorbeeld",
+  "naam": "Voorbeeld",
+  "versie": "1.0.0",
+  "programma": "voorbeeld",
+  "omschrijving": "Laat zien hoe een plugin werkt: groet met de ingestelde naam.",
+  "instellingen": [
+    { "sleutel": "naam", "soort": "tekst", "label": "Naam", "standaard": "wereld", "uitleg": "Wie er gegroet wordt." },
+    { "sleutel": "uitroepen", "soort": "getal", "label": "Uitroeptekens", "standaard": 1, "min": 0, "max": 5 }
+  ]
+}
