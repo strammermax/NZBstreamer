@@ -10,7 +10,8 @@ Stap 2: per pagina/scherm de aantekeningen samenvoegen → docs/functioneel/star
 Regel: in eigen woorden beschrijven WAT de gebruiker kan, nooit code of teksten van Loek overnemen.
 #>
 param(
-    [ValidateSet('Alles', 'Start', 'Plugins')][string]$Alleen = 'Alles',
+    [ValidateSet('Alles', 'Start', 'Plugins', 'Site')][string]$Alleen = 'Alles',
+    [string]$Site = 'http://192.168.20.134:8000/',
     [string]$Model = 'qwen2.5-coder:14b',
     [string]$Loek = 'D:\Project\Start-plugin\Loek\Start_v26.11.30c\Start',
     [string]$Plugins = 'D:\Project\Start-plugin\src\Start\Start\Plugins',
@@ -53,6 +54,27 @@ if ($Alleen -in 'Alles', 'Plugins') {
     }
 }
 
+# Draaiende Start, ALLEEN LEZEN: Edge zonder venster opent de pagina met een gewone GET en geeft de opgebouwde HTML.
+# Er wordt NIETS geklikt of verstuurd (geen POST: nooit een NZB of spot posten). Uit de HTML alleen de bediening
+# (knoppen, labels, keuzes, menu's, tooltips); spottitels en lange sleutelachtige reeksen gaan eruit.
+if ($Alleen -in 'Alles', 'Site') {
+    $ui = Join-Path $notities '_site-bediening.txt'
+    if (-not (Test-Path $ui)) {
+        $edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+        $profiel = Join-Path $env:TEMP 'nzbs-functioneel-edge'
+        $h = & $edge --headless=new --disable-gpu --virtual-time-budget=15000 --user-data-dir=$profiel --dump-dom $Site 2>$null | Out-String
+        $h = [regex]::Replace($h, '(?s)<(script|style|svg)\b.*?</\1>', ' ')
+        $r = [Collections.Generic.List[string]]::new()
+        foreach ($m in [regex]::Matches($h, '(?s)<(h1|h2|h4|button|label|option|legend|summary|th|a)\b[^>]*>(.*?)</\1>')) {
+            $t = [Net.WebUtility]::HtmlDecode(([regex]::Replace($m.Groups[2].Value, '<[^>]+>', ' ') -replace '\s+', ' ').Trim())
+            if ($t.Length -ge 2 -and $t.Length -le 120) { $r.Add("$($m.Groups[1].Value): $t") }
+        }
+        foreach ($m in [regex]::Matches($h, '\b(title|aria-label|placeholder)="([^"]{2,150})"')) { $r.Add("$($m.Groups[1].Value): $([Net.WebUtility]::HtmlDecode($m.Groups[2].Value))") }
+        [IO.File]::WriteAllLines($ui, [string[]]($r | Select-Object -Unique | Where-Object { $_ -notmatch '[A-Za-z0-9+/_-]{24,}' }))
+    }
+    $bronnen += [pscustomobject]@{ Groep = 'Start'; Pad = $ui; Naam = 'Start__live-site' }
+}
+
 $opdracht = @'
 Je leest een stuk broncode van een Nederlandse Usenet/Spotnet-app ("Start") of een plugin ervan.
 Beschrijf in het NEDERLANDS en in EIGEN WOORDEN welke functies dit stuk de GEBRUIKER biedt.
@@ -68,7 +90,7 @@ functie voor de gebruiker, schrijf dan precies: GEEN
 $teller = 0
 foreach ($b in $bronnen) {
     $tekst = [IO.File]::ReadAllText($b.Pad)
-    $naam = ($b.Groep + '__' + ($b.Pad.Substring(([string]$(if ($b.Groep -eq 'Start') { $Loek } else { $Plugins })).Length).TrimStart('\') -replace '[\\/:]', '_'))
+    $naam = if ($b.PSObject.Properties['Naam']) { $b.Naam } else { ($b.Groep + '__' + ($b.Pad.Substring(([string]$(if ($b.Groep -eq 'Start') { $Loek } else { $Plugins })).Length).TrimStart('\') -replace '[\\/:]', '_')) }
     for ($i = 0; $i * $Stuk -lt $tekst.Length; $i++) {
         $doel = Join-Path $notities ('{0}__{1:000}.md' -f $naam, $i)
         $teller++
@@ -103,6 +125,7 @@ Hieronder staan aantekeningen over functies van één pagina of scherm, uit vers
 Maak er één nette, ontdubbelde lijst van in het NEDERLANDS. Eén regel per functie, in dit formaat:
 - **Functie**: wat de gebruiker kan doen of ziet. *Instellingen:* … *Server:* …
 Laat "Instellingen" of "Server" weg als ze "-" zijn. Voeg niets toe dat niet in de aantekeningen staat. Geen code.
+Wees VOLLEDIG: bewaar elk detail (keuzes, standaardwaarden, grenzen, varianten); voeg alleen echte dubbelingen samen.
 '@
         $lijst = ($p.Group.Tekst | Select-Object -Unique) -join "`n"
         if ($lijst.Length -gt 20000) { $lijst = $lijst.Substring(0, 20000) }
