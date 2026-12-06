@@ -33,7 +33,7 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 ## Fase 2 — Spots zoeken
 | # | Taak | Wie | Hangt af van |
 |---|---|---|---|
-| 2.1 | Spotnet-sync (headers/XOVER, spot-XML, RSA-handtekening controleren, categorieën, reacties, reports). Spotweb (BSD-3) als referentie: `Services_Format_Parsing/Util`, `Services_Signing`, `SpotCategories`, `Services_Retriever_*` — logica nieuw in C# schrijven, bron noemen in THIRD-PARTY.md | C | 1.4 |
+| 2.1 | (bezig: claude — koppen + handtekening ✔, opslag volgt bij 2.2) Spotnet-sync (headers/XOVER, spot-XML, RSA-handtekening controleren, categorieën, reacties, reports). Spotweb (BSD-3) als referentie: `Services_Format_Parsing/Util`, `Services_Signing`, `SpotCategories`, `Services_Retriever_*` — logica nieuw in C# schrijven, bron noemen in THIRD-PARTY.md | C | 1.4 |
 | 2.2 | SQLite + FTS5 zoeken (snel, weinig geheugen) | C | 2.1 |
 | 2.3 | API: lijst, zoeken, filters, detail, reacties | C | 2.2 |
 | 2.4 | Webclient: nepdata vervangen door echte API | X | 2.3 |
@@ -72,7 +72,7 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 | # | Functie (Start-plugin) | Server | Client | Wie | Fase |
 |---|---|---|---|---|---|
 | 5.1 | Streamen + releasekeuze (MovieSeriesStreamer) | Kern: stream met Range, RAR, releasekeuze op max. resolutie, codec, grootte | Instellingen voor de voorkeuren | C | 1 |
-| 5.2 | Webspeler (MovieSeriesWebSpeler) | Kern: FFmpeg-omzetting naar MP4 (video kopiëren, geluid AAC) als de browser het niet kan | Speler in pagina/pop-up/venster/tabblad, VLC/PotPlayer-knop | C/X (bezig: codex 008) | 1 |
+| 5.2 | Webspeler (MovieSeriesWebSpeler) | Kern: FFmpeg-omzetting naar MP4 (video kopiëren, geluid AAC) als de browser het niet kan | Speler in pagina/pop-up/venster/tabblad, VLC/PotPlayer-knop | C/X  | 1 |
 | 5.3 | Bioscooptrailers tijdens voorbereiden | Kern: trailer-cache | Trailer tonen, uitfaden naar de film | C/X | 3 |
 | 5.4 | Streamingbibliotheek | Plugin "bibliotheek": automatisch toevoegen, terugkijkperiode, `.strm` voor Jellyfin/Kodi/Emby | Bibliotheekscherm + instellingen | C/X | 3 |
 | 5.5 | Ontdubbelaar | Kern (zoekindex): releases van dezelfde film groeperen (titel+jaar) | Eén poster per film, versie kiezen (resolutie, grootte, afzender) | C/X | 2 |

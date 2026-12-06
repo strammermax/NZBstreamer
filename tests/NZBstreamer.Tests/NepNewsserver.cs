@@ -14,6 +14,9 @@ public sealed class NepNewsserver : IAsyncDisposable
     private int verbindingen, maxTegelijk, tegelijk;
 
     public ConcurrentDictionary<string, byte[]> Artikelen { get; } = new();
+
+    /// <summary>Overzicht per groep: artikelnummer → XOVER-velden (onderwerp, van, datum, message-id), Latin-1.</summary>
+    public ConcurrentDictionary<string, SortedDictionary<long, string[]>> Groepen { get; } = new();
     public string? Gebruiker { get; init; }
     public string? Wachtwoord { get; init; }
     /// <summary>Sluit de verbinding na zoveel BODY-opdrachten (0 = nooit): test voor herstel.</summary>
@@ -55,7 +58,7 @@ public sealed class NepNewsserver : IAsyncDisposable
             async Task Zeg(string t) => await s.WriteAsync(Encoding.ASCII.GetBytes(t + "\r\n"));
             await Zeg("200 NepNews klaar");
             var bodies = 0;
-            string? gebruiker = null;
+            string? gebruiker = null, groep = null;
             while (await lezer.ReadLineAsync() is { } regel)
             {
                 if (regel.StartsWith("AUTHINFO USER ")) { gebruiker = regel[14..]; await Zeg("381 wachtwoord"); }
@@ -74,6 +77,24 @@ public sealed class NepNewsserver : IAsyncDisposable
                         uit.Write(r);
                         uit.Write("\r\n"u8);
                     }
+                    uit.Write(".\r\n"u8);
+                    await s.WriteAsync(uit.ToArray());
+                }
+                else if (regel.StartsWith("GROUP "))
+                {
+                    groep = regel[6..];
+                    if (!Groepen.TryGetValue(groep, out var g)) { await Zeg("411 geen groep"); groep = null; continue; }
+                    await Zeg(g.Count == 0 ? $"211 0 0 0 {groep}" : $"211 {g.Count} {g.Keys.First()} {g.Keys.Last()} {groep}");
+                }
+                else if (regel.StartsWith("XOVER "))
+                {
+                    if (groep is null) { await Zeg("412 geen groep gekozen"); continue; }
+                    var d = regel[6..].Split('-');
+                    long van = long.Parse(d[0]), tot = long.Parse(d[1]);
+                    var uit = new MemoryStream();
+                    uit.Write("224 overzicht\r\n"u8);
+                    foreach (var (nr, v) in Groepen[groep].Where(p => p.Key >= van && p.Key <= tot))
+                        uit.Write(Encoding.Latin1.GetBytes($"{nr}\t{v[0]}\t{v[1]}\t{v[2]}\t{v[3]}\t\t100\t1\r\n"));
                     uit.Write(".\r\n"u8);
                     await s.WriteAsync(uit.ToArray());
                 }

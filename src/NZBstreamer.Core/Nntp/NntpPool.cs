@@ -6,7 +6,7 @@ namespace NZBstreamer.Core.Nntp;
 /// Adapter voor <see cref="IArtikelBron"/>: hergebruikt maximaal <c>MaxVerbindingen</c> verbindingen.
 /// Een kapotte verbinding wordt weggegooid en het verzoek één keer opnieuw geprobeerd op een nieuwe.
 /// </summary>
-public sealed class NntpPool(NntpInstellingen instellingen) : IArtikelBron, IAsyncDisposable
+public sealed class NntpPool(NntpInstellingen instellingen) : IArtikelBron, IOverzichtBron, IAsyncDisposable
 {
     private readonly SemaphoreSlim plaatsen = new(instellingen.MaxVerbindingen, instellingen.MaxVerbindingen);
     private readonly ConcurrentBag<NntpVerbinding> vrij = [];
@@ -15,7 +15,17 @@ public sealed class NntpPool(NntpInstellingen instellingen) : IArtikelBron, IAsy
     /// <summary>Aantal open verbindingen (voor status en tests).</summary>
     public int Open => Volatile.Read(ref open);
 
-    public async Task<byte[]> HaalBodyAsync(string messageId, CancellationToken ct = default)
+    public Task<byte[]> HaalBodyAsync(string messageId, CancellationToken ct = default)
+        => MetVerbindingAsync(v => v.BodyAsync(messageId, ct), ct);
+
+    public Task<(long Laag, long Hoog)> GroepAsync(string groep, CancellationToken ct = default)
+        => MetVerbindingAsync(v => v.GroepAsync(groep, ct), ct);
+
+    /// <summary>GROUP + XOVER op dezelfde verbinding.</summary>
+    public Task<List<OverzichtRegel>> OverzichtAsync(string groep, long van, long tot, CancellationToken ct = default)
+        => MetVerbindingAsync(async v => { await v.GroepAsync(groep, ct).ConfigureAwait(false); return await v.XoverAsync(van, tot, ct).ConfigureAwait(false); }, ct);
+
+    private async Task<T> MetVerbindingAsync<T>(Func<NntpVerbinding, Task<T>> werk, CancellationToken ct)
     {
         await plaatsen.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -25,9 +35,9 @@ public sealed class NntpPool(NntpInstellingen instellingen) : IArtikelBron, IAsy
                 var v = vrij.TryTake(out var bestaand) ? bestaand : await NieuwAsync(ct).ConfigureAwait(false);
                 try
                 {
-                    var body = await v.BodyAsync(messageId, ct).ConfigureAwait(false);
+                    var uitslag = await werk(v).ConfigureAwait(false);
                     vrij.Add(v);
-                    return body;
+                    return uitslag;
                 }
                 catch (NntpFout) when (!v.Kapot)
                 {

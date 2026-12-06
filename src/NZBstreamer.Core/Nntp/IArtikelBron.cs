@@ -26,3 +26,13 @@ public sealed record NntpInstellingen(
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(30);
     public override string ToString() => $"{Host}:{Poort} (ssl={Ssl}, max={MaxVerbindingen})";   // nooit het wachtwoord
 }
+
+/// <summary>Eén XOVER-regel. Teksten Latin-1 zoals op de draad.</summary>
+public sealed record OverzichtRegel(long Nummer, string Onderwerp, string Van, string Datum, string MessageId);
+
+/// <summary>Poort: headers van een groep ophalen (spots, reacties).</summary>
+public interface IOverzichtBron
+{
+    Task<(long Laag, long Hoog)> GroepAsync(string groep, CancellationToken ct = default);
+    Task<List<OverzichtRegel>> OverzichtAsync(string groep, long van, long tot, CancellationToken ct = default);
+}
