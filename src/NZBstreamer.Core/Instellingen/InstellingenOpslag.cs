@@ -16,9 +16,20 @@ public sealed record VerbindingInstellingen(
     public int StreamVerbindingen => Math.Max(0, MaxVerbindingen - SyncVerbindingen);
 }
 
-public sealed record Instellingen(VerbindingInstellingen Verbindingen)
+/// <summary>Spots op de achtergrond (zoals Start "Pre-cache & Geschiedenis").</summary>
+/// <param name="PeriodeDagen">Hoe ver terug bij de eerste keer; null = alles wat de newsserver nog heeft (retentie).</param>
+/// <param name="Afbeeldingen">Posters vooraf ophalen (verkleind).</param>
+/// <param name="Beschrijvingen">Volledige spot (beschrijving, NZB-verwijzing) vooraf ophalen.</param>
+/// <param name="Reacties">Reactieteksten vooraf ophalen (de koppen en tellers komen altijd mee).</param>
+/// <param name="SyncMinuten">Elke hoeveel minuten nieuwe spots ophalen; 0 = alleen met de hand.</param>
+public sealed record AchtergrondInstellingen(int? PeriodeDagen = 30, bool Afbeeldingen = false, bool Beschrijvingen = false, bool Reacties = false, int SyncMinuten = 5);
+
+public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null)
 {
     public static Instellingen Standaard { get; } = new(new VerbindingInstellingen());
+
+    /// <summary>Nooit null (oude settings.json zonder dit blok krijgt de standaard).</summary>
+    [JsonIgnore] public AchtergrondInstellingen AchtergrondOfStandaard => Achtergrond ?? new();
 }
 
 /// <summary>Geheimen apart (secrets.json, op Linux rechten 600). Nooit in API-antwoorden of logs.</summary>

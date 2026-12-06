@@ -26,13 +26,16 @@ builder.Services.AddSingleton(sp => new DownloadBeheer(data, () => sp.GetRequire
 builder.Services.AddSingleton(_ => new SpotIndex(data));      // via fabriek: DI ruimt hem op
 builder.Services.AddSingleton(sp => new AfbeeldingCache(Path.Combine(data, "afbeeldingen"), () => sp.GetRequiredService<Verbindingen>().Overzicht,
     () => sp.GetRequiredService<Verbindingen>().Sync, () => NZBstreamer.Core.Downloaden.Programma.Zoek(["ffmpeg"], [])));
-builder.Services.AddSingleton(sp => new SpotSync(sp.GetRequiredService<SpotIndex>(), () => sp.GetRequiredService<Verbindingen>().Overzicht));
+builder.Services.AddSingleton(sp => new SpotSync(sp.GetRequiredService<SpotIndex>(), () => sp.GetRequiredService<Verbindingen>().Overzicht,
+    periode: () => (true, sp.GetRequiredService<InstellingenOpslag>().LeesInstellingen().AchtergrondOfStandaard.PeriodeDagen)));
+builder.Services.AddSingleton(sp => new SpotVoorlader(sp.GetRequiredService<SpotIndex>(), sp.GetRequiredService<AfbeeldingCache>(),
+    () => sp.GetRequiredService<Verbindingen>().Overzicht, () => sp.GetRequiredService<Verbindingen>().Sync));
 
 var app = builder.Build();
 
-// Spot-sync op de achtergrond: elke N minuten (instelling SpotSyncMinuten, 0 = uit).
-var syncMinuten = builder.Configuration.GetValue("SpotSyncMinuten", 5);
-if (syncMinuten > 0)
+// Spot-sync op de achtergrond: elke N minuten (instelling Achtergrond.SyncMinuten; 0 = alleen met de hand),
+// daarna vooraf laden wat aanstaat. Configuratie "SpotSyncMinuten=0" zet de lus helemaal uit (tests).
+if (builder.Configuration.GetValue("SpotSyncMinuten", 1) > 0)
     app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
     {
         var stop = app.Lifetime.ApplicationStopping;
@@ -40,11 +43,21 @@ if (syncMinuten > 0)
         {
             await Task.Delay(TimeSpan.FromSeconds(10), stop);
             var sync = app.Services.GetRequiredService<SpotSync>();          // pas nu: database openen na het opstarten
+            var voorlader = app.Services.GetRequiredService<SpotVoorlader>();
+            var index = app.Services.GetRequiredService<SpotIndex>();
+            var opslag = app.Services.GetRequiredService<InstellingenOpslag>();
             var verbindingen = app.Services.GetRequiredService<Verbindingen>();
             while (!stop.IsCancellationRequested)
             {
-                if (verbindingen.Ingesteld) await sync.RondeAsync(stop);
-                await Task.Delay(TimeSpan.FromMinutes(syncMinuten), stop);
+                var a = opslag.LeesInstellingen().AchtergrondOfStandaard;
+                if (verbindingen.Ingesteld && a.SyncMinuten > 0)
+                {
+                    var voor = index.MaxId();
+                    await sync.RondeAsync(stop);
+                    try { await voorlader.RondeAsync(a, voor, stop); }
+                    catch (Exception e) when (e is NntpFout or IOException) { }   // volgende ronde opnieuw
+                }
+                await Task.Delay(TimeSpan.FromMinutes(Math.Max(1, a.SyncMinuten)), stop);
             }
         }
         catch (OperationCanceledException) { }
@@ -52,6 +65,18 @@ if (syncMinuten > 0)
 
 app.MapGet("/api/health", () => new Gezondheid("ok", typeof(Program).Assembly.GetName().Version?.ToString() ?? "0"));
 app.MapGet("/api/plugins", () => PluginCatalogus.Lees(Path.Combine(data, "plugins")).Plugins);
+
+// Achtergrond (2.8): periode, vooraf laden, sync-interval. Periode geldt voor de eerste keer (en na "opnieuw opbouwen").
+app.MapGet("/api/instellingen/achtergrond", (InstellingenOpslag opslag) => opslag.LeesInstellingen().AchtergrondOfStandaard);
+app.MapPut("/api/instellingen/achtergrond", (AchtergrondInstellingen a, InstellingenOpslag opslag) =>
+{
+    var fouten = new Dictionary<string, string>();
+    if (a.PeriodeDagen is < 1 or > 36500) fouten["periodeDagen"] = "Kies 1 dag tot 100 jaar, of leeg voor alles.";
+    if (a.SyncMinuten is < 0 or > 1440) fouten["syncMinuten"] = "Kies 0 (alleen met de hand) tot 1440 minuten.";
+    if (fouten.Count > 0) return Results.BadRequest(new Fouten(fouten));
+    opslag.Bewaar(opslag.LeesInstellingen() with { Achtergrond = a }, opslag.LeesGeheimen());
+    return Results.NoContent();
+});
 
 var inst = app.MapGroup("/api/instellingen/verbindingen");
 inst.MapGet("", (InstellingenOpslag opslag) =>
@@ -85,20 +110,20 @@ app.MapGet("/api/spots", (string? q, int? categorie, string? sub, string? poster
 app.MapGet("/api/spots/sync", (SpotSync sync) => sync.Status);
 // Detail (2.3): volledige spot van de newsserver. NZB → in de NZB-opslag (dan werken speler en downloaden meteen).
 var spot = app.MapGroup("/api/spots/{messageId}");
-spot.MapGet("", async (string messageId, Verbindingen verbindingen, CancellationToken ct) =>
+spot.MapGet("", async (string messageId, Verbindingen verbindingen, SpotVoorlader voorlader, CancellationToken ct) =>
 {
     if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
-    try { return await SpotDetail.LeesAsync(verbindingen.Overzicht, messageId, ct) is { } s ? Results.Ok(s) : Results.NotFound(); }
+    try { return await voorlader.DetailAsync(messageId, ct) is { } s ? Results.Ok(s) : Results.NotFound(); }
     catch (ArtikelNietGevonden) { return Results.NotFound(); }
     catch (ArgumentException) { return Results.NotFound(); }
     catch (NntpFout e) { return Results.Json(new Melding($"Newsserver: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
 });
-spot.MapPost("/nzb", async (string messageId, Verbindingen verbindingen, NzbOpslag opslag, CancellationToken ct) =>
+spot.MapPost("/nzb", async (string messageId, Verbindingen verbindingen, NzbOpslag opslag, SpotVoorlader voorlader, CancellationToken ct) =>
 {
     if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
     try
     {
-        if (await SpotDetail.LeesAsync(verbindingen.Overzicht, messageId, ct) is not { Nzb.Count: > 0 } s) return Results.NotFound();
+        if (await voorlader.DetailAsync(messageId, ct) is not { Nzb.Count: > 0 } s) return Results.NotFound();
         var bytes = await SpotDetail.LeesBinairAsync(verbindingen.Sync, s.Nzb, gecomprimeerd: true, NzbOpslag.MaxGrootte, ct);
         var (id, nzb) = opslag.Bewaar(bytes);
         return Results.Ok(NzbInfo.Van(id, nzb));
@@ -305,6 +330,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(SpotLijst))]
 [JsonSerializable(typeof(SyncStatus))]
 [JsonSerializable(typeof(SpotVolledig))]
+[JsonSerializable(typeof(AchtergrondInstellingen))]
 [JsonSerializable(typeof(List<Reactie>))]
 [JsonSerializable(typeof(List<SnelheidMeting>))]
 internal sealed partial class ServerJson : JsonSerializerContext;

@@ -40,7 +40,7 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 | 2.5 | Posters/IMDb-gegevens ophalen (eigen API-sleutel gebruiker) | X | 2.3 |
 | 2.6 | Blacklist + geblokkeerde afzenders, .exe verbergen | X | 2.3 |
 | 2.7 | Documentatie API en installatie | A | 2.3 |
-| 2.8 | Achtergrond: periode (dagen / alles = retentie), vooraf laden van afbeeldingen, beschrijvingen en reactieteksten (aan/uit), aantal sync-verbindingen — zoals Start "Pre-cache & Geschiedenis" | C/X | 2.1 |
+| 2.8 | (server ✔; scherm: Codex 013) Achtergrond: periode (dagen / alles = retentie), vooraf laden van afbeeldingen, beschrijvingen en reactieteksten (aan/uit), aantal sync-verbindingen — zoals Start "Pre-cache & Geschiedenis" | C/X | 2.1 |
 | 2.9 | Wachtwoorden uit reacties ("Password: x") als kandidaat bij RAR-wachtwoord (5.7) | C | 2.3, 1.11 |
 
 ## Fase 3 — Clients en plugins

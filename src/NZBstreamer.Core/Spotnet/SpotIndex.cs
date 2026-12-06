@@ -46,6 +46,7 @@ public sealed class SpotIndex : IDisposable
               messageid TEXT PRIMARY KEY, spot TEXT NOT NULL, poster TEXT NOT NULL, datum INTEGER NOT NULL, waardering INTEGER NOT NULL,
               tekst TEXT, geverifieerd INTEGER, spotterid TEXT);
             CREATE INDEX IF NOT EXISTS reacties_spot ON reacties(spot, datum);
+            CREATE TABLE IF NOT EXISTS details (messageid TEXT PRIMARY KEY, json TEXT NOT NULL);
             """);
     }
 
@@ -187,6 +188,71 @@ public sealed class SpotIndex : IDisposable
             cmd.ExecuteNonQuery();
         }
         finally { schrijven.Release(); }
+    }
+
+    /// <summary>Hoogste interne id (om na een ronde de nieuwe spots te vinden).</summary>
+    public long MaxId() => Getal("SELECT IFNULL(MAX(id), 0) FROM spots");
+
+    /// <summary>Message-id's van spots met id boven <paramref name="sinds"/>, nieuwste eerst.</summary>
+    public List<string> SpotsSinds(long sinds, int max) => Lijst("SELECT messageid FROM spots WHERE id > $a ORDER BY id DESC LIMIT $b", sinds, max);
+
+    /// <summary>Reacties zonder tekst, nieuwste eerst.</summary>
+    public List<Reactie> ReactiesZonderTekst(int max)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT messageid, poster, datum, waardering FROM reacties WHERE tekst IS NULL ORDER BY datum DESC LIMIT $m";
+        cmd.Parameters.AddWithValue("$m", max);
+        using var r = cmd.ExecuteReader();
+        var uit = new List<Reactie>();
+        while (r.Read()) uit.Add(new Reactie(r.GetString(0), r.GetString(1), DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(2)), r.GetInt32(3), null, false, null));
+        return uit;
+    }
+
+    /// <summary>Bewaarde volledige spot (JSON), of null.</summary>
+    public string? Detail(string messageId)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT json FROM details WHERE messageid = $m";
+        cmd.Parameters.AddWithValue("$m", messageId.Trim().Trim('<', '>'));
+        return cmd.ExecuteScalar() as string;
+    }
+
+    public async Task ZetDetailAsync(string messageId, string json, CancellationToken ct = default)
+    {
+        await schrijven.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "INSERT OR REPLACE INTO details (messageid, json) VALUES ($m, $j)";
+            cmd.Parameters.AddWithValue("$m", messageId.Trim().Trim('<', '>'));
+            cmd.Parameters.AddWithValue("$j", json);
+            cmd.ExecuteNonQuery();
+        }
+        finally { schrijven.Release(); }
+    }
+
+    private long Getal(string sql)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = sql;
+        return Convert.ToInt64(cmd.ExecuteScalar());
+    }
+
+    private List<string> Lijst(string sql, long a, long b)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Parameters.AddWithValue("$a", a);
+        cmd.Parameters.AddWithValue("$b", b);
+        using var r = cmd.ExecuteReader();
+        var uit = new List<string>();
+        while (r.Read()) uit.Add(r.GetString(0));
+        return uit;
     }
 
     public int Aantal()

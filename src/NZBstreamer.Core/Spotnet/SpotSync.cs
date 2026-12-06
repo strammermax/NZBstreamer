@@ -9,9 +9,10 @@ public sealed record SyncStatus(bool Bezig, long Laatste, long Hoogste, int Spot
 /// <summary>
 /// Haalt nieuwe spotkoppen op (XOVER in blokken), controleert ze en bewaart alleen geverifieerde spots.
 /// "DISPOSE &lt;messageid&gt;"-spots zijn verwijderverzoeken van de spotter zelf.
-/// Eerste keer: alleen de laatste <c>eersteKeer</c> artikelen (niet de hele groep van miljoenen).
+/// Eerste keer: vanaf <c>periodeDagen</c> geleden (binair zoeken op datum), null = alles wat de server heeft;
+/// zonder periode-instelling de laatste <c>eersteKeer</c> artikelen.
 /// </summary>
-public sealed partial class SpotSync(SpotIndex index, Func<IOverzichtBron> bron, string groep = "free.pt", long eersteKeer = 200_000, int blok = 5_000, string? reactieGroep = "free.usenet")
+public sealed partial class SpotSync(SpotIndex index, Func<IOverzichtBron> bron, string groep = "free.pt", long eersteKeer = 200_000, int blok = 5_000, string? reactieGroep = "free.usenet", Func<(bool Ingesteld, int? Dagen)>? periode = null)
 {
     private readonly SemaphoreSlim een = new(1, 1);
     private volatile SyncStatus status = new(false, 0, 0, 0, 0, null, null);
@@ -58,11 +59,29 @@ public sealed partial class SpotSync(SpotIndex index, Func<IOverzichtBron> bron,
         var (laag, hoog) = await b.GroepAsync(g, ct).ConfigureAwait(false);
         hoogste(hoog);
         var laatste = index.Laatste(g);
-        for (var van = Math.Max(laag, laatste == 0 ? hoog - eersteKeer + 1 : laatste + 1); van <= hoog; van += blok)
+        var begin = laatste > 0 ? laatste + 1
+            : periode?.Invoke() is { Ingesteld: true } p
+                ? p.Dagen is { } dagen ? await BeginVanafAsync(b, g, laag, hoog, DateTimeOffset.UtcNow.AddDays(-dagen), ct).ConfigureAwait(false) : laag
+                : hoog - eersteKeer + 1;
+        for (var van = Math.Max(laag, begin); van <= hoog; van += blok)
         {
             var tot = Math.Min(hoog, van + blok - 1);
             nieuw(await bewaar(tot, await b.OverzichtAsync(g, van, tot, ct).ConfigureAwait(false)).ConfigureAwait(false));
         }
+    }
+
+    /// <summary>Binair zoeken naar het eerste artikel op of na <paramref name="vanaf"/> (artikelnummers lopen op in tijd).</summary>
+    internal static async Task<long> BeginVanafAsync(IOverzichtBron b, string g, long laag, long hoog, DateTimeOffset vanaf, CancellationToken ct)
+    {
+        long lo = laag, hi = hoog;
+        while (hi - lo > 1000)
+        {
+            var mid = lo + (hi - lo) / 2;
+            var regels = await b.OverzichtAsync(g, mid, Math.Min(hi, mid + 50), ct).ConfigureAwait(false);
+            if (regels.FirstOrDefault(r => r.Datum.Length > 0) is not { } r) { lo = mid; continue; }   // gat: verder naar boven
+            if (Datum(r.Datum) < vanaf) lo = mid; else hi = mid;
+        }
+        return lo;
     }
 
     internal static (List<SpotKop> Spots, List<(string, string)> Weg) Verwerk(IEnumerable<OverzichtRegel> regels)

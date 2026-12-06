@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using NZBstreamer.Core.Instellingen;
+using NZBstreamer.Core.Nntp;
 using NZBstreamer.Core.Spotnet;
 
 namespace NZBstreamer.Tests;
@@ -140,6 +141,79 @@ public class SpotIndexReactiesTests
                 Assert.That(lijst[0].Geverifieerd, Is.True);
                 Assert.That(lijst[1].Tekst, Is.Null);
                 Assert.That(index.Laatste("free.usenet"), Is.EqualTo(9));
+            });
+        }
+        finally { if (Directory.Exists(map)) Directory.Delete(map, recursive: true); }
+    }
+}
+
+public class AchtergrondTests
+{
+    [Test]
+    public async Task BeginVanaf_VindtEersteArtikelVanDatum()
+    {
+        await using var server = new NepNewsserver();
+        var begin = DateTimeOffset.FromUnixTimeSeconds(1_700_000_000);
+        var g = new SortedDictionary<long, string[]>();
+        for (long n = 1000; n < 21_000; n++)                          // één artikel per minuut
+            g[n] = ["t", "x <y@z>", begin.AddMinutes(n - 1000).ToString("r"), $"<{n}@t>"];
+        server.Groepen["free.pt"] = g;
+        await using var pool = new NntpPool(new NntpInstellingen("127.0.0.1", server.Poort, false, null, null, 1));
+        var nr = await SpotSync.BeginVanafAsync(pool, "free.pt", 1000, 20_999, begin.AddMinutes(12_345), CancellationToken.None);
+        Assert.That(nr, Is.InRange(1000 + 12_345 - 1000, 1000 + 12_345), "binnen één blok vóór de datum");
+    }
+
+    [Test]
+    public async Task Api_LezenBewarenEnControleren()
+    {
+        var map = Path.Combine(Path.GetTempPath(), "nzbs-ag-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            await using (var fabriek = new WebApplicationFactory<Program>().WithWebHostBuilder(b => { b.UseSetting("Data", map); b.UseSetting("SpotSyncMinuten", "0"); }))
+            {
+                using var client = fabriek.CreateClient();
+                var standaard = await client.GetFromJsonAsync<JsonElement>("/api/instellingen/achtergrond");
+                using var goed = await client.PutAsJsonAsync("/api/instellingen/achtergrond", new { periodeDagen = (int?)null, afbeeldingen = true, beschrijvingen = true, reacties = true, syncMinuten = 15 });
+                using var fout = await client.PutAsJsonAsync("/api/instellingen/achtergrond", new { periodeDagen = 0, syncMinuten = -1 });
+                using var verb = await client.PutAsJsonAsync("/api/instellingen/verbindingen", new { host = "news.example.org", poort = 563, ssl = true, maxVerbindingen = 8, syncVerbindingen = 2 });
+                var daarna = await client.GetFromJsonAsync<JsonElement>("/api/instellingen/achtergrond");
+                var foutJson = await fout.Content.ReadFromJsonAsync<JsonElement>();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(standaard.GetProperty("periodeDagen").GetInt32(), Is.EqualTo(30));
+                    Assert.That(standaard.GetProperty("afbeeldingen").GetBoolean(), Is.False);
+                    Assert.That(goed.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+                    Assert.That(fout.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+                    Assert.That(foutJson.GetProperty("fouten").TryGetProperty("periodeDagen", out _), Is.True);
+                    Assert.That(foutJson.GetProperty("fouten").TryGetProperty("syncMinuten", out _), Is.True);
+                    Assert.That(verb.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+                    Assert.That(daarna.GetProperty("periodeDagen").ValueKind, Is.EqualTo(JsonValueKind.Null), "alles");
+                    Assert.That(daarna.GetProperty("syncMinuten").GetInt32(), Is.EqualTo(15), "blijft na wijzigen verbindingen");
+                    Assert.That(daarna.GetProperty("reacties").GetBoolean(), Is.True);
+                });
+            }
+        }
+        finally { if (Directory.Exists(map)) Directory.Delete(map, recursive: true); }
+    }
+
+    [Test]
+    public async Task Voorlader_DetailWordtBewaard()
+    {
+        var map = Path.Combine(Path.GetTempPath(), "nzbs-vl-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            await using var server = new NepNewsserver();
+            server.Koppen["s@spot.net"] = ["X-XML: <Spotnet><Posting><Key>7</Key><Title>Film</Title><Category>01</Category></Posting></Spotnet>"];
+            await using var pool = new NntpPool(new NntpInstellingen("127.0.0.1", server.Poort, false, null, null, 1));
+            using var index = new SpotIndex(map);
+            var vl = new SpotVoorlader(index, new AfbeeldingCache(Path.Combine(map, "img"), () => pool, () => pool, () => null), () => pool, () => pool);
+            var a = await vl.DetailAsync("s@spot.net");
+            var b = await vl.DetailAsync("<s@spot.net>");
+            Assert.Multiple(() =>
+            {
+                Assert.That(a?.Titel, Is.EqualTo("Film"));
+                Assert.That(b, Is.EqualTo(a).Using<SpotVolledig>((x, y) => x.Titel == y.Titel && x.MessageId == y.MessageId));
+                Assert.That(server.Heads, Is.EqualTo(1), "tweede keer uit de database");
             });
         }
         finally { if (Directory.Exists(map)) Directory.Delete(map, recursive: true); }
