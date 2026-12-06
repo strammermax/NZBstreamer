@@ -24,12 +24,19 @@ public sealed record VerbindingInstellingen(
 /// <param name="SyncMinuten">Elke hoeveel minuten nieuwe spots ophalen; 0 = alleen met de hand.</param>
 public sealed record AchtergrondInstellingen(int? PeriodeDagen = 30, bool Afbeeldingen = false, bool Beschrijvingen = false, bool Reacties = false, int SyncMinuten = 5);
 
-public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null)
+/// <summary>Voorkeuren voor automatisch kiezen tussen versies van dezelfde film (5.1).</summary>
+/// <param name="MaxResolutie">Hoogste resolutie die je wilt (720, 1080 of 2160): hogere versies vallen af.</param>
+/// <param name="Codec">Voorkeurscodec ("H.265", "H.264", "AV1") of null = maakt niet uit.</param>
+/// <param name="MaxGrootteGb">Grotere versies vallen af; null = geen grens.</param>
+public sealed record ReleaseVoorkeur(int MaxResolutie = 2160, string? Codec = null, int? MaxGrootteGb = null);
+
+public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null, ReleaseVoorkeur? Release = null)
 {
     public static Instellingen Standaard { get; } = new(new VerbindingInstellingen());
 
     /// <summary>Nooit null (oude settings.json zonder dit blok krijgt de standaard).</summary>
     [JsonIgnore] public AchtergrondInstellingen AchtergrondOfStandaard => Achtergrond ?? new();
+    [JsonIgnore] public ReleaseVoorkeur ReleaseOfStandaard => Release ?? new();
 }
 
 /// <summary>Geheimen apart (secrets.json, op Linux rechten 600). Nooit in API-antwoorden of logs.</summary>

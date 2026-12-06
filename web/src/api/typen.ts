@@ -59,3 +59,4 @@ export interface Zoekvraag { tekst?: string; veld?: 'titel' | 'afzender' | 'tag'
 export interface AchtergrondInstellingen { periodeDagen: number | null; afbeeldingen: boolean; beschrijvingen: boolean; reacties: boolean; syncMinuten: number }
 export interface Blokkade { spotterId: string; poster: string | null; reden: string | null; sinds: string }
 export interface SpotReactie { messageId: string; poster: string; datum: string; waardering: number; tekst: string | null; geverifieerd: boolean; spotterId: string | null }
+export interface ReleaseVoorkeur { maxResolutie: 480 | 576 | 720 | 1080 | 2160; codec: 'H.264' | 'H.265' | 'AV1' | null; maxGrootteGb: number | null }

@@ -66,6 +66,22 @@ if (builder.Configuration.GetValue("SpotSyncMinuten", 1) > 0)
 app.MapGet("/api/health", () => new Gezondheid("ok", typeof(Program).Assembly.GetName().Version?.ToString() ?? "0"));
 app.MapGet("/api/plugins", () => PluginCatalogus.Lees(Path.Combine(data, "plugins")).Plugins);
 
+// Releasekeuze (5.1): voorkeuren en de beste versie van een groep.
+app.MapGet("/api/instellingen/release", (InstellingenOpslag opslag) => opslag.LeesInstellingen().ReleaseOfStandaard);
+app.MapPut("/api/instellingen/release", (ReleaseVoorkeur r, InstellingenOpslag opslag) =>
+{
+    var fouten = new Dictionary<string, string>();
+    if (r.MaxResolutie is not (480 or 576 or 720 or 1080 or 2160)) fouten["maxResolutie"] = "Kies 480, 576, 720, 1080 of 2160.";
+    if (r.Codec is not (null or "H.264" or "H.265" or "AV1")) fouten["codec"] = "Kies H.264, H.265, AV1 of geen voorkeur.";
+    if (r.MaxGrootteGb is < 1 or > 1000) fouten["maxGrootteGb"] = "Kies 1 tot 1000 GB, of leeg voor geen grens.";
+    if (fouten.Count > 0) return Results.BadRequest(new Fouten(fouten));
+    opslag.Bewaar(opslag.LeesInstellingen() with { Release = r }, opslag.LeesGeheimen());
+    return Results.NoContent();
+});
+app.MapGet("/api/spots/beste", (string groep, SpotIndex index, InstellingenOpslag opslag) =>
+    ReleaseKeuze.Kies(index.Zoek(new SpotZoekVraag(Groep: groep, PerPagina: 200)).Spots, opslag.LeesInstellingen().ReleaseOfStandaard) is { } s
+        ? Results.Ok(s)
+        : Results.Json(new Melding("Geen versie past binnen je voorkeuren (resolutie of grootte)."), ServerJson.Default.Melding, statusCode: 404));
 // Achtergrond (2.8): periode, vooraf laden, sync-interval. Periode geldt voor de eerste keer (en na "opnieuw opbouwen").
 app.MapGet("/api/instellingen/achtergrond", (InstellingenOpslag opslag) => opslag.LeesInstellingen().AchtergrondOfStandaard);
 app.MapPut("/api/instellingen/achtergrond", (AchtergrondInstellingen a, InstellingenOpslag opslag) =>
@@ -349,6 +365,8 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(SyncStatus))]
 [JsonSerializable(typeof(SpotVolledig))]
 [JsonSerializable(typeof(AchtergrondInstellingen))]
+[JsonSerializable(typeof(ReleaseVoorkeur))]
+[JsonSerializable(typeof(SpotRij))]
 [JsonSerializable(typeof(List<Reactie>))]
 [JsonSerializable(typeof(List<SnelheidMeting>))]
 [JsonSerializable(typeof(List<Blokkade>))]
