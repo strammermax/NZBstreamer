@@ -36,7 +36,7 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 | 2.1 | ✔ (koppen, handtekening, DISPOSE; spot-XML/reacties/reports volgen bij detail) Spotnet-sync (headers/XOVER, spot-XML, RSA-handtekening controleren, categorieën, reacties, reports). Spotweb (BSD-3) als referentie: `Services_Format_Parsing/Util`, `Services_Signing`, `SpotCategories`, `Services_Retriever_*` — logica nieuw in C# schrijven, bron noemen in THIRD-PARTY.md | C | 1.4 |
 | 2.2 | ✔ SQLite + FTS5 zoeken (snel, weinig geheugen) | C | 2.1 |
 | 2.3 | (bezig: claude — lijst/zoeken/filters/sync ✔; detail en reacties nog) API: lijst, zoeken, filters, detail, reacties | C | 2.2 |
-| 2.4 | Webclient: nepdata vervangen door echte API | X | 2.3 |
+| 2.4 | Webclient: nepdata vervangen door echte API | X (bezig: codex 011) | 2.3 |
 | 2.5 | Posters/IMDb-gegevens ophalen (eigen API-sleutel gebruiker) | X | 2.3 |
 | 2.6 | Blacklist + geblokkeerde afzenders, .exe verbergen | X | 2.3 |
 | 2.7 | Documentatie API en installatie | A | 2.3 |
