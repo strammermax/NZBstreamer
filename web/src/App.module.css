@@ -23,6 +23,17 @@
 .hulp h2 { margin-top: 0; }
 .hulp h3 { margin-bottom: .35rem; }
 .hulp ul { margin-top: 0; color: #cbd5e1; }
+.inhoud :global(h1) { color: #f1f5f9; font-size: 1.35rem; letter-spacing: -.025em; }
+.inhoud :global(h2), .inhoud :global(h3) { color: #e2e8f0; letter-spacing: -.01em; }
+.inhoud :global(section) { border-radius: .5rem; }
+.inhoud :global(button) { border-radius: .35rem; font-family: inherit; transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
+.inhoud :global(button:not(:disabled):hover) { filter: brightness(1.12); }
+.inhoud :global(input:not([type="checkbox"]):not([type="radio"]):not([type="file"])), .inhoud :global(select), .inhoud :global(textarea) { border-radius: .35rem; border-color: #39465e; color: #e2e8f0; }
+.inhoud :global(input[type="checkbox"]), .inhoud :global(input[type="radio"]) { accent-color: #a78bca; }
+.inhoud :global(a) { text-decoration-thickness: .07em; text-underline-offset: .15em; }
+.inhoud :global(table) { border-collapse: collapse; }
+.inhoud :global(th) { color: #9eabc0; font-size: .75rem; font-weight: 700; letter-spacing: .045em; text-transform: uppercase; }
+.inhoud :global(td), .inhoud :global(th) { border-color: #263449; }
 @media (max-width: 760px) {
   .app { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "header" "sidebar" "content"; }
   .kop { position: sticky; align-items: center; padding: .55rem .8rem; }
