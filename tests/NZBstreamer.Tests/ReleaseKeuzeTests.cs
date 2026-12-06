@@ -76,4 +76,33 @@ public class ReleaseKeuzeTests
             if (Directory.Exists(map)) Directory.Delete(map, recursive: true);
         }
     }
+
+    [Test]
+    public async Task Alternatief_BesteAndereVersieDiePast()
+    {
+        var map = Path.Combine(Path.GetTempPath(), "nzbs-alt-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var index = new SpotIndex(map);
+            await index.BewaarAsync("free.pt", 10, [
+                new SpotKop("groot@s", "Dune 2021 2160p", "", "p", 0, ["a9"], 60 * Gb, DateTimeOffset.UtcNow, 7, true, "S"),
+                new SpotKop("mid@s", "Dune 2021 1080p", "", "p", 0, ["a9"], 10 * Gb, DateTimeOffset.UtcNow, 7, true, "S"),
+                new SpotKop("klein@s", "Dune 2021 720p", "", "p", 0, ["a9"], 3 * Gb, DateTimeOffset.UtcNow, 7, true, "S"),
+            ], []);
+            await index.ZetNzbSpotAsync("nzb-groot", "groot@s");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(ReleaseKeuze.Alternatief(index, "nzb-groot", new ReleaseVoorkeur(), 30 * Gb, 2.2)!.MessageId, Is.EqualTo("mid@s"));
+                Assert.That(ReleaseKeuze.Alternatief(index, "nzb-groot", new ReleaseVoorkeur(), 10 * Gb, 2.2)!.MessageId, Is.EqualTo("klein@s"));
+                Assert.That(ReleaseKeuze.Alternatief(index, "nzb-groot", new ReleaseVoorkeur(), 1 * Gb, 2.2), Is.Null, "niets past");
+                Assert.That(ReleaseKeuze.Alternatief(index, "los-nzb", new ReleaseVoorkeur(), 30 * Gb, 2.2), Is.Null, "niet uit een spot");
+            });
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            if (Directory.Exists(map)) Directory.Delete(map, recursive: true);
+        }
+    }
 }

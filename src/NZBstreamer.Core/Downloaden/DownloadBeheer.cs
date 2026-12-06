@@ -26,6 +26,15 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
 
     private readonly ConcurrentDictionary<string, Taak> taken = new();
 
+    /// <summary>Vrije ruimte op de schijf van de downloadmap.</summary>
+    public long VrijeRuimte() => new DriveInfo(Path.GetPathRoot(Path.GetFullPath(map))!).AvailableFreeSpace;
+
+    /// <summary>Wat een download ongeveer nodig heeft: archief + uitgepakt + marge (PAR2 telt niet mee).</summary>
+    public static long Nodig(NzbDocument nzb) => (long)(Math.Max(1, nzb.Bestanden.Where(b => !IsPar2(b.Bestandsnaam)).Sum(b => b.TotaleGrootte)) * Factor);
+
+    /// <summary>Ruimtefactor: archief (1) + uitgepakt (1) + marge.</summary>
+    public const double Factor = 2.2;
+
     private string Map(string id) => Path.Combine(map, "download", id);
 
     /// <summary>Start (of hergebruikt) de download. Een mislukte download start opnieuw.</summary>
@@ -84,9 +93,10 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
 
         var par2 = nzb.Bestanden.Where(b => IsPar2(b.Bestandsnaam)).ToList();
         var gewoon = nzb.Bestanden.Where(b => !IsPar2(b.Bestandsnaam)).ToList();
+
         var totaal = Math.Max(1, gewoon.Sum(b => b.TotaleGrootte));
-        var nodig = (long)(totaal * 2.2);                              // archief + uitgepakt + marge
-        var vrij = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(basis))!).AvailableFreeSpace;
+        var nodig = Nodig(nzb);
+        var vrij = VrijeRuimte();
         if (vrij < nodig) return new("fout", 0, $"Te weinig schijfruimte: {vrij >> 20} MB vrij, ongeveer {nodig >> 20} MB nodig.");
 
         long binnen = 0;

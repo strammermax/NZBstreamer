@@ -332,6 +332,16 @@ public sealed class SpotIndex : IDisposable
     public Task ZetNzbSpotAsync(string nzbId, string messageId, CancellationToken ct = default) =>
         SchrijfAsync("INSERT OR REPLACE INTO nzbspot (nzbid, messageid) VALUES ($a, $b)", ct, nzbId, messageId.Trim().Trim('<', '>'));
 
+    /// <summary>Groep (film/aflevering) van een spot; null = onbekend of niet gegroepeerd.</summary>
+    public string? GroepVan(string messageId)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT groep FROM spots WHERE messageid = $a";
+        cmd.Parameters.AddWithValue("$a", messageId.Trim().Trim('<', '>'));
+        return cmd.ExecuteScalar() as string;
+    }
+
     public string? SpotVanNzb(string nzbId)
     {
         using var c = Open();

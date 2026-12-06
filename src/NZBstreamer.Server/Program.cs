@@ -299,11 +299,15 @@ static string? LoopbackAdres(HttpContext ctx)
 
 // Eerst downloaden, dan afspelen (gecomprimeerde releases). Wachtwoord zoals bij /api/stream.
 var dl = app.MapGroup("/api/download/{id}");
-dl.MapPost("", (string id, string? wachtwoord, HttpRequest req, NzbOpslag opslag, Verbindingen verbindingen, DownloadBeheer beheer, SpotVoorlader spots) =>
+dl.MapPost("", (string id, string? wachtwoord, HttpRequest req, NzbOpslag opslag, Verbindingen verbindingen, DownloadBeheer beheer, SpotVoorlader spots, SpotIndex index, InstellingenOpslag instellingen) =>
 {
     if (opslag.Lees(id) is not { } nzb) return Results.NotFound();
     if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
     var ww = req.Headers["X-Wachtwoord"].FirstOrDefault() ?? wachtwoord;
+    // Te weinig ruimte (5.16): niet beginnen; geef de beste andere versie die wel past (de client opent die).
+    if (beheer.Status(id) is null or { Fase: "fout" } && DownloadBeheer.Nodig(nzb) is var nodig && beheer.VrijeRuimte() is var vrij && vrij < nodig)
+        return Results.Json(new GeenRuimte($"Te weinig schijfruimte: {vrij >> 20} MB vrij, ongeveer {nodig >> 20} MB nodig.", nodig, vrij,
+            ReleaseKeuze.Alternatief(index, id, instellingen.LeesInstellingen().ReleaseOfStandaard, vrij, DownloadBeheer.Factor)), ServerJson.Default.GeenRuimte, statusCode: 507);
     var status = beheer.Start(id, nzb, WachtwoordKandidaten.Maak([ww, StreamSessies.WachtwoordUit(nzb)], WachtwoordKandidaten.UitTekst(spots.WachtwoordTekst(id))));
     return Results.Json(status, ServerJson.Default.DownloadStatus, statusCode: 202);
 });
@@ -327,6 +331,8 @@ public sealed record Gezondheid(string Status, string Versie);
 public sealed record Melding(string melding, bool WachtwoordNodig = false);
 public sealed record NzbBestandInfo(string Naam, long Grootte, int Segmenten, int Ontbrekend);
 /// <summary><c>Wachtwoord</c> = de NZB bevat een wachtwoord (de waarde zelf wordt niet teruggestuurd).</summary>
+/// <summary>507: download past niet; <c>Alternatief</c> = beste andere versie die wel past (of null).</summary>
+public sealed record GeenRuimte(string Melding, long Nodig, long Vrij, SpotRij? Alternatief);
 public sealed record BlokkeerVerzoek(string? SpotterId, string? Poster, string? Reden);
 public sealed record NzbInfo(string Id, IReadOnlyList<NzbBestandInfo> Bestanden, string? Video, bool Wachtwoord = false)
 {
@@ -371,6 +377,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(List<SnelheidMeting>))]
 [JsonSerializable(typeof(List<Blokkade>))]
 [JsonSerializable(typeof(BlokkeerVerzoek))]
+[JsonSerializable(typeof(GeenRuimte))]
 internal sealed partial class ServerJson : JsonSerializerContext;
 
 public partial class Program;
