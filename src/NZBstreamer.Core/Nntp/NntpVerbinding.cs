@@ -1,0 +1,154 @@
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Text;
+
+namespace NZBstreamer.Core.Nntp;
+
+/// <summary>Eén NNTP-verbinding (RFC 3977/4643): welkom, AUTHINFO, BODY met dot-unstuffing. Niet thread-safe.</summary>
+public sealed class NntpVerbinding : IAsyncDisposable
+{
+    private readonly TcpClient tcp;
+    private readonly Stream stroom;
+    private readonly TimeSpan timeout;
+    private readonly byte[] buffer = new byte[64 * 1024];
+    private int begin, einde;
+
+    private NntpVerbinding(TcpClient tcp, Stream stroom, TimeSpan timeout)
+    {
+        this.tcp = tcp;
+        this.stroom = stroom;
+        this.timeout = timeout;
+    }
+
+    public bool Kapot { get; private set; }
+
+    public static async Task<NntpVerbinding> VerbindAsync(NntpInstellingen inst, CancellationToken ct)
+    {
+        var tcp = new TcpClient { NoDelay = true };
+        try
+        {
+            using var limiet = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limiet.CancelAfter(inst.Timeout);
+            await tcp.ConnectAsync(inst.Host, inst.Poort, limiet.Token).ConfigureAwait(false);
+            Stream stroom = tcp.GetStream();
+            if (inst.Ssl)
+            {
+                var ssl = new SslStream(stroom, leaveInnerStreamOpen: false);
+                await ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = inst.Host }, limiet.Token).ConfigureAwait(false);
+                stroom = ssl;
+            }
+            var v = new NntpVerbinding(tcp, stroom, inst.Timeout);
+            var (code, tekst) = await v.LeesStatusAsync(ct).ConfigureAwait(false);
+            if (code is not (200 or 201)) throw new NntpFout(code, $"Server weigert: {tekst}");
+            if (inst.Gebruiker is not null)
+            {
+                (code, tekst) = await v.OpdrachtAsync($"AUTHINFO USER {inst.Gebruiker}", ct).ConfigureAwait(false);
+                if (code == 381) (code, tekst) = await v.OpdrachtAsync($"AUTHINFO PASS {inst.Wachtwoord}", ct).ConfigureAwait(false);
+                if (code != 281) throw new NntpFout(code, $"Inloggen mislukt: {tekst}");
+            }
+            return v;
+        }
+        catch
+        {
+            tcp.Dispose();
+            throw;
+        }
+    }
+
+    public async Task<byte[]> BodyAsync(string messageId, CancellationToken ct)
+    {
+        var id = messageId.Trim().Trim('<', '>');
+        if (id.Length == 0 || id.AsSpan().IndexOfAny("\r\n <>") >= 0) throw new ArgumentException("Ongeldige Message-ID", nameof(messageId));
+        var (code, tekst) = await OpdrachtAsync($"BODY <{id}>", ct).ConfigureAwait(false);
+        if (code == 430) throw new ArtikelNietGevonden(id);
+        if (code != 222) throw new NntpFout(code, $"BODY mislukt: {tekst}");
+
+        using var uit = new MemoryStream(800 * 1024);
+        while (true)
+        {
+            var (start, lengte) = await LeesRegelAsync(ct).ConfigureAwait(false);
+            var regel = buffer.AsSpan(start, lengte);
+            if (regel.Length == 1 && regel[0] == '.') break;
+            if (regel.Length > 0 && regel[0] == '.') regel = regel[1..];      // dot-unstuffing
+            uit.Write(regel);
+            uit.Write("\r\n"u8);
+        }
+        return uit.ToArray();
+    }
+
+    private async Task<(int Code, string Tekst)> OpdrachtAsync(string regel, CancellationToken ct)
+    {
+        await SchrijfAsync(regel, ct).ConfigureAwait(false);
+        return await LeesStatusAsync(ct).ConfigureAwait(false);
+    }
+
+    private async Task SchrijfAsync(string regel, CancellationToken ct)
+    {
+        using var limiet = Limiet(ct);
+        try
+        {
+            await stroom.WriteAsync(Encoding.UTF8.GetBytes(regel + "\r\n"), limiet.Token).ConfigureAwait(false);
+            await stroom.FlushAsync(limiet.Token).ConfigureAwait(false);
+        }
+        catch { Kapot = true; throw; }
+    }
+
+    private async Task<(int, string)> LeesStatusAsync(CancellationToken ct)
+    {
+        var (start, lengte) = await LeesRegelAsync(ct).ConfigureAwait(false);
+        var tekst = Encoding.UTF8.GetString(buffer, start, lengte);
+        if (tekst.Length < 3 || !int.TryParse(tekst.AsSpan(0, 3), out var code))
+        {
+            Kapot = true;
+            throw new NntpFout(0, $"Onverwacht antwoord: {tekst}");
+        }
+        return (code, tekst);
+    }
+
+    /// <summary>Volgende regel zonder CRLF; geldig tot de volgende leesactie (verwijst in de eigen buffer).</summary>
+    private async Task<(int Start, int Lengte)> LeesRegelAsync(CancellationToken ct)
+    {
+        using var limiet = Limiet(ct);
+        try
+        {
+            while (true)
+            {
+                var p = Array.IndexOf(buffer, (byte)'\n', begin, einde - begin);
+                if (p >= 0)
+                {
+                    var start = begin;
+                    var lengte = p - begin;
+                    if (lengte > 0 && buffer[p - 1] == '\r') lengte--;
+                    begin = p + 1;
+                    return (start, lengte);
+                }
+                if (begin > 0)
+                {
+                    Buffer.BlockCopy(buffer, begin, buffer, 0, einde - begin);
+                    einde -= begin;
+                    begin = 0;
+                }
+                if (einde == buffer.Length) throw new NntpFout(0, "Regel langer dan 64 KB");
+                var n = await stroom.ReadAsync(buffer.AsMemory(einde), limiet.Token).ConfigureAwait(false);
+                if (n == 0) throw new IOException("Verbinding gesloten door de server");
+                einde += n;
+            }
+        }
+        catch (Exception e) when (e is not NntpFout) { Kapot = true; throw; }
+    }
+
+    private CancellationTokenSource Limiet(CancellationToken ct)
+    {
+        var l = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        l.CancelAfter(timeout);
+        return l;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { if (!Kapot) await SchrijfAsync("QUIT", CancellationToken.None).ConfigureAwait(false); }
+        catch (Exception e) when (e is IOException or OperationCanceledException or ObjectDisposedException) { }
+        await stroom.DisposeAsync().ConfigureAwait(false);
+        tcp.Dispose();
+    }
+}

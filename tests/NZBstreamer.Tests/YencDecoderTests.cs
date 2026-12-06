@@ -6,7 +6,7 @@ namespace NZBstreamer.Tests;
 public class YencDecoderTests
 {
     /// <summary>Eenvoudige yEnc-encoder voor de tests (128 tekens per regel, kritieke tekens ge-escaped).</summary>
-    private static byte[] Encodeer(byte[] data, string naam, int deel = 1, long begin = 1, long? totaal = null, bool metCrc = true)
+    internal static byte[] Encodeer(byte[] data, string naam, int deel = 1, long begin = 1, long? totaal = null, bool metCrc = true)
     {
         var sb = new MemoryStream();
         void Schrijf(string s) => sb.Write(Encoding.ASCII.GetBytes(s));
