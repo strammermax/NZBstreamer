@@ -16,6 +16,10 @@ export function Plugins() {
     mutationFn: ({ plugin, gegevens }: { plugin: PluginManifest; gegevens: boolean }) => api.pluginVerwijderen(plugin.id, gegevens),
     onSuccess: async (_data, { plugin }) => { zetBeheerMelding(`${plugin.naam} verwijderd.`); zetTeVerwijderen(null); await Promise.all([cache.invalidateQueries({ queryKey: ['plugins'] }), cache.invalidateQueries({ queryKey: ['plugin-status'] })]) },
   })
+  const statusWijzigen = useMutation({
+    mutationFn: ({ id, aan }: { id: string; aan: boolean }) => api.pluginStatusInstellen(id, aan),
+    onSuccess: async () => { await cache.invalidateQueries({ queryKey: ['plugin-status'] }) },
+  })
   const statusPerId = new Map((statussen.data ?? []).map(status => [status.id, status]))
 
   return (
@@ -32,8 +36,9 @@ export function Plugins() {
         Nog geen plugins. Zet een map met <code>plugin.json</code> in <code>data/plugins/</code>. Lees de <a href="docs/plugins.md">uitleg over plugins</a>.
       </p>}
       {plugins.data && plugins.data.length > 0 && <ul className={styles.lijst}>
-        {plugins.data.map(plugin => <PluginKaart key={plugin.id} plugin={plugin} status={statusPerId.get(plugin.id)} onVerwijderen={() => { verwijderen.reset(); zetTeVerwijderen(plugin) }} />)}
+        {plugins.data.map(plugin => <PluginKaart key={plugin.id} plugin={plugin} status={statusPerId.get(plugin.id)} statusBezig={statusWijzigen.isPending} onStatus={aan => statusWijzigen.mutate({ id: plugin.id, aan })} onVerwijderen={() => { verwijderen.reset(); zetTeVerwijderen(plugin) }} />)}
       </ul>}
+      {statusWijzigen.isError && <p role="alert">{statusWijzigen.error.message || 'Pluginstatus wijzigen is mislukt.'}</p>}
       {verwijderen.isError && !teVerwijderen && <p role="alert">{verwijderen.error.message}</p>}
       {teVerwijderen && <PluginVerwijderDialoog plugin={teVerwijderen} bezig={verwijderen.isPending} fout={verwijderen.isError ? verwijderen.error.message : undefined}
         annuleren={() => { if (!verwijderen.isPending) zetTeVerwijderen(null) }} bevestigen={gegevens => verwijderen.mutate({ plugin: teVerwijderen, gegevens })} />}
@@ -43,11 +48,12 @@ export function Plugins() {
 
 function statusTekst(status?: PluginStatus) {
   if (!status) return 'Status onbekend'
+  if (!status.ingeschakeld) return 'Uitgeschakeld'
   if (!status.draait) return status.fout ? `Gestopt: ${status.fout}` : 'Gestopt'
   return status.herstarts > 0 ? `Draait · herstart ${status.herstarts} keer` : 'Draait'
 }
 
-function PluginKaart({ plugin, status, onVerwijderen }: { plugin: PluginManifest; status?: PluginStatus; onVerwijderen: () => void }) {
+function PluginKaart({ plugin, status, statusBezig, onStatus, onVerwijderen }: { plugin: PluginManifest; status?: PluginStatus; statusBezig: boolean; onStatus: (aan: boolean) => void; onVerwijderen: () => void }) {
   return <li className={styles.plugin}>
     <div className={styles.kop}>
       <h3>{plugin.naam}</h3>
@@ -59,6 +65,7 @@ function PluginKaart({ plugin, status, onVerwijderen }: { plugin: PluginManifest
       {plugin.gebeurtenissen.map(gebeurtenis => <li key={gebeurtenis}>{gebeurtenis}</li>)}
     </ul>}
     {plugin.instellingen && plugin.instellingen.length > 0 && <PluginFormulier plugin={plugin} />}
+    <button type="button" onClick={() => onStatus(!status?.ingeschakeld)} disabled={!status || statusBezig}>{status?.ingeschakeld ? 'Uitschakelen' : 'Inschakelen'}</button>
     <button type="button" onClick={onVerwijderen}>Verwijderen</button>
   </li>
 }

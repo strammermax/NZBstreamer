@@ -7,7 +7,7 @@ using System.Security.Cryptography;
 namespace NZBstreamer.Core.Plugins;
 
 /// <summary>Toestand van een plugin voor het pluginscherm.</summary>
-public sealed record PluginStatus(string Id, bool Draait, int? Poort, int Herstarts, string? Fout);
+public sealed record PluginStatus(string Id, bool Ingeschakeld, bool Draait, int? Poort, int Herstarts, string? Fout);
 
 /// <summary>
 /// Start plugins als los proces (3.1) en houdt ze in leven. Elke plugin krijgt via omgevingsvariabelen:
@@ -24,6 +24,8 @@ public sealed class PluginBeheer : IAsyncDisposable
     private readonly Func<string> kernUrl;
     private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(2) };
     private readonly ConcurrentDictionary<string, Lopend> lopend = new();
+    private readonly object statusLock = new();
+    private readonly HashSet<string> uitgeschakeld = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource stop = new();
 
     private sealed class Lopend
@@ -44,10 +46,35 @@ public sealed class PluginBeheer : IAsyncDisposable
         this.dataMap = dataMap;
         pluginMap = Path.Combine(dataMap, "plugins");
         this.kernUrl = kernUrl;
+        try { foreach (var id in File.ReadAllLines(StatusPad)) if (PluginPakket.GeldigId(id)) uitgeschakeld.Add(id); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
-    public IReadOnlyList<PluginStatus> Status() => lopend.Values.OrderBy(l => l.Manifest.Id, StringComparer.Ordinal)
-        .Select(l => new PluginStatus(l.Manifest.Id, l.Klaar && l.Proces is { HasExited: false }, l.Klaar ? l.Poort : null, l.Herstarts, l.Fout)).ToList();
+    private string StatusPad => Path.Combine(dataMap, "plugins-uitgeschakeld.json");
+
+    public IReadOnlyList<PluginStatus> Status() => PluginCatalogus.Lees(pluginMap).Plugins.OrderBy(m => m.Id, StringComparer.Ordinal)
+        .Select(m => {
+            lopend.TryGetValue(m.Id, out var l);
+            return new PluginStatus(m.Id, Ingeschakeld(m.Id), l?.Klaar == true && l.Proces is { HasExited: false }, l?.Klaar == true ? l.Poort : null, l?.Herstarts ?? 0, l?.Fout);
+        }).ToList();
+
+    public bool Ingeschakeld(string id) { lock (statusLock) return !uitgeschakeld.Contains(id); }
+
+    public async Task<bool> ZetIngeschakeldAsync(string id, bool aan)
+    {
+        var m = PluginCatalogus.Lees(pluginMap).Plugins.FirstOrDefault(p => p.Id == id);
+        if (m is null) return false;
+        lock (statusLock)
+        {
+            if (aan) uitgeschakeld.Remove(id); else uitgeschakeld.Add(id);
+            Directory.CreateDirectory(dataMap);
+            var tijdelijk = StatusPad + ".nieuw";
+            File.WriteAllLines(tijdelijk, uitgeschakeld.OrderBy(id => id, StringComparer.Ordinal));
+            File.Move(tijdelijk, StatusPad, overwrite: true);
+        }
+        if (aan) Start(m); else await StopAsync(id).ConfigureAwait(false);
+        return true;
+    }
 
     /// <summary>Welke plugin hoort bij dit token? Null = onbekend (vergelijking in constante tijd).</summary>
     public PluginManifest? VanToken(string? token)
@@ -63,13 +90,13 @@ public sealed class PluginBeheer : IAsyncDisposable
     /// <summary>Start alle geldige plugins (op de achtergrond; wacht niet).</summary>
     public void StartAlles()
     {
-        foreach (var m in PluginCatalogus.Lees(pluginMap).Plugins) Start(m);
+        foreach (var m in PluginCatalogus.Lees(pluginMap).Plugins) if (Ingeschakeld(m.Id)) Start(m);
     }
 
     /// <summary>Start één plugin (als hij nog niet loopt).</summary>
     public void Start(PluginManifest m)
     {
-        if (stop.IsCancellationRequested || lopend.ContainsKey(m.Id)) return;
+        if (stop.IsCancellationRequested || !Ingeschakeld(m.Id) || lopend.ContainsKey(m.Id)) return;
         var l = new Lopend { Manifest = m, Token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32)), Cts = CancellationTokenSource.CreateLinkedTokenSource(stop.Token) };
         if (lopend.TryAdd(m.Id, l)) l.Taak = Task.Run(() => HoudLevendAsync(l));
     }
@@ -117,6 +144,7 @@ public sealed class PluginBeheer : IAsyncDisposable
         if (!PluginPakket.GeldigId(id) || !Directory.Exists(doel)) return false;
         await StopAsync(id).ConfigureAwait(false);
         Directory.Delete(doel, true);
+        lock (statusLock) { if (uitgeschakeld.Remove(id)) File.WriteAllLines(StatusPad, uitgeschakeld.OrderBy(pluginId => pluginId, StringComparer.Ordinal)); }
         var eigen = Path.Combine(dataMap, "plugin-data", id);
         if (metGegevens && Directory.Exists(eigen)) Directory.Delete(eigen, true);
         return true;

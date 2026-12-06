@@ -151,6 +151,8 @@ app.MapGet("/api/plugins", () => PluginCatalogus.Lees(Path.Combine(data, "plugin
 if (builder.Configuration.GetValue("PluginsStarten", true))
     app.Lifetime.ApplicationStarted.Register(() => app.Services.GetRequiredService<PluginBeheer>().StartAlles());
 app.MapGet("/api/plugins/status", (PluginBeheer beheer) => beheer.Status());
+app.MapPut("/api/plugins/{id}/status", async (string id, PluginStatusWijziging w, PluginBeheer beheer) =>
+    await beheer.ZetIngeschakeldAsync(id, w.Ingeschakeld) ? Results.NoContent() : Results.NotFound());
 // Pluginbeheer (5.12): ZIP installeren / up- of downgraden (instellingen blijven), verwijderen (?gegevens=true: ook de gegevens).
 app.MapPost("/api/plugins", async (HttpContext ctx, PluginBeheer beheer) =>
 {
@@ -691,6 +693,7 @@ app.Run();
 public sealed record Gezondheid(string Status, string Versie);
 /// <summary>Foutmelding voor de client; <c>wachtwoordNodig</c> = vraag de gebruiker om een (ander) wachtwoord.</summary>
 public sealed record PluginWachtwoord(string? Wachtwoord);
+public sealed record PluginStatusWijziging(bool Ingeschakeld);
 public sealed record PluginImport(string? Wachtwoord, string? Bestand);
 public sealed record MovieHashAntwoord(string Hash, long Grootte);
 public sealed record Melding(string melding, bool WachtwoordNodig = false);
@@ -777,6 +780,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(MovieHashAntwoord))]
 [JsonSerializable(typeof(List<NZBstreamer.Core.Streamen.Ondertitel>))]
 [JsonSerializable(typeof(PluginWachtwoord))]
+[JsonSerializable(typeof(PluginStatusWijziging))]
 [JsonSerializable(typeof(PluginImport))]
 [JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(IReadOnlyList<PluginStatus>))]

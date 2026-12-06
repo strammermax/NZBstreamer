@@ -126,6 +126,7 @@ export const api = {
   sabnzbdWachtrijVerwijderen: async (id: string) => { const r = await fetch(`/api/sabnzbd/queue/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Accept: 'application/json' } }); if (!r.ok) throw new ApiFout(r.status, await foutMelding(r, 'Taak uit SABnzbd verwijderen mislukt.')) },
   plugins: () => haal<PluginManifest[]>('/api/plugins'),
   pluginStatus: () => haal<PluginStatus[]>('/api/plugins/status'),
+  pluginStatusInstellen: (id: string, ingeschakeld: boolean) => haal<void>(`/api/plugins/${encodeURIComponent(id)}/status`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ingeschakeld }) }),
   pluginInstalleren: async (bestand: File) => {
     const r = await fetch('/api/plugins', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/zip' }, body: bestand })
     if (!r.ok) throw new ApiFout(r.status, await foutMelding(r, `Plugin installeren mislukt (${r.status}).`))
