@@ -11,7 +11,7 @@ public sealed record SyncStatus(bool Bezig, long Laatste, long Hoogste, int Spot
 /// "DISPOSE &lt;messageid&gt;"-spots zijn verwijderverzoeken van de spotter zelf.
 /// Eerste keer: alleen de laatste <c>eersteKeer</c> artikelen (niet de hele groep van miljoenen).
 /// </summary>
-public sealed partial class SpotSync(SpotIndex index, Func<IOverzichtBron> bron, string groep = "free.pt", long eersteKeer = 200_000, int blok = 5_000)
+public sealed partial class SpotSync(SpotIndex index, Func<IOverzichtBron> bron, string groep = "free.pt", long eersteKeer = 200_000, int blok = 5_000, string? reactieGroep = "free.usenet")
 {
     private readonly SemaphoreSlim een = new(1, 1);
     private volatile SyncStatus status = new(false, 0, 0, 0, 0, null, null);
@@ -26,18 +26,21 @@ public sealed partial class SpotSync(SpotIndex index, Func<IOverzichtBron> bron,
         try
         {
             var b = bron();
-            var (laag, hoog) = await b.GroepAsync(groep, ct).ConfigureAwait(false);
-            var laatste = index.Laatste(groep);
-            var van = Math.Max(laag, laatste == 0 ? hoog - eersteKeer + 1 : laatste + 1);
-            status = status with { Bezig = true, Hoogste = hoog, Fout = null };
-            for (; van <= hoog; van += blok)
+            status = status with { Bezig = true, Fout = null };
+            await GroepAsync(b, groep, (tot, regels) =>
             {
-                var tot = Math.Min(hoog, van + blok - 1);
-                var regels = await b.OverzichtAsync(groep, van, tot, ct).ConfigureAwait(false);
                 var (spots, weg) = Verwerk(regels);
-                nieuw += await index.BewaarAsync(groep, tot, spots, weg, ct).ConfigureAwait(false);
-                status = status with { NieuwLaatsteRonde = nieuw };
-            }
+                return index.BewaarAsync(groep, tot, spots, weg, ct);
+            }, n => status = status with { NieuwLaatsteRonde = nieuw += n }, h => status = status with { Hoogste = h }, ct).ConfigureAwait(false);
+            // Reacties: alleen de koppen (spot + waardering); de tekst komt bij het openen van een spot.
+            if (reactieGroep is not null)
+                try
+                {
+                    await GroepAsync(b, reactieGroep, (tot, regels) =>
+                    index.BewaarReactiesAsync(reactieGroep, tot, regels.Select(SpotReacties.UitOverzicht).OfType<(Reactie, string)>().ToList(), ct),
+                    _ => { }, _ => { }, ct).ConfigureAwait(false);
+                }
+                catch (NntpFout e) when (e.Code == 411) { }               // server heeft geen reactiegroep: geen reacties
             status = status with { Bezig = false, NieuwLaatsteRonde = nieuw, LaatsteRonde = DateTimeOffset.UtcNow };
             return nieuw;
         }
@@ -47,6 +50,19 @@ public sealed partial class SpotSync(SpotIndex index, Func<IOverzichtBron> bron,
             return nieuw;
         }
         finally { een.Release(); }
+    }
+
+    /// <summary>XOVER in blokken vanaf het laatst verwerkte nummer (eerste keer: de laatste <c>eersteKeer</c>).</summary>
+    private async Task GroepAsync(IOverzichtBron b, string g, Func<long, List<OverzichtRegel>, Task<int>> bewaar, Action<int> nieuw, Action<long> hoogste, CancellationToken ct)
+    {
+        var (laag, hoog) = await b.GroepAsync(g, ct).ConfigureAwait(false);
+        hoogste(hoog);
+        var laatste = index.Laatste(g);
+        for (var van = Math.Max(laag, laatste == 0 ? hoog - eersteKeer + 1 : laatste + 1); van <= hoog; van += blok)
+        {
+            var tot = Math.Min(hoog, van + blok - 1);
+            nieuw(await bewaar(tot, await b.OverzichtAsync(g, van, tot, ct).ConfigureAwait(false)).ConfigureAwait(false));
+        }
     }
 
     internal static (List<SpotKop> Spots, List<(string, string)> Weg) Verwerk(IEnumerable<OverzichtRegel> regels)

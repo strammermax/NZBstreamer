@@ -114,3 +114,34 @@ public class SpotIndexTests
         });
     }
 }
+
+public class SpotIndexReactiesTests
+{
+    [Test]
+    public async Task Reacties_TellenEnWaardering()
+    {
+        var map = Path.Combine(Path.GetTempPath(), "nzbs-re-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var index = new SpotIndex(map);
+            await index.BewaarAsync("free.pt", 1, [new SpotKop("s@spot.net", "Film", "", "P", 0, ["a9"], 1, DateTimeOffset.UtcNow, 7, true, "X")], []);
+            Reactie R(string id, int w, int dag) => new(id, "H", DateTimeOffset.FromUnixTimeSeconds(1700000000 + dag), w, null, false, null);
+            await index.BewaarReactiesAsync("free.usenet", 9, [(R("s.8.a.b@spot.net", 8, 2), "s@spot.net"), (R("s.0.c.d@spot.net", 0, 1), "s@spot.net"),
+                (R("s.6.e.f@spot.net", 6, 3), "s@spot.net"), (R("s.8.a.b@spot.net", 8, 2), "s@spot.net")]);
+            await index.ZetReactieAsync(R("s.0.c.d@spot.net", 0, 1) with { Tekst = "hoi", Geverifieerd = true, SpotterId = "Z" });
+            var rij = index.Zoek(new SpotZoekVraag()).Spots.Single();
+            var lijst = index.Reacties("<s@spot.net>");
+            Assert.Multiple(() =>
+            {
+                Assert.That(rij.Reacties, Is.EqualTo(3));
+                Assert.That(rij.Waardering, Is.EqualTo(7.0), "0 telt niet mee");
+                Assert.That(lijst.Select(r => r.MessageId), Is.EqualTo(new[] { "s.0.c.d@spot.net", "s.8.a.b@spot.net", "s.6.e.f@spot.net" }));
+                Assert.That(lijst[0].Tekst, Is.EqualTo("hoi"));
+                Assert.That(lijst[0].Geverifieerd, Is.True);
+                Assert.That(lijst[1].Tekst, Is.Null);
+                Assert.That(index.Laatste("free.usenet"), Is.EqualTo(9));
+            });
+        }
+        finally { if (Directory.Exists(map)) Directory.Delete(map, recursive: true); }
+    }
+}

@@ -155,3 +155,52 @@ public class AfbeeldingCacheTests
         finally { Directory.Delete(map, recursive: true); }
     }
 }
+
+public class SpotReactiesTests
+{
+    [TestCase("<abc.7.x.y@spot.net>", "abc@spot.net", 7)]
+    [TestCase("<abc.0.x.y.z@spot.net>", "abc@spot.net", 0)]
+    [TestCase("<abc.x.y@spot.net>", "abc@spot.net", 0)]
+    [TestCase("<abc.11.x.y@spot.net>", "abc@spot.net", 0)]
+    public void UitOverzicht_SpotEnWaardering(string id, string spot, int waardering)
+    {
+        var r = SpotReacties.UitOverzicht(new OverzichtRegel(1, "Re: x", "Henk <a@b>", "Tue, 14 Nov 2023 22:13:20 +0000", id));
+        Assert.Multiple(() =>
+        {
+            Assert.That(r?.Spot, Is.EqualTo(spot));
+            Assert.That(r?.Reactie.Waardering, Is.EqualTo(waardering));
+            Assert.That(r?.Reactie.Poster, Is.EqualTo("Henk"));
+        });
+    }
+
+    [TestCase("<geenpunt@spot.net>")]
+    [TestCase("<zonderat>")]
+    public void UitOverzicht_GeenReactie(string id)
+        => Assert.That(SpotReacties.UitOverzicht(new OverzichtRegel(1, "", "x <y@z>", "", id)), Is.Null);
+
+    [Test]
+    public async Task VulAan_TekstEnHandtekening()
+    {
+        static string B(byte[] b) => Convert.ToBase64String(b).TrimEnd('=').Replace("/", "-s").Replace("+", "-p");
+        using var rsa = RSA.Create(768);
+        var p = rsa.ExportParameters(false);
+        const string id = "abc.0.x.y@spot.net";
+        await using var server = new NepNewsserver();
+        server.Koppen[id] = ["From: Henk <a@b>",
+            $"X-User-Key: <RSAKeyValue><Modulus>{Convert.ToBase64String(p.Modulus!)}</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>",
+            "X-User-Signature: " + B(rsa.SignData(Encoding.Latin1.GetBytes($"<{id}>"), HashAlgorithmName.SHA1, RSASignaturePadding.Pkcs1))];
+        server.Artikelen[id] = Encoding.UTF8.GetBytes("Password: geheim[br]bedankt!\r\n");
+        await using var pool = new NntpPool(new NntpInstellingen("127.0.0.1", server.Poort, false, null, null, 1));
+        var leeg = new Reactie(id, "Henk", DateTimeOffset.UnixEpoch, 0, null, false, null);
+
+        var r = await SpotReacties.VulAanAsync(pool, pool, leeg);
+        var weg = await SpotReacties.VulAanAsync(pool, pool, leeg with { MessageId = "weg.0.x.y@spot.net" });
+        Assert.Multiple(() =>
+        {
+            Assert.That(r.Tekst, Is.EqualTo("Password: geheim\nbedankt!"));
+            Assert.That(r.Geverifieerd, Is.True);
+            Assert.That(r.SpotterId, Is.EqualTo(SpotFormaat.SpotterId(p.Modulus!)));
+            Assert.That(weg.Tekst, Is.EqualTo(""));
+        });
+    }
+}

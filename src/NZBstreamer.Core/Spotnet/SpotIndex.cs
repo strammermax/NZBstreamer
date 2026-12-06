@@ -3,7 +3,10 @@ using Microsoft.Data.Sqlite;
 namespace NZBstreamer.Core.Spotnet;
 
 public sealed record SpotRij(string MessageId, string Titel, string Tag, string Poster, int Categorie, IReadOnlyList<string> SubCats,
-    long Grootte, DateTimeOffset Datum, string? SpotterId);
+    long Grootte, DateTimeOffset Datum, string? SpotterId, int Reacties = 0, double? Waardering = null);
+
+/// <param name="Tekst">null = nog niet opgehaald (gebeurt bij openen van de spot).</param>
+public sealed record Reactie(string MessageId, string Poster, DateTimeOffset Datum, int Waardering, string? Tekst, bool Geverifieerd, string? SpotterId);
 
 public sealed record SpotZoekVraag(string? Tekst = null, int? Categorie = null, IReadOnlyList<string>? SubCats = null,
     string? Poster = null, int Pagina = 1, int PerPagina = 50);
@@ -39,6 +42,10 @@ public sealed class SpotIndex : IDisposable
             CREATE TRIGGER IF NOT EXISTS spots_ad AFTER DELETE ON spots BEGIN
               INSERT INTO spots_fts(spots_fts, rowid, titel, tag, poster) VALUES ('delete', old.id, old.titel, old.tag, old.poster); END;
             CREATE TABLE IF NOT EXISTS sync (groep TEXT PRIMARY KEY, laatste INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS reacties (
+              messageid TEXT PRIMARY KEY, spot TEXT NOT NULL, poster TEXT NOT NULL, datum INTEGER NOT NULL, waardering INTEGER NOT NULL,
+              tekst TEXT, geverifieerd INTEGER, spotterid TEXT);
+            CREATE INDEX IF NOT EXISTS reacties_spot ON reacties(spot, datum);
             """);
     }
 
@@ -115,6 +122,73 @@ public sealed class SpotIndex : IDisposable
         finally { schrijven.Release(); }
     }
 
+    /// <summary>Reactiekoppen bewaren (tekst komt later) en het laatste nummer van de reactiegroep zetten.</summary>
+    public async Task<int> BewaarReactiesAsync(string groep, long laatste, IReadOnlyList<(Reactie Reactie, string Spot)> reacties, CancellationToken ct = default)
+    {
+        await schrijven.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            using var c = Open();
+            using var t = c.BeginTransaction();
+            var nieuw = 0;
+            using (var ins = c.CreateCommand())
+            {
+                ins.Transaction = t;
+                ins.CommandText = "INSERT OR IGNORE INTO reacties (messageid, spot, poster, datum, waardering) VALUES ($m, $s, $p, $d, $w)";
+                var p = new[] { "$m", "$s", "$p", "$d", "$w" }.Select(n => ins.Parameters.Add(n, SqliteType.Text)).ToArray();
+                foreach (var (r, spot) in reacties)
+                {
+                    p[0].Value = r.MessageId; p[1].Value = spot; p[2].Value = r.Poster; p[3].Value = r.Datum.ToUnixTimeSeconds(); p[4].Value = r.Waardering;
+                    nieuw += ins.ExecuteNonQuery();
+                }
+            }
+            using (var s = c.CreateCommand())
+            {
+                s.Transaction = t;
+                s.CommandText = "INSERT INTO sync (groep, laatste) VALUES ($g, $l) ON CONFLICT(groep) DO UPDATE SET laatste = excluded.laatste";
+                s.Parameters.AddWithValue("$g", groep);
+                s.Parameters.AddWithValue("$l", laatste);
+                s.ExecuteNonQuery();
+            }
+            t.Commit();
+            return nieuw;
+        }
+        finally { schrijven.Release(); }
+    }
+
+    /// <summary>Reacties op een spot, oudste eerst.</summary>
+    public List<Reactie> Reacties(string spot)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT messageid, poster, datum, waardering, tekst, geverifieerd, spotterid FROM reacties WHERE spot = $s ORDER BY datum LIMIT 500";
+        cmd.Parameters.AddWithValue("$s", spot.Trim().Trim('<', '>'));
+        using var r = cmd.ExecuteReader();
+        var uit = new List<Reactie>();
+        while (r.Read())
+            uit.Add(new Reactie(r.GetString(0), r.GetString(1), DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(2)), r.GetInt32(3),
+                r.IsDBNull(4) ? null : r.GetString(4), !r.IsDBNull(5) && r.GetInt32(5) == 1, r.IsDBNull(6) ? null : r.GetString(6)));
+        return uit;
+    }
+
+    /// <summary>Opgehaalde reactietekst bewaren (lege tekst = niet meer op de server).</summary>
+    public async Task ZetReactieAsync(Reactie r, CancellationToken ct = default)
+    {
+        await schrijven.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "UPDATE reacties SET tekst = $t, geverifieerd = $v, spotterid = $i WHERE messageid = $m";
+            cmd.Parameters.AddWithValue("$t", r.Tekst ?? "");
+            cmd.Parameters.AddWithValue("$v", r.Geverifieerd ? 1 : 0);
+            cmd.Parameters.AddWithValue("$i", (object?)r.SpotterId ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$m", r.MessageId);
+            cmd.ExecuteNonQuery();
+        }
+        finally { schrijven.Release(); }
+    }
+
     public int Aantal()
     {
         using var c = Open();
@@ -145,7 +219,10 @@ public sealed class SpotIndex : IDisposable
         var pagina = Math.Max(1, v.Pagina);
         cmd.CommandText = $"""
             SELECT COUNT(*) FROM spots s {filter};
-            SELECT messageid, titel, tag, poster, categorie, subcats, grootte, datum, spotterid FROM spots s {filter}
+            SELECT s.messageid, s.titel, s.tag, s.poster, s.categorie, s.subcats, s.grootte, s.datum, s.spotterid,
+              (SELECT COUNT(*) FROM reacties r WHERE r.spot = s.messageid),
+              (SELECT AVG(r.waardering) FROM reacties r WHERE r.spot = s.messageid AND r.waardering BETWEEN 1 AND 10)
+            FROM spots s {filter}
             ORDER BY s.datum DESC LIMIT {per} OFFSET {(pagina - 1) * per};
             """;
         using var r = cmd.ExecuteReader();
@@ -156,7 +233,8 @@ public sealed class SpotIndex : IDisposable
         while (r.Read())
             lijst.Add(new SpotRij(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt32(4),
                 r.GetString(5).Split('|', StringSplitOptions.RemoveEmptyEntries), r.GetInt64(6),
-                DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(7)), r.IsDBNull(8) ? null : r.GetString(8)));
+                DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(7)), r.IsDBNull(8) ? null : r.GetString(8),
+                r.GetInt32(9), r.IsDBNull(10) ? null : Math.Round(r.GetDouble(10), 1)));
         return new SpotLijst(totaal, lijst);
     }
 

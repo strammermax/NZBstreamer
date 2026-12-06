@@ -119,7 +119,29 @@ spot.MapGet("/afbeelding", async (string messageId, int? breedte, HttpContext ct
     }
     catch (NntpFout) { return Results.StatusCode(502); }
 });
-app.MapPost("/api/spots/sync", (SpotSync sync, Verbindingen verbindingen) =>
+// Reacties: koppen staan al in de database (sync); ontbrekende teksten nu ophalen (max 50 per keer, 4 tegelijk) en bewaren.
+spot.MapGet("/reacties", async (string messageId, SpotIndex index, Verbindingen verbindingen, CancellationToken ct) =>
+{
+    var lijst = index.Reacties(messageId);
+    var open = lijst.Where(r => r.Tekst is null).TakeLast(50).ToList();
+    if (open.Count > 0 && verbindingen.Ingesteld)
+    {
+        var gevuld = new System.Collections.Concurrent.ConcurrentDictionary<string, Reactie>();
+        try
+        {
+            await Parallel.ForEachAsync(open, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct }, async (r, c) =>
+            {
+                var v = await SpotReacties.VulAanAsync(verbindingen.Overzicht, verbindingen.Sync, r, c);
+                await index.ZetReactieAsync(v, c);
+                gevuld[v.MessageId] = v;
+            });
+        }
+        catch (Exception e) when (e is NntpFout or IOException) { }      // wat lukte is bewaard; de rest volgende keer
+        lijst = lijst.Select(r => gevuld.GetValueOrDefault(r.MessageId, r)).ToList();
+    }
+    return Results.Ok(lijst.Where(r => r.Tekst is not "").ToList());     // "" = niet meer op de server
+});
+app.MapPost("/api/spots/sync",(SpotSync sync, Verbindingen verbindingen) =>
 {
     if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
     _ = Task.Run(() => sync.RondeAsync());
@@ -283,6 +305,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(SpotLijst))]
 [JsonSerializable(typeof(SyncStatus))]
 [JsonSerializable(typeof(SpotVolledig))]
+[JsonSerializable(typeof(List<Reactie>))]
 [JsonSerializable(typeof(List<SnelheidMeting>))]
 internal sealed partial class ServerJson : JsonSerializerContext;
 
