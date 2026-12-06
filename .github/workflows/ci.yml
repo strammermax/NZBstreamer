@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Geen artifacts tussen jobs: elke job bouwt zelf (geen opslaglimiet-problemen).
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test -c Release --logger "console;verbosity=normal"
+
+  aot:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, rid: linux-x64 }
+          - { os: ubuntu-24.04-arm, rid: linux-arm64 }
+          - { os: windows-latest, rid: win-x64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Native AOT publish
+        run: dotnet publish src/NZBstreamer.Server -c Release -r ${{ matrix.rid }} -o out
+      - name: Rooktest (start, /api/health)
+        shell: bash
+        run: |
+          exe=out/nzbstreamer; [[ -f out/nzbstreamer.exe ]] && exe=out/nzbstreamer.exe
+          ls -la out
+          "$exe" --urls http://127.0.0.1:8100 & pid=$!
+          for i in $(seq 30); do curl -sf http://127.0.0.1:8100/api/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:8100/api/health | grep -q '"status":"ok"'
+          kill $pid
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t nzbstreamer:ci .
+      - name: Rooktest container
+        run: |
+          docker run -d --name n -p 8100:8100 nzbstreamer:ci
+          for i in $(seq 30); do curl -sf http://127.0.0.1:8100/api/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:8100/api/health | grep -q '"status":"ok"'
+          docker images nzbstreamer:ci --format 'image {{.Size}}'
