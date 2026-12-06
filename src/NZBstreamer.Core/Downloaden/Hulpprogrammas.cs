@@ -50,10 +50,21 @@ public sealed class Par2(string programma) : IHersteller
 
 internal static class Programma
 {
+    /// <summary>Mappen met meegeleverde hulpprogramma's (zie tools/README.md): naast de server, dan bovenliggend (ontwikkelen).</summary>
+    public static IEnumerable<string> ToolMappen()
+    {
+        var os = OperatingSystem.IsWindows() ? "windows" : "linux";
+        for (var map = new DirectoryInfo(AppContext.BaseDirectory); map is not null; map = map.Parent)
+        {
+            yield return Path.Combine(map.FullName, "tools", os);
+            yield return Path.Combine(map.FullName, "tools");
+        }
+    }
+
     public static string? Zoek(string[] namen, string[] vasteplekken)
     {
         var exts = OperatingSystem.IsWindows() ? new[] { ".exe", "" } : [""];
-        foreach (var map in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        foreach (var map in ToolMappen().Concat((Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)))
             foreach (var n in namen)
                 foreach (var e in exts)
                     if (File.Exists(Path.Combine(map, n + e))) return Path.Combine(map, n + e);

@@ -9,3 +9,7 @@ obj/
 out/
 .aider*
 !.aider.model.settings.yml
+
+# externe hulpprogramma's: alleen README in git (zie tools/README.md)
+tools/**/*.exe
+tools/**/*.dll
