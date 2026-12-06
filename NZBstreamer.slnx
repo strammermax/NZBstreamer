@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NZBstreamer.Core/NZBstreamer.Core.csproj" />
+    <Project Path="src/NZBstreamer.Server/NZBstreamer.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NZBstreamer.Tests/NZBstreamer.Tests.csproj" />
+  </Folder>
+</Solution>
