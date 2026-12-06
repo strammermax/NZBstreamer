@@ -1,0 +1,48 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { api } from '../api/client'
+import type { Beschikbaarheid } from '../api/typen'
+import styles from './UsenetBeschikbaarheid.module.css'
+
+export function UsenetBeschikbaarheid({ nzbId: beginId, spotId }: { nzbId?: string; spotId?: string }) {
+  const cache = useQueryClient()
+  const [nzbId, setNzbId] = useState(beginId ?? '')
+  const [alternatiefFout, setAlternatiefFout] = useState('')
+  const query = useQuery({ queryKey: ['beschikbaarheid', nzbId], queryFn: () => api.beschikbaarheid(nzbId), enabled: Boolean(nzbId), retry: false })
+  const controleren = useMutation({
+    mutationFn: async () => {
+      const id = nzbId || (spotId ? (await api.spotNzb(spotId)).id : '')
+      if (!id) throw new Error('Er is geen NZB beschikbaar om te controleren.')
+      const uitslag = await api.beschikbaarheidControleren(id)
+      return { id, uitslag }
+    },
+    onSuccess: ({ id, uitslag }: { id: string; uitslag: Beschikbaarheid }) => {
+      setNzbId(id)
+      cache.setQueryData(['beschikbaarheid', id], uitslag)
+      void cache.invalidateQueries({ queryKey: ['beschikbaarheid-lijst'] })
+    },
+  })
+  const kandidaat = controleren.data?.uitslag ?? query.data
+  const uitslag = kandidaat && typeof kandidaat.compleet === 'boolean' && Number.isFinite(kandidaat.percentage) ? kandidaat : null
+  const melding = controleren.error instanceof Error ? controleren.error.message : query.error instanceof Error ? query.error.message : ''
+  const alternatief = uitslag && !uitslag.compleet ? uitslag.alternatief : null
+
+  return <section className={styles.blok} aria-label="Usenet-beschikbaarheid">
+    {uitslag?.compleet
+      ? <span className={`${styles.chip} ${styles.compleet}`} role="status">Compleet · 100%</span>
+      : uitslag
+        ? <span className={`${styles.chip} ${styles.gaten}`} role="status">{uitslag.percentage.toLocaleString('nl-NL', { maximumFractionDigits: 1 })}% aanwezig</span>
+        : <span className={styles.chip} role="status">Nooit gecontroleerd</span>}
+    <button type="button" onClick={() => controleren.mutate()} disabled={controleren.isPending}>
+      {controleren.isPending ? (nzbId ? 'Controleren…' : 'NZB ophalen en controleren…') : 'Nu controleren'}
+    </button>
+    {melding && <p role="alert">{melding}</p>}
+    {uitslag && !uitslag.compleet && <>
+      <p className={styles.waarschuwing}>Er ontbreken stukken (PAR2 kan een deel herstellen)</p>
+      {alternatief && <button type="button" className={styles.alternatief} onClick={() => { setAlternatiefFout(''); void api.spotNzb(alternatief.messageId).then(nzb => { window.location.hash = `/nzb/${encodeURIComponent(nzb.id)}` }).catch(error => setAlternatiefFout(error instanceof Error ? error.message : 'De alternatieve NZB ophalen is mislukt.')) }}>
+        Neem {alternatief.titel}
+      </button>}
+      {alternatiefFout && <p role="alert">{alternatiefFout}</p>}
+    </>}
+  </section>
+}

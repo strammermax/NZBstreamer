@@ -4,6 +4,7 @@ import { api, DownloadGeenRuimte } from '../../api/client'
 import type { GeenRuimte, StreamMelding } from '../../api/typen'
 import { bewaarSpelerWeergave, leesSpelerWeergave, type SpelerWeergave } from './spelerWeergave'
 import styles from './Speler.module.css'
+import { UsenetBeschikbaarheid } from '../../onderdelen/UsenetBeschikbaarheid'
 
 const faseTekst = (fase: string) => ({ wachten: 'Wachten…', downloaden: 'Downloaden…', herstellen: 'Herstellen…', uitpakken: 'Uitpakken…' }[fase] || fase)
 
@@ -156,6 +157,7 @@ export function Speler({ releaseId, standalone = false }: { releaseId: string; s
       {externTip && <p role="status">Werkt de knop niet? Kopieer het adres en plak het in VLC → Media → Netwerkstream openen.</p>}
       {wachtwoordIngevoerd && <p role="status">Speel eerst kort af, dan werkt het adres ook in VLC.</p>}
       {nzbBevatWachtwoord && <p role="status">Deze NZB bevat een wachtwoord; de server probeert dat eerst automatisch.</p>}
+      <UsenetBeschikbaarheid key={releaseId} nzbId={releaseId} />
       {laden && <p role="status">Laden…</p>}
       {downloadLoopt && <div className={styles.download} role="status">
         <span>{faseTekst(status.data?.fase ?? '')} {status.data?.procent ?? 0}%</span>

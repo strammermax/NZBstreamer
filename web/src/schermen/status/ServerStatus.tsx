@@ -9,7 +9,17 @@ export function ServerStatus() {
     queryFn: api.gezondheid,
     refetchInterval: 30_000,
   })
-  if (isPending) return <span className={styles.status}>Server: verbinden…</span>
-  if (isError || data.status !== 'ok') return <span className={`${styles.status} ${styles.fout}`}>Server: niet bereikbaar</span>
-  return <span className={`${styles.status} ${styles.ok}`}>Server: ok (v{data.versie})</span>
+  const uitslagen = useQuery({ queryKey: ['beschikbaarheid-lijst'], queryFn: api.beschikbaarheidLijst, retry: false, refetchInterval: 60_000 })
+  const serverLabel = isPending ? <span className={styles.status}>Server: verbinden…</span>
+    : isError || data.status !== 'ok' ? <span className={`${styles.status} ${styles.fout}`}>Server: niet bereikbaar</span>
+      : <span className={`${styles.status} ${styles.ok}`}>Server: ok (v{data.versie})</span>
+  return <div className={styles.wrap}>
+    {serverLabel}
+    {Boolean(uitslagen.data?.length) && <details className={styles.overzicht}>
+      <summary>Usenet: {uitslagen.data!.length} uitslagen</summary>
+      <ul>{uitslagen.data!.slice(0, 10).map(r => <li key={r.nzbId}>
+        <a href={`#/nzb/${encodeURIComponent(r.nzbId)}`}>{r.compleet ? 'Compleet' : `${r.percentage.toLocaleString('nl-NL', { maximumFractionDigits: 1 })}%`} · {r.ontbrekend} ontbrekend</a>
+      </li>)}</ul>
+    </details>}
+  </div>
 }

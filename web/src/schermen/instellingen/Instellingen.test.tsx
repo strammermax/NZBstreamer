@@ -84,6 +84,20 @@ async function toonMetadata(waarden = { aan: false, taal: 'nl-NL', sleutelIngest
   return fetchMock
 }
 
+async function toonControle(antwoord = new Response(null, { status: 204 })) {
+  const waarden = { aan: true, uur: 3, dagen: 7 }
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/instellingen/controle') return init?.method === 'PUT' ? antwoord.clone() : Response.json(waarden)
+    return Response.json(opgeslagen)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Instellingen /></QueryClientProvider>)
+  await screen.findByDisplayValue(opgeslagen.host)
+  fireEvent.click(screen.getByRole('tab', { name: 'Usenet-controle' }))
+  await screen.findByLabelText('Uur (0–23)')
+  return fetchMock
+}
+
 async function toonWachtwoorden(antwoord = new Response(null, { status: 204 })) {
   let rijen = [...wachtwoordLijst]
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -222,6 +236,30 @@ describe('TMDB-posterinstellingen', () => {
     await screen.findByText('Opgeslagen')
     const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
     expect(JSON.parse(String(put?.[1]?.body))).toEqual({ aan: true, taal: 'nl-NL', sleutel: '' })
+  })
+})
+
+describe('Usenet-controle-instellingen', () => {
+  it('valideert uren en slaat de instellingen op', async () => {
+    const fetchMock = await toonControle()
+    fireEvent.change(screen.getByLabelText('Uur (0–23)'), { target: { value: '24' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    expect(await screen.findByText('Kies een uur van 0 tot 23.')).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/instellingen/controle', expect.objectContaining({ method: 'PUT' }))
+    fireEvent.change(screen.getByLabelText('Uur (0–23)'), { target: { value: '4' } })
+    fireEvent.change(screen.getByLabelText('Elke hoeveel dagen (1–365)'), { target: { value: '14' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    await screen.findByText('Opgeslagen')
+    const put = fetchMock.mock.calls.find(([url, init]) => url === '/api/instellingen/controle' && init?.method === 'PUT')
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ aan: true, uur: 4, dagen: 14 })
+  })
+
+  it('toont server-validatiefouten bij het juiste veld', async () => {
+    await toonControle(Response.json({ fouten: { dagen: 'Kies minimaal 1 dag.' } }, { status: 400 }))
+    fireEvent.change(screen.getByLabelText('Elke hoeveel dagen (1–365)'), { target: { value: '8' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    expect(await screen.findByText('Kies minimaal 1 dag.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Elke hoeveel dagen (1–365)')).toHaveAttribute('aria-invalid', 'true')
   })
 })
 

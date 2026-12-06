@@ -14,8 +14,9 @@ describe('wachtwoord in de speler', () => {
         ? { melding: 'Het wachtwoord klopt niet.', wachtwoordNodig: true }
         : { melding: 'Dit archief heeft een wachtwoord.', wachtwoordNodig: true }
       return {
-        ok: url.includes('/api/nzb/'),
-        json: async () => url.includes('/api/nzb/')
+        ok: url.includes('/api/nzb/') && !url.endsWith('/beschikbaarheid'),
+        status: url.endsWith('/beschikbaarheid') ? 404 : 200,
+        json: async () => url.includes('/api/nzb/') && !url.endsWith('/beschikbaarheid')
           ? { id: 'release-1', bestanden: [], video: null, wachtwoord: false }
           : fout,
       }
@@ -115,6 +116,7 @@ describe('eerst downloaden, dan afspelen', () => {
     fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       const method = init?.method ?? 'GET'
+      if (url.endsWith('/beschikbaarheid')) return { ok: false, status: 404, json: async () => ({}) }
       if (url.includes('/api/nzb/')) return { ok: true, status: 200, json: async () => ({ id: 'release-1', bestanden: [], video: null, wachtwoord: false }) }
       if (url.includes('/api/download/')) {
         if (method === 'DELETE') { verwijdering = true; return { ok: true, status: 204, json: async () => ({}) } }
@@ -169,6 +171,7 @@ describe('te weinig schijfruimte', () => {
     fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       const method = init?.method ?? 'GET'
+      if (url.endsWith('/beschikbaarheid')) return { ok: false, status: 404, json: async () => ({}) }
       if (url.includes('/api/nzb/')) return { ok: true, status: 200, json: async () => ({ id: 'release-1', bestanden: [], video: null, wachtwoord: false }) }
       if (url === '/api/download/release-kleiner' && method === 'POST') return { ok: true, status: 202, json: async () => ({ fase: 'downloaden', procent: 0, melding: null, wachtwoordNodig: false, video: null, grootte: 0 }) }
       if (url.includes('/api/download/') && method === 'POST') return { ok: false, status: 507, json: async () => ({ melding: 'Onvoldoende schijfruimte.', nodig: 10 * 1024 ** 3, vrij: 3 * 1024 ** 3, alternatief: gekozenAlternatief }) }
@@ -217,6 +220,7 @@ describe('automatische MP4-omzetting', () => {
     mp4Status = 200
     fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
+      if (url.endsWith('/beschikbaarheid')) return { ok: false, status: 404, json: async () => ({}) }
       if (url.includes('/api/nzb/')) return { ok: true, status: 200, json: async () => ({ id: 'release-1', bestanden: [], video: null, wachtwoord: false }) }
       if (url.includes('/api/download/')) return { ok: false, status: 404, json: async () => ({}) }
       if (url.includes('/mp4')) return { ok: mp4Status < 300, status: mp4Status, json: async () => ({ melding: 'ffmpeg ontbreekt' }), body: { cancel: async () => {} } }

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import styles from './Nzb.module.css'
+import { UsenetBeschikbaarheid } from '../../onderdelen/UsenetBeschikbaarheid'
 
 function grootte(n: number) { return n >= 1e9 ? `${(n / 1e9).toFixed(2)} GB` : `${(n / 1e6).toFixed(1)} MB` }
 export function NzbDetail({ id }: { id: string }) {
@@ -14,6 +15,7 @@ export function NzbDetail({ id }: { id: string }) {
   const rar = q.data.bestanden.some(b => /\.rar$|\.r\d{2,3}$/i.test(b.naam))
   return <main className={styles.pagina}>
     <a href="#/">← Terug</a><h2>{q.data.video || q.data.bestanden[0]?.naam || 'NZB'}</h2>
+    <UsenetBeschikbaarheid key={id} nzbId={id} />
     {q.data.wachtwoord && <p className={styles.uitleg} role="status">🔑 Wachtwoord zit in de NZB</p>}
     {q.data.video === null && rar && <p className={styles.uitleg}>Deze release moet eerst volledig worden gedownload om af te spelen.</p>}
     {download.data && !['klaar', 'fout'].includes(download.data.fase) && <div className={styles.uitleg} role="status">

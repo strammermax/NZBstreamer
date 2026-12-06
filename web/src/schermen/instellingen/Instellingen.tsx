@@ -3,7 +3,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { verbindingenApi, VeldenFout, type SnelheidMeting, type Verbindingen, type VerbindingenWijziging, type VerbindingsTest } from '../../api/verbindingen'
 import { leesRecenteNzbs, type RecenteNzb } from '../../api/recenteNzbs'
 import { api, ApiFout } from '../../api/client'
-import type { AchtergrondInstellingen, MetadataInstellingen, ReleaseVoorkeur, WachtwoordInstellingen } from '../../api/typen'
+import type { AchtergrondInstellingen, ControleInstellingen, MetadataInstellingen, ReleaseVoorkeur, WachtwoordInstellingen } from '../../api/typen'
 import styles from './Instellingen.module.css'
 import { bewaarSpelerWeergave, leesSpelerWeergave } from '../speler/spelerWeergave'
 
@@ -31,7 +31,7 @@ function beginwaarden(bron: Verbindingen) {
 
 export function Instellingen() {
   const cache = useQueryClient()
-  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd' | 'release' | 'wachtwoorden' | 'speler' | 'posters'>('verbindingen')
+  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd' | 'release' | 'wachtwoorden' | 'speler' | 'posters' | 'controle'>('verbindingen')
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => verbindingenApi.lees(signal),
@@ -60,6 +60,7 @@ export function Instellingen() {
     refetchOnWindowFocus: false,
   })
   const metadata = useQuery({ queryKey: ['instellingen', 'metadata'], queryFn: api.metadataInstellingen, enabled: tab === 'posters', retry: false, refetchOnWindowFocus: false })
+  const controle = useQuery({ queryKey: ['instellingen', 'controle'], queryFn: api.controleInstellingen, enabled: tab === 'controle', retry: false, refetchOnWindowFocus: false })
 
   return (
     <main className={styles.scherm}>
@@ -72,6 +73,7 @@ export function Instellingen() {
         <button type="button" role="tab" id="wachtwoorden-tab" aria-selected={tab === 'wachtwoorden'} aria-controls="wachtwoorden-paneel" onClick={() => zetTab('wachtwoorden')}>Wachtwoorden</button>
         <button type="button" role="tab" id="speler-tab" aria-selected={tab === 'speler'} aria-controls="speler-paneel" onClick={() => zetTab('speler')}>Speler</button>
         <button type="button" role="tab" id="posters-tab" aria-selected={tab === 'posters'} aria-controls="posters-paneel" onClick={() => zetTab('posters')}>Posters (TMDB)</button>
+        <button type="button" role="tab" id="controle-tab" aria-selected={tab === 'controle'} aria-controls="controle-paneel" onClick={() => zetTab('controle')}>Usenet-controle</button>
         {later.map(tab => <button key={tab} type="button" role="tab" aria-selected="false" disabled title="Komt later">{tab}<small>Komt later</small></button>)}
       </div>
       {tab === 'verbindingen' && <section id="verbindingen-paneel" role="tabpanel" aria-labelledby="verbindingen-tab" className={styles.paneel}>
@@ -105,6 +107,11 @@ export function Instellingen() {
         {metadata.isPending && <p role="status">Posterinstellingen laden…</p>}
         {metadata.isError && !metadata.data && <div role="alert"><p>Posterinstellingen konden niet worden geladen.</p><button type="button" onClick={() => void metadata.refetch()}>Opnieuw proberen</button></div>}
         {metadata.data && <MetadataFormulier bron={metadata.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'metadata'], waarden)} />}
+      </section>}
+      {tab === 'controle' && <section id="controle-paneel" role="tabpanel" aria-labelledby="controle-tab" className={styles.paneel}>
+        {controle.isPending && <p role="status">Usenet-controle laden…</p>}
+        {controle.isError && !controle.data && <div role="alert"><p>Usenet-controle kon niet worden geladen.</p><button type="button" onClick={() => void controle.refetch()}>Opnieuw proberen</button></div>}
+        {controle.data && <ControleFormulier bron={controle.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'controle'], waarden)} />}
       </section>}
     </main>
   )
@@ -154,6 +161,41 @@ function MetadataFormulier({ bron, bijwerken }: { bron: MetadataInstellingen; bi
     {fout && <p role="alert">{fout}</p>}{melding && <p role="status">{melding}</p>}
     <button type="submit" disabled={opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
     <button type="button" onClick={() => testen.mutate()} disabled={testen.isPending || !bron.sleutelIngesteld || Boolean(sleutel.trim()) || wissen}>{testen.isPending ? 'Testen…' : 'Testen'}</button>
+  </form>
+}
+
+function ControleFormulier({ bron, bijwerken }: { bron: ControleInstellingen; bijwerken: (waarden: ControleInstellingen) => void }) {
+  const [aan, zetAan] = useState(bron.aan)
+  const [uur, zetUur] = useState(String(bron.uur))
+  const [dagen, zetDagen] = useState(String(bron.dagen))
+  const [fouten, zetFouten] = useState<Record<string, string>>({})
+  const [melding, zetMelding] = useState('')
+  const opslaan = useMutation({
+    mutationFn: api.controleInstellingenOpslaan,
+    onSuccess: (_data, waarden) => { bijwerken(waarden); zetUur(String(waarden.uur)); zetDagen(String(waarden.dagen)); zetMelding('Opgeslagen'); zetFouten({}) },
+    onError: error => { if (error instanceof ApiFout && error.fouten) zetFouten(error.fouten); else zetFouten({ algemeen: error instanceof Error ? error.message : 'Instellingen opslaan mislukt.' }) },
+  })
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    const nieuweFouten: Record<string, string> = {}
+    const uurNummer = Number(uur), dagenNummer = Number(dagen)
+    if (!Number.isInteger(uurNummer) || uurNummer < 0 || uurNummer > 23) nieuweFouten.uur = 'Kies een uur van 0 tot 23.'
+    if (!Number.isInteger(dagenNummer) || dagenNummer < 1 || dagenNummer > 365) nieuweFouten.dagen = 'Kies een interval van 1 tot 365 dagen.'
+    zetFouten(nieuweFouten); zetMelding('')
+    if (!Object.keys(nieuweFouten).length) opslaan.mutate({ aan, uur: uurNummer, dagen: dagenNummer })
+  }
+  return <form className={styles.formulier} noValidate onSubmit={submit}>
+    <h3>Usenet-beschikbaarheid controleren</h3>
+    <p>De server controleert een steekproef van 2% (20–200 stukjes); er wordt niets gedownload.</p>
+    <label><input type="checkbox" checked={aan} onChange={e => zetAan(e.target.checked)} /> Nachtelijke controle inschakelen</label>
+    <label htmlFor="controle-uur">Uur (0–23)</label>
+    <input id="controle-uur" type="number" min="0" max="23" step="1" value={uur} aria-invalid={Boolean(fouten.uur)} onChange={e => zetUur(e.target.value)} />
+    {fouten.uur && <p role="alert">{fouten.uur}</p>}
+    <label htmlFor="controle-dagen">Elke hoeveel dagen (1–365)</label>
+    <input id="controle-dagen" type="number" min="1" max="365" step="1" value={dagen} aria-invalid={Boolean(fouten.dagen)} onChange={e => zetDagen(e.target.value)} />
+    {fouten.dagen && <p role="alert">{fouten.dagen}</p>}{fouten.algemeen && <p role="alert">{fouten.algemeen}</p>}
+    {melding && <p role="status">{melding}</p>}
+    <button type="submit" disabled={opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
   </form>
 }
 

@@ -1,3 +1,8 @@
 .status { font-size: 0.9rem; padding: 0.2rem 0.6rem; border-radius: 999px; background: #334155; color: #e2e8f0; }
 .ok { background: #14532d; }
 .fout { background: #7f1d1d; }
+.wrap { display: flex; align-items: center; gap: .45rem; }
+.overzicht { position: relative; font-size: .8rem; }
+.overzicht summary { cursor: pointer; color: #cbd5e1; }
+.overzicht ul { position: absolute; z-index: 8; right: 0; top: 1.1rem; width: min(320px, 85vw); max-height: 60vh; overflow: auto; margin: 0; padding: .5rem; list-style: none; background: #111827; border: 1px solid #334155; border-radius: 7px; }
+.overzicht li a { display: block; padding: .35rem; color: #e2e8f0; text-decoration: none; }

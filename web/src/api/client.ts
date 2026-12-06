@@ -1,6 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { AchtergrondInstellingen, BekendWachtwoord, Blokkade, DownloadStatus, GeenRuimte, MetadataInstellingen, MetadataWijziging, NzbInfo, PluginManifest, ReleaseVoorkeur, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, WachtwoordInstellingen } from './typen'
+import type { AchtergrondInstellingen, BekendWachtwoord, Beschikbaarheid, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, MetadataInstellingen, MetadataWijziging, NzbInfo, PluginManifest, ReleaseVoorkeur, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, Uitslag, WachtwoordInstellingen } from './typen'
 
 export class ApiFout extends Error {
   readonly status: number
@@ -38,6 +38,25 @@ export interface Gezondheid { status: string; versie: string }
 
 export const api = {
   gezondheid: () => haal<Gezondheid>('/api/health'),
+  beschikbaarheidLijst: () => haal<Uitslag[]>('/api/beschikbaarheid'),
+  beschikbaarheid: async (id: string): Promise<Beschikbaarheid | null> => {
+    const pad = `/api/nzb/${encodeURIComponent(id)}/beschikbaarheid`
+    const r = await fetch(pad, { headers: { Accept: 'application/json' } })
+    if (r.status === 404) return null
+    if (!r.ok) throw new ApiFout(r.status, await foutMelding(r, `Beschikbaarheid ophalen mislukt (${r.status}).`))
+    return await r.json() as Beschikbaarheid
+  },
+  beschikbaarheidControleren: (id: string) => haal<Beschikbaarheid>(`/api/nzb/${encodeURIComponent(id)}/beschikbaarheid`, { method: 'POST' }),
+  controleInstellingen: () => haal<ControleInstellingen>('/api/instellingen/controle'),
+  controleInstellingenOpslaan: async (waarden: ControleInstellingen) => {
+    const r = await fetch('/api/instellingen/controle', { method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) })
+    if (!r.ok) {
+      let melding = `Usenet-controle opslaan mislukt (${r.status}).`
+      let fouten: Record<string, string> | undefined
+      try { const data = await r.json(); melding = data.melding ?? melding; fouten = data.fouten } catch {}
+      throw new ApiFout(r.status, melding, fouten)
+    }
+  },
   metadataInstellingen: () => haal<MetadataInstellingen>('/api/instellingen/metadata'),
   metadataInstellingenOpslaan: async (waarden: MetadataWijziging) => {
     const r = await fetch('/api/instellingen/metadata', { method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) })
