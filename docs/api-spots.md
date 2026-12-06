@@ -10,7 +10,7 @@ Zoeken in de spots.
 |---|---|---|
 | q | tekst | zoekwoorden; elk woord telt als voorvoegsel |
 | categorie | getal 0–3 | hoofdcategorie |
-| sub | tekst | subcategorieën met komma, bijv. `a9,b4` |
+| sub | tekst | subcategorieën met komma (AND), bijv. `a9,b4`; codes binnen `|` zijn alternatieven (OR), bijv. `a9|a10,b4` |
 | poster | tekst | exacte afzender |
 | pagina | getal | vanaf 1 (standaard 1) |
 | perPagina | getal | 1–200, standaard 50 |

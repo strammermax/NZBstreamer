@@ -16,6 +16,10 @@
 .recent button { background: #111827; border: 1px solid #1f2937; color: #e2e8f0; border-radius: 999px; padding: 0.2rem 0.6rem; cursor: pointer; }
 .recent button:hover { border-color: #475569; }
 .teller { color: #f59e0b; font-weight: 600; margin-left: 0.25rem; }
+.subFilters { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .65rem 1.25rem; color: #cbd5e1; border-bottom: 1px solid #1e293b; }
+.subFilters strong { margin-right: .25rem; color: #94a3b8; font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; }
+.subFilters button { padding: .3rem .6rem; color: #cbd5e1; background: #111827; border: 1px solid #334155; border-radius: 999px; font-size: .78rem; cursor: pointer; }
+.subFilters button:hover, .subFilters .filterActief { color: #e9ddf7; background: #312442; border-color: #886ab5; }
 
 .indeling { display: grid; grid-template-columns: 230px 1fr; gap: 1rem; padding: 1rem; }
 .zijbalk { background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 0.8rem; align-self: start; position: sticky; top: 1rem; }

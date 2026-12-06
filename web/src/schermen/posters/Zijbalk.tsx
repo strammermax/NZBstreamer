@@ -7,7 +7,7 @@ interface Props { vraag: Zoekvraag; wijzig: (v: Zoekvraag) => void; categorieen?
 export function Zijbalk({ vraag, wijzig, categorieen = CATEGORIEEN }: Props) {
   const knop = (id: Zoekvraag['categorie'], naam: string, icoon: string, n?: number) => (
     <button key={naam} className={vraag.categorie === id ? styles.actief : undefined}
-      aria-pressed={vraag.categorie === id} onClick={() => wijzig({ ...vraag, categorie: id })}>
+      aria-pressed={vraag.categorie === id} onClick={() => wijzig({ ...vraag, categorie: id, subfilters: [] })}>
       <span className={styles.icoon} aria-hidden>{icoon}</span>
       <span className={styles.catNaam}>{naam}</span>
       {n !== undefined && <span className={styles.teller}>{n}</span>}

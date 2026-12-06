@@ -435,11 +435,19 @@ public sealed class SpotIndex : IDisposable
         if (v.Categorie is { } cat) { waar.Add("s.categorie = $c"); cmd.Parameters.AddWithValue("$c", cat); }
         if (!string.IsNullOrWhiteSpace(v.Poster)) { waar.Add("s.poster = $p"); cmd.Parameters.AddWithValue("$p", v.Poster); }
         var i = 0;
-        foreach (var sub in v.SubCats ?? [])
+        foreach (var groep in v.SubCats ?? [])
         {
-            if (sub.Length < 2 || !"abcdz".Contains(sub[0]) || !sub.Skip(1).All(char.IsAsciiDigit)) continue;
-            waar.Add($"s.subcats LIKE $s{i}");
-            cmd.Parameters.AddWithValue($"$s{i++}", $"%|{sub}|%");
+            var opties = groep.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(sub => sub.Length is >= 2 and <= 4 && "abcdz".Contains(sub[0]) && sub.Skip(1).All(char.IsAsciiDigit))
+                .Distinct(StringComparer.Ordinal).ToArray();
+            if (opties.Length == 0) continue;
+            var voorwaarden = new List<string>(opties.Length);
+            foreach (var sub in opties)
+            {
+                voorwaarden.Add($"s.subcats LIKE $s{i}");
+                cmd.Parameters.AddWithValue($"$s{i++}", $"%|{sub}|%");
+            }
+            waar.Add("(" + string.Join(" OR ", voorwaarden) + ")");
         }
         if (!string.IsNullOrWhiteSpace(v.Groep)) { waar.Add("s.groep = $k"); cmd.Parameters.AddWithValue("$k", v.Groep); }
         waar.Add("(s.spotterid IS NULL OR s.spotterid NOT IN (SELECT spotterid FROM geblokkeerd))");
