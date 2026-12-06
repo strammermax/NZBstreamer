@@ -27,8 +27,7 @@ namespace NZBstreamer.Tests
         public void Base64Bytes_GeeftBytes(string invoer, byte[]? verwacht)
             => Assert.That(SpotFormaat.Base64Bytes(invoer), Is.EqualTo(verwacht));
 
-        [TestCase(new byte[] { 1, 2, 3, 4, 5 }, "AAAAAQAAAAEAAAAA")]
-        [TestCase(new byte[48], "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")]
+        [Test, TestCaseSource(nameof(SpotterIdTestCases))]
         public void SpotterId_GeeftCorrectId(byte[] invoer, string verwacht)
         {
             var id = SpotFormaat.SpotterId(invoer);
@@ -36,6 +35,15 @@ namespace NZBstreamer.Tests
             Assert.That(id, Does.Not.Contain('/'));
             Assert.That(id, Does.Not.Contain('+'));
             Assert.That(id, Does.Not.Contain('='));
+        }
+
+        private static object[] SpotterIdTestCases()
+        {
+            return new object[]
+            {
+                new object[] { new byte[] { 1, 2, 3, 4, 5 }, "AAAAAQAAAAEAAAAA" },
+                new object[] { new byte[48], "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" }
+            };
         }
     }
 }
