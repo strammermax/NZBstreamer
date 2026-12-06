@@ -1,0 +1,12 @@
+.scherm { padding: 1.25rem; max-width: 900px; margin: auto; }
+.server { color: #94a3b8; }
+.leeg { padding: 1rem; background: #111827; border-radius: 8px; }
+.leeg a { color: #fbbf24; }
+.lijst { display: grid; gap: .75rem; list-style: none; padding: 0; }
+.plugin { padding: 1rem; background: #111827; border: 1px solid #1e293b; border-radius: 8px; }
+.kop { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.kop h3 { margin: 0; }
+.kop span { color: #94a3b8; white-space: nowrap; }
+.plugin p { color: #cbd5e1; }
+.labels { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; padding: 0; margin: .75rem 0 0; }
+.labels li { padding: .2rem .5rem; color: #cbd5e1; background: #1e293b; border-radius: 999px; font-size: .8rem; }

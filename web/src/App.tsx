@@ -2,6 +2,7 @@ import { ServerStatus } from './schermen/status/ServerStatus'
 import { Posters } from './schermen/posters/Posters'
 import { Detail } from './schermen/detail/Detail'
 import { Instellingen } from './schermen/instellingen/Instellingen'
+import { Plugins } from './schermen/plugins/Plugins'
 import { Speler } from './schermen/speler/Speler'
 import { NzbDetail } from './schermen/nzb/NzbDetail'
 import { NzbKnop } from './schermen/nzb/NzbKnop'
@@ -24,12 +25,14 @@ export default function App() {
         <div className={styles.kopActies}>
           <NzbKnop />
           <ServerStatus />
+          <a className={styles.navlink} href="#/plugins" aria-current={route.scherm === 'plugins' ? 'page' : undefined}>Plugins</a>
           <a className={styles.instellingen} href="#/instellingen" aria-label="Instellingen" aria-current={route.scherm === 'instellingen' ? 'page' : undefined} title="Instellingen">
             <span aria-hidden="true">&#9881;</span>
           </a>
         </div>
       </header>
       {route.scherm === 'instellingen' && <Instellingen />}
+      {route.scherm === 'plugins' && <Plugins />}
       {route.scherm === 'posters' && <Posters />}
       {route.scherm === 'detail' && <Detail id={route.id} />}
       {route.scherm === 'speler' && <Speler releaseId={route.releaseId} />}

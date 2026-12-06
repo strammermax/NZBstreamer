@@ -1,11 +1,12 @@
 // Minimale hash-router (geen extra pakket): #/  #/film/<id>  #/afspelen/<releaseId>  #/instellingen
 import { useSyncExternalStore } from 'react'
 
-export type Route = { scherm: 'posters' } | { scherm: 'instellingen' } | { scherm: 'detail'; id: string } | { scherm: 'speler'; releaseId: string } | { scherm: 'nzb'; id: string }
+export type Route = { scherm: 'posters' } | { scherm: 'instellingen' } | { scherm: 'plugins' } | { scherm: 'detail'; id: string } | { scherm: 'speler'; releaseId: string } | { scherm: 'nzb'; id: string }
 
 export function leesRoute(hash: string): Route {
   const [, a, b] = hash.replace(/^#/, '').split('/')
   if (a === 'instellingen' && !b) return { scherm: 'instellingen' }
+  if (a === 'plugins' && !b) return { scherm: 'plugins' }
   if (a === 'film' && b) return { scherm: 'detail', id: decodeURIComponent(b) }
   if (a === 'afspelen' && b) return { scherm: 'speler', releaseId: decodeURIComponent(b) }
   if (a === 'nzb' && b) return { scherm: 'nzb', id: decodeURIComponent(b) }

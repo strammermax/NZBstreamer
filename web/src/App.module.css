@@ -4,4 +4,6 @@
 .kop h1 a { color: #f59e0b; text-decoration: none; }
 .kopActies { display: flex; align-items: center; gap: .75rem; }
 .instellingen { display: grid; place-items: center; width: 2rem; height: 2rem; color: #e2e8f0; font-size: 1.25rem; text-decoration: none; border-radius: .35rem; }
+.navlink { color: #cbd5e1; text-decoration: none; padding: .35rem .5rem; border-radius: .35rem; }
+.navlink:hover,.navlink[aria-current="page"] { background: #1e293b; color: #f59e0b; }
 .instellingen:hover, .instellingen[aria-current="page"] { background: #1e293b; color: #f59e0b; }
