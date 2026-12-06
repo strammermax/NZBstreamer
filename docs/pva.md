@@ -46,7 +46,7 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 ## Fase 3 — Clients en plugins
 | # | Taak | Wie | Hangt af van |
 |---|---|---|---|
-| 3.1 | Plugin-SDK + `dotnet new`-sjabloon, instellingen via schema (server ✔: schema + opslag, pluginbeheer (los proces, herstart, token), `/api/plugin/<id>/…`, SDK + voorbeeldplugin; sjabloon volgt; scherm: bezig Codex 024) | C | 1.3 |
+| 3.1 | Plugin-SDK + `dotnet new`-sjabloon, instellingen via schema (server ✔: schema + opslag, pluginbeheer (los proces, herstart, token), `/api/plugin/<id>/…`, SDK + voorbeeldplugin; sjabloon volgt; scherm klaar: Codex 024) | C | 1.3 |
 | 3.2 | Jellyfin-plugin (praat met de server-API) | C/X | 2.3 |
 | 3.3 | Kodi-plugin | X | 2.3 |
 | 3.4 | Plex (serverkant) | C | 2.3 |
@@ -77,7 +77,7 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 | 5.1 | Streamen + releasekeuze (MovieSeriesStreamer) (server ✔: `GET/PUT /api/instellingen/release`, `GET /api/spots/beste?groep=`) | Kern: stream met Range, RAR, releasekeuze op max. resolutie, codec, grootte | Instellingen voor de voorkeuren (bezig: Codex 017) | C | 1 |
 | 5.2 | Webspeler (MovieSeriesWebSpeler) | Kern: FFmpeg-omzetting naar MP4 (video kopiëren, geluid AAC) als de browser het niet kan | Speler in pagina/pop-up/venster/tabblad, VLC/PotPlayer; client klaar (Codex 020) | C/X | 1 |
 | 5.3 | Bioscooptrailers tijdens voorbereiden | Kern: trailer-cache | Trailer tonen, uitfaden naar de film | C/X | 3 |
-| 5.4 | Streamingbibliotheek (server ✔: `.strm` in Films/Series, `/api/bibliotheek`, `/api/instellingen/bibliotheek`; automatisch toevoegen en terugkijkperiode nog open; scherm klaar: Codex 023) | Plugin "bibliotheek": automatisch toevoegen, terugkijkperiode, `.strm` voor Jellyfin/Kodi/Emby | Bibliotheekscherm + instellingen ✔ (Codex 023) | C/X | 3 |
+| 5.4 | Streamingbibliotheek (server ✔: `.strm` in Films/Series, `/api/bibliotheek`, `/api/instellingen/bibliotheek`; automatisch toevoegen en terugkijkperiode nog open; scherm klaar: Codex 023) | Plugin "bibliotheek": automatisch toevoegen, terugkijkperiode, `.strm` voor Jellyfin/Kodi/Emby | Bibliotheekscherm + instellingen ✔ (Codex 023); automatische opties en filter (bezig: Codex 025) | C/X | 3 |
 | 5.5 | Ontdubbelaar (server ✔: `/api/spots?gegroepeerd=true`, `?groep=`) | Kern (zoekindex): releases van dezelfde film groeperen (titel+jaar) | Eén poster per film, versie kiezen (resolutie, grootte, afzender; bezig: Codex 017) | C/X | 2 |
 | 5.6 | Ondertitels | Plugin "ondertitels": eerst uit release, dan OpenSubtitles/Subdl/SubSource/Bazarr op prioriteit, cache + "niets gevonden" 12 u, volgende aflevering vooraf, VobSub → SRT (OCR); API-sleutels alleen hier | Diensten aan/uit + prioriteit, taal kiezen in de speler | X (+C contract) | 3 |
 | 5.7 | Wachtwoorden (PasswordGrabber) (server ✔: wachtwoordboek, `/api/wachtwoorden`, `/api/instellingen/wachtwoorden`) | Kern: kandidaten in volgorde NZB → spottekst → zelfde afzender+soort → zelfde afzender → eigen lijst → vaakst gezien (max. instelbaar); tabel met tellingen; streamen probeert de hele lijst | Wachtwoordvraag als niets past; tabel bekijken; instellingen (aan/uit, aantal; bezig: Codex 018) | C/X | 1 (NZB+tekst ✔), 2 (tabel) |
@@ -96,6 +96,7 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 ## Recent afgerond
 | Opdracht | Wie | Resultaat | Commit | Verificatie |
 |---|---|---|---|---|
+| 024 | Codex | Pluginstatus en schemaformulier met veilige geheime velden | `69c7860` | `pwsh build.ps1 -Snel`: 314 server- en 88 webtests groen |
 | 023 | Codex | Streamingbibliotheek: instellingen, toevoegen/verwijderen vanaf spot en NZB, overzichtsscherm | `f4d0a39` | `pwsh build.ps1 -Snel`: 310 server- en 86 webtests groen |
 | 019 | Codex | Ruimtegebrek met kleinere versie, alternatief starten | `a8b2408` | 258 server- en 62 webtests groen |
 | 020 | Codex | Spelerweergave en externe spelers | `bd904cd` | `pwsh build.ps1 -Snel`: 279 server- en 67 webtests groen |
