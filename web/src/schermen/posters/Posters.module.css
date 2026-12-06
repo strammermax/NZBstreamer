@@ -5,6 +5,9 @@
 .versiesBadge { position: absolute; z-index: 1; top: 2rem; left: .5rem; background: #1e293bcc; color: #e2e8f0; font-size: .75rem; padding: .2rem .45rem; border-radius: 6px; }
 .origineel { position: absolute; z-index: 2; top: .5rem; left: .5rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 5px; background: #000c; color: #e2e8f0; text-decoration: none; }
 .sync { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.6rem 1.25rem; color: #cbd5e1; border-bottom: 1px solid #1e293b; }
+.syncInfo { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .8rem; min-width: 0; }
+.syncInfo small { color: #94a3b8; font-size: .75rem; }
+.syncInfo progress { width: 3.25rem; height: .35rem; accent-color: #886ab5; }
 .sync button, .meer { background: #f59e0b; color: #111; border: 0; border-radius: 7px; padding: 0.45rem 0.75rem; font-weight: 700; cursor: pointer; }
 .sync button:disabled, .meer:disabled { opacity: 0.6; cursor: wait; }
 .afzenderFilter { display: flex; align-items: center; gap: .6rem; padding: .5rem 1.25rem; color: #cbd5e1; background: #111827; border-bottom: 1px solid #1e293b; }

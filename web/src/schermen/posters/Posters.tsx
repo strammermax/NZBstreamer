@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiFout } from '../../api/client'
 import type { Categorie, FilmInfo, Spot, SpotVraag, Zoekvraag } from '../../api/typen'
 import { metadataBeschikbaar, metadataNietBeschikbaar } from '../../api/metadataSessie'
@@ -181,7 +181,12 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
   const basis: Omit<SpotVraag, 'pagina'> = { ...(q ? { q } : {}), ...(categorie ? { categorie: categorie.categorie } : {}), ...(alleSubCodes.length ? { sub: alleSubCodes.join(',') } : {}), ...(afzender ? { poster: afzender } : {}), ...(weergave.gegroepeerd ? { gegroepeerd: true } : {}) }
   const lijst = useInfiniteQuery({ queryKey: ['spots', basis, weergave.perPagina], initialPageParam: 1, queryFn: ({ pageParam }) => api.spots({ ...basis, pagina: pageParam, perPagina: weergave.perPagina }), getNextPageParam: (last, pages) => pages.flatMap(p => p.spots).length < last.totaal ? pages.length + 1 : undefined, placeholderData: keepPreviousData })
   const sync = useQuery({ queryKey: ['spots-sync'], queryFn: api.spotsSyncStatus, refetchInterval: 5000 })
-  const startSync = async () => { await api.spotsSyncStart(); await queryClient.invalidateQueries({ queryKey: ['spots-sync'] }) }
+  const startSync = useMutation({ mutationFn: api.spotsSyncStart, onSuccess: status => { queryClient.setQueryData(['spots-sync'], status); void queryClient.invalidateQueries({ queryKey: ['spots-sync'] }) } })
+  const syncWasBezig = useRef(false)
+  useEffect(() => {
+    if (syncWasBezig.current && sync.data && !sync.data.bezig) void queryClient.invalidateQueries({ queryKey: ['spots'] })
+    syncWasBezig.current = sync.data?.bezig ?? false
+  }, [sync.data?.bezig, queryClient])
   const opgehaald = lijst.data?.pages.flatMap(p => p.spots) ?? []
   const spots = opgehaald.filter(spot => toonSpot(spot, weergave) && subfilters.filter(filter => geselecteerdeSubfilters.includes(filter.id)).every(filter => !filter.match || filter.match(spot, opgehaald)))
   const metadataPagina = useQueries({ queries: (lijst.data?.pages ?? []).map(page => {
@@ -203,9 +208,15 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
       <input ref={zoekveld} className={styles.zoek} type="search" placeholder="Zoek op titel…" aria-label="Zoekterm" value={zoek} onChange={e => zetZoek(e.target.value)} />
       <label className={styles.samenvoegen}><input type="checkbox" checked={weergave.gegroepeerd} onChange={e => schrijfWeergave({ ...weergave, gegroepeerd: e.target.checked })} /> Versies samenvoegen</label>
     </div>
-    <div className={styles.sync} role="status">
-      <span>{sync.data?.bezig ? 'Bezig met ophalen…' : sync.data?.fout ? `Fout bij ophalen: ${sync.data.fout}` : laatst ? `Spots bijgewerkt ${laatst}` : 'Spotsynchronisatie nog niet uitgevoerd'}</span>
-      <button onClick={() => void startSync()} disabled={sync.data?.bezig}>↻ Nu ophalen</button>
+    <div className={styles.sync}>
+      <div className={styles.syncInfo} role="status" aria-live="polite">
+        {sync.data?.bezig ? <><span>Bezig met ophalen… {sync.data.nieuwLaatsteRonde.toLocaleString('nl-NL')} nieuwe spots gevonden</span><small>Artikel {sync.data.laatste.toLocaleString('nl-NL')} van {sync.data.hoogste.toLocaleString('nl-NL')}</small><progress aria-label="Spotsynchronisatie loopt" /></>
+          : sync.data?.fout ? <span role="alert">Fout bij ophalen: {sync.data.fout}</span>
+            : startSync.isError ? <span role="alert">Synchronisatie starten is mislukt: {startSync.error.message}</span>
+              : laatst ? <><span>{sync.data?.nieuwLaatsteRonde ? `${sync.data.nieuwLaatsteRonde.toLocaleString('nl-NL')} nieuwe spots opgehaald · ` : ''}Laatst bijgewerkt {laatst}</span><small>{sync.data?.spots.toLocaleString('nl-NL') ?? 0} spots geïndexeerd</small></>
+                : sync.isError ? <span role="alert">Synchronisatiestatus kon niet worden geladen.</span> : <span>Spotsynchronisatie nog niet uitgevoerd</span>}
+      </div>
+      <button onClick={() => startSync.mutate()} disabled={sync.data?.bezig || startSync.isPending}>{startSync.isPending ? 'Starten…' : sync.data?.bezig ? 'Bezig…' : '↻ Nu ophalen'}</button>
     </div>
     {afzender && <div className={styles.afzenderFilter}><span>Afzender: {afzender}</span><button type="button" aria-label="Afzenderfilter wissen" onClick={wisAfzender}>✕</button></div>}
     <div className={styles.subFilters} aria-label="Subfilters; Ctrl of Command selecteert meerdere">

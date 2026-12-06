@@ -27,7 +27,7 @@ public sealed partial class SpotSync(SpotIndex index, Func<IOverzichtBron> bron,
         try
         {
             var b = bron();
-            status = status with { Bezig = true, Fout = null };
+            status = status with { Bezig = true, Fout = null, NieuwLaatsteRonde = 0 };
             await GroepAsync(b, groep, (tot, regels) =>
             {
                 var (spots, weg) = Verwerk(regels);
