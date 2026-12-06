@@ -62,3 +62,4 @@ export interface SpotReactie { messageId: string; poster: string; datum: string;
 export interface ReleaseVoorkeur { maxResolutie: 480 | 576 | 720 | 1080 | 2160; codec: 'H.264' | 'H.265' | 'AV1' | null; maxGrootteGb: number | null }
 export interface BekendWachtwoord { wachtwoord: string; afzender: string | null; categorie: number | null; keren: number; laatst: string; eigen: boolean }
 export interface WachtwoordInstellingen { aan: boolean; maxKandidaten: number }
+export interface GeenRuimte { melding: string; nodig: number; vrij: number; alternatief: Spot | null }
