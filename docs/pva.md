@@ -53,6 +53,7 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 | 3.5 | Desktop-client (optioneel ingebouwde server) | X | 2.4 |
 | 3.6 | SABnzbd-koppeling en downloaden | A/X | 2.3 |
 | 3.7 | Weergave-instellingen (categorieën, subfilters) | X | 2.4 |
+| 3.8 | **Mooimaken (to do, pas als alles werkt):** webclient op SmartAdmin-layout (Control Center-dashboard, kaartweergave zoals usercontact). Betaalde template: `HTML-template/` nooit in git, repo blijft privé tot licentiecheck (zie 4.2) | X | 2.4, werkende schermen |
 
 ## Fase 4 — Openbaar
 | # | Taak | Wie |
