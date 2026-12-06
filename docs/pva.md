@@ -4,7 +4,7 @@ Doel: NZB's live streamen via een headless server met losse clients (web, deskto
 GitHub gaat openbaar zodra er een werkende versie is. Geen code van Start (Loek) overnemen; alleen als inspiratie.
 
 Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `docs/opdrachten/`) ·
-**A** = Aider/Ollama (kleine klussen: extra tests, documentatie) · **M** = Max (keuzes, testen, publiceren)
+**A** = Aider/Ollama (kleine klussen: extra tests, documentatie) · **E** = eigenaar (keuzes, testen, publiceren)
 
 ## Klaar
 - [x] Opzet: .NET 10 Native AOT, NUnit, CI (Linux x64/arm64, Windows, Docker), lokale `build.ps1`
@@ -26,7 +26,7 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 | 1.7 | `/api/stream/{id}` met HTTP Range | C | 1.5 |
 | 1.8 | Extra tests (randgevallen parser, Range, pool) | A | 1.2, 1.7 |
 | 1.9 | Webclient: Instellingen-scherm (Verbindingen) + speler op echte stream | X | 1.4, 1.7 |
-| 1.10 | Testen met echte newsserver en NZB | M | 1.7 |
+| 1.10 | Testen met echte newsserver en NZB | E | 1.7 |
 
 ## Fase 2 — Spots zoeken
 | # | Taak | Wie | Hangt af van |
@@ -53,10 +53,10 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 ## Fase 4 — Openbaar
 | # | Taak | Wie |
 |---|---|---|
-| 4.1 | Licentie kiezen, README, bijdragegids | M/C |
+| 4.1 | Licentie kiezen, README, bijdragegids | E/C |
 | 4.2 | Controle: geen code/teksten van Start, geen geheimen in geschiedenis | C |
 | 4.3 | Release-pipeline (AOT-binaries + Docker-image) | C |
-| 4.4 | Repo openbaar zetten | M |
+| 4.4 | Repo openbaar zetten | E |
 
 ## Bewust niet
 - Slaapstand op de server
