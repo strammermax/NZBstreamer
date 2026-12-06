@@ -79,13 +79,13 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 | 5.3 | Bioscooptrailers tijdens voorbereiden | Kern: trailer-cache | Trailer tonen, uitfaden naar de film | C/X | 3 |
 | 5.4 | Streamingbibliotheek (server ✔: `.strm` in Films/Series, `/api/bibliotheek`, `/api/instellingen/bibliotheek`; automatische ronde en terugkijkperiode ✔) | Plugin "bibliotheek": automatisch toevoegen, terugkijkperiode, `.strm` voor Jellyfin/Kodi/Emby | Bibliotheekscherm, automatische opties en filter ✔ (Codex 023/025) | C/X | 3 |
 | 5.5 | Ontdubbelaar (server ✔: `/api/spots?gegroepeerd=true`, `?groep=`) | Kern (zoekindex): releases van dezelfde film groeperen (titel+jaar) | Eén poster per film, versie kiezen (resolutie, grootte, afzender; bezig: Codex 017) | C/X | 2 |
-| 5.6 | Ondertitels | Kern: losse .srt/.vtt uit de release als WebVTT ✔. Plugin "ondertitels": daarna, dan OpenSubtitles/Subdl/SubSource/Bazarr op prioriteit, cache + "niets gevonden" 12 u, volgende aflevering vooraf, VobSub → SRT (OCR); API-sleutels alleen hier | Diensten aan/uit + prioriteit, taal kiezen in de speler | X (+C contract) | 3 |
+| 5.6 | Ondertitels | Kern: losse .srt/.vtt uit de release als WebVTT ✔. Plugin "ondertitels": daarna, dan OpenSubtitles/Subdl/SubSource/Bazarr op prioriteit, cache + "niets gevonden" 12 u, volgende aflevering vooraf, VobSub → SRT (OCR); API-sleutels alleen hier | Ondertitels in de speler (bezig: Codex 028); diensten aan/uit en prioriteit volgen | X (+C contract) | 3 |
 | 5.7 | Wachtwoorden (PasswordGrabber) (server ✔: wachtwoordboek, `/api/wachtwoorden`, `/api/instellingen/wachtwoorden`) | Kern: kandidaten in volgorde NZB → spottekst → zelfde afzender+soort → zelfde afzender → eigen lijst → vaakst gezien (max. instelbaar); tabel met tellingen; streamen probeert de hele lijst | Wachtwoordvraag als niets past; tabel bekijken; instellingen (aan/uit, aantal; bezig: Codex 018) | C/X | 1 (NZB+tekst ✔), 2 (tabel) |
 | 5.8 | ✔ Usenet-beschikbaarheid (server ✔: STAT-steekproef, nachtelijke controle, uitslagen/API; scherm klaar: Codex 022) | Kern (taak): steekproef op compleetheid, kapotte vervangen, 's nachts | Status, handmatige controle en alternatief | C/X | 2 |
 | 5.9 | UsenetTurbo | Kern: snelle yEnc ✔; snelheidstest per aantal verbindingen | Knop "snelheidstest" bij Verbindingen | C/X (bezig: codex 010) | 2 |
 | 5.10 | Lezer PDF/CBR/CBZ (PdfCbrLezer) | Plugin "lezer": pagina's als afbeelding leveren | Lezerscherm | A/X | 3 |
 | 5.11 | Spot publiceren (SpotToevoegen) | Plugin "publiceren": RAR/7z, PAR2, posten via eigen postserver; geheimen alleen hier | Formulier (NZB of bestanden, categorie, afbeelding) | C/X | 3 |
-| 5.12 | Pluginbeheer | Kern: ZIP installeren/up-/downgraden ✔, verwijderen met behoud van instellingen ✔, versleuteld export/import ✔ | Pluginscherm status/schema ✔ (Codex 024); installeren, verwijderen en export/import (bezig: Codex 027) | C/X | 3 |
+| 5.12 | Pluginbeheer | Kern: ZIP installeren/up-/downgraden ✔, verwijderen met behoud van instellingen ✔, versleuteld export/import ✔ | Pluginscherm status/schema, installeren, verwijderen en export/import ✔ (Codex 024/027) | C/X | 3 |
 | 5.13 | Plugin-updater | Kern: ondertekende releases controleren en installeren | Melding + knop "bijwerken", auto aan/uit | C/X | 3 |
 | 5.14 | Plex (StartPlexStreamer) | Plugin "plex": virtuele map (FUSE/WinFsp), exacte grootte meten | Status + instellingen; Plex is de speler | C | 3 |
 | 5.15 | Jellyfin (StartJellyfinStreamer) | Plugin "jellyfin" (server-API) | Jellyfin-plugin (C#): zoeken, trailers, intro, opslaan | C | 3 |
@@ -96,6 +96,7 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 ## Recent afgerond
 | Opdracht | Wie | Resultaat | Commit | Verificatie |
 |---|---|---|---|---|
+| 027 | Codex | Plugin installeren/upgraden/terugzetten, verwijderen met bevestiging, versleutelde export/import | `5277597` | `pwsh build.ps1 -Snel`: 331 server- en 104 webtests groen |
 | 026 | Codex | Weergavevoorkeuren, categorie- en subcategoriefilters, lijst/kaarten, paging en kaartvelden | `05adb12` | `pwsh build.ps1 -Snel`: 331 server- en 98 webtests groen |
 | 025 | Codex | Automatische bibliotheekinstellingen en filter voor automatisch/zelf toegevoegd | `2eab7f2` | `pwsh build.ps1 -Snel`: 315 server- en 91 webtests groen |
 | 024 | Codex | Pluginstatus en schemaformulier met veilige geheime velden | `69c7860` | `pwsh build.ps1 -Snel`: 314 server- en 88 webtests groen |
