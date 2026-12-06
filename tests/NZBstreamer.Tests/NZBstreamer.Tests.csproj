@@ -24,6 +24,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\NZBstreamer.Core\NZBstreamer.Core.csproj" />
     <ProjectReference Include="..\..\src\NZBstreamer.Server\NZBstreamer.Server.csproj" />
+    <!-- Alleen mee laten bouwen (eind-tot-eindtest van plugins), niet als assembly gebruiken. -->
+    <ProjectReference Include="..\..\src\Plugins\Voorbeeld\Voorbeeld.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
 </Project>
