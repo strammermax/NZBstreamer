@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, DownloadGeenRuimte } from '../../api/client'
 import type { GeenRuimte, StreamMelding } from '../../api/typen'
+import { bewaarSpelerWeergave, leesSpelerWeergave, type SpelerWeergave } from './spelerWeergave'
 import styles from './Speler.module.css'
 
 const faseTekst = (fase: string) => ({ wachten: 'Wachten…', downloaden: 'Downloaden…', herstellen: 'Herstellen…', uitpakken: 'Uitpakken…' }[fase] || fase)
 
-export function Speler({ releaseId }: { releaseId: string }) {
+export function Speler({ releaseId, standalone = false }: { releaseId: string; standalone?: boolean }) {
   const cache = useQueryClient()
   const [laden, setLaden] = useState(true)
   const [fout, setFout] = useState('')
@@ -17,6 +18,11 @@ export function Speler({ releaseId }: { releaseId: string }) {
   const [downloadAanbieden, setDownloadAanbieden] = useState(false)
   const [geenRuimte, setGeenRuimte] = useState<GeenRuimte | null>(null)
   const [alternatiefBezig, setAlternatiefBezig] = useState(false)
+  const [weergave, setWeergave] = useState<SpelerWeergave>(leesSpelerWeergave)
+  const [popupOpen, setPopupOpen] = useState(() => leesSpelerWeergave() === 'popup')
+  const [externTip, setExternTip] = useState(false)
+  const [wachtwoordIngevoerd, setWachtwoordIngevoerd] = useState(false)
+  const popupSluitKnop = useRef<HTMLButtonElement>(null)
   const [omgezet, setOmgezet] = useState(false)
   const [mp4Start, setMp4Start] = useState(0)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -43,7 +49,6 @@ export function Speler({ releaseId }: { releaseId: string }) {
   const gedownload = status.data?.fase === 'klaar'
   const bronUrl = api.streamUrl(releaseId, wachtwoord || undefined)
   const url = gedownload ? api.downloadStreamUrl(releaseId) : omgezet ? api.mp4Url(releaseId, wachtwoord || undefined, mp4Start) : bronUrl
-  const vlcUrl = omgezet && !gedownload ? bronUrl : url
 
   useEffect(() => {
     let actief = true
@@ -52,10 +57,31 @@ export function Speler({ releaseId }: { releaseId: string }) {
   }, [releaseId])
 
   const kopieer = async () => {
-    const volledig = `${location.origin}${vlcUrl}`
-    try { await navigator.clipboard.writeText(volledig); setFout('Stream-URL gekopieerd: ' + volledig) }
-    catch { setFout(volledig) }
+    const volledig = new URL(api.streamUrl(releaseId), location.origin).toString()
+    try { await navigator.clipboard.writeText(volledig); setFout('Gekopieerd') }
+    catch { setFout('Kopiëren is niet beschikbaar in deze browser.') }
   }
+  const kiesWeergave = (waarde: SpelerWeergave) => {
+    setWeergave(waarde)
+    bewaarSpelerWeergave(waarde)
+    if (waarde === 'popup') { setPopupOpen(true); return }
+    if (waarde === 'venster' || waarde === 'tabblad') {
+      const adres = new URL(`/speler/${encodeURIComponent(releaseId)}`, location.origin).toString()
+      window.open(adres, '_blank', waarde === 'venster' ? 'popup,width=1100,height=760' : undefined)
+    }
+    setPopupOpen(false)
+  }
+  const sluitPopup = () => {
+    videoRef.current?.pause()
+    setPopupOpen(false)
+  }
+  useEffect(() => { if (!popupOpen && weergave === 'popup') popupSluitKnop.current?.focus() }, [popupOpen, weergave])
+  useEffect(() => {
+    if (!popupOpen) return
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); sluitPopup() } }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [popupOpen])
   const videoFout = async () => {
     if (gedownload) { setFout('De gedownloade video kan niet worden afgespeeld in deze browser.'); setLaden(false); return }
     try {
@@ -91,6 +117,7 @@ export function Speler({ releaseId }: { releaseId: string }) {
     setFout('')
     setLaden(true)
     setWachtwoord(ww)
+    setWachtwoordIngevoerd(true)
     setOmgezet(false)
     setMp4Start(0)
     if (wachtwoordBron === 'download' || (status.data?.fase === 'fout' && status.data.wachtwoordNodig)) starten.mutate(ww)
@@ -118,10 +145,16 @@ export function Speler({ releaseId }: { releaseId: string }) {
     setLaden(true)
   }
 
-  return (
-    <div className={styles.pagina}>
+  const spelerInhoud = <>
       <button className={styles.terug} onClick={() => history.back()}>← Terug</button>
-      <button className={styles.terug} onClick={() => void kopieer()}>Open in VLC · kopieer stream-URL</button>
+      <label className={styles.keuze}>Weergave <select aria-label="Weergave speler" value={weergave} onChange={e => kiesWeergave(e.target.value as SpelerWeergave)}>
+        <option value="pagina">In de pagina</option><option value="popup">Pop-up</option><option value="venster">Nieuw venster</option><option value="tabblad">Nieuw tabblad</option>
+      </select></label>
+      <a className={styles.terug} href={`vlc://${new URL(api.streamUrl(releaseId), location.origin).toString()}`} onClick={() => { setExternTip(false); window.setTimeout(() => setExternTip(true), 1500) }}>Open in VLC</a>
+      {navigator.userAgent.includes('Windows') && <a className={styles.terug} href={`potplayer://${new URL(api.streamUrl(releaseId), location.origin).toString()}`} onClick={() => { setExternTip(false); window.setTimeout(() => setExternTip(true), 1500) }}>Open in PotPlayer</a>}
+      <button className={styles.terug} onClick={() => void kopieer()}>Kopieer streamadres</button>
+      {externTip && <p role="status">Werkt de knop niet? Kopieer het adres en plak het in VLC → Media → Netwerkstream openen.</p>}
+      {wachtwoordIngevoerd && <p role="status">Speel eerst kort af, dan werkt het adres ook in VLC.</p>}
       {nzbBevatWachtwoord && <p role="status">Deze NZB bevat een wachtwoord; de server probeert dat eerst automatisch.</p>}
       {laden && <p role="status">Laden…</p>}
       {downloadLoopt && <div className={styles.download} role="status">
@@ -156,7 +189,12 @@ export function Speler({ releaseId }: { releaseId: string }) {
       </button>}
       {status.data?.fase === 'klaar' && <button className={styles.verwijderen} onClick={() => verwijderen.mutate()} disabled={verwijderen.isPending}>🗑 Download verwijderen</button>}
       {status.data?.fase === 'fout' && <button className={styles.verwijderen} onClick={() => verwijderen.mutate()} disabled={verwijderen.isPending}>🗑 Download verwijderen</button>}
-      <video ref={videoRef} key={url} className={styles.video} src={url} controls autoPlay onCanPlay={() => setLaden(false)} onError={() => void videoFout()} />
-    </div>
-  )
+      {(!weergave || weergave !== 'popup' || popupOpen) && <video ref={videoRef} key={url} className={styles.video} src={url} controls autoPlay onCanPlay={() => { setLaden(false); if (wachtwoordIngevoerd) setWachtwoordIngevoerd(false) }} onError={() => void videoFout()} />}
+  </>
+  if (weergave === 'popup' && !popupOpen) return <div className={standalone ? styles.solo : styles.pagina}>
+    <button ref={popupSluitKnop} className={styles.terug} onClick={() => setPopupOpen(true)}>Pop-up opnieuw openen</button>
+    <button className={styles.terug} onClick={() => { setWeergave('pagina'); bewaarSpelerWeergave('pagina') }}>Terug naar speler in de pagina</button>
+  </div>
+  if (weergave === 'popup' && popupOpen) return <div className={styles.overlay} role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) sluitPopup() }}><section className={styles.popup} role="dialog" aria-modal="true" aria-label="Videospeler"><button ref={popupSluitKnop} className={styles.terug} onClick={sluitPopup}>Sluiten</button>{spelerInhoud}</section></div>
+  return <div className={standalone ? styles.solo : styles.pagina}>{spelerInhoud}</div>
 }

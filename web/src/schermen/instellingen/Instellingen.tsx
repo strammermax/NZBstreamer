@@ -5,6 +5,7 @@ import { leesRecenteNzbs, type RecenteNzb } from '../../api/recenteNzbs'
 import { api, ApiFout } from '../../api/client'
 import type { AchtergrondInstellingen, ReleaseVoorkeur, WachtwoordInstellingen } from '../../api/typen'
 import styles from './Instellingen.module.css'
+import { bewaarSpelerWeergave, leesSpelerWeergave } from '../speler/spelerWeergave'
 
 const later = ['Synchroniseren', 'Filters', 'Weergave', 'Downloaden', 'Server', 'Plugins']
 const queryKey = ['instellingen', 'verbindingen'] as const
@@ -30,7 +31,7 @@ function beginwaarden(bron: Verbindingen) {
 
 export function Instellingen() {
   const cache = useQueryClient()
-  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd' | 'release' | 'wachtwoorden'>('verbindingen')
+  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd' | 'release' | 'wachtwoorden' | 'speler'>('verbindingen')
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => verbindingenApi.lees(signal),
@@ -68,6 +69,7 @@ export function Instellingen() {
         <button type="button" role="tab" id="geblokkeerd-tab" aria-selected={tab === 'geblokkeerd'} aria-controls="geblokkeerd-paneel" onClick={() => zetTab('geblokkeerd')}>Geblokkeerd</button>
         <button type="button" role="tab" id="release-tab" aria-selected={tab === 'release'} aria-controls="release-paneel" onClick={() => zetTab('release')}>Releasekeuze</button>
         <button type="button" role="tab" id="wachtwoorden-tab" aria-selected={tab === 'wachtwoorden'} aria-controls="wachtwoorden-paneel" onClick={() => zetTab('wachtwoorden')}>Wachtwoorden</button>
+        <button type="button" role="tab" id="speler-tab" aria-selected={tab === 'speler'} aria-controls="speler-paneel" onClick={() => zetTab('speler')}>Speler</button>
         {later.map(tab => <button key={tab} type="button" role="tab" aria-selected="false" disabled title="Komt later">{tab}<small>Komt later</small></button>)}
       </div>
       {tab === 'verbindingen' && <section id="verbindingen-paneel" role="tabpanel" aria-labelledby="verbindingen-tab" className={styles.paneel}>
@@ -96,8 +98,21 @@ export function Instellingen() {
         {release.data && <ReleasekeuzeFormulier bron={release.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'release'], waarden)} />}
       </section>}
       {tab === 'wachtwoorden' && <section id="wachtwoorden-paneel" role="tabpanel" aria-labelledby="wachtwoorden-tab" className={styles.paneel}><WachtwoordenPaneel /></section>}
+      {tab === 'speler' && <section id="speler-paneel" role="tabpanel" aria-labelledby="speler-tab" className={styles.paneel}><SpelerVoorkeur /></section>}
     </main>
   )
+}
+
+function SpelerVoorkeur() {
+  const [weergave, zetWeergave] = useState(leesSpelerWeergave)
+  return <div>
+    <h3>Waar speelt de film?</h3>
+    <label htmlFor="speler-weergave">Weergave</label>{' '}
+    <select id="speler-weergave" value={weergave} onChange={e => { const waarde = e.target.value as Parameters<typeof bewaarSpelerWeergave>[0]; zetWeergave(waarde); bewaarSpelerWeergave(waarde) }}>
+      <option value="pagina">In de pagina</option><option value="popup">Pop-up over de pagina</option><option value="venster">Nieuw venster</option><option value="tabblad">Nieuw tabblad</option>
+    </select>
+    <p>Je keuze wordt op dit apparaat bewaard.</p>
+  </div>
 }
 
 const wachtwoordRijSleutel = (r: import('../../api/typen').BekendWachtwoord) => JSON.stringify([r.wachtwoord, r.afzender, r.categorie])

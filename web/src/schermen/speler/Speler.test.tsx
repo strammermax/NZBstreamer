@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Speler } from './Speler'
+import { leesRoute } from '../../onderdelen/route'
 
 describe('wachtwoord in de speler', () => {
   let fetchMock: ReturnType<typeof vi.fn>
@@ -42,8 +43,12 @@ describe('wachtwoord in de speler', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Afspelen' }))
 
     await waitFor(() => expect(document.querySelector('video')).toHaveAttribute('src', '/api/stream/release-1?wachtwoord=geheim%20woord'))
-    fireEvent.click(screen.getByRole('button', { name: /kopieer stream-URL/i }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('/api/stream/release-1?wachtwoord=geheim%20woord'))
+    expect(await screen.findByText('Speel eerst kort af, dan werkt het adres ook in VLC.')).toBeInTheDocument()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    fireEvent.click(screen.getByRole('button', { name: 'Kopieer streamadres' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('http://localhost:3000/api/stream/release-1'))
+    expect(writeText.mock.calls[0][0]).not.toContain('wachtwoord')
   })
 
   it('toont een fout wachtwoord en leegt het invoerveld', async () => {
@@ -55,6 +60,47 @@ describe('wachtwoord in de speler', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Het wachtwoord klopt niet.')
     expect(screen.getByLabelText(/Dit archief heeft een wachtwoord/)).toHaveValue('')
+  })
+})
+
+describe('weergave en externe speler', () => {
+  beforeEach(() => { localStorage.clear(); window.location.hash = '' })
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); window.location.hash = '' })
+
+  function renderPlayer() {
+    return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Speler releaseId="film/id" /></QueryClientProvider>)
+  }
+
+  it('opent de spelerroute in een nieuw venster of tabblad', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    renderPlayer()
+    fireEvent.change(screen.getByLabelText('Weergave speler'), { target: { value: 'venster' } })
+    expect(open).toHaveBeenCalledWith('http://localhost:3000/speler/film%2Fid', '_blank', 'popup,width=1100,height=760')
+    fireEvent.change(screen.getByLabelText('Weergave speler'), { target: { value: 'tabblad' } })
+    expect(open).toHaveBeenLastCalledWith('http://localhost:3000/speler/film%2Fid', '_blank', undefined)
+    open.mockRestore()
+  })
+
+  it('opent een pop-up die met Escape sluit en de video pauzeert', async () => {
+    renderPlayer()
+    fireEvent.change(screen.getByLabelText('Weergave speler'), { target: { value: 'popup' } })
+    const video = screen.getByRole('dialog').querySelector('video')!
+    const pause = vi.spyOn(video, 'pause').mockImplementation(() => {})
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(pause).toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Pop-up opnieuw openen' })).toHaveFocus())
+  })
+
+  it('biedt een absoluut VLC-adres zonder wachtwoord aan', () => {
+    renderPlayer()
+    const link = screen.getByRole('link', { name: 'Open in VLC' })
+    expect(link).toHaveAttribute('href', 'vlc://http://localhost:3000/api/stream/film%2Fid')
+    expect(link.getAttribute('href')).not.toContain('wachtwoord')
+  })
+
+  it('leest de losse spelerroute voor een nieuw venster of tabblad', () => {
+    expect(leesRoute('', '/speler/film%2Fid')).toEqual({ scherm: 'speler', releaseId: 'film/id', los: true })
   })
 })
 

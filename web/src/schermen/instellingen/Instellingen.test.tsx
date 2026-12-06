@@ -163,6 +163,18 @@ describe('Instellingen voor verbindingen', () => {
   })
 })
 
+describe('instelling voor spelerweergave', () => {
+  it('bewaart de gekozen weergave voor de speler', async () => {
+    localStorage.removeItem('nzbstreamer.speler.weergave')
+    await toon()
+    fireEvent.click(screen.getByRole('tab', { name: 'Speler' }))
+    const keuze = await screen.findByLabelText('Weergave')
+    expect(keuze).toHaveValue('pagina')
+    fireEvent.change(keuze, { target: { value: 'popup' } })
+    expect(localStorage.getItem('nzbstreamer.speler.weergave')).toBe('popup')
+  })
+})
+
 describe('Snelheidstest', () => {
   afterEach(() => { localStorage.removeItem('nzbstreamer.recentNzb') })
 

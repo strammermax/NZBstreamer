@@ -79,7 +79,7 @@ describe('posters → detail → speler', () => {
   it('speler toont de echte stream direct met laadstatus', async () => {
     toon(<Speler releaseId="f6-a" />)
     expect(await screen.findByRole('status')).toHaveTextContent('Laden')
-    expect(screen.getByRole('button', { name: /Open in VLC/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open in VLC' })).toBeInTheDocument()
   })
 
   it('routes worden goed gelezen', () => {

@@ -1,9 +1,11 @@
 // Minimale hash-router (geen extra pakket): #/  #/detail/<id>  #/afspelen/<releaseId>  #/instellingen
 import { useSyncExternalStore } from 'react'
 
-export type Route = { scherm: 'posters'; poster?: string } | { scherm: 'instellingen' } | { scherm: 'plugins' } | { scherm: 'detail'; id: string; groep?: string; versies?: number; melding?: string } | { scherm: 'speler'; releaseId: string } | { scherm: 'nzb'; id: string }
+export type Route = { scherm: 'posters'; poster?: string } | { scherm: 'instellingen' } | { scherm: 'plugins' } | { scherm: 'detail'; id: string; groep?: string; versies?: number; melding?: string } | { scherm: 'speler'; releaseId: string; los?: boolean } | { scherm: 'nzb'; id: string }
 
-export function leesRoute(hash: string): Route {
+export function leesRoute(hash: string, pathname = ''): Route {
+  const solo = pathname.match(/^\/speler\/([^/]+)\/?$/)
+  if (solo) return { scherm: 'speler', releaseId: decodeURIComponent(solo[1]), los: true }
   const [pad, zoek = ''] = hash.replace(/^#/, '').split('?')
   const [, a, b] = pad.split('/')
   if (!a) {
@@ -26,6 +28,7 @@ export const ga = (pad: string) => { window.location.hash = pad }
 
 const abonneer = (f: () => void) => { window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }
 export function useRoute(): Route {
-  const hash = useSyncExternalStore(abonneer, () => window.location.hash)
-  return leesRoute(hash)
+  const route = useSyncExternalStore(abonneer, () => `${window.location.pathname}|${window.location.hash}`)
+  const [pathname, hash = ''] = route.split('|')
+  return leesRoute(hash, pathname)
 }

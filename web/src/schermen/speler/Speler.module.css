@@ -14,3 +14,8 @@
 .zoekknoppen button { padding: 0.4rem 0.65rem; color: #e2e8f0; background: #1f2937; border: 1px solid #475569; border-radius: 6px; cursor: pointer; }
 .wacht { display: grid; place-items: center; gap: 0.5rem; padding: 4rem 1rem; background: #111827; border-radius: 8px; }
 .wacht progress { width: min(500px, 90%); accent-color: #f59e0b; }
+.keuze { display: inline-flex; align-items: center; gap: .4rem; margin: 0 .6rem 1rem 0; }
+.keuze select { padding: .45rem; color: #e2e8f0; background: #1f2937; border: 1px solid #475569; border-radius: 6px; }
+.overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 2rem; background: #000b; }
+.popup { width: min(1100px, 100%); max-height: 95vh; overflow: auto; padding: 1rem; background: #0b1120; border: 1px solid #475569; border-radius: 10px; box-shadow: 0 18px 60px #000c; }
+.solo { min-height: 100vh; padding: 1rem; background: #0b1120; color: #e2e8f0; }

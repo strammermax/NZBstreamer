@@ -18,6 +18,7 @@ export default function App() {
     window.addEventListener('dragover', over); window.addEventListener('drop', drop)
     return () => { window.removeEventListener('dragover', over); window.removeEventListener('drop', drop) }
   }, [])
+  if (route.scherm === 'speler' && route.los) return <main className={styles.app}><Speler releaseId={route.releaseId} standalone /></main>
   return (
     <div className={styles.app}>
       <header className={styles.kop}>
