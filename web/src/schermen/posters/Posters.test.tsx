@@ -1,10 +1,11 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { Posters } from './Posters'
 import { Detail } from '../detail/Detail'
 import { Speler } from '../speler/Speler'
 import { leesRoute } from '../../onderdelen/route'
+afterEach(cleanup)
 
 const toon = (ui: React.ReactNode) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>)
@@ -21,7 +22,8 @@ describe('posters → detail → speler', () => {
   it('detail toont releases met afspeelknop', async () => {
     toon(<Detail id="f6" />)
     expect(await screen.findByText(/Sterrenstof/, { selector: 'h2' })).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /Afspelen/ })).toHaveLength(2)
+    expect(screen.getByRole('button', { name: /Afspelen/ })).toBeInTheDocument()
+    expect(screen.getAllByRole('tab')).toHaveLength(3)
   })
 
   it('speler toont eerst het wachtscherm', async () => {
@@ -33,5 +35,15 @@ describe('posters → detail → speler', () => {
     expect(leesRoute('#/film/f3')).toEqual({ scherm: 'detail', id: 'f3' })
     expect(leesRoute('#/afspelen/f3-a')).toEqual({ scherm: 'speler', releaseId: 'f3-a' })
     expect(leesRoute('')).toEqual({ scherm: 'posters' })
+  })
+})
+
+describe('detail', () => {
+  it('toont wachtwoord, versies en bestanden', async () => {
+    toon(<Detail id="f3" />)                        // nr 3: heeft een wachtwoord
+    expect(await screen.findByText('nep3Ww')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /GB|MB/ }).length).toBeGreaterThanOrEqual(2)
+    fireEvent.click(screen.getByRole('tab', { name: /Bestanden/ }))
+    expect(screen.getByText(/part01\.rar/)).toBeInTheDocument()
   })
 })

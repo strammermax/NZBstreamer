@@ -53,9 +53,17 @@ export async function film(id: string): Promise<FilmDetail> {
   await wacht()
   const f = alle.find(x => x.id === id)
   if (!f) throw new Error('Niet gevonden')
+  const nr = Number(id.slice(1))
+  const stam = `${f.titel.replaceAll(' ', '.')}.${f.jaar}.1080p`
   return {
-    ...f, duurMin: 95 + (Number(id.slice(1)) * 7) % 60, genres: ['Actie', 'Drama'],
-    beschrijving: `Nepbeschrijving van ${f.titel}. De echte tekst komt straks uit de spot.`,
+    ...f, duurMin: 95 + (nr * 7) % 60, genres: ['Actie', 'Drama'], imdb: 5 + (nr % 40) / 10, reacties: nr % 6,
+    wachtwoord: nr % 3 === 0 ? `nep${nr}Ww` : undefined,
+    beschrijving: `Titel: ${f.titel}\nJaar: ${f.jaar}\nGenres: Actie, Drama\n\nNepbeschrijving. De echte tekst komt straks uit de spot.\n\nhttps://www.imdb.com/title/tt0000000/`,
+    nfo: `${stam}\n\nVideo : 1920x1080 @ 23.976 fps\nAudio : Engels DTS 5.1\nOndertitels : Nederlands, Engels`,
+    bestanden: [
+      ...Array.from({ length: 4 }, (_, i) => ({ naam: `${stam}.part0${i + 1}.rar`, grootte: Math.round(f.grootte / 4) })),
+      { naam: `${stam}.par2`, grootte: 40_000 },
+    ],
     releases: [
       { id: `${id}-a`, naam: `${f.titel.replaceAll(' ', '.')}.${f.jaar}.1080p.WEB.x264`, grootte: f.grootte, kwaliteit: f.kwaliteit },
       { id: `${id}-b`, naam: `${f.titel.replaceAll(' ', '.')}.${f.jaar}.720p.WEB.x264`, grootte: Math.round(f.grootte / 2), kwaliteit: '720p' },

@@ -6,6 +6,7 @@ import { grootte } from '../../onderdelen/opmaak'
 import { ga } from '../../onderdelen/route'
 import { CATEGORIEEN } from './categorieen'
 import { Zijbalk } from './Zijbalk'
+import { onthoudLijst } from '../../onderdelen/lijst'
 import styles from './Posters.module.css'
 
 // Zoekvraag blijft bewaard bij terug van detail (module-niveau, eenvoudig).
@@ -41,6 +42,7 @@ export function Posters() {
   const uitgesteld = useDeferredValue(vraag)
   const wijzig = (v: Zoekvraag) => { bewaard = v; zetVraag(v) }
   const { data, isPending, isError } = useQuery({ queryKey: ['films', uitgesteld], queryFn: () => api.films(uitgesteld) })
+  if (data) onthoudLijst(data.map(f => f.id))
   const { data: recent } = useQuery({ queryKey: ['aantallen', 24], queryFn: () => api.aantallen(true) })
 
   return (

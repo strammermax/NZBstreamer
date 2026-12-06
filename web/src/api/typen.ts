@@ -15,11 +15,18 @@ export interface FilmKaart {
 
 export interface Release { id: string; naam: string; grootte: number; kwaliteit?: string }
 
+export interface NzbBestand { naam: string; grootte: number }
+
 export interface FilmDetail extends FilmKaart {
   duurMin?: number
   genres: string[]
-  beschrijving?: string
-  releases: Release[]
+  imdb?: number
+  reacties: number
+  wachtwoord?: string
+  beschrijving?: string     // platte tekst uit de spot; links worden klikbaar gemaakt
+  nfo?: string
+  bestanden: NzbBestand[]
+  releases: Release[]       // versies (zelfde film, andere release)
 }
 
 export interface StreamStatus { status: 'bezig' | 'klaar' | 'fout'; procent?: number; fout?: string }

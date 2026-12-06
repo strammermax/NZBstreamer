@@ -27,7 +27,6 @@ Ontwerp: één `NntpInstellingen` per newsserver; twee `NntpPool`-instanties (sy
 |---|---|---|
 | Periode historie (uren … jaren, of alles binnen retentie) | S | Bepaalt sync én welke posters/details vooraf worden opgehaald |
 | Vooraf ophalen: posters, beschrijvingen/NFO, reacties | S | Elk aan/uit |
-| Slaapstand: achtergrondtaken pauzeren na X uur zonder gebruik | S | Voor een thuisserver die mag slapen |
 | Database leegmaken (wordt opnieuw opgebouwd) | S | Met bevestiging |
 | Instellingen exporteren/importeren | S | Exportbestand bevat geheimen: waarschuwen, eventueel versleutelen |
 
@@ -75,7 +74,6 @@ Ontwerp: één `NntpInstellingen` per newsserver; twee `NntpPool`-instanties (sy
 | Alleen bereikbaar vanaf deze computer (127.0.0.1) | ✓ bind-adres (standaard: hele netwerk in Docker/LXC, 127.0.0.1 bij ingebouwde desktopserver) | S |
 | Poort (standaard + vrije poort zoeken) | ✓ standaard 8100; geen automatisch wisselen bij een dienst (voorspelbaar adres) | S |
 | Toegang via hostnaam / reverse proxy | ✓ toegestane hostnamen (zoals `allowed_hosts`) | S |
-| Slaapstand | ✓ zie §2 | S |
 
 ## 7. Plugins
 
