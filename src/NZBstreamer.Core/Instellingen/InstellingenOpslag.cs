@@ -1,0 +1,77 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace NZBstreamer.Core.Instellingen;
+
+/// <summary>Newsserver-instellingen zonder geheimen (staat in settings.json).</summary>
+public sealed record VerbindingInstellingen(
+    string Host = "",
+    int Poort = 563,
+    bool Ssl = true,
+    string? Gebruiker = null,
+    int MaxVerbindingen = 8,
+    int SyncVerbindingen = 2,
+    int? RetentieJaren = null)
+{
+    public int StreamVerbindingen => Math.Max(0, MaxVerbindingen - SyncVerbindingen);
+}
+
+public sealed record Instellingen(VerbindingInstellingen Verbindingen)
+{
+    public static Instellingen Standaard { get; } = new(new VerbindingInstellingen());
+}
+
+/// <summary>Geheimen apart (secrets.json, op Linux rechten 600). Nooit in API-antwoorden of logs.</summary>
+public sealed record Geheimen(string? NewsWachtwoord = null)
+{
+    public override string ToString() => "Geheimen { *** }";
+}
+
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, WriteIndented = true)]
+[JsonSerializable(typeof(Instellingen))]
+[JsonSerializable(typeof(Geheimen))]
+internal sealed partial class InstellingenJson : JsonSerializerContext;
+
+/// <summary>Leest en schrijft settings.json en secrets.json in de datamap. Schrijven is atomair (tijdelijk bestand + verplaatsen).</summary>
+public sealed class InstellingenOpslag(string map)
+{
+    private readonly Lock slot = new();
+    private string Instellingenpad => Path.Combine(map, "settings.json");
+    private string Geheimenpad => Path.Combine(map, "secrets.json");
+
+    public Instellingen LeesInstellingen()
+    {
+        lock (slot) return Lees(Instellingenpad, InstellingenJson.Default.Instellingen) ?? Instellingen.Standaard;
+    }
+
+    public Geheimen LeesGeheimen()
+    {
+        lock (slot) return Lees(Geheimenpad, InstellingenJson.Default.Geheimen) ?? new Geheimen();
+    }
+
+    public void Bewaar(Instellingen instellingen, Geheimen geheimen)
+    {
+        lock (slot)
+        {
+            Directory.CreateDirectory(map);
+            Schrijf(Geheimenpad, JsonSerializer.SerializeToUtf8Bytes(geheimen, InstellingenJson.Default.Geheimen), geheim: true);
+            Schrijf(Instellingenpad, JsonSerializer.SerializeToUtf8Bytes(instellingen, InstellingenJson.Default.Instellingen), geheim: false);
+        }
+    }
+
+    private static T? Lees<T>(string pad, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type)
+    {
+        if (!File.Exists(pad)) return default;
+        try { return JsonSerializer.Deserialize(File.ReadAllBytes(pad), type); }
+        catch (JsonException e) { throw new InvalidDataException($"{Path.GetFileName(pad)} is beschadigd: {e.Message}", e); }
+    }
+
+    private static void Schrijf(string pad, byte[] inhoud, bool geheim)
+    {
+        var tijdelijk = pad + ".nieuw";
+        var opties = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
+        if (geheim && !OperatingSystem.IsWindows()) opties.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        using (var f = new FileStream(tijdelijk, opties)) { f.Write(inhoud); f.Flush(flushToDisk: true); }
+        File.Move(tijdelijk, pad, overwrite: true);
+    }
+}
