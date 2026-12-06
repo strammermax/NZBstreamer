@@ -21,7 +21,11 @@ builder.Services.AddSingleton(sp => new StreamSessies(() => sp.GetRequiredServic
 // Downloaden gebruikt de stream-pool (spots houden de sync-pool). Hulpprogramma's één keer zoeken.
 var zevenZip = new Lazy<IUitpakker?>(ZevenZip.Zoek);
 var par2 = new Lazy<IHersteller?>(Par2.Zoek);
-builder.Services.AddSingleton(sp => new DownloadBeheer(data, () => sp.GetRequiredService<Verbindingen>().Stream, () => zevenZip.Value, () => par2.Value));
+builder.Services.AddSingleton(_ => new WachtwoordBoek(data));
+builder.Services.AddSingleton(sp => new BekendeWachtwoorden(sp.GetRequiredService<WachtwoordBoek>(), sp.GetRequiredService<SpotIndex>(),
+    () => sp.GetRequiredService<InstellingenOpslag>().LeesInstellingen().WachtwoordenOfStandaard));
+builder.Services.AddSingleton(sp => new DownloadBeheer(data, () => sp.GetRequiredService<Verbindingen>().Stream, () => zevenZip.Value, () => par2.Value,
+    werkte: (id, ww) => sp.GetRequiredService<BekendeWachtwoorden>().Werkte(id, ww)));
 
 builder.Services.AddSingleton(_ => new SpotIndex(data));      // via fabriek: DI ruimt hem op
 builder.Services.AddSingleton(sp => new AfbeeldingCache(Path.Combine(data, "afbeeldingen"), () => sp.GetRequiredService<Verbindingen>().Overzicht,
@@ -82,6 +86,20 @@ app.MapGet("/api/spots/beste", (string groep, SpotIndex index, InstellingenOpsla
     ReleaseKeuze.Kies(index.Zoek(new SpotZoekVraag(Groep: groep, PerPagina: 200)).Spots, opslag.LeesInstellingen().ReleaseOfStandaard) is { } s
         ? Results.Ok(s)
         : Results.Json(new Melding("Geen versie past binnen je voorkeuren (resolutie of grootte)."), ServerJson.Default.Melding, statusCode: 404));
+// Wachtwoordboek (5.7). Wachtwoorden nooit loggen; DELETE met query-parameters (geen pad: geen wachtwoord in route-logs).
+app.MapGet("/api/wachtwoorden", (WachtwoordBoek boek) => boek.Lijst());
+app.MapPost("/api/wachtwoorden", (WachtwoordVerzoek v, WachtwoordBoek boek) =>
+    boek.VoegToe(v.Wachtwoord) ? Results.NoContent()
+        : Results.Json(new Melding("Vul een wachtwoord in van hooguit 128 tekens."), ServerJson.Default.Melding, statusCode: 400));
+app.MapDelete("/api/wachtwoorden", (string wachtwoord, string? afzender, WachtwoordBoek boek) =>
+    boek.Verwijder(wachtwoord, afzender) ? Results.NoContent() : Results.NotFound());
+app.MapGet("/api/instellingen/wachtwoorden", (InstellingenOpslag opslag) => opslag.LeesInstellingen().WachtwoordenOfStandaard);
+app.MapPut("/api/instellingen/wachtwoorden", (WachtwoordInstellingen w, InstellingenOpslag opslag) =>
+{
+    if (w.MaxKandidaten is < 1 or > 50) return Results.BadRequest(new Fouten(new() { ["maxKandidaten"] = "Kies 1 tot 50." }));
+    opslag.Bewaar(opslag.LeesInstellingen() with { Wachtwoorden = w }, opslag.LeesGeheimen());
+    return Results.NoContent();
+});
 // Achtergrond (2.8): periode, vooraf laden, sync-interval. Periode geldt voor de eerste keer (en na "opnieuw opbouwen").
 app.MapGet("/api/instellingen/achtergrond", (InstellingenOpslag opslag) => opslag.LeesInstellingen().AchtergrondOfStandaard);
 app.MapPut("/api/instellingen/achtergrond", (AchtergrondInstellingen a, InstellingenOpslag opslag) =>
@@ -240,14 +258,15 @@ app.MapPost("/api/nzb", async (HttpRequest req, NzbOpslag opslag, CancellationTo
 app.MapGet("/api/nzb/{id}", (string id, NzbOpslag opslag) =>
     opslag.Lees(id) is { } nzb ? Results.Ok(NzbInfo.Van(id, nzb)) : Results.NotFound());
 // wachtwoord: ?wachtwoord= (of header X-Wachtwoord, blijft uit logs/geschiedenis); anders uit de NZB-metadata.
-app.MapGet("/api/stream/{id}", async (string id, string? bestand, string? wachtwoord, HttpRequest req, NzbOpslag opslag, Verbindingen verbindingen, StreamSessies sessies, SpotVoorlader spots, CancellationToken ct) =>
+app.MapGet("/api/stream/{id}", async (string id, string? bestand, string? wachtwoord, HttpRequest req, NzbOpslag opslag, Verbindingen verbindingen, StreamSessies sessies, SpotVoorlader spots, BekendeWachtwoorden bekend, CancellationToken ct) =>
 {
     if (opslag.Lees(id) is not { } nzb) return Results.NotFound();
     if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
     var ww = req.Headers["X-Wachtwoord"].FirstOrDefault() ?? wachtwoord;
     try
     {
-        var (stroom, info) = await sessies.OpenAsync(id, nzb, bestand, ww, ct, spots.WachtwoordTekst(id));
+        var (stroom, info) = await sessies.OpenAsync(id, nzb, bestand, ww, ct, spots.WachtwoordTekst(id), bekend.Voor(id), bekend.Max);
+        bekend.Werkte(id, info.Wachtwoord);
         return Results.Stream(stroom, NzbOpslag.ContentType(info.Naam), enableRangeProcessing: true);
     }
     catch (GeenVideo e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 409); }
@@ -261,14 +280,14 @@ app.MapGet("/api/stream/{id}", async (string id, string? bestand, string? wachtw
 // Omzetten voor de browser (5.2): MP4 met AAC. ?start=seconden om door te spoelen. Bron = eigen /api/stream via
 // loopback (ffmpeg zoekt dan zelf met Range); zonder echte poort (tests) via stdin vanaf het begin.
 var omzetter = new Lazy<Omzetter?>(Omzetter.Zoek);
-app.MapGet("/api/stream/{id}/mp4", async (string id, string? bestand, string? wachtwoord, double? start, HttpContext ctx, NzbOpslag opslag, Verbindingen verbindingen, StreamSessies sessies, SpotVoorlader spots, CancellationToken ct) =>
+app.MapGet("/api/stream/{id}/mp4", async (string id, string? bestand, string? wachtwoord, double? start, HttpContext ctx, NzbOpslag opslag, Verbindingen verbindingen, StreamSessies sessies, SpotVoorlader spots, BekendeWachtwoorden bekend, CancellationToken ct) =>
 {
     if (opslag.Lees(id) is not { } nzb) return Results.NotFound();
     if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
     if (omzetter.Value is not { } o) return Results.Json(new Melding("ffmpeg ontbreekt; zet het in tools/ of installeer het."), ServerJson.Default.Melding, statusCode: 501);
     var ww = ctx.Request.Headers["X-Wachtwoord"].FirstOrDefault() ?? wachtwoord;
     Stream stroom;
-    try { (stroom, _) = await sessies.OpenAsync(id, nzb, bestand, ww, ct, spots.WachtwoordTekst(id)); }      // fouten (wachtwoord, gecomprimeerd) als JSON
+    try { (stroom, var info) = await sessies.OpenAsync(id, nzb, bestand, ww, ct, spots.WachtwoordTekst(id), bekend.Voor(id), bekend.Max); bekend.Werkte(id, info.Wachtwoord); }      // fouten (wachtwoord, gecomprimeerd) als JSON
     catch (RarWachtwoordNodig e) { return Results.Json(new Melding(e.Message, WachtwoordNodig: true), ServerJson.Default.Melding, statusCode: 409); }
     catch (Exception e) when (e is GeenVideo or NotSupportedException) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 409); }
 
@@ -299,7 +318,7 @@ static string? LoopbackAdres(HttpContext ctx)
 
 // Eerst downloaden, dan afspelen (gecomprimeerde releases). Wachtwoord zoals bij /api/stream.
 var dl = app.MapGroup("/api/download/{id}");
-dl.MapPost("", (string id, string? wachtwoord, HttpRequest req, NzbOpslag opslag, Verbindingen verbindingen, DownloadBeheer beheer, SpotVoorlader spots, SpotIndex index, InstellingenOpslag instellingen) =>
+dl.MapPost("", (string id, string? wachtwoord, HttpRequest req, NzbOpslag opslag, Verbindingen verbindingen, DownloadBeheer beheer, SpotVoorlader spots, SpotIndex index, InstellingenOpslag instellingen, BekendeWachtwoorden bekend) =>
 {
     if (opslag.Lees(id) is not { } nzb) return Results.NotFound();
     if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
@@ -308,7 +327,7 @@ dl.MapPost("", (string id, string? wachtwoord, HttpRequest req, NzbOpslag opslag
     if (beheer.Status(id) is null or { Fase: "fout" } && DownloadBeheer.Nodig(nzb) is var nodig && beheer.VrijeRuimte() is var vrij && vrij < nodig)
         return Results.Json(new GeenRuimte($"Te weinig schijfruimte: {vrij >> 20} MB vrij, ongeveer {nodig >> 20} MB nodig.", nodig, vrij,
             ReleaseKeuze.Alternatief(index, id, instellingen.LeesInstellingen().ReleaseOfStandaard, vrij, DownloadBeheer.Factor)), ServerJson.Default.GeenRuimte, statusCode: 507);
-    var status = beheer.Start(id, nzb, WachtwoordKandidaten.Maak([ww, StreamSessies.WachtwoordUit(nzb)], WachtwoordKandidaten.UitTekst(spots.WachtwoordTekst(id))));
+    var status = beheer.Start(id, nzb, WachtwoordKandidaten.MaakTot(bekend.Max, [ww, StreamSessies.WachtwoordUit(nzb)], WachtwoordKandidaten.UitTekst(spots.WachtwoordTekst(id)), bekend.Voor(id)));
     return Results.Json(status, ServerJson.Default.DownloadStatus, statusCode: 202);
 });
 dl.MapGet("", (string id, DownloadBeheer beheer) =>
@@ -333,6 +352,7 @@ public sealed record NzbBestandInfo(string Naam, long Grootte, int Segmenten, in
 /// <summary><c>Wachtwoord</c> = de NZB bevat een wachtwoord (de waarde zelf wordt niet teruggestuurd).</summary>
 /// <summary>507: download past niet; <c>Alternatief</c> = beste andere versie die wel past (of null).</summary>
 public sealed record GeenRuimte(string Melding, long Nodig, long Vrij, SpotRij? Alternatief);
+public sealed record WachtwoordVerzoek(string? Wachtwoord);
 public sealed record BlokkeerVerzoek(string? SpotterId, string? Poster, string? Reden);
 public sealed record NzbInfo(string Id, IReadOnlyList<NzbBestandInfo> Bestanden, string? Video, bool Wachtwoord = false)
 {
@@ -377,6 +397,9 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(List<SnelheidMeting>))]
 [JsonSerializable(typeof(List<Blokkade>))]
 [JsonSerializable(typeof(BlokkeerVerzoek))]
+[JsonSerializable(typeof(WachtwoordVerzoek))]
+[JsonSerializable(typeof(WachtwoordInstellingen))]
+[JsonSerializable(typeof(List<BekendWachtwoord>))]
 [JsonSerializable(typeof(GeenRuimte))]
 internal sealed partial class ServerJson : JsonSerializerContext;
 

@@ -14,12 +14,15 @@ public static partial class WachtwoordKandidaten
     private static readonly HashSet<string> GeenWachtwoord = new(StringComparer.OrdinalIgnoreCase)
         { "geen", "none", "zonder", "niet", "nee", "no", "n.v.t", "n.v.t.", "nvt", "-", "is", "voor", "the", "nodig", "needed" };
 
-    public static IReadOnlyList<string> Maak(params IEnumerable<string?>[] bronnen)
+    public static IReadOnlyList<string> Maak(params IEnumerable<string?>[] bronnen) => MaakTot(Maximum, bronnen);
+
+    /// <summary>Eerste <paramref name="max"/> unieke, niet-lege kandidaten uit de bronnen, in volgorde.</summary>
+    public static IReadOnlyList<string> MaakTot(int max, params IEnumerable<string?>[] bronnen)
     {
         var uit = new List<string>();
         foreach (var bron in bronnen)
             foreach (var k in bron)
-                if (!string.IsNullOrWhiteSpace(k) && k.Length <= 128 && !uit.Contains(k.Trim()) && uit.Count < Maximum)
+                if (!string.IsNullOrWhiteSpace(k) && k.Length <= 128 && !uit.Contains(k.Trim()) && uit.Count < max)
                     uit.Add(k.Trim());
         return uit;
     }

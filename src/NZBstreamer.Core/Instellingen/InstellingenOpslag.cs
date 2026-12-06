@@ -30,13 +30,17 @@ public sealed record AchtergrondInstellingen(int? PeriodeDagen = 30, bool Afbeel
 /// <param name="MaxGrootteGb">Grotere versies vallen af; null = geen grens.</param>
 public sealed record ReleaseVoorkeur(int MaxResolutie = 2160, string? Codec = null, int? MaxGrootteGb = null);
 
-public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null, ReleaseVoorkeur? Release = null)
+/// <summary>Wachtwoordboek (5.7): onthouden en automatisch proberen; hoeveel kandidaten maximaal.</summary>
+public sealed record WachtwoordInstellingen(bool Aan = true, int MaxKandidaten = 10);
+
+public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null, ReleaseVoorkeur? Release = null, WachtwoordInstellingen? Wachtwoorden = null)
 {
     public static Instellingen Standaard { get; } = new(new VerbindingInstellingen());
 
     /// <summary>Nooit null (oude settings.json zonder dit blok krijgt de standaard).</summary>
     [JsonIgnore] public AchtergrondInstellingen AchtergrondOfStandaard => Achtergrond ?? new();
     [JsonIgnore] public ReleaseVoorkeur ReleaseOfStandaard => Release ?? new();
+    [JsonIgnore] public WachtwoordInstellingen WachtwoordenOfStandaard => Wachtwoorden ?? new();
 }
 
 /// <summary>Geheimen apart (secrets.json, op Linux rechten 600). Nooit in API-antwoorden of logs.</summary>

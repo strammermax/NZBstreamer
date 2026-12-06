@@ -6,7 +6,8 @@ using NZBstreamer.Core.Rar;
 
 namespace NZBstreamer.Core.Streamen;
 
-public sealed record Afspeelbaar(string Naam, long Grootte, bool InRar);
+/// <param name="Wachtwoord">Het wachtwoord dat het archief opende (null = geen nodig). Nooit naar de client sturen.</param>
+public sealed record Afspeelbaar(string Naam, long Grootte, bool InRar, string? Wachtwoord = null);
 
 /// <summary>
 /// Opent het af te spelen bestand van een NZB: een los videobestand, of het grootste videobestand in een RAR-archief
@@ -27,10 +28,13 @@ public sealed partial class StreamSessies(Func<IArtikelBron> bron, TimeSpan? hou
 
     /// <param name="wachtwoord">Voor RAR met wachtwoord: eerst dit, dan de NZB-metadata (<c>password</c>), dan <paramref name="beschrijving"/>.</param>
     /// <param name="beschrijving">Spottekst waarin een wachtwoord kan staan ("wachtwoord: …").</param>
-    public async Task<(Stream Stroom, Afspeelbaar Info)> OpenAsync(string sleutel, NzbDocument nzb, string? bestand, string? wachtwoord, CancellationToken ct, string? beschrijving = null)
+    /// <param name="bekend">Daarna: bekende wachtwoorden uit het wachtwoordboek (5.7).</param>
+    /// <param name="max">Hoeveel kandidaten maximaal.</param>
+    public async Task<(Stream Stroom, Afspeelbaar Info)> OpenAsync(string sleutel, NzbDocument nzb, string? bestand, string? wachtwoord, CancellationToken ct, string? beschrijving = null,
+        IEnumerable<string>? bekend = null, int max = WachtwoordKandidaten.Maximum)
     {
         Opruimen();
-        var kandidaten = WachtwoordKandidaten.Maak([wachtwoord, WachtwoordUit(nzb)], WachtwoordKandidaten.UitTekst(beschrijving));
+        var kandidaten = WachtwoordKandidaten.MaakTot(max, [wachtwoord, WachtwoordUit(nzb)], WachtwoordKandidaten.UitTekst(beschrijving), bekend ?? []);
         var sessiesleutel = $"{sleutel}|{bestand}|{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join('\n', kandidaten))))}";
         var lui = sessies.GetOrAdd(sessiesleutel, _ => new Lazy<Task<Sessie>>(() => MaakAsync(nzb, bestand, kandidaten)));
         Sessie s;
@@ -71,7 +75,7 @@ public sealed partial class StreamSessies(Func<IArtikelBron> bron, TimeSpan? hou
         if (item.Versleuteld && wachtwoord is null && kandidaten.Count > 0)
             (_, wachtwoord) = await ProbeerAsync(kandidaten, k => { using (RarStream.Open(item, volumes, k)) { } return Task.FromResult(true); }).ConfigureAwait(false);
         using (RarStream.Open(item, volumes, wachtwoord)) { }      // controleert store/versleuteld; gooit NotSupportedException
-        return new Sessie(new(Path.GetFileName(item.Naam), item.Grootte, true), () => Task.FromResult(RarStream.Open(item, volumes, wachtwoord)));
+        return new Sessie(new(Path.GetFileName(item.Naam), item.Grootte, true, wachtwoord), () => Task.FromResult(RarStream.Open(item, volumes, wachtwoord)));
     }
 
     /// <summary>Probeert de kandidaten; de eerste zonder <see cref="RarWachtwoordFout"/> wint. Anders: wachtwoord klopt niet.</summary>

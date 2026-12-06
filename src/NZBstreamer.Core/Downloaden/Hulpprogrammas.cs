@@ -8,6 +8,9 @@ public enum UitpakUitslag { Ok, WachtwoordFout, Mislukt }
 public interface IUitpakker
 {
     Task<(UitpakUitslag Uitslag, string Melding)> PakUitAsync(string archief, string doel, string? wachtwoord, CancellationToken ct);
+
+    /// <summary>Heeft het archief een wachtwoord nodig? null = onbekend (dan wordt een werkend wachtwoord niet onthouden).</summary>
+    Task<bool?> VersleuteldAsync(string archief, CancellationToken ct) => Task.FromResult<bool?>(null);
 }
 
 /// <summary>Poort: release herstellen met PAR2.</summary>
@@ -36,6 +39,15 @@ public sealed class ZevenZip(string programma) : IUitpakker
         if (uit.Contains("Wrong password", StringComparison.OrdinalIgnoreCase) || uit.Contains("Can not open encrypted archive", StringComparison.OrdinalIgnoreCase))
             return (UitpakUitslag.WachtwoordFout, "Wachtwoord klopt niet.");
         return (UitpakUitslag.Mislukt, $"Uitpakken mislukt (7-Zip code {code}).");
+    }
+
+    /// <summary>Alleen de inhoudsopgave lezen (snel): versleutelde koppen of "Encrypted = +" bij een bestand.</summary>
+    public async Task<bool?> VersleuteldAsync(string archief, CancellationToken ct)
+    {
+        var (code, uit) = await Programma.DraaiAsync(programma, ["l", "-slt", "-p", archief], ct).ConfigureAwait(false);
+        if (uit.Contains("Wrong password", StringComparison.OrdinalIgnoreCase) || uit.Contains("Can not open encrypted archive", StringComparison.OrdinalIgnoreCase)) return true;
+        if (code != 0) return null;
+        return uit.Contains("Encrypted = +", StringComparison.Ordinal);
     }
 }
 

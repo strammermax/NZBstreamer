@@ -342,6 +342,17 @@ public sealed class SpotIndex : IDisposable
         return cmd.ExecuteScalar() as string;
     }
 
+    /// <summary>Afzender en categorie van de spot waar deze NZB uit komt (voor het wachtwoordboek); null = geen spot.</summary>
+    public (string Afzender, int Categorie)? Herkomst(string nzbId)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT s.poster, s.categorie FROM nzbspot n JOIN spots s ON s.messageid = n.messageid WHERE n.nzbid = $a";
+        cmd.Parameters.AddWithValue("$a", nzbId);
+        using var r = cmd.ExecuteReader();
+        return r.Read() ? (r.GetString(0), r.GetInt32(1)) : null;
+    }
+
     public string? SpotVanNzb(string nzbId)
     {
         using var c = Open();

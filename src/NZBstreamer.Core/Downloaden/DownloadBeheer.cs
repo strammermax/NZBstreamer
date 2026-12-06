@@ -16,7 +16,8 @@ public sealed record DownloadStatus(string Fase, int Procent, string? Melding = 
 /// → uitpakken zonder uitvoerbare bestanden → grootste video afspelen. Per NZB een map onder <c>data/download/{id}</c>;
 /// na een herstart blijft een klare download bruikbaar (bestand <c>video.txt</c>).
 /// </summary>
-public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, Func<IUitpakker?> uitpakker, Func<IHersteller?> hersteller, int parallel = 8)
+/// <param name="werkte">Melding (download-id, wachtwoord) als een wachtwoord het archief opende (wachtwoordboek, 5.7).</param>
+public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, Func<IUitpakker?> uitpakker, Func<IHersteller?> hersteller, int parallel = 8, Action<string, string>? werkte = null)
 {
     private sealed class Taak
     {
@@ -126,7 +127,11 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
             {
                 if (Directory.Exists(uitgepakt)) Directory.Delete(uitgepakt, recursive: true);
                 uitslag = await u.PakUitAsync(Path.Combine(bestanden, Veilig(archief.Bestandsnaam)), uitgepakt, ww, ct).ConfigureAwait(false);
-                if (uitslag.Item1 != UitpakUitslag.WachtwoordFout) break;
+                if (uitslag.Item1 == UitpakUitslag.WachtwoordFout) continue;
+                if (uitslag.Item1 == UitpakUitslag.Ok && ww is not null && werkte is not null
+                    && await u.VersleuteldAsync(Path.Combine(bestanden, Veilig(archief.Bestandsnaam)), ct).ConfigureAwait(false) == true)
+                    werkte(id, ww);         // alleen als het archief echt een wachtwoord had
+                break;
             }
             if (uitslag.Item1 == UitpakUitslag.WachtwoordFout)
                 return new("fout", 0, wachtwoorden.Count == 0 ? "Dit archief heeft een wachtwoord." : "Het wachtwoord voor dit archief klopt niet.", WachtwoordNodig: true);

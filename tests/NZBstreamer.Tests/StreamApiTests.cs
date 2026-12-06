@@ -155,6 +155,9 @@ public class StreamApiTests
     [TestCase("r5-encrypted-data")]   // alleen data versleuteld (-p)
     public async Task RarMetWachtwoord_UitNzbOfVraag(string archief)
     {
+        // Zonder wachtwoordboek (5.7): anders onthoudt de server "test" en opent hij het daarna ook bij "fout".
+        using (var uit = await client.PutAsJsonAsync("/api/instellingen/wachtwoorden", new { aan = false, maxKandidaten = 10 }))
+            Assert.That(uit.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
         var verwacht = RarFilm(1024);
         async Task<HttpResponseMessage> Stream(string? metaWachtwoord, string vraag = "")
         {
@@ -178,6 +181,26 @@ public class StreamApiTests
             Assert.That(await foutDanMeta.Content.ReadAsByteArrayAsync(), Is.EqualTo(verwacht));
             Assert.That(fout.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
             Assert.That(await fout.Content.ReadAsStringAsync(), Does.Contain("klopt niet"));
+        });
+    }
+
+    [Test]
+    public async Task RarMetWachtwoord_BoekOnthoudtWerkendWachtwoord()
+    {
+        using (var aan = await client.PutAsJsonAsync("/api/instellingen/wachtwoorden", new { aan = true, maxKandidaten = 10 }))
+            Assert.That(aan.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        async Task<HttpResponseMessage> Stream(string vraag)
+        {
+            using var up = await client.PostAsync("/api/nzb", new StringContent(NzbVan([("r5-encrypted.rar", Testdata("r5-encrypted.rar"))])));
+            var id = (await up.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
+            return await client.GetAsync($"/api/stream/{id}{vraag}");
+        }
+        using var eerst = await Stream("?wachtwoord=test");
+        using var daarna = await Stream("");                          // zelfde archief, niets ingevuld: boek weet het
+        Assert.Multiple(() =>
+        {
+            Assert.That(eerst.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(daarna.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         });
     }
 
