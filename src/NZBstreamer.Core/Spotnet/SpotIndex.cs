@@ -414,13 +414,20 @@ public sealed class SpotIndex : IDisposable
         var per = Math.Clamp(v.PerPagina, 1, 200);
         var pagina = Math.Max(1, v.Pagina);
         // Gegroepeerd: per film/aflevering alleen de nieuwste versie, met het aantal versies (5.5).
-        var lijstje = !v.Gegroepeerd ? $"WITH k AS (SELECT s.*, 1 AS nr, 1 AS versies FROM spots s {filter})" : $"""
-            WITH k AS (SELECT s.*, ROW_NUMBER() OVER (g ORDER BY s.datum DESC) AS nr, COUNT(*) OVER g AS versies FROM spots s {filter}
-                       WINDOW g AS (PARTITION BY COALESCE(s.groep, s.messageid)))
+        // Snel bij 100k+ spots: geen venster over alles, maar langs de datum-index lopen en alleen rijen houden waarvan
+        // geen nieuwere versie (die ook door het filter komt) bestaat. Versies alleen tellen voor de rijen op de pagina.
+        var filterX = filter.Replace("s.", "x.");
+        var lijstje = !v.Gegroepeerd ? $"WITH k AS (SELECT s.*, 1 AS versies FROM spots s {filter})" : $"""
+            WITH k AS (SELECT s.*, CASE WHEN s.groep IS NULL THEN 1 ELSE (SELECT COUNT(*) FROM spots x INDEXED BY spots_groep {filterX} AND x.groep = s.groep) END AS versies
+                       FROM spots s {filter} AND (s.groep IS NULL OR NOT EXISTS (SELECT 1 FROM spots x INDEXED BY spots_groep {filterX} AND x.groep = s.groep
+                         AND (x.datum > s.datum OR (x.datum = s.datum AND x.id > s.id)))))
             """;
-        var alleenEerste = v.Gegroepeerd ? "WHERE s.nr = 1" : "";
+        var telling = v.Gegroepeerd
+            ? $"SELECT COUNT(*) FROM (SELECT DISTINCT COALESCE(s.groep, s.id) FROM spots s {filter});"
+            : $"SELECT COUNT(*) FROM spots s {filter};";
+        var alleenEerste = "";
         cmd.CommandText = $"""
-            {lijstje} SELECT COUNT(*) FROM k s {alleenEerste};
+            {telling}
             {lijstje}
             SELECT s.messageid, s.titel, s.tag, s.poster, s.categorie, s.subcats, s.grootte, s.datum, s.spotterid,
               (SELECT COUNT(*) FROM reacties r WHERE r.spot = s.messageid AND {GoedeReactie}),
