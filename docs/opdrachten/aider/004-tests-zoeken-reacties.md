@@ -1,7 +1,7 @@
 # Aider-opdracht 004 — NUnit-tests voor zoekvraag en reactiekoppen (PvA 1.8)
 
 Bewerk: tests/NZBstreamer.Tests/SpotZoekReactieTests.cs
-Lees: src/NZBstreamer.Core/Spotnet/SpotIndex.cs src/NZBstreamer.Core/Spotnet/SpotReacties.cs tests/NZBstreamer.Tests/SpotFormaatTests.cs
+Lees: src/NZBstreamer.Core/Spotnet/SpotReacties.cs (SpotIndex.cs is te groot voor het model; de methode staat hieronder)
 
 Schrijf een NIEUW bestand `tests/NZBstreamer.Tests/SpotZoekReactieTests.cs`. Wijzig GEEN andere bestanden.
 
