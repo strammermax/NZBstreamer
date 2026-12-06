@@ -63,4 +63,33 @@ public class BibliotheekTests
         bib.Verwijder(map, "abcdef0123456789");
         Assert.That(File.Exists(eigen), Is.True);
     }
+
+    [Test]
+    public async Task Api_InstellenToevoegenVerwijderen()
+    {
+        await using var fabriek = new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>()
+            .WithWebHostBuilder(b => { b.UseSetting("Data", data); b.UseSetting("SpotSyncMinuten", "0"); });
+        using var client = fabriek.CreateClient();
+        const string nzb = """<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb"><file poster="p" date="1700000000" subject="&quot;Mooie.Film.2019.1080p.mkv&quot; yEnc"><groups><group>a.b</group></groups><segments><segment bytes="10" number="1">x@y</segment></segments></file></nzb>""";
+        var up = await client.PostAsync("/api/nzb", new StringContent(nzb, System.Text.Encoding.UTF8, "application/x-nzb"));
+        var id = (await System.Net.Http.Json.HttpContentJsonExtensions.ReadFromJsonAsync<System.Text.Json.JsonElement>(up.Content)).GetProperty("id").GetString()!;
+
+        var r = await System.Net.Http.Json.HttpClientJsonExtensions.PostAsJsonAsync(client, "/api/bibliotheek", new { nzbId = id });
+        Assert.That((int)r.StatusCode, Is.EqualTo(409), "nog niet ingesteld");
+        r = await System.Net.Http.Json.HttpClientJsonExtensions.PutAsJsonAsync(client, "/api/instellingen/bibliotheek", new { map = "relatief", basisUrl = "ftp://x" });
+        var fout = await r.Content.ReadAsStringAsync();
+        Assert.That(fout, Does.Contain("map").And.Contain("basisUrl"));
+        r = await System.Net.Http.Json.HttpClientJsonExtensions.PutAsJsonAsync(client, "/api/instellingen/bibliotheek", new { map, basisUrl = "http://10.0.0.5:8100/" });
+        Assert.That((int)r.StatusCode, Is.EqualTo(204));
+
+        r = await System.Net.Http.Json.HttpClientJsonExtensions.PostAsJsonAsync(client, "/api/bibliotheek", new { nzbId = id });
+        Assert.That((int)r.StatusCode, Is.EqualTo(200), await r.Content.ReadAsStringAsync());
+        var pad = Path.Combine(map, "Films", "Mooie Film (2019)", "Mooie Film (2019).strm");
+        Assert.That(File.ReadAllText(pad), Is.EqualTo($"http://10.0.0.5:8100/api/stream/{id}\n"));
+        Assert.That(await client.GetStringAsync("/api/bibliotheek"), Does.Contain(id));
+
+        Assert.That((int)(await client.DeleteAsync($"/api/bibliotheek/{id}")).StatusCode, Is.EqualTo(204));
+        Assert.That(File.Exists(pad), Is.False);
+        Assert.That((int)(await System.Net.Http.Json.HttpClientJsonExtensions.PostAsJsonAsync(client, "/api/bibliotheek", new { nzbId = "0000000000000000" })).StatusCode, Is.EqualTo(404));
+    }
 }

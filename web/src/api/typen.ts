@@ -113,3 +113,17 @@ export interface ControleInstellingen {
   uur: number
   dagen: number
 }
+
+// 5.4 Streamingbibliotheek (.strm voor Jellyfin/Kodi/Emby). GET/PUT /api/instellingen/bibliotheek (400 { fouten }: map, basisUrl);
+// GET /api/bibliotheek → BibliotheekItem[]; POST /api/bibliotheek { nzbId } → BibliotheekItem (409 niet ingesteld, 404, 500);
+// DELETE /api/bibliotheek/{nzbId} → 204 | 404.
+export interface BibliotheekInstellingen {
+  map: string | null       // volledig pad op de server
+  basisUrl: string | null  // adres van deze server zoals Jellyfin het ziet, bijv. http://192.168.1.10:8100
+}
+export interface BibliotheekItem {
+  nzbId: string
+  titel: string
+  pad: string              // relatief, bijv. Films/Titel (2021)/Titel (2021).strm
+  toegevoegd: string
+}

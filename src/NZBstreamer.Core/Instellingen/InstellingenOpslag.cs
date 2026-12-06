@@ -39,7 +39,13 @@ public sealed record MetadataInstellingen(bool Aan = true, string Taal = "nl-NL"
 /// <summary>Nachtelijke Usenet-controle (5.8): om <c>Uur</c> (lokale tijd) elke opgeslagen NZB die <c>Dagen</c> niet gecontroleerd is.</summary>
 public sealed record ControleInstellingen(bool Aan = true, int Uur = 4, int Dagen = 7);
 
-public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null, ReleaseVoorkeur? Release = null, WachtwoordInstellingen? Wachtwoorden = null, MetadataInstellingen? Metadata = null, ControleInstellingen? Controle = null)
+/// <summary>Streamingbibliotheek (5.4): map voor .strm-bestanden en het adres waarop Jellyfin/Kodi deze server bereiken.</summary>
+public sealed record BibliotheekInstellingen(string? Map = null, string? BasisUrl = null)
+{
+    [JsonIgnore] public bool Ingesteld => !string.IsNullOrWhiteSpace(Map) && !string.IsNullOrWhiteSpace(BasisUrl);
+}
+
+public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null, ReleaseVoorkeur? Release = null, WachtwoordInstellingen? Wachtwoorden = null, MetadataInstellingen? Metadata = null, ControleInstellingen? Controle = null, BibliotheekInstellingen? Bibliotheek = null)
 {
     public static Instellingen Standaard { get; } = new(new VerbindingInstellingen());
 
@@ -49,6 +55,7 @@ public sealed record Instellingen(VerbindingInstellingen Verbindingen, Achtergro
     [JsonIgnore] public WachtwoordInstellingen WachtwoordenOfStandaard => Wachtwoorden ?? new();
     [JsonIgnore] public MetadataInstellingen MetadataOfStandaard => Metadata ?? new();
     [JsonIgnore] public ControleInstellingen ControleOfStandaard => Controle ?? new();
+    [JsonIgnore] public BibliotheekInstellingen BibliotheekOfStandaard => Bibliotheek ?? new();
 }
 
 /// <summary>Geheimen apart (secrets.json, op Linux rechten 600). Nooit in API-antwoorden of logs.</summary>
