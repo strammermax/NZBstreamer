@@ -41,6 +41,22 @@ builder.Services.AddSingleton(_ => new NZBstreamer.Core.Controle.Beschikbaarheid
 builder.Services.AddSingleton(_ => new NZBstreamer.Core.Bibliotheek.StrmBibliotheek(data));
 var app = builder.Build();
 
+// Webclient meeleveren (4.3): staat er een map wwwroot naast de server (release/Docker), dan die serveren;
+// onbekende niet-API-paden krijgen index.html (routes van de webclient). Tijdens ontwikkelen draait Vite apart.
+var web = builder.Configuration["Web"] ?? Path.Combine(AppContext.BaseDirectory, "wwwroot");
+if (File.Exists(Path.Combine(web, "index.html")))
+{
+    var bestanden = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(web);
+    app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = bestanden });
+    app.UseStaticFiles(new StaticFileOptions { FileProvider = bestanden });
+    app.MapFallback(async ctx =>
+    {
+        if (ctx.Request.Path.StartsWithSegments("/api")) { ctx.Response.StatusCode = 404; return; }
+        ctx.Response.ContentType = "text/html; charset=utf-8";
+        await ctx.Response.SendFileAsync(bestanden.GetFileInfo("index.html"));
+    });
+}
+
 // Spot-sync op de achtergrond: elke N minuten (instelling Achtergrond.SyncMinuten; 0 = alleen met de hand),
 // daarna vooraf laden wat aanstaat. Configuratie "SpotSyncMinuten=0" zet de lus helemaal uit (tests).
 if (builder.Configuration.GetValue("SpotSyncMinuten", 1) > 0)
