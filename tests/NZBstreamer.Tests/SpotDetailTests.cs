@@ -1,0 +1,111 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using NZBstreamer.Core.Nntp;
+using NZBstreamer.Core.Spotnet;
+
+namespace NZBstreamer.Tests;
+
+public class SpotDetailTests
+{
+    private const string Xml = """<Spotnet><Posting><Key>7</Key><Created>1700000000</Created><Poster>Spotter</Poster><Tag>tag1</Tag><Title>Film &amp; Zo (2024)</Title><Description>Regel 1[br]Regel 2 & meer</Description><Image Width='350' Height='263'><Segment>img1@spot.net</Segment></Image><Size>734003200</Size><Category>01<Sub>01a09</Sub><Sub>01b04</Sub><Sub>01z00</Sub></Category><NZB><Segment>nzb1@spot.net</Segment><Segment>nzb2@spot.net</Segment></NZB></Posting></Spotnet>""";
+
+    private static List<string> Kop(RSA rsa, string messageId, string xml = Xml)
+    {
+        static string B(byte[] b) => Convert.ToBase64String(b).TrimEnd('=').Replace("/", "-s").Replace("+", "-p");
+        var p = rsa.ExportParameters(false);
+        var sig = rsa.SignData(Encoding.Latin1.GetBytes($"<{messageId}>"), HashAlgorithmName.SHA1, RSASignaturePadding.Pkcs1);
+        var kop = new List<string> { "From: Spotter <x@y>", "Date: Tue, 14 Nov 2023 22:13:20 +0000" };
+        for (var i = 0; i < xml.Length; i += 900) kop.Add("X-XML: " + xml.Substring(i, Math.Min(900, xml.Length - i)));
+        kop.Add($"X-User-Key: <RSAKeyValue><Modulus>{Convert.ToBase64String(p.Modulus!)}</Modulus><Exponent>{Convert.ToBase64String(p.Exponent!)}</Exponent></RSAKeyValue>");
+        kop.Add("X-User-Signature: " + B(sig));
+        return kop;
+    }
+
+    [Test]
+    public void Lees_VolledigeSpot()
+    {
+        using var rsa = RSA.Create(768);
+        var s = SpotDetail.Lees("abc@spot.net", Kop(rsa, "abc@spot.net"));
+        Assert.That(s, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(s!.Geverifieerd, Is.True);
+            Assert.That(s.SpotterId, Is.EqualTo(SpotFormaat.SpotterId(rsa.ExportParameters(false).Modulus!)));
+            Assert.That(s.Titel, Is.EqualTo("Film & Zo (2024)"));
+            Assert.That(s.Beschrijving, Is.EqualTo("Regel 1\nRegel 2 & meer"), "kale & wordt hersteld (CDATA)");
+            Assert.That(s.Categorie, Is.Zero);
+            Assert.That(s.SubCats, Is.EqualTo(new[] { "a9", "b4", "z0" }));
+            Assert.That(s.Grootte, Is.EqualTo(734003200));
+            Assert.That(s.Nzb, Is.EqualTo(new[] { "nzb1@spot.net", "nzb2@spot.net" }));
+            Assert.That(s.Afbeelding, Is.EqualTo(new[] { "img1@spot.net" }));
+            Assert.That((s.AfbeeldingBreedte, s.AfbeeldingHoogte), Is.EqualTo((350, 263)));
+            Assert.That(s.Datum.ToUnixTimeSeconds(), Is.EqualTo(1700000000));
+        });
+    }
+
+    [Test]
+    public void Lees_AndereMessageId_NietGeverifieerd()
+    {
+        using var rsa = RSA.Create(768);
+        Assert.That(SpotDetail.Lees("ander@spot.net", Kop(rsa, "abc@spot.net"))?.Geverifieerd, Is.False);
+    }
+
+    [Test]
+    public void Lees_ZonderXml_OfTeGroot_GeeftNull()
+    {
+        using var rsa = RSA.Create(768);
+        Assert.Multiple(() =>
+        {
+            Assert.That(SpotDetail.Lees("a@b", ["From: x <y@z>"]), Is.Null);
+            Assert.That(SpotDetail.Lees("a@b", Kop(rsa, "a@b", "<Spotnet>" + new string('x', SpotDetail.MaxXml) + "</Spotnet>")), Is.Null);
+        });
+    }
+
+    [Test]
+    public void ParseXml_DtdWordtGeweigerd()
+        => Assert.That(SpotDetail.ParseXml("""<!DOCTYPE x [<!ENTITY a "aaaa">]><Spotnet>&a;</Spotnet>"""), Is.Null);
+
+    /// <summary>Codeert zoals een Spotnet-client: = \0 \r \n vervangen, dan in regels geknipt.</summary>
+    private static byte[] AlsArtikel(byte[] data)
+    {
+        var uit = new List<byte>();
+        foreach (var b in data)
+        {
+            switch (b)
+            {
+                case (byte)'=': uit.AddRange("=D"u8.ToArray()); break;
+                case (byte)'\n': uit.AddRange("=C"u8.ToArray()); break;
+                case (byte)'\r': uit.AddRange("=B"u8.ToArray()); break;
+                case 0: uit.AddRange("=A"u8.ToArray()); break;
+                default: uit.Add(b); break;
+            }
+        }
+        var regels = new List<byte>();
+        for (var i = 0; i < uit.Count; i += 900)
+        {
+            regels.AddRange(uit.Skip(i).Take(900));
+            regels.AddRange("\r\n"u8.ToArray());
+        }
+        return regels.ToArray();
+    }
+
+    [Test]
+    public async Task LeesBinair_NzbUitTweeArtikelen()
+    {
+        var nzb = Encoding.UTF8.GetBytes("<?xml version=\"1.0\"?>\n<nzb>\r\n" + string.Concat(Enumerable.Range(0, 300).Select(i => $"<file subject=\"x={i}\"/>\n")) + "</nzb>");
+        using var z = new MemoryStream();
+        using (var d = new DeflateStream(z, CompressionLevel.Optimal, leaveOpen: true)) d.Write(nzb);
+        var gecodeerd = AlsArtikel(z.ToArray());
+        await using var server = new NepNewsserver();
+        var helft = gecodeerd.Length / 2 / 902 * 902;          // op een regelgrens knippen
+        server.Artikelen["nzb1@spot.net"] = gecodeerd[..helft];
+        server.Artikelen["nzb2@spot.net"] = gecodeerd[helft..];
+        await using var pool = new NntpPool(new NntpInstellingen("127.0.0.1", server.Poort, false, null, null, 1));
+        Assert.That(await SpotDetail.LeesBinairAsync(pool, ["nzb1@spot.net", "nzb2@spot.net"], gecomprimeerd: true), Is.EqualTo(nzb));
+    }
+
+    [Test]
+    public void Ontsnap_Bytes()
+        => Assert.That(SpotDetail.Ontsnap("a=Ab=Bc=Cd=De=X"u8), Is.EqualTo(new byte[] { (byte)'a', 0, (byte)'b', (byte)'\r', (byte)'c', (byte)'\n', (byte)'d', (byte)'=', (byte)'e', (byte)'=', (byte)'X' }));
+}

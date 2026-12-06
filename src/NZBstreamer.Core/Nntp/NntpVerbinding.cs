@@ -76,6 +76,28 @@ public sealed class NntpVerbinding : IAsyncDisposable
         return uit.ToArray();
     }
 
+    /// <summary>HEAD: headerregels (Latin-1); vervolgregels (beginnend met spatie/tab) aan de vorige geplakt.</summary>
+    public async Task<List<string>> KopAsync(string messageId, CancellationToken ct)
+    {
+        var id = messageId.Trim().Trim('<', '>');
+        if (id.Length == 0 || id.AsSpan().IndexOfAny("\r\n <>") >= 0) throw new ArgumentException("Ongeldige Message-ID", nameof(messageId));
+        var (code, tekst) = await OpdrachtAsync($"HEAD <{id}>", ct).ConfigureAwait(false);
+        if (code == 430) throw new ArtikelNietGevonden(id);
+        if (code != 221) throw new NntpFout(code, $"HEAD mislukt: {tekst}");
+        var uit = new List<string>();
+        while (true)
+        {
+            var (start, lengte) = await LeesRegelAsync(ct).ConfigureAwait(false);
+            var regel = buffer.AsSpan(start, lengte);
+            if (regel.Length == 1 && regel[0] == '.') break;
+            if (regel.Length > 0 && regel[0] == '.') regel = regel[1..];
+            var s = Encoding.Latin1.GetString(regel);
+            if (s.Length > 0 && (s[0] == ' ' || s[0] == '\t') && uit.Count > 0) uit[^1] += s;                         // RFC 5322: alleen CRLF weg
+            else uit.Add(s);
+        }
+        return uit;
+    }
+
     /// <summary>GROUP: kiest de groep; geeft laagste en hoogste artikelnummer.</summary>
     public async Task<(long Laag, long Hoog)> GroepAsync(string groep, CancellationToken ct)
     {

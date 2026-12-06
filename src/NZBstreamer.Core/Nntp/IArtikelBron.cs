@@ -35,4 +35,5 @@ public interface IOverzichtBron
 {
     Task<(long Laag, long Hoog)> GroepAsync(string groep, CancellationToken ct = default);
     Task<List<OverzichtRegel>> OverzichtAsync(string groep, long van, long tot, CancellationToken ct = default);
+    Task<List<string>> HaalKopAsync(string messageId, CancellationToken ct = default);
 }

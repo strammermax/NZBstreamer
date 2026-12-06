@@ -81,6 +81,44 @@ app.MapGet("/api/spots", (string? q, int? categorie, string? sub, string? poster
     index.Zoek(new SpotZoekVraag(q, categorie, sub?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
         poster, pagina ?? 1, perPagina ?? 50)));
 app.MapGet("/api/spots/sync", (SpotSync sync) => sync.Status);
+// Detail (2.3): volledige spot van de newsserver. NZB → in de NZB-opslag (dan werken speler en downloaden meteen).
+var spot = app.MapGroup("/api/spots/{messageId}");
+spot.MapGet("", async (string messageId, Verbindingen verbindingen, CancellationToken ct) =>
+{
+    if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
+    try { return await SpotDetail.LeesAsync(verbindingen.Overzicht, messageId, ct) is { } s ? Results.Ok(s) : Results.NotFound(); }
+    catch (ArtikelNietGevonden) { return Results.NotFound(); }
+    catch (ArgumentException) { return Results.NotFound(); }
+    catch (NntpFout e) { return Results.Json(new Melding($"Newsserver: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
+});
+spot.MapPost("/nzb", async (string messageId, Verbindingen verbindingen, NzbOpslag opslag, CancellationToken ct) =>
+{
+    if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
+    try
+    {
+        if (await SpotDetail.LeesAsync(verbindingen.Overzicht, messageId, ct) is not { Nzb.Count: > 0 } s) return Results.NotFound();
+        var bytes = await SpotDetail.LeesBinairAsync(verbindingen.Sync, s.Nzb, gecomprimeerd: true, NzbOpslag.MaxGrootte, ct);
+        var (id, nzb) = opslag.Bewaar(bytes);
+        return Results.Ok(NzbInfo.Van(id, nzb));
+    }
+    catch (ArtikelNietGevonden) { return Results.Json(new Melding("De NZB van deze spot staat niet meer op de newsserver."), ServerJson.Default.Melding, statusCode: 404); }
+    catch (Exception e) when (e is InvalidDataException or NzbFout) { return Results.Json(new Melding($"NZB van de spot is onleesbaar: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
+    catch (NntpFout e) { return Results.Json(new Melding($"Newsserver: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
+});
+spot.MapGet("/afbeelding", async (string messageId, Verbindingen verbindingen, CancellationToken ct) =>
+{
+    if (!verbindingen.Ingesteld) return Results.StatusCode(503);
+    try
+    {
+        if (await SpotDetail.LeesAsync(verbindingen.Overzicht, messageId, ct) is not { Afbeelding.Count: > 0 } s) return Results.NotFound();
+        var bytes = await SpotDetail.LeesBinairAsync(verbindingen.Sync, s.Afbeelding, gecomprimeerd: false, 5 * 1024 * 1024, ct);
+        var type = bytes is [0xFF, 0xD8, ..] ? "image/jpeg" : bytes is [0x89, 0x50, 0x4E, 0x47, ..] ? "image/png" : bytes is [0x47, 0x49, 0x46, ..] ? "image/gif"
+            : bytes is [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x45, 0x42, 0x50, ..] ? "image/webp" : null;
+        if (type is null) return Results.NotFound();                 // geen afbeelding: niet als willekeurige bytes doorgeven
+        return Results.File(bytes, type);
+    }
+    catch (Exception e) when (e is ArtikelNietGevonden or ArgumentException or InvalidDataException or NntpFout) { return Results.NotFound(); }
+});
 app.MapPost("/api/spots/sync", (SpotSync sync, Verbindingen verbindingen) =>
 {
     if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
@@ -244,6 +282,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(DownloadStatus))]
 [JsonSerializable(typeof(SpotLijst))]
 [JsonSerializable(typeof(SyncStatus))]
+[JsonSerializable(typeof(SpotVolledig))]
 [JsonSerializable(typeof(List<SnelheidMeting>))]
 internal sealed partial class ServerJson : JsonSerializerContext;
 
