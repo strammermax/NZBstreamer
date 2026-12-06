@@ -149,3 +149,7 @@ export interface PluginImport { wachtwoord: string; bestand: string }
 // 5.6 Ondertitels uit de release. GET /api/nzb/{id}/ondertitels → Ondertitel[] (Nederlands eerst);
 // GET /api/nzb/{id}/ondertitel?bestand=… → text/vtt (bruikbaar als <track src>); 404 = geen ondertitel, 503 = geen newsserver.
 export interface Ondertitel { bestand: string; taal: string | null; label: string }
+n// 5.6 Plugin "ondertitels" (via de kern-proxy). GET /api/plugin/ondertitels/zoek?titel=&jaar=&seizoen=&aflevering=&imdb=&tmdb=&release=
+// → GevondenOndertitel[] (beste eerst). GET /api/plugin/ondertitels/ondertitel/{id} → text/vtt.
+// 503 = plugin draait niet of sleutel ontbreekt; 429 = daglimiet; body dan { detail } (ProblemDetails).
+export interface GevondenOndertitel { id: string; taal: string; naam: string; downloads: number; bron: string; hashKlopt: boolean; slechthorend: boolean; score: number }
