@@ -22,11 +22,14 @@ public sealed class BronFout(string melding, int status = 502) : Exception(meldi
 /// Zoekresultaten (ook "niets gevonden") 12 uur in de cache; opgehaalde ondertitels blijvend (als WebVTT).
 /// De API-sleutel gaat alleen in de kop <c>Api-Key</c> en wordt nooit gelogd of bewaard.
 /// </summary>
-public sealed partial class OpenSubtitles(HttpClient http, string cacheMap, Func<string?> sleutel, TimeProvider? tijd = null)
+public sealed partial class OpenSubtitles(HttpClient http, string cacheMap, Func<string?> sleutel, TimeProvider? tijd = null) : IBron
 {
     public const string Basis = "https://api.opensubtitles.com/api/v1/";
     private static readonly TimeSpan Bewaren = TimeSpan.FromHours(12);
     private TimeProvider Tijd => tijd ?? TimeProvider.System;
+    public string Code => "opensubtitles";
+    public string Voorvoegsel => "os:";
+    public bool Ingesteld => !string.IsNullOrEmpty(sleutel());
 
     public async Task<List<Gevonden>> ZoekAsync(Zoekvraag v, IReadOnlyList<string> talen, CancellationToken ct = default)
     {
@@ -191,4 +194,8 @@ internal sealed record OsDownload([property: JsonPropertyName("link")] string? L
 [JsonSerializable(typeof(OsDownloadVraag))]
 [JsonSerializable(typeof(OsDownload))]
 [JsonSerializable(typeof(List<Gevonden>))]
+[JsonSerializable(typeof(SubdlAntwoord))]
+[JsonSerializable(typeof(SsAntwoord))]
+[JsonSerializable(typeof(List<SsFilm>))]
+[JsonSerializable(typeof(List<SsOndertitel>))]
 internal sealed partial class OndertitelJson : JsonSerializerContext;

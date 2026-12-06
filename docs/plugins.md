@@ -71,8 +71,11 @@ en of het programma erin zit, en maakt het op Linux/macOS uitvoerbaar. Pas daarn
 
 ## Plugin "ondertitels" (5.6)
 `src/Plugins/Ondertitels`. Zoekt online als de release zelf geen ondertitel heeft (die levert de kern:
-`/api/nzb/{id}/ondertitels`). Nu: OpenSubtitles; Subdl, SubSource en Bazarr volgen (zoals in onze Start-plugin).
-- Instellingen: `opensubtitlesSleutel` (geheim), `talen` (standaard `nl,en`).
+`/api/nzb/{id}/ondertitels`). Bronnen: OpenSubtitles, Subdl (alleen met TMDB- of IMDb-id) en SubSource, zoals in onze
+Start-plugin. Bazarr nog niet: dat leest ondertitelbestanden naast een eigen videobestand, en die zijn er bij streamen niet.
+- Instellingen: `opensubtitlesSleutel`, `subdlSleutel`, `subsourceSleutel` (geheim), `talen` (standaard `nl,en`),
+  `volgorde` (standaard `opensubtitles,subdl,subsource`). Alleen bronnen met een sleutel doen mee; een bron die faalt
+  wordt overgeslagen.
 - `GET /api/plugin/ondertitels/zoek?titel=&jaar=&seizoen=&aflevering=&imdb=&tmdb=&release=&hash=` → lijst, beste eerst:
   taal van voorkeur → moviehash klopt → best passende release (gedeelde woorden, +5 voor de releasegroep) → niet voor
   slechthorenden → meest gedownload. "Alleen buitenlandse delen" valt af.
