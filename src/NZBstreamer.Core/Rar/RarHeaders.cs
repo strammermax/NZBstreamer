@@ -4,7 +4,7 @@ using NZBstreamer.Core.Yenc;
 
 namespace NZBstreamer.Core.Rar;
 
-internal enum RarBlokSoort { Overig, Hoofd, Bestand, Einde }
+internal enum RarBlokSoort { Overig, Hoofd, Bestand, Einde, Versleuteling }
 
 internal readonly record struct RarBlok(
     RarBlokSoort Soort,
@@ -17,7 +17,8 @@ internal readonly record struct RarBlok(
     bool SplitNa = false,
     bool Meerdelig = false,
     long? VolumeNummer = null,
-    bool VolgendVolume = false);
+    bool VolgendVolume = false,
+    RarVersleuteling? Crypto = null);
 
 internal static class RarHeaders
 {
@@ -40,8 +41,41 @@ internal static class RarHeaders
         throw new InvalidDataException("Het volume heeft geen geldige RAR4- of RAR5-signatuur.");
     }
 
-    public static ValueTask<RarBlok> LeesBlokAsync(Stream volume, int versie, CancellationToken ct)
-        => versie == 5 ? LeesRar5Async(volume, ct) : LeesRar4Async(volume, ct);
+    /// <param name="headerSleutel">AES-256-sleutel als de headers versleuteld zijn (RAR5 -hp), anders null.</param>
+    public static ValueTask<RarBlok> LeesBlokAsync(Stream volume, int versie, byte[]? headerSleutel, CancellationToken ct)
+        => versie == 5
+            ? headerSleutel is null ? LeesRar5Async(volume, ct) : LeesVersleuteldRar5Async(volume, headerSleutel, ct)
+            : LeesRar4Async(volume, ct);
+
+    /// <summary>Versleutelde header: 16 bytes IV, daarna AES-CBC over [CRC32][vint lengte][header], aangevuld tot 16 bytes.</summary>
+    private static async ValueTask<RarBlok> LeesVersleuteldRar5Async(Stream volume, byte[] sleutel, CancellationToken ct)
+    {
+        var iv = new byte[16];
+        await volume.ReadExactlyAsync(iv, ct).ConfigureAwait(false);
+        var eerste = new byte[16];
+        await volume.ReadExactlyAsync(eerste, ct).ConfigureAwait(false);
+        using var aes = System.Security.Cryptography.Aes.Create();
+        aes.Key = sleutel;
+        var begin = aes.DecryptCbc(eerste, iv, System.Security.Cryptography.PaddingMode.None);
+        var vintEinde = 4;
+        while (vintEinde < 7 && (begin[vintEinde] & 0x80) != 0) vintEinde++;
+        if (vintEinde == 7) throw new InvalidDataException("De versleutelde RAR5-header is ongeldig (verkeerd wachtwoord?).");
+        vintEinde++;
+        var lengte = LeesVint(begin.AsSpan(4, vintEinde - 4));
+        var totaal = vintEinde + (long)lengte;
+        var opgevuld = (totaal + 15) / 16 * 16;
+        if (lengte == 0 || opgevuld > 2 * 1024 * 1024 || opgevuld - 16 > volume.Length - volume.Position)
+            throw new InvalidDataException("De versleutelde RAR5-header is afgekapt of ongeldig.");
+        var alles = new byte[opgevuld];
+        eerste.CopyTo(alles, 0);
+        await volume.ReadExactlyAsync(alles.AsMemory(16), ct).ConfigureAwait(false);
+        var klaar = aes.DecryptCbc(alles, iv, System.Security.Cryptography.PaddingMode.None);
+        var header = klaar.AsSpan(vintEinde, (int)lengte);
+        var crc = Crc32.Bereken(klaar.AsSpan(4, vintEinde - 4));
+        if (Crc32.Bereken(header, crc) != BinaryPrimitives.ReadUInt32LittleEndian(klaar))
+            throw new InvalidDataException("Het controlegetal van de versleutelde RAR5-header klopt niet.");
+        return ParseerRar5(header);
+    }
 
     private static async ValueTask<RarBlok> LeesRar5Async(Stream volume, CancellationToken ct)
     {
@@ -87,7 +121,7 @@ internal static class RarHeaders
             case 2:
                 return ParseerRar5Bestand(lezer, extra, vlaggen, dataLengte);
             case 4:
-                throw new NotSupportedException("Dit RAR-archief heeft versleutelde headers en vereist een wachtwoord.");
+                return new(RarBlokSoort.Versleuteling, dataLengte, Crypto: LeesVersleuteling(ref lezer, metIv: false));
             case 5:
                 return new(RarBlokSoort.Einde, dataLengte, VolgendVolume: (lezer.Vint() & 1) != 0);
             default:
@@ -106,13 +140,18 @@ internal static class RarHeaders
         lezer.Vint(); // Host-OS.
         var naam = DecodeerUtf8(lezer.Neem(lezer.Vint()));
         var versleuteld = false;
+        RarVersleuteling? crypto = null;
         while (!extra.IsEmpty)
         {
             var veld = new VeldLezer(extra);
             var recordLengte = veld.Vint();
             var inhoud = new VeldLezer(veld.Neem(recordLengte));
             var recordType = inhoud.Vint();
-            versleuteld |= recordType == 1;
+            if (recordType == 1)
+            {
+                versleuteld = true;
+                crypto = LeesVersleuteling(ref inhoud, metIv: true);
+            }
             if (recordType == 5) // Een link heeft geen rechtstreeks leesbare bestandsdata.
                 return new(RarBlokSoort.Overig, dataLengte);
             extra = veld.Rest;
@@ -123,7 +162,27 @@ internal static class RarHeaders
 
         return new(RarBlokSoort.Bestand, dataLengte, Normaliseer(naam),
             (bestandVlaggen & 8) != 0 ? null : NaarLengte(lengte),
-            (methode & 0x380) == 0, versleuteld, (vlaggen & 8) != 0, (vlaggen & 16) != 0);
+            (methode & 0x380) == 0, versleuteld, (vlaggen & 8) != 0, (vlaggen & 16) != 0, Crypto: crypto);
+    }
+
+    /// <summary>RAR5-versleutelingsrecord: versie, vlaggen, KDF-log2, zout[16], (IV[16]), (controle[8] + checksum[4]).</summary>
+    private static RarVersleuteling LeesVersleuteling(ref VeldLezer lezer, bool metIv)
+    {
+        var versie = lezer.Vint();
+        if (versie != 0) throw new NotSupportedException($"Onbekende RAR5-versleutelingsversie {versie}.");
+        var vlaggen = lezer.Vint();
+        var kdf = lezer.Neem(1)[0];
+        var zout = lezer.Neem(16).ToArray();
+        var iv = metIv ? lezer.Neem(16).ToArray() : null;
+        byte[]? controle = null;
+        if ((vlaggen & 1) != 0)
+        {
+            controle = lezer.Neem(8).ToArray();
+            var som = lezer.Neem(4);
+            if (!System.Security.Cryptography.SHA256.HashData(controle).AsSpan(0, 4).SequenceEqual(som))
+                controle = null;                                      // beschadigde controlewaarde: niet gebruiken
+        }
+        return new RarVersleuteling(kdf, zout, iv, controle);
     }
 
     private static async ValueTask<RarBlok> LeesRar4Async(Stream volume, CancellationToken ct)

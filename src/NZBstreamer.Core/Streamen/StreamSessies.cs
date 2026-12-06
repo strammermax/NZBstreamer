@@ -25,18 +25,21 @@ public sealed partial class StreamSessies(Func<IArtikelBron> bron, TimeSpan? hou
     private readonly ConcurrentDictionary<string, Lazy<Task<Sessie>>> sessies = new();
     private readonly long houdVastMs = (long)(houdVast ?? TimeSpan.FromMinutes(15)).TotalMilliseconds;
 
-    public async Task<(Stream Stroom, Afspeelbaar Info)> OpenAsync(string sleutel, NzbDocument nzb, string? bestand, CancellationToken ct)
+    /// <param name="wachtwoord">Voor RAR met wachtwoord; null = uit de NZB-metadata (<c>password</c>).</param>
+    public async Task<(Stream Stroom, Afspeelbaar Info)> OpenAsync(string sleutel, NzbDocument nzb, string? bestand, string? wachtwoord, CancellationToken ct)
     {
         Opruimen();
-        var lui = sessies.GetOrAdd($"{sleutel}|{bestand}", _ => new Lazy<Task<Sessie>>(() => MaakAsync(nzb, bestand)));
+        var ww = string.IsNullOrEmpty(wachtwoord) ? WachtwoordUit(nzb) : wachtwoord;
+        var sessiesleutel = $"{sleutel}|{bestand}|{(ww is null ? "" : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ww))))}";
+        var lui = sessies.GetOrAdd(sessiesleutel, _ => new Lazy<Task<Sessie>>(() => MaakAsync(nzb, bestand, ww)));
         Sessie s;
         try { s = await lui.Value.WaitAsync(ct).ConfigureAwait(false); }
-        catch when (lui.Value.IsFaulted) { sessies.TryRemove(new($"{sleutel}|{bestand}", lui)); throw; }
+        catch when (lui.Value.IsFaulted) { sessies.TryRemove(new(sessiesleutel, lui)); throw; }
         Interlocked.Exchange(ref s.LaatstGebruikt, Environment.TickCount64);
         return (await s.Open().ConfigureAwait(false), s.Info);
     }
 
-    private async Task<Sessie> MaakAsync(NzbDocument nzb, string? bestand)
+    private async Task<Sessie> MaakAsync(NzbDocument nzb, string? bestand, string? wachtwoord)
     {
         var ct = CancellationToken.None;                           // gedeeld door meerdere aanvragen
         var los = bestand is null ? NzbOpslag.KiesVideo(nzb) : nzb.Bestanden.FirstOrDefault(b => b.Bestandsnaam == bestand && !IsRarVolume(b.Bestandsnaam));
@@ -52,13 +55,13 @@ public sealed partial class StreamSessies(Func<IArtikelBron> bron, TimeSpan? hou
         var delen = nzb.Bestanden.Where(b => IsRarVolume(b.Bestandsnaam)).ToList();   // al gesorteerd (NzbDocument.Sorteer)
         if (delen.Count == 0) throw new GeenVideo("Geen videobestand of RAR-archief in deze NZB.");
         var volumes = await Task.WhenAll(delen.Select(d => NzbStream.OpenAsync(d, bron(), ct: ct))).ConfigureAwait(false);
-        var inhoud = await RarArchief.LeesAsync(volumes, ct).ConfigureAwait(false);
+        var inhoud = await RarArchief.LeesAsync(volumes, wachtwoord, ct).ConfigureAwait(false);
         var item = (bestand is null
                 ? inhoud.Items.Where(i => NzbOpslag.IsVideo(i.Naam)).MaxBy(i => i.Grootte)
                 : inhoud.Items.FirstOrDefault(i => i.Naam == bestand || Path.GetFileName(i.Naam) == bestand))
             ?? throw new GeenVideo("Geen videobestand in het RAR-archief.");
-        _ = RarStream.Open(item, volumes);                          // controleert store/versleuteld; gooit NotSupportedException
-        return new Sessie(new(Path.GetFileName(item.Naam), item.Grootte, true), () => Task.FromResult(RarStream.Open(item, volumes)));
+        using (RarStream.Open(item, volumes, wachtwoord)) { }                          // controleert store/versleuteld; gooit NotSupportedException
+        return new Sessie(new(Path.GetFileName(item.Naam), item.Grootte, true), () => Task.FromResult(RarStream.Open(item, volumes, wachtwoord)));
     }
 
     /// <summary>Alle sessies vergeten (bijv. na nieuwe newsserver-instellingen).</summary>
@@ -78,6 +81,10 @@ public sealed partial class StreamSessies(Func<IArtikelBron> bron, TimeSpan? hou
             sessies.TryRemove(oudste.Key, out _);
         }
     }
+
+    /// <summary>Wachtwoord uit de NZB-kop (<c>&lt;meta type="password"&gt;</c>), als dat er is.</summary>
+    public static string? WachtwoordUit(NzbDocument nzb)
+        => nzb.Metadata.TryGetValue("password", out var w) && !string.IsNullOrWhiteSpace(w) ? w.Trim() : null;
 
     public static bool IsRarVolume(string naam) => RarVolume().IsMatch(naam);
 

@@ -40,9 +40,10 @@ public class StreamApiTests
     /// <summary>Zet de film als yEnc-delen op de nepserver en geeft een bijpassende NZB.</summary>
     private string Nzb(string naam = "film.mkv", int deel = 50_000) => NzbVan([(naam, film)], deel);
 
-    private string NzbVan(IEnumerable<(string Naam, byte[] Data)> bestanden, int deel = 50_000)
+    private string NzbVan(IEnumerable<(string Naam, byte[] Data)> bestanden, int deel = 50_000, string? wachtwoord = null)
     {
         var sb = new StringBuilder("""<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">""");
+        if (wachtwoord is not null) sb.Append($"""<head><meta type="password">{wachtwoord}</meta></head>""");
         foreach (var (naam, data) in bestanden) Bestand(sb, naam, data, deel);
         return sb.Append("</nzb>").ToString();
     }
@@ -147,6 +148,34 @@ public class StreamApiTests
         {
             Assert.That(r.StatusCode, Is.EqualTo(HttpStatusCode.PartialContent));
             Assert.That(await r.Content.ReadAsByteArrayAsync(), Is.EqualTo(verwacht[19_000..42_000]));
+        });
+    }
+
+    [TestCase("r5-encrypted")]        // ook headers versleuteld (-hp)
+    [TestCase("r5-encrypted-data")]   // alleen data versleuteld (-p)
+    public async Task RarMetWachtwoord_UitNzbOfVraag(string archief)
+    {
+        var verwacht = RarFilm(1024);
+        async Task<HttpResponseMessage> Stream(string? metaWachtwoord, string vraag = "")
+        {
+            using var up = await client.PostAsync("/api/nzb", new StringContent(NzbVan([($"{archief}.rar", Testdata($"{archief}.rar"))], wachtwoord: metaWachtwoord)));
+            var id = (await up.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
+            return await client.GetAsync($"/api/stream/{id}{vraag}");
+        }
+
+        using var zonder = await Stream(null);
+        var melding = await zonder.Content.ReadFromJsonAsync<JsonElement>();
+        using var uitNzb = await Stream("test");
+        using var uitVraag = await Stream(null, "?wachtwoord=test");
+        using var fout = await Stream(null, "?wachtwoord=fout");
+        Assert.Multiple(async () =>
+        {
+            Assert.That(zonder.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(melding.GetProperty("wachtwoordNodig").GetBoolean(), Is.True);
+            Assert.That(await uitNzb.Content.ReadAsByteArrayAsync(), Is.EqualTo(verwacht));
+            Assert.That(await uitVraag.Content.ReadAsByteArrayAsync(), Is.EqualTo(verwacht));
+            Assert.That(fout.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            Assert.That(await fout.Content.ReadAsStringAsync(), Does.Contain("klopt niet"));
         });
     }
 

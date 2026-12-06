@@ -7,12 +7,22 @@ public static class RarStream
     private static readonly ConditionalWeakTable<Stream, SemaphoreSlim> Volumesloten = new();
 
     /// <summary>Opent een leesvenster over de opgegeven volumes. De aanroeper blijft eigenaar van de volumes.</summary>
-    public static Stream Open(RarItem item, IReadOnlyList<Stream> volumes)
+    public static Stream Open(RarItem item, IReadOnlyList<Stream> volumes) => Open(item, volumes, null);
+
+    /// <summary>Als <see cref="Open(RarItem, IReadOnlyList{Stream})"/>; ontsleutelt RAR5-data (AES-256-CBC) met <paramref name="wachtwoord"/>.</summary>
+    public static Stream Open(RarItem item, IReadOnlyList<Stream> volumes, string? wachtwoord)
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(volumes);
+        byte[]? sleutel = null;
         if (item.Versleuteld)
-            throw new NotSupportedException("Dit RAR-bestand is versleuteld en vereist een wachtwoord. Download het eerst.");
+        {
+            if (item.Versleuteling is not { Iv: { } } crypto)
+                throw new NotSupportedException("Dit RAR-bestand is versleuteld met RAR4; dat kan nog niet gestreamd worden. Download het eerst.");
+            if (string.IsNullOrEmpty(wachtwoord))
+                throw new RarWachtwoordNodig("Dit RAR-bestand is versleuteld en vereist een wachtwoord.");
+            sleutel = RarSleutel.Afleiden(wachtwoord, crypto);
+        }
         if (!item.Opgeslagen)
             throw new NotSupportedException("Dit RAR-bestand is gecomprimeerd. Download het eerst.");
 
@@ -34,6 +44,8 @@ public static class RarStream
             delen.Add(new Deel(bron, SlotVoor(bron), stuk.Positie, stuk.Lengte, einde));
         }
 
+        if (sleutel is not null)
+            return new AesLeesStream(new BestandStream(delen.ToArray(), einde), sleutel, item.Versleuteling!.Iv!, item.Grootte);
         if (einde != item.Grootte)
             throw new InvalidDataException("De grootte van het RAR-bestand komt niet overeen met de delen.");
 

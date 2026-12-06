@@ -1,8 +1,10 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using NZBstreamer.Core.Instellingen;
 using NZBstreamer.Core.Nntp;
 using NZBstreamer.Core.Nzb;
 using NZBstreamer.Core.Plugins;
+using NZBstreamer.Core.Rar;
 using NZBstreamer.Core.Streamen;
 
 var builder = WebApplication.CreateSlimBuilder(args);
@@ -60,16 +62,19 @@ app.MapPost("/api/nzb", async (HttpRequest req, NzbOpslag opslag, CancellationTo
 });
 app.MapGet("/api/nzb/{id}", (string id, NzbOpslag opslag) =>
     opslag.Lees(id) is { } nzb ? Results.Ok(NzbInfo.Van(id, nzb)) : Results.NotFound());
-app.MapGet("/api/stream/{id}", async (string id, string? bestand, NzbOpslag opslag, Verbindingen verbindingen, StreamSessies sessies, CancellationToken ct) =>
+// wachtwoord: ?wachtwoord= (of header X-Wachtwoord, blijft uit logs/geschiedenis); anders uit de NZB-metadata.
+app.MapGet("/api/stream/{id}", async (string id, string? bestand, string? wachtwoord, HttpRequest req, NzbOpslag opslag, Verbindingen verbindingen, StreamSessies sessies, CancellationToken ct) =>
 {
     if (opslag.Lees(id) is not { } nzb) return Results.NotFound();
     if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
+    var ww = req.Headers["X-Wachtwoord"].FirstOrDefault() ?? wachtwoord;
     try
     {
-        var (stroom, info) = await sessies.OpenAsync(id, nzb, bestand, ct);
+        var (stroom, info) = await sessies.OpenAsync(id, nzb, bestand, ww, ct);
         return Results.Stream(stroom, NzbOpslag.ContentType(info.Naam), enableRangeProcessing: true);
     }
     catch (GeenVideo e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 409); }
+    catch (RarWachtwoordNodig e) { return Results.Json(new Melding(e.Message, WachtwoordNodig: true), ServerJson.Default.Melding, statusCode: 409); }
     catch (NotSupportedException e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 409); }
     catch (InvalidDataException e) { return Results.Json(new Melding($"RAR-archief: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
     catch (IOException e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
@@ -79,13 +84,15 @@ app.MapGet("/api/stream/{id}", async (string id, string? bestand, NzbOpslag opsl
 app.Run();
 
 public sealed record Gezondheid(string Status, string Versie);
-public sealed record Melding(string melding);
+/// <summary>Foutmelding voor de client; <c>wachtwoordNodig</c> = vraag de gebruiker om een (ander) wachtwoord.</summary>
+public sealed record Melding(string melding, bool WachtwoordNodig = false);
 public sealed record NzbBestandInfo(string Naam, long Grootte, int Segmenten, int Ontbrekend);
-public sealed record NzbInfo(string Id, IReadOnlyList<NzbBestandInfo> Bestanden, string? Video)
+/// <summary><c>Wachtwoord</c> = de NZB bevat een wachtwoord (de waarde zelf wordt niet teruggestuurd).</summary>
+public sealed record NzbInfo(string Id, IReadOnlyList<NzbBestandInfo> Bestanden, string? Video, bool Wachtwoord = false)
 {
     public static NzbInfo Van(string id, NzbDocument nzb) => new(id,
         nzb.Bestanden.Select(b => new NzbBestandInfo(b.Bestandsnaam, b.TotaleGrootte, b.Segmenten.Count, b.OntbrekendeSegmenten.Count)).ToArray(),
-        NzbOpslag.KiesVideo(nzb)?.Bestandsnaam);
+        NzbOpslag.KiesVideo(nzb)?.Bestandsnaam, StreamSessies.WachtwoordUit(nzb) is not null);
 }
 public sealed record Fouten(Dictionary<string, string> fouten);
 
@@ -105,6 +112,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
     public override string ToString() => $"{Host}:{Poort}";   // nooit het wachtwoord
 }
 
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(Gezondheid))]
 [JsonSerializable(typeof(Fouten))]
 [JsonSerializable(typeof(VerbindingenDto))]

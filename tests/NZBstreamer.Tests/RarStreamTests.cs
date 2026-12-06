@@ -64,7 +64,7 @@ public sealed class RarStreamTests
         using var volumes = OpenVolumes(archief);
         var item = (await RarArchief.LeesAsync(volumes.Streams)).Items.Single();
         Assert.That(() => RarStream.Open(item, volumes.Streams),
-            Throws.TypeOf<NotSupportedException>().With.Message.Contains(melding));
+            Throws.InstanceOf<NotSupportedException>().With.Message.Contains(melding));
     }
 
     [Test]
@@ -72,7 +72,7 @@ public sealed class RarStreamTests
     {
         using var volumes = OpenVolumes("r5-encrypted");
         Assert.That(async () => await RarArchief.LeesAsync(volumes.Streams),
-            Throws.TypeOf<NotSupportedException>().With.Message.Contains("versleutelde headers"));
+            Throws.InstanceOf<NotSupportedException>().With.Message.Contains("versleutelde headers"));
     }
 
     [TestCase("r4-multi")]
