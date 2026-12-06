@@ -51,7 +51,10 @@ jobs:
           naam=nzbstreamer-${GITHUB_REF_NAME}-${{ matrix.rid }}
           if [[ "${{ matrix.rid }}" == win-* ]]; then (cd out && 7z a -tzip ../$naam.zip . >/dev/null); else tar -C out -czf $naam.tar.gz .; fi
       - uses: actions/upload-artifact@v4
-        with: { name: pakket-${{ matrix.rid }}, path: 'nzbstreamer-*', retention-days: 1 }
+        with:
+          name: pakket-${{ matrix.rid }}
+          path: nzbstreamer-*
+          retention-days: 1
 
   release:
     needs: pakket
