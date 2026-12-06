@@ -63,10 +63,41 @@ public sealed partial class SpotSync(SpotIndex index, Func<IOverzichtBron> bron,
             : periode?.Invoke() is { Ingesteld: true } p
                 ? p.Dagen is { } dagen ? await BeginVanafAsync(b, g, laag, hoog, DateTimeOffset.UtcNow.AddDays(-dagen), ct).ConfigureAwait(false) : laag
                 : hoog - eersteKeer + 1;
+        if (laatste == 0) await index.ZetEersteAsync(g, Math.Max(laag, begin), ct).ConfigureAwait(false);
         for (var van = Math.Max(laag, begin); van <= hoog; van += blok)
         {
             var tot = Math.Min(hoog, van + blok - 1);
             nieuw(await bewaar(tot, await b.OverzichtAsync(g, van, tot, ct).ConfigureAwait(false)).ConfigureAwait(false));
+        }
+        if (laatste > 0) await TerugAsync(b, g, laag, hoog, bewaar, nieuw, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 2.8: is de periode groter gezet dan wat er al ligt, dan het ontbrekende oudere stuk ophalen, nieuwste blok eerst
+    /// (zo komt het nuttigste eerst binnen; onderbreken kan, de volgende ronde gaat verder waar hij was).
+    /// </summary>
+    private async Task TerugAsync(IOverzichtBron b, string g, long laag, long hoog, Func<long, List<OverzichtRegel>, Task<int>> bewaar, Action<int> nieuw, CancellationToken ct)
+    {
+        if (periode?.Invoke() is not { Ingesteld: true } p) return;
+        // Snel klaar zonder newsserver: liggen er al spots van vóór de periode, dan valt er niets terug te halen.
+        if (p.Dagen is { } d && index.OudsteDatum() is { } o && o <= DateTimeOffset.UtcNow.AddDays(-d + 1)) return;
+        var eerste = index.Eerste(g);
+        if (eerste is null)
+        {
+            // Oude database: begin schatten uit de oudste spot.
+            if (index.OudsteDatum() is not { } oudste) return;
+            eerste = await BeginVanafAsync(b, g, laag, hoog, oudste, ct).ConfigureAwait(false);
+            await index.ZetEersteAsync(g, eerste.Value, ct).ConfigureAwait(false);
+        }
+        var gewenst = p.Dagen is { } dagen ? await BeginVanafAsync(b, g, laag, hoog, DateTimeOffset.UtcNow.AddDays(-dagen), ct).ConfigureAwait(false) : laag;
+        gewenst = Math.Max(laag, gewenst);
+        // BeginVanafAsync is op ~1000 artikelen nauwkeurig: kleinere verschillen niet ophalen.
+        if (gewenst >= eerste.Value - 1000) return;
+        for (var tot = eerste.Value - 1; tot >= gewenst; tot -= blok)
+        {
+            var van = Math.Max(gewenst, tot - blok + 1);
+            nieuw(await bewaar(tot, await b.OverzichtAsync(g, van, tot, ct).ConfigureAwait(false)).ConfigureAwait(false));
+            await index.ZetEersteAsync(g, van, ct).ConfigureAwait(false);
         }
     }
 

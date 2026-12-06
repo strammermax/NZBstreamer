@@ -55,6 +55,7 @@ public sealed class SpotIndex : IDisposable
             CREATE TABLE IF NOT EXISTS nzbspot (nzbid TEXT PRIMARY KEY, messageid TEXT NOT NULL);
             """);
         if (!HeeftKolom(c, "spots", "groep")) Voer(c, "ALTER TABLE spots ADD COLUMN groep TEXT");
+        if (!HeeftKolom(c, "sync", "eerste")) Voer(c, "ALTER TABLE sync ADD COLUMN eerste INTEGER");
         Voer(c, "CREATE INDEX IF NOT EXISTS spots_groep ON spots(groep, datum DESC)");
         VulGroepen(c);
     }
@@ -109,6 +110,28 @@ public sealed class SpotIndex : IDisposable
         cmd.ExecuteNonQuery();
     }
 
+    /// <summary>Oudste opgehaalde artikelnummer van een groep (2.8: terug-ophalen); null = onbekend (oude database).</summary>
+    public long? Eerste(string groep)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT eerste FROM sync WHERE groep = $g";
+        cmd.Parameters.AddWithValue("$g", groep);
+        return cmd.ExecuteScalar() is long l ? l : null;
+    }
+
+    public Task ZetEersteAsync(string groep, long eerste, CancellationToken ct = default) =>
+        SchrijfAsync("INSERT INTO sync (groep, laatste, eerste) VALUES ($a, 0, $b) ON CONFLICT(groep) DO UPDATE SET eerste = excluded.eerste", ct, groep, eerste);
+
+    /// <summary>Datum van de oudste spot (om bij een oude database het begin te schatten).</summary>
+    public DateTimeOffset? OudsteDatum()
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT MIN(datum) FROM spots";
+        return cmd.ExecuteScalar() is long l ? DateTimeOffset.FromUnixTimeSeconds(l) : null;
+    }
+
     /// <summary>Laatst verwerkte artikelnummer van een groep (0 = nog nooit).</summary>
     public long Laatste(string groep)
     {
@@ -157,7 +180,7 @@ public sealed class SpotIndex : IDisposable
             using (var s = c.CreateCommand())
             {
                 s.Transaction = t;
-                s.CommandText = "INSERT INTO sync (groep, laatste) VALUES ($g, $l) ON CONFLICT(groep) DO UPDATE SET laatste = excluded.laatste";
+                s.CommandText = "INSERT INTO sync (groep, laatste) VALUES ($g, $l) ON CONFLICT(groep) DO UPDATE SET laatste = MAX(laatste, excluded.laatste)";
                 s.Parameters.AddWithValue("$g", groep);
                 s.Parameters.AddWithValue("$l", laatste);
                 s.ExecuteNonQuery();
@@ -191,7 +214,7 @@ public sealed class SpotIndex : IDisposable
             using (var s = c.CreateCommand())
             {
                 s.Transaction = t;
-                s.CommandText = "INSERT INTO sync (groep, laatste) VALUES ($g, $l) ON CONFLICT(groep) DO UPDATE SET laatste = excluded.laatste";
+                s.CommandText = "INSERT INTO sync (groep, laatste) VALUES ($g, $l) ON CONFLICT(groep) DO UPDATE SET laatste = MAX(laatste, excluded.laatste)";
                 s.Parameters.AddWithValue("$g", groep);
                 s.Parameters.AddWithValue("$l", laatste);
                 s.ExecuteNonQuery();
