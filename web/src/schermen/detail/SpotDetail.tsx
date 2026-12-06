@@ -42,7 +42,16 @@ function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id
   })
   const nzb = useMutation({
     mutationFn: (_actie: Actie) => api.spotNzb(id),
-    onSuccess: (data, actie: Actie) => { window.location.hash = `/${actie === 'afspelen' ? 'afspelen' : 'nzb'}/${encodeURIComponent(data.id)}` },
+    onSuccess: (data, actie: Actie) => {
+      const basis = `/${actie === 'afspelen' ? 'afspelen' : 'nzb'}/${encodeURIComponent(data.id)}`
+      if (actie !== 'afspelen') { window.location.hash = basis; return }
+      const params = new URLSearchParams()
+      params.set('titel', info?.titel ?? f.titel)
+      if (info?.jaar) params.set('jaar', String(info.jaar))
+      if (info?.tmdbId) params.set('tmdb', String(info.tmdbId))
+      if (info?.imdbId) params.set('imdb', info.imdbId)
+      window.location.hash = `${basis}?${params}`
+    },
     onMutate: () => zetWaarschuwing(''),
     onError: (error) => { if (error instanceof ApiFout && error.status === 422) { zetWaarschuwing(error.message); void cache.invalidateQueries({ queryKey: ['spots'] }) } },
   })

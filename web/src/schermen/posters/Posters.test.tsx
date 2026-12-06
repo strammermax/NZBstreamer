@@ -190,7 +190,7 @@ describe('echte spotdetails', () => {
     vi.spyOn(api, 'spotNzb').mockResolvedValue({ id: 'nzb-123', bestanden: [], video: 'release.mkv', wachtwoord: false })
     toon(<SpotDetail id="message-1@example.test" />)
     fireEvent.click(await screen.findByRole('button', { name: '▶ Afspelen' }))
-    await waitFor(() => expect(window.location.hash).toBe('#/afspelen/nzb-123'))
+    await waitFor(() => expect(window.location.hash).toBe('#/afspelen/nzb-123?titel=Echte+spot'))
     expect(api.spotNzb).toHaveBeenCalledWith('message-1@example.test')
   })
 

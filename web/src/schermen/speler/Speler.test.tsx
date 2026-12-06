@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Speler } from './Speler'
 import { leesRoute } from '../../onderdelen/route'
+import type { SpelerContext } from '../../onderdelen/route'
 
 describe('wachtwoord in de speler', () => {
   let fetchMock: ReturnType<typeof vi.fn>
@@ -322,5 +323,90 @@ describe('ondertitels in de speler', () => {
     renderPlayer()
     await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Ondertitels' })).not.toBeInTheDocument())
     expect(document.querySelector('video')).toBeInTheDocument()
+  })
+})
+
+describe('online ondertitels in de speler', () => {
+  const resultaten = [
+    { id: 'sub/first', taal: 'nl', naam: 'Film passend.srt', downloads: 1234, bron: 'Subdl', hashKlopt: true, slechthorend: true, score: 100 },
+    { id: 'sub second', taal: 'en', naam: 'Film.srt', downloads: 12, bron: 'OpenSubtitles', hashKlopt: false, slechthorend: false, score: 50 },
+  ]
+  let fetchMock: ReturnType<typeof vi.fn>
+  let zoekStatus = 200
+  let pluginAanwezig = true
+
+  beforeEach(() => { zoekStatus = 200; pluginAanwezig = true })
+  afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+  function zetFetch() {
+    fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === '/api/plugins') return { ok: true, status: 200, json: async () => pluginAanwezig ? [{ id: 'ondertitels', naam: 'Ondertitels', versie: '1' }] : [] }
+      if (url.endsWith('/moviehash')) return { ok: true, status: 200, json: async () => ({ hash: 'abc123', grootte: 123 }) }
+      if (url.includes('/api/plugin/ondertitels/zoek')) return { ok: zoekStatus < 400, status: zoekStatus, json: async () => zoekStatus < 400 ? resultaten : { detail: zoekStatus === 503 ? 'plugin down' : 'limiet' } }
+      if (url.includes('/api/nzb/') && url.includes('/ondertitels')) return { ok: true, status: 200, json: async () => [] }
+      if (url.endsWith('/beschikbaarheid')) return { ok: false, status: 404, json: async () => ({}) }
+      if (url === '/api/nzb/release%2Fid') return { ok: true, status: 200, json: async () => ({ id: 'release/id', bestanden: [], video: 'Film.2020.1080p.WEB-DL.mkv', wachtwoord: false }) }
+      if (url.includes('/api/download/')) return { ok: false, status: 404, json: async () => ({}) }
+      return { ok: true, status: 206, json: async () => ({}), body: { cancel: async () => {} } }
+    })
+    vi.stubGlobal('fetch', fetchMock)
+  }
+
+  function renderPlayer(context: SpelerContext = { titel: 'Film & Co', jaar: 2020, tmdb: 42, imdb: 'tt0012345', seizoen: 2, aflevering: 3 }) {
+    return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Speler releaseId="release/id" context={context} /></QueryClientProvider>)
+  }
+
+  it('zoekt met film/seriegegevens, moviehash en URL-gecodeerde parameters; toont badges en zet de eerste aan', async () => {
+    zetFetch()
+    const { container } = renderPlayer()
+    fireEvent.click(await screen.findByRole('button', { name: 'Online zoeken' }))
+    const eerste = await screen.findByRole('button', { name: /Film passend/ })
+    expect(eerste).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('past precies')).toBeInTheDocument()
+    expect(screen.getByText('SDH')).toBeInTheDocument()
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/moviehash'))).toBe(true))
+    const zoekUrl = new URL(String(fetchMock.mock.calls.find(([url]) => String(url).includes('/api/plugin/ondertitels/zoek'))?.[0]), 'http://localhost')
+    expect(zoekUrl.searchParams.get('titel')).toBe('Film & Co')
+    expect(zoekUrl.searchParams.get('jaar')).toBe('2020')
+    expect(zoekUrl.searchParams.get('seizoen')).toBe('2')
+    expect(zoekUrl.searchParams.get('aflevering')).toBe('3')
+    expect(zoekUrl.searchParams.get('tmdb')).toBe('42')
+    expect(zoekUrl.searchParams.get('imdb')).toBe('tt0012345')
+    expect(zoekUrl.searchParams.get('release')).toBe('Film.2020.1080p.WEB-DL.mkv')
+    expect(zoekUrl.searchParams.get('hash')).toBe('abc123')
+    expect(container.querySelector('track')).toHaveAttribute('src', '/api/plugin/ondertitels/ondertitel/sub%2Ffirst')
+    expect(container.querySelector('track')).toHaveAttribute('default')
+    fireEvent.click(screen.getByRole('button', { name: /Film.srt/ }))
+    expect(container.querySelector('track')).toHaveAttribute('src', '/api/plugin/ondertitels/ondertitel/sub%20second')
+    expect(container.querySelector('track')).toHaveAttribute('default')
+  })
+
+  it('stuurt voor een film geen seizoen- of afleveringsnummer mee', async () => {
+    zetFetch()
+    renderPlayer({ titel: 'Film & Co', jaar: 2020, tmdb: 42, imdb: 'tt0012345' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Online zoeken' }))
+    await screen.findByRole('button', { name: /Film passend/ })
+    const zoekUrl = new URL(String(fetchMock.mock.calls.find(([url]) => String(url).includes('/api/plugin/ondertitels/zoek'))?.[0]), 'http://localhost')
+    expect(zoekUrl.searchParams.get('titel')).toBe('Film & Co')
+    expect(zoekUrl.searchParams.get('jaar')).toBe('2020')
+    expect(zoekUrl.searchParams.has('seizoen')).toBe(false)
+    expect(zoekUrl.searchParams.has('aflevering')).toBe(false)
+  })
+
+  it.each([[503, /Ondertitelplugin niet actief of API-sleutel ontbreekt/], [429, /Daglimiet bereikt/]])('toont juiste melding bij HTTP %i', async (status, melding) => {
+    zoekStatus = status
+    zetFetch()
+    renderPlayer()
+    fireEvent.click(await screen.findByRole('button', { name: 'Online zoeken' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(melding)
+    if (status === 503) expect(screen.getByRole('link', { name: 'Naar plugins' })).toHaveAttribute('href', '#/plugins')
+  })
+
+  it('verbergt online zoeken wanneer de plugin ontbreekt', async () => {
+    pluginAanwezig = false
+    zetFetch()
+    renderPlayer()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Online zoeken' })).not.toBeInTheDocument())
   })
 })

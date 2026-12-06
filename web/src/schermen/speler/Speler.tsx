@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, DownloadGeenRuimte } from '../../api/client'
-import type { GeenRuimte, Ondertitel, StreamMelding } from '../../api/typen'
+import { api, ApiFout, DownloadGeenRuimte } from '../../api/client'
+import type { GeenRuimte, GevondenOndertitel, NzbInfo, Ondertitel, StreamMelding } from '../../api/typen'
+import type { SpelerContext } from '../../onderdelen/route'
 import { bewaarSpelerWeergave, leesSpelerWeergave, type SpelerWeergave } from './spelerWeergave'
 import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur } from '../../onderdelen/voorkeuren'
+import { bouwOndertitelZoekvraag } from './onlineOndertitelZoekvraag'
 import styles from './Speler.module.css'
 import { UsenetBeschikbaarheid } from '../../onderdelen/UsenetBeschikbaarheid'
 
 const faseTekst = (fase: string) => ({ wachten: 'Wachten…', downloaden: 'Downloaden…', herstellen: 'Herstellen…', uitpakken: 'Uitpakken…' }[fase] || fase)
 const GEEN_ONDERTITELS: Ondertitel[] = []
 
-export function Speler({ releaseId, standalone = false }: { releaseId: string; standalone?: boolean }) {
+export function Speler({ releaseId, standalone = false, context }: { releaseId: string; standalone?: boolean; context?: SpelerContext }) {
   const cache = useQueryClient()
   const [laden, setLaden] = useState(true)
   const [fout, setFout] = useState('')
@@ -27,6 +29,11 @@ export function Speler({ releaseId, standalone = false }: { releaseId: string; s
   const [wachtwoordIngevoerd, setWachtwoordIngevoerd] = useState(false)
   const [ondertitelVoorkeur, setOndertitelVoorkeur] = useState(leesOndertitelVoorkeur)
   const [ondertitelKeuze, setOndertitelKeuze] = useState('uit')
+  const [nzbInfo, setNzbInfo] = useState<NzbInfo | null>(null)
+  const [onlineResultaten, setOnlineResultaten] = useState<GevondenOndertitel[]>([])
+  const [onlineGeselecteerd, setOnlineGeselecteerd] = useState<GevondenOndertitel | null>(null)
+  const [onlineActief, setOnlineActief] = useState(false)
+  const [onlineFout, setOnlineFout] = useState('')
   const popupSluitKnop = useRef<HTMLButtonElement>(null)
   const [omgezet, setOmgezet] = useState(false)
   const [mp4Start, setMp4Start] = useState(0)
@@ -40,6 +47,29 @@ export function Speler({ releaseId, standalone = false }: { releaseId: string; s
   })
   const ondertitelQuery = useQuery({ queryKey: ['ondertitels', releaseId], queryFn: () => api.ondertitels(releaseId), retry: false })
   const ondertitels: Ondertitel[] = Array.isArray(ondertitelQuery.data) ? ondertitelQuery.data : GEEN_ONDERTITELS
+  const pluginLijst = useQuery({ queryKey: ['plugins'], queryFn: api.plugins, retry: false, refetchOnWindowFocus: false })
+  const onlinePlugin = Array.isArray(pluginLijst.data) && pluginLijst.data.some(plugin => plugin.id === 'ondertitels')
+  const onlineZoeken = useMutation({
+    mutationFn: async () => {
+      const vraag = bouwOndertitelZoekvraag(context ?? {}, nzbInfo)
+      try { vraag.hash = (await api.movieHash(releaseId)).hash } catch { /* Zoeken kan ook zonder moviehash. */ }
+      return api.onlineOndertitels(vraag)
+    },
+    onSuccess: resultaten => {
+      const top = resultaten.slice(0, 10)
+      setOnlineResultaten(top)
+      setOnlineGeselecteerd(top[0] ?? null)
+      setOnlineActief(top.length > 0)
+      setOnlineFout('')
+    },
+    onError: error => {
+      const status = error instanceof ApiFout ? error.status : 0
+      setOnlineFout(status === 503 ? 'Ondertitelplugin niet actief of API-sleutel ontbreekt.' : status === 429 ? 'Daglimiet bereikt.' : error instanceof Error ? error.message : 'Online ondertitels zoeken is mislukt.')
+      setOnlineResultaten([])
+      setOnlineGeselecteerd(null)
+      setOnlineActief(false)
+    },
+  })
   const starten = useMutation({
     mutationFn: (ww?: string) => api.downloadStart(releaseId, ww),
     onSuccess: data => { cache.setQueryData(downloadKey, data); setFout(''); setGeenRuimte(null); setDownloadAanbieden(false) },
@@ -59,7 +89,7 @@ export function Speler({ releaseId, standalone = false }: { releaseId: string; s
 
   useEffect(() => {
     let actief = true
-    void api.nzb(releaseId).then(info => { if (actief) setNzbBevatWachtwoord(info.wachtwoord) }).catch(() => {})
+    void api.nzb(releaseId).then(info => { if (actief) { setNzbInfo(info); setNzbBevatWachtwoord(info.wachtwoord) } }).catch(() => {})
     return () => { actief = false }
   }, [releaseId])
 
@@ -71,14 +101,23 @@ export function Speler({ releaseId, standalone = false }: { releaseId: string; s
       : -1
     const keuze = index >= 0 ? String(index) : 'uit'
     setOndertitelKeuze(keuze)
-    for (let i = 0; i < video.textTracks.length; i++) video.textTracks[i].mode = i === index ? 'showing' : 'disabled'
   }, [url, ondertitels, ondertitelVoorkeur.aan, ondertitelVoorkeur.taal])
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    const releaseIndex = ondertitelKeuze === 'uit' ? -1 : Number(ondertitelKeuze)
+    for (let i = 0; i < video.textTracks.length; i++) {
+      video.textTracks[i].mode = i < ondertitels.length
+        ? i === releaseIndex ? 'showing' : 'disabled'
+        : i === ondertitels.length && onlineActief ? 'showing' : 'disabled'
+    }
+  }, [url, ondertitels, ondertitelKeuze, onlineGeselecteerd, onlineActief])
 
   const kiesOndertitel = (keuze: string) => {
     setOndertitelKeuze(keuze)
+    setOnlineActief(false)
     const index = keuze === 'uit' ? -1 : Number(keuze)
-    const video = videoRef.current
-    if (video) for (let i = 0; i < video.textTracks.length; i++) video.textTracks[i].mode = i === index ? 'showing' : 'disabled'
     const voorkeur = index < 0
       ? { aan: false, taal: 'uit' as const }
       : { aan: true, taal: ondertitels[index]?.taal === 'nl' ? 'nl' as const : 'en' as const }
@@ -187,10 +226,25 @@ export function Speler({ releaseId, standalone = false }: { releaseId: string; s
       {wachtwoordIngevoerd && <p role="status">Speel eerst kort af, dan werkt het adres ook in VLC.</p>}
       {nzbBevatWachtwoord && <p role="status">Deze NZB bevat een wachtwoord; de server probeert dat eerst automatisch.</p>}
       <UsenetBeschikbaarheid key={releaseId} nzbId={releaseId} />
-      {ondertitels.length > 0 && <label className={styles.keuze}>Ondertitels <select aria-label="Ondertitels" value={ondertitelKeuze} onChange={e => kiesOndertitel(e.target.value)}>
-        <option value="uit">Uit</option>
-        {ondertitels.map((ondertitel, index) => <option key={`${ondertitel.bestand}-${index}`} value={String(index)}>{ondertitel.label}</option>)}
-      </select></label>}
+      {(ondertitels.length > 0 || onlinePlugin) && <section className={styles.ondertitels} aria-label="Ondertitels">
+        {ondertitels.length > 0 && <label className={styles.keuze}>Ondertitels uit release <select aria-label="Ondertitels" value={ondertitelKeuze} onChange={e => kiesOndertitel(e.target.value)}>
+          <option value="uit">Uit</option>
+          {ondertitels.map((ondertitel, index) => <option key={`${ondertitel.bestand}-${index}`} value={String(index)}>{ondertitel.label}</option>)}
+        </select></label>}
+        {onlinePlugin && <button type="button" onClick={() => { setOnlineFout(''); onlineZoeken.mutate() }} disabled={onlineZoeken.isPending}>
+          {onlineZoeken.isPending ? 'Online zoeken…' : 'Online zoeken'}
+        </button>}
+        {onlineFout && <p role="alert">{onlineFout} {onlineFout.startsWith('Ondertitelplugin') && <a href="#/plugins">Naar plugins</a>}</p>}
+        {onlineResultaten.length > 0 && <ul className={styles.onlineResultaten} aria-label="Online ondertitelresultaten">
+          {onlineResultaten.map((resultaat, index) => <li key={resultaat.id}>
+            <button type="button" aria-pressed={onlineGeselecteerd?.id === resultaat.id} onClick={() => { setOnlineGeselecteerd(resultaat); setOnlineActief(true) }}>
+              {resultaat.taal} · {resultaat.naam} · {resultaat.downloads.toLocaleString('nl-NL')} downloads
+            </button>
+            {resultaat.hashKlopt && <span>past precies</span>}{resultaat.slechthorend && <span>SDH</span>}
+            {index === 0 && <span>Beste match</span>}
+          </li>)}
+        </ul>}
+      </section>}
       {laden && <p role="status">Laden…</p>}
       {downloadLoopt && <div className={styles.download} role="status">
         <span>{faseTekst(status.data?.fase ?? '')} {status.data?.procent ?? 0}%</span>
@@ -226,6 +280,7 @@ export function Speler({ releaseId, standalone = false }: { releaseId: string; s
       {status.data?.fase === 'fout' && <button className={styles.verwijderen} onClick={() => verwijderen.mutate()} disabled={verwijderen.isPending}>🗑 Download verwijderen</button>}
       {(!weergave || weergave !== 'popup' || popupOpen) && <video ref={videoRef} key={url} className={styles.video} src={url} controls autoPlay onCanPlay={() => { setLaden(false); if (wachtwoordIngevoerd) setWachtwoordIngevoerd(false) }} onError={() => void videoFout()}>
         {ondertitels.map((ondertitel, index) => <track key={`${ondertitel.bestand}-${index}`} kind="subtitles" src={api.ondertitelUrl(releaseId, ondertitel.bestand)} srcLang={ondertitel.taal ?? undefined} label={ondertitel.label} default={ondertitelKeuze === String(index)} />)}
+        {onlineGeselecteerd && <track key={`online-${onlineGeselecteerd.id}`} kind="subtitles" src={api.onlineOndertitelUrl(onlineGeselecteerd.id)} srcLang={onlineGeselecteerd.taal} label={`${onlineGeselecteerd.taal} · ${onlineGeselecteerd.naam}`} default={onlineActief} />}
       </video>}
   </>
   if (weergave === 'popup' && !popupOpen) return <div className={standalone ? styles.solo : styles.pagina}>

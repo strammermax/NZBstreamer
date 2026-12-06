@@ -39,7 +39,7 @@ export default function App() {
       {route.scherm === 'bibliotheek' && <Bibliotheek />}
       {route.scherm === 'posters' && <Posters poster={route.poster} />}
       {route.scherm === 'detail' && <SpotDetail id={route.id} groep={route.groep} versies={route.versies} melding={route.melding} />}
-      {route.scherm === 'speler' && <Speler releaseId={route.releaseId} />}
+      {route.scherm === 'speler' && <Speler releaseId={route.releaseId} context={route.context} />}
       {route.scherm === 'nzb' && <NzbDetail id={route.id} />}
     </div>
   )

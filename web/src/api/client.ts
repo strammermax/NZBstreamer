@@ -1,6 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, MetadataInstellingen, MetadataWijziging, NzbInfo, Ondertitel, PluginImport, PluginInstallatie, PluginManifest, PluginStatus, PluginWaarden, ReleaseVoorkeur, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, Uitslag, WachtwoordInstellingen } from './typen'
+import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, GevondenOndertitel, MetadataInstellingen, MetadataWijziging, MovieHash, NzbInfo, Ondertitel, PluginImport, PluginInstallatie, PluginManifest, PluginStatus, PluginWaarden, ReleaseVoorkeur, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, Uitslag, WachtwoordInstellingen } from './typen'
 
 export class ApiFout extends Error {
   readonly status: number
@@ -28,7 +28,7 @@ export async function haal<T>(pad: string, init?: RequestInit): Promise<T> {
   const antwoord = await fetch(pad, { headers: { Accept: 'application/json' }, ...init })
   if (!antwoord.ok) {
     let bericht = `${pad}: ${antwoord.status} ${antwoord.statusText}`
-    try { const data = await antwoord.json(); bericht = data.melding ?? data.fouten?.nzb ?? bericht } catch {}
+    try { const data = await antwoord.json(); bericht = data.melding ?? data.detail ?? data.fouten?.nzb ?? bericht } catch {}
     throw new ApiFout(antwoord.status, bericht)
   }
   return (await antwoord.json()) as T
@@ -198,4 +198,11 @@ export const api = {
   downloadStreamUrl: (id: string) => `/api/download/${encodeURIComponent(id)}/stream`,
   ondertitels: (id: string) => haal<Ondertitel[]>(`/api/nzb/${encodeURIComponent(id)}/ondertitels`),
   ondertitelUrl: (id: string, bestand: string) => `/api/nzb/${encodeURIComponent(id)}/ondertitel?bestand=${encodeURIComponent(bestand)}`,
+  onlineOndertitels: (vraag: { titel?: string; jaar?: number; seizoen?: number; aflevering?: number; tmdb?: number; imdb?: string; release?: string; hash?: string }) => {
+    const params = new URLSearchParams()
+    for (const [sleutel, waarde] of Object.entries(vraag)) if (waarde !== undefined && waarde !== '') params.set(sleutel, String(waarde))
+    return haal<GevondenOndertitel[]>(`/api/plugin/ondertitels/zoek${params.size ? `?${params}` : ''}`)
+  },
+  movieHash: (id: string) => haal<MovieHash>(`/api/nzb/${encodeURIComponent(id)}/moviehash`),
+  onlineOndertitelUrl: (id: string) => `/api/plugin/ondertitels/ondertitel/${encodeURIComponent(id)}`,
 }

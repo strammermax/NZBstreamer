@@ -1,7 +1,8 @@
 // Minimale hash-router (geen extra pakket): #/  #/detail/<id>  #/afspelen/<releaseId>  #/instellingen
 import { useSyncExternalStore } from 'react'
 
-export type Route = { scherm: 'posters'; poster?: string } | { scherm: 'instellingen' } | { scherm: 'plugins' } | { scherm: 'bibliotheek' } | { scherm: 'detail'; id: string; groep?: string; versies?: number; melding?: string } | { scherm: 'speler'; releaseId: string; los?: boolean } | { scherm: 'nzb'; id: string }
+export interface SpelerContext { titel?: string; jaar?: number; tmdb?: number; imdb?: string; seizoen?: number; aflevering?: number }
+export type Route = { scherm: 'posters'; poster?: string } | { scherm: 'instellingen' } | { scherm: 'plugins' } | { scherm: 'bibliotheek' } | { scherm: 'detail'; id: string; groep?: string; versies?: number; melding?: string } | { scherm: 'speler'; releaseId: string; los?: boolean; context?: SpelerContext } | { scherm: 'nzb'; id: string }
 
 export function leesRoute(hash: string, pathname = ''): Route {
   const solo = pathname.match(/^\/speler\/([^/]+)\/?$/)
@@ -20,7 +21,19 @@ export function leesRoute(hash: string, pathname = ''): Route {
     const aantal = Number(params.get('versies'))
     return { scherm: 'detail', id: decodeURIComponent(b), ...(params.has('groep') ? { groep: params.get('groep')! } : {}), ...(Number.isInteger(aantal) && aantal > 0 ? { versies: aantal } : {}), ...(params.has('melding') ? { melding: params.get('melding')! } : {}) }
   }
-  if (a === 'afspelen' && b) return { scherm: 'speler', releaseId: decodeURIComponent(b) }
+  if (a === 'afspelen' && b) {
+    const params = new URLSearchParams(zoek)
+    const jaar = Number(params.get('jaar')), tmdb = Number(params.get('tmdb')), seizoen = Number(params.get('seizoen')), aflevering = Number(params.get('aflevering'))
+    const context: SpelerContext = {
+      ...(params.has('titel') ? { titel: params.get('titel')! } : {}),
+      ...(Number.isInteger(jaar) && jaar > 0 ? { jaar } : {}),
+      ...(Number.isInteger(tmdb) && tmdb > 0 ? { tmdb } : {}),
+      ...(params.has('imdb') ? { imdb: params.get('imdb')! } : {}),
+      ...(Number.isInteger(seizoen) && seizoen > 0 ? { seizoen } : {}),
+      ...(Number.isInteger(aflevering) && aflevering > 0 ? { aflevering } : {}),
+    }
+    return { scherm: 'speler', releaseId: decodeURIComponent(b), ...(Object.keys(context).length ? { context } : {}) }
+  }
   if (a === 'nzb' && b) return { scherm: 'nzb', id: decodeURIComponent(b) }
   return { scherm: 'posters' }
 }
