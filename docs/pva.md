@@ -46,7 +46,7 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 ## Fase 3 — Clients en plugins
 | # | Taak | Wie | Hangt af van |
 |---|---|---|---|
-| 3.1 | Plugin-SDK + `dotnet new`-sjabloon, instellingen via schema | C | 1.3 |
+| 3.1 | Plugin-SDK + `dotnet new`-sjabloon, instellingen via schema (server ✔: schema + opslag, pluginbeheer (los proces, herstart, token), `/api/plugin/<id>/…`, SDK + voorbeeldplugin; sjabloon volgt; scherm: Codex 024) | C | 1.3 |
 | 3.2 | Jellyfin-plugin (praat met de server-API) | C/X | 2.3 |
 | 3.3 | Kodi-plugin | X | 2.3 |
 | 3.4 | Plex (serverkant) | C | 2.3 |

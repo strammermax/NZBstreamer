@@ -132,3 +132,5 @@ export interface BibliotheekItem {
   pad: string              // relatief, bijv. Films/Titel (2021)/Titel (2021).strm
   toegevoegd: string
 }
+// 3.1 Pluginstatus. GET /api/plugins/status → PluginStatus[]. De webinterface van een plugin zit onder /api/plugin/{id}/…
+export interface PluginStatus { id: string; draait: boolean; poort: number | null; herstarts: number; fout: string | null }
