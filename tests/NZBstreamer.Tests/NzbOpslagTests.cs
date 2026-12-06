@@ -75,12 +75,12 @@ namespace NZBstreamer.Tests
             var nzbBytes = Encoding.UTF8.GetBytes("<nzb xmlns=\"http://www.newzbin.com/DTD/2003/nzb\"><file><segment bytes=\"100\" number=\"1\" url=\"http://example.com/segment1\"/></file></nzb>");
             var opslag = new NzbOpslag(tempDir);
 
-            var result1 = await opslag.Bewaar(nzbBytes);
-            var result2 = await opslag.Bewaar(nzbBytes);
+            var (id1, document1) = await opslag.Bewaar(nzbBytes);
+            var (id2, document2) = await opslag.Bewaar(nzbBytes);
 
-            Assert.That(result1.Id, Is.EqualTo(result2.Id));
+            Assert.That(id1, Is.EqualTo(id2));
 
-            var document = await opslag.Lees(result1.Id);
+            var document = await opslag.Lees(id1);
             Assert.That(document, Is.Not.Null);
             Assert.That(document.Bestanden.Count, Is.EqualTo(1));
         }
