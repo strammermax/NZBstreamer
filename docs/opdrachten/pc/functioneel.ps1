@@ -84,7 +84,8 @@ foreach ($b in $bronnen) {
 $regels = foreach ($f in Get-ChildItem $notities -Filter *.md | Sort-Object Name) {
     $groep = ($f.Name -split '__')[0]
     foreach ($r in Get-Content $f.FullName) {
-        if ($r -match '^\s*-\s*\[(?<p>[^\]]+)\]\s*(?<rest>.+)$') { [pscustomobject]@{ Groep = $groep; Pagina = $Matches.p.Trim(); Tekst = $Matches.rest.Trim() } }
+        # Het model laat de haken soms weg: "- [Pagina] Functie: …" en "- Pagina Functie: …" zijn allebei goed.
+        if ($r -match '^\s*-\s*\[?(?<p>[^\]|]+?)\]?\s+(?<rest>Functie:.+)$') { [pscustomobject]@{ Groep = $groep; Pagina = $Matches.p.Trim(); Tekst = $Matches.rest.Trim() } }
     }
 }
 $doc = [Collections.Generic.List[string]]::new()
