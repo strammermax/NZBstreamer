@@ -209,6 +209,9 @@ function ControleFormulier({ bron, bijwerken }: { bron: ControleInstellingen; bi
 function BibliotheekFormulier({ bron, bijwerken }: { bron: BibliotheekInstellingen; bijwerken: (waarden: BibliotheekInstellingen) => void }) {
   const [map, zetMap] = useState(bron.map ?? '')
   const [basisUrl, zetBasisUrl] = useState(bron.basisUrl ?? '')
+  const [automatisch, zetAutomatisch] = useState(bron.automatisch ?? false)
+  const [terugkijkDagen, zetTerugkijkDagen] = useState(String(bron.terugkijkDagen ?? 14))
+  const [maxPerRonde, zetMaxPerRonde] = useState(String(bron.maxPerRonde ?? 10))
   const [fouten, zetFouten] = useState<Record<string, string>>({})
   const [melding, zetMelding] = useState('')
   const opslaan = useMutation({
@@ -216,7 +219,7 @@ function BibliotheekFormulier({ bron, bijwerken }: { bron: BibliotheekInstelling
     onSuccess: (_data, waarden) => { bijwerken(waarden); zetMelding('Opgeslagen'); zetFouten({}) },
     onError: error => { if (error instanceof ApiFout && error.fouten) zetFouten(error.fouten); else zetFouten({ algemeen: error instanceof Error ? error.message : 'Bibliotheekinstellingen opslaan mislukt.' }) },
   })
-  return <form className={styles.formulier} noValidate onSubmit={e => { e.preventDefault(); zetMelding(''); opslaan.mutate({ map: map.trim() || null, basisUrl: basisUrl.trim() || null }) }}>
+  return <form className={styles.formulier} noValidate onSubmit={e => { e.preventDefault(); zetMelding(''); opslaan.mutate({ map: map.trim() || null, basisUrl: basisUrl.trim() || null, automatisch, terugkijkDagen: Number(terugkijkDagen), maxPerRonde: Number(maxPerRonde) }) }}>
     <h3>Streamingbibliotheek</h3>
     <p>Voeg deze map in Jellyfin toe als bibliotheek (Films en Series apart). Het serveradres moet bereikbaar zijn vanaf Jellyfin; gebruik dus geen localhost als Jellyfin op een ander apparaat draait.</p>
     <label htmlFor="bibliotheek-map">Map op de server</label>
@@ -224,7 +227,19 @@ function BibliotheekFormulier({ bron, bijwerken }: { bron: BibliotheekInstelling
     {fouten.map && <p role="alert">{fouten.map}</p>}
     <label htmlFor="bibliotheek-url">Serveradres</label>
     <input id="bibliotheek-url" type="url" placeholder="http://192.168.1.10:8100" value={basisUrl} onChange={e => zetBasisUrl(e.target.value)} aria-invalid={Boolean(fouten.basisUrl)} />
-    {fouten.basisUrl && <p role="alert">{fouten.basisUrl}</p>}{fouten.algemeen && <p role="alert">{fouten.algemeen}</p>}
+    {fouten.basisUrl && <p role="alert">{fouten.basisUrl}</p>}
+    <label><input type="checkbox" checked={automatisch} onChange={e => zetAutomatisch(e.target.checked)} aria-invalid={Boolean(fouten.automatisch)} /> Automatisch toevoegen</label>
+    {fouten.automatisch && <p role="alert">{fouten.automatisch}</p>}
+    {automatisch && <>
+      <label htmlFor="bibliotheek-terugkijk">Terugkijkperiode (dagen)</label>
+      <input id="bibliotheek-terugkijk" type="number" min="1" max="365" step="1" value={terugkijkDagen} onChange={e => zetTerugkijkDagen(e.target.value)} aria-invalid={Boolean(fouten.terugkijkDagen)} />
+      {fouten.terugkijkDagen && <p role="alert">{fouten.terugkijkDagen}</p>}
+      <label htmlFor="bibliotheek-max-per-ronde">Maximaal per ronde</label>
+      <input id="bibliotheek-max-per-ronde" type="number" min="1" max="100" step="1" value={maxPerRonde} onChange={e => zetMaxPerRonde(e.target.value)} aria-invalid={Boolean(fouten.maxPerRonde)} />
+      {fouten.maxPerRonde && <p role="alert">{fouten.maxPerRonde}</p>}
+      <p>Na elke spot-ophaalronde zet de server nieuwe films en afleveringen van de laatste N dagen in de bibliotheek (beste versie volgens Instellingen → Release). Automatisch toegevoegde items gaan er na N dagen weer uit; wat je zelf toevoegt blijft.</p>
+    </>}
+    {fouten.algemeen && <p role="alert">{fouten.algemeen}</p>}
     {melding && <p role="status">{melding}</p>}
     <button type="submit" disabled={opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
   </form>

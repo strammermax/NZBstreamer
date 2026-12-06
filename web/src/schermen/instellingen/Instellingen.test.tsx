@@ -99,7 +99,7 @@ async function toonControle(antwoord = new Response(null, { status: 204 })) {
 }
 
 async function toonBibliotheek(antwoord = new Response(null, { status: 204 })) {
-  const waarden = { map: 'D:/Media', basisUrl: 'http://server:8100' }
+  const waarden = { map: 'D:/Media', basisUrl: 'http://server:8100', automatisch: false, terugkijkDagen: 14, maxPerRonde: 10 }
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/instellingen/bibliotheek') return init?.method === 'PUT' ? antwoord.clone() : Response.json(waarden)
     return Response.json(opgeslagen)
@@ -278,7 +278,7 @@ describe('Usenet-controle-instellingen', () => {
 })
 
 describe('Bibliotheekinstellingen', () => {
-  it('laadt via de directe instellingenlink en slaat map en serveradres op', async () => {
+  it('laadt via de directe instellingenlink en slaat alle bibliotheekinstellingen op', async () => {
     const fetchMock = await toonBibliotheek()
     expect(screen.getByRole('tab', { name: 'Bibliotheek' })).toHaveAttribute('aria-selected', 'true')
     fireEvent.change(screen.getByLabelText('Map op de server'), { target: { value: 'D:/Films' } })
@@ -286,7 +286,22 @@ describe('Bibliotheekinstellingen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
     await screen.findByText('Opgeslagen')
     const put = fetchMock.mock.calls.find(([url, init]) => url === '/api/instellingen/bibliotheek' && init?.method === 'PUT')
-    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ map: 'D:/Films', basisUrl: 'http://192.168.1.10:8100' })
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ map: 'D:/Films', basisUrl: 'http://192.168.1.10:8100', automatisch: false, terugkijkDagen: 14, maxPerRonde: 10 })
+  })
+
+  it('toont de automatische velden alleen bij inschakelen en bewaart de volledige configuratie', async () => {
+    const fetchMock = await toonBibliotheek()
+    expect(screen.queryByLabelText('Terugkijkperiode (dagen)')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Automatisch toevoegen'))
+    expect(screen.getByLabelText('Terugkijkperiode (dagen)')).toHaveValue(14)
+    expect(screen.getByLabelText('Maximaal per ronde')).toHaveValue(10)
+    expect(screen.getByText(/Na elke spot-ophaalronde/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Terugkijkperiode (dagen)'), { target: { value: '30' } })
+    fireEvent.change(screen.getByLabelText('Maximaal per ronde'), { target: { value: '20' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    await screen.findByText('Opgeslagen')
+    const put = fetchMock.mock.calls.find(([url, init]) => url === '/api/instellingen/bibliotheek' && init?.method === 'PUT')
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ map: 'D:/Media', basisUrl: 'http://server:8100', automatisch: true, terugkijkDagen: 30, maxPerRonde: 20 })
   })
 
   it('toont server-validatiefouten op de juiste velden', async () => {
@@ -296,6 +311,14 @@ describe('Bibliotheekinstellingen', () => {
     expect(screen.getByText('Gebruik een bereikbaar adres.')).toBeInTheDocument()
     expect(screen.getByLabelText('Map op de server')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByLabelText('Serveradres')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('toont een serverfout voor automatisch toevoegen bij de schakelaar', async () => {
+    await toonBibliotheek(Response.json({ fouten: { automatisch: 'Vul eerst map en serveradres in.' } }, { status: 400 }))
+    fireEvent.click(screen.getByLabelText('Automatisch toevoegen'))
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    expect(await screen.findByText('Vul eerst map en serveradres in.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Automatisch toevoegen')).toHaveAttribute('aria-invalid', 'true')
   })
 })
 
