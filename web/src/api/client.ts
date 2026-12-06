@@ -1,6 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { AchtergrondInstellingen, Blokkade, DownloadStatus, NzbInfo, PluginManifest, ReleaseVoorkeur, Spot, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie } from './typen'
+import type { AchtergrondInstellingen, BekendWachtwoord, Blokkade, DownloadStatus, NzbInfo, PluginManifest, ReleaseVoorkeur, Spot, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, WachtwoordInstellingen } from './typen'
 
 export class ApiFout extends Error {
   readonly status: number
@@ -35,6 +35,26 @@ export const api = {
     const r = await fetch('/api/instellingen/release', { method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) })
     if (!r.ok) {
       let melding = `Releasevoorkeur opslaan mislukt (${r.status}).`
+      let fouten: Record<string, string> | undefined
+      try { const data = await r.json(); melding = data.melding ?? melding; fouten = data.fouten } catch {}
+      throw new ApiFout(r.status, melding, fouten)
+    }
+  },
+  wachtwoorden: () => haal<BekendWachtwoord[]>('/api/wachtwoorden'),
+  wachtwoordToevoegen: async (wachtwoord: string) => {
+    const r = await fetch('/api/wachtwoorden', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ wachtwoord }) })
+    if (!r.ok) throw new ApiFout(r.status, await foutMelding(r, 'Wachtwoord toevoegen mislukt.'))
+  },
+  wachtwoordVerwijderen: async (wachtwoord: string, afzender: string | null) => {
+    const params = new URLSearchParams({ wachtwoord, ...(afzender !== null ? { afzender } : {}) })
+    const r = await fetch(`/api/wachtwoorden?${params}`, { method: 'DELETE', headers: { Accept: 'application/json' } })
+    if (!r.ok && r.status !== 404) throw new ApiFout(r.status, await foutMelding(r, 'Wachtwoord verwijderen mislukt.'))
+  },
+  wachtwoordInstellingen: () => haal<WachtwoordInstellingen>('/api/instellingen/wachtwoorden'),
+  wachtwoordInstellingenOpslaan: async (waarden: WachtwoordInstellingen) => {
+    const r = await fetch('/api/instellingen/wachtwoorden', { method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) })
+    if (!r.ok) {
+      let melding = `Wachtwoordinstellingen opslaan mislukt (${r.status}).`
       let fouten: Record<string, string> | undefined
       try { const data = await r.json(); melding = data.melding ?? melding; fouten = data.fouten } catch {}
       throw new ApiFout(r.status, melding, fouten)

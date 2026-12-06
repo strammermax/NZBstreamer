@@ -35,3 +35,15 @@
 .blokkades table { width: 100%; border-collapse: collapse; }
 .blokkades th, .blokkades td { padding: .5rem; border-bottom: 1px solid #334155; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .blokkades th { color: #94a3b8; font-weight: 500; }
+.wachtwoorden { display: grid; gap: 1.25rem; }
+.wachtwoordVoorkeur, .wachtwoordToevoegen { display: grid; justify-items: start; gap: .6rem; padding: 1rem; background: #111827; border: 1px solid #1e293b; border-radius: .5rem; }
+.wachtwoordVoorkeur h3, .wachtwoordVoorkeur p, .wachtwoordToevoegen p { margin: 0; }
+.wachtwoordVoorkeurVelden { display: grid; gap: .55rem; border: 0; margin: 0; padding: 0; }
+.wachtwoordVoorkeurVelden input[type="checkbox"] { margin-right: .4rem; accent-color: #f59e0b; }
+.wachtwoordVoorkeurVelden input[type="number"], .wachtwoordToevoegen input { width: 100%; max-width: 24rem; box-sizing: border-box; border: 1px solid #475569; border-radius: .35rem; background: #0f172a; color: inherit; padding: .55rem .65rem; }
+.wachtwoordTabel { overflow-x: auto; }
+.wachtwoordTabel table { width: 100%; border-collapse: collapse; }
+.wachtwoordTabel th, .wachtwoordTabel td { padding: .45rem; border-bottom: 1px solid #334155; text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
+.wachtwoordTabel th { color: #94a3b8; font-weight: 500; }
+.wachtwoordTabel code { white-space: pre-wrap; }
+.wachtwoordTabel td:first-child { min-width: 9rem; }

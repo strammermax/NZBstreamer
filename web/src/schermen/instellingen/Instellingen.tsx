@@ -3,7 +3,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { verbindingenApi, VeldenFout, type SnelheidMeting, type Verbindingen, type VerbindingenWijziging, type VerbindingsTest } from '../../api/verbindingen'
 import { leesRecenteNzbs, type RecenteNzb } from '../../api/recenteNzbs'
 import { api, ApiFout } from '../../api/client'
-import type { AchtergrondInstellingen, ReleaseVoorkeur } from '../../api/typen'
+import type { AchtergrondInstellingen, ReleaseVoorkeur, WachtwoordInstellingen } from '../../api/typen'
 import styles from './Instellingen.module.css'
 
 const later = ['Synchroniseren', 'Filters', 'Weergave', 'Downloaden', 'Server', 'Plugins']
@@ -30,7 +30,7 @@ function beginwaarden(bron: Verbindingen) {
 
 export function Instellingen() {
   const cache = useQueryClient()
-  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd' | 'release'>('verbindingen')
+  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd' | 'release' | 'wachtwoorden'>('verbindingen')
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => verbindingenApi.lees(signal),
@@ -67,6 +67,7 @@ export function Instellingen() {
         <button type="button" role="tab" id="achtergrond-tab" aria-selected={tab === 'achtergrond'} aria-controls="achtergrond-paneel" onClick={() => zetTab('achtergrond')}>Achtergrond</button>
         <button type="button" role="tab" id="geblokkeerd-tab" aria-selected={tab === 'geblokkeerd'} aria-controls="geblokkeerd-paneel" onClick={() => zetTab('geblokkeerd')}>Geblokkeerd</button>
         <button type="button" role="tab" id="release-tab" aria-selected={tab === 'release'} aria-controls="release-paneel" onClick={() => zetTab('release')}>Releasekeuze</button>
+        <button type="button" role="tab" id="wachtwoorden-tab" aria-selected={tab === 'wachtwoorden'} aria-controls="wachtwoorden-paneel" onClick={() => zetTab('wachtwoorden')}>Wachtwoorden</button>
         {later.map(tab => <button key={tab} type="button" role="tab" aria-selected="false" disabled title="Komt later">{tab}<small>Komt later</small></button>)}
       </div>
       {tab === 'verbindingen' && <section id="verbindingen-paneel" role="tabpanel" aria-labelledby="verbindingen-tab" className={styles.paneel}>
@@ -94,8 +95,82 @@ export function Instellingen() {
         {release.isError && !release.data && <div role="alert"><p>De releasevoorkeur kon niet worden geladen.</p><button type="button" onClick={() => void release.refetch()}>Opnieuw proberen</button></div>}
         {release.data && <ReleasekeuzeFormulier bron={release.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'release'], waarden)} />}
       </section>}
+      {tab === 'wachtwoorden' && <section id="wachtwoorden-paneel" role="tabpanel" aria-labelledby="wachtwoorden-tab" className={styles.paneel}><WachtwoordenPaneel /></section>}
     </main>
   )
+}
+
+const wachtwoordRijSleutel = (r: import('../../api/typen').BekendWachtwoord) => JSON.stringify([r.wachtwoord, r.afzender, r.categorie])
+
+function WachtwoordenPaneel() {
+  const cache = useQueryClient()
+  const lijst = useQuery({ queryKey: ['wachtwoorden'], queryFn: api.wachtwoorden, retry: false })
+  const instellingen = useQuery({ queryKey: ['instellingen', 'wachtwoorden'], queryFn: api.wachtwoordInstellingen, retry: false })
+  const [nieuw, zetNieuw] = useState('')
+  const [zichtbaar, zetZichtbaar] = useState<Set<string>>(() => new Set())
+  const toevoegen = useMutation({
+    mutationFn: api.wachtwoordToevoegen,
+    onSuccess: async () => { zetNieuw(''); await cache.invalidateQueries({ queryKey: ['wachtwoorden'] }) },
+  })
+  const verwijderen = useMutation({
+    mutationFn: ({ wachtwoord, afzender }: { wachtwoord: string; afzender: string | null }) => api.wachtwoordVerwijderen(wachtwoord, afzender),
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['wachtwoorden'] }),
+  })
+  if (lijst.isPending || instellingen.isPending) return <p role="status">Wachtwoorden laden…</p>
+  if (lijst.isError || instellingen.isError) return <div role="alert"><p>De wachtwoorden konden niet worden geladen.</p><button type="button" onClick={() => { void lijst.refetch(); void instellingen.refetch() }}>Opnieuw proberen</button></div>
+
+  return <div className={styles.wachtwoorden}>
+    <WachtwoordVoorkeurForm bron={instellingen.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'wachtwoorden'], waarden)} />
+    <form className={styles.wachtwoordToevoegen} onSubmit={e => { e.preventDefault(); if (nieuw.trim()) toevoegen.mutate(nieuw) }}>
+      <label htmlFor="eigen-wachtwoord">Eigen wachtwoord toevoegen</label>
+      <input id="eigen-wachtwoord" type="password" autoComplete="new-password" maxLength={128} value={nieuw} onChange={e => zetNieuw(e.target.value)} />
+      <button type="submit" disabled={!nieuw.trim() || toevoegen.isPending}>{toevoegen.isPending ? 'Toevoegen…' : 'Toevoegen'}</button>
+      {toevoegen.isError && <p role="alert">{toevoegen.error.message || 'Wachtwoord toevoegen mislukt.'}</p>}
+    </form>
+    {verwijderen.isError && <p role="alert">{verwijderen.error.message || 'Wachtwoord verwijderen mislukt.'}</p>}
+    {lijst.data.length === 0 ? <p>Nog geen wachtwoorden. Werkt een wachtwoord bij afspelen, dan komt het hier.</p> : <div className={styles.wachtwoordTabel}>
+      <table>
+        <thead><tr><th>Wachtwoord</th><th>Afzender</th><th>Keren gewerkt</th><th>Laatst</th><th>Type</th><th>Actie</th></tr></thead>
+        <tbody>{lijst.data.map(r => {
+          const sleutel = wachtwoordRijSleutel(r)
+          const toon = zichtbaar.has(sleutel)
+          return <tr key={sleutel}>
+            <td><code>{toon ? r.wachtwoord : '••••••'}</code> <button type="button" aria-label={toon ? 'Wachtwoord verbergen' : 'Wachtwoord tonen'} onClick={() => zetZichtbaar(huidig => { const nieuwSet = new Set(huidig); if (toon) nieuwSet.delete(sleutel); else nieuwSet.add(sleutel); return nieuwSet })}>{toon ? '🙈' : '👁'}</button></td>
+            <td>{r.afzender || 'iedereen'}</td><td>{r.keren}</td><td>{new Date(r.laatst).toLocaleDateString('nl-NL')}</td><td>{r.eigen ? 'eigen' : ''}</td>
+            <td><button type="button" onClick={() => verwijderen.mutate({ wachtwoord: r.wachtwoord, afzender: r.afzender })} disabled={verwijderen.isPending}>Verwijderen</button></td>
+          </tr>
+        })}</tbody>
+      </table>
+    </div>}
+  </div>
+}
+
+function WachtwoordVoorkeurForm({ bron, bijwerken }: { bron: WachtwoordInstellingen; bijwerken: (waarden: WachtwoordInstellingen) => void }) {
+  const [waarden, zetWaarden] = useState(bron)
+  const [melding, zetMelding] = useState('')
+  const [fout, zetFout] = useState('')
+  const [veldfouten, zetVeldfouten] = useState<Record<string, string>>({})
+  const opslaan = useMutation({
+    mutationFn: api.wachtwoordInstellingenOpslaan,
+    onSuccess: (_data, opgeslagen) => { bijwerken(opgeslagen); zetWaarden(opgeslagen); zetMelding('Opgeslagen'); zetFout(''); zetVeldfouten({}) },
+    onError: error => {
+      if (error instanceof ApiFout && error.fouten) zetVeldfouten(error.fouten)
+      else zetFout(error instanceof Error ? error.message : 'Opslaan mislukt.')
+    },
+  })
+  const gewijzigd = JSON.stringify(waarden) !== JSON.stringify(bron)
+  const wijzig = (patch: Partial<WachtwoordInstellingen>) => { zetWaarden(v => ({ ...v, ...patch })); zetMelding(''); zetFout(''); zetVeldfouten({}) }
+  return <form className={styles.wachtwoordVoorkeur} onSubmit={e => { e.preventDefault(); if (gewijzigd) opslaan.mutate(waarden) }}>
+    <h3>Automatisch proberen</h3>
+    <fieldset disabled={opslaan.isPending} className={styles.wachtwoordVoorkeurVelden}>
+      <label><input type="checkbox" checked={waarden.aan} onChange={e => wijzig({ aan: e.target.checked })} /> Wachtwoorden onthouden en automatisch proberen</label>
+      <label htmlFor="max-kandidaten">Maximaal proberen</label>
+      <input id="max-kandidaten" type="number" min="1" max="50" step="1" value={waarden.maxKandidaten} aria-invalid={Boolean(veldfouten.maxKandidaten)} onChange={e => wijzig({ maxKandidaten: e.target.value === '' ? 1 : Number(e.target.value) })} />
+      {veldfouten.maxKandidaten && <span className={styles.fout}>{veldfouten.maxKandidaten}</span>}
+    </fieldset>
+    {fout && <p role="alert">{fout}</p>}{melding && <p role="status">{melding}</p>}
+    <button type="submit" disabled={!gewijzigd || opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
+  </form>
 }
 
 function ReleasekeuzeFormulier({ bron, bijwerken }: { bron: ReleaseVoorkeur; bijwerken: (waarden: ReleaseVoorkeur) => void }) {

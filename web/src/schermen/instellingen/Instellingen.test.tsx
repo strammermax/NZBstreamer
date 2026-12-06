@@ -9,6 +9,8 @@ const achtergrondPad = '/api/instellingen/achtergrond'
 const achtergrondWaarden = { periodeDagen: 90, afbeeldingen: true, beschrijvingen: false, reacties: true, syncMinuten: 20 }
 const releasePad = '/api/instellingen/release'
 const releaseWaarden = { maxResolutie: 1080 as const, codec: 'H.265' as const, maxGrootteGb: 12 }
+const wachtwoordLijst = [{ wachtwoord: 'Secret & key', afzender: 'Poster X', categorie: 0, keren: 4, laatst: '2026-12-01T10:00:00Z', eigen: false }]
+const wachtwoordInstellingen = { aan: true, maxKandidaten: 10 }
 const opgeslagen = {
   host: 'news.example.org', poort: 563, ssl: true, gebruiker: 'gebruiker',
   wachtwoordIngesteld: true, maxVerbindingen: 12, syncVerbindingen: 3,
@@ -65,6 +67,25 @@ async function toonRelease(antwoord = new Response(null, { status: 204 })) {
   await screen.findByDisplayValue(opgeslagen.host)
   fireEvent.click(screen.getByRole('tab', { name: 'Releasekeuze' }))
   await screen.findByLabelText('Codec')
+  return fetchMock
+}
+
+async function toonWachtwoorden(antwoord = new Response(null, { status: 204 })) {
+  let rijen = [...wachtwoordLijst]
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/wachtwoorden') {
+      if (init?.method === 'POST') { rijen = [...rijen, { ...wachtwoordLijst[0], wachtwoord: JSON.parse(String(init.body)).wachtwoord, eigen: true }]; return new Response(null, { status: 204 }) }
+      if (init?.method === 'DELETE') { rijen = []; return new Response(null, { status: 204 }) }
+      return Response.json(rijen)
+    }
+    if (url === '/api/instellingen/wachtwoorden') return init?.method === 'PUT' ? antwoord.clone() : Response.json(wachtwoordInstellingen)
+    return Response.json(opgeslagen)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Instellingen /></QueryClientProvider>)
+  await screen.findByDisplayValue(opgeslagen.host)
+  fireEvent.click(screen.getByRole('tab', { name: 'Wachtwoorden' }))
+  await screen.findByLabelText('Eigen wachtwoord toevoegen')
   return fetchMock
 }
 
@@ -243,5 +264,43 @@ describe('Releasekeuze', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
     expect(await screen.findByText('Kies een lagere resolutie.')).toBeInTheDocument()
     expect(screen.getByLabelText('Maximale resolutie')).toHaveAttribute('aria-invalid', 'true')
+  })
+})
+
+describe('Wachtwoordtabel', () => {
+  it('verbergt wachtwoorden standaard en toont ze met het oogje', async () => {
+    await toonWachtwoorden()
+    expect(screen.getByText('••••••')).toBeInTheDocument()
+    expect(screen.queryByText('Secret & key')).toBeNull()
+    expect(screen.getByText('Poster X')).toBeInTheDocument()
+    expect(screen.getByText('4')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Wachtwoord tonen' }))
+    expect(screen.getByText('Secret & key')).toBeInTheDocument()
+  })
+
+  it('stuurt een eigen wachtwoord via POST en verwijdert met ge-encode parameters', async () => {
+    const fetchMock = await toonWachtwoorden()
+    fireEvent.change(screen.getByLabelText('Eigen wachtwoord toevoegen'), { target: { value: 'mijn wachtwoord' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Toevoegen' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/wachtwoorden', expect.objectContaining({ method: 'POST', body: JSON.stringify({ wachtwoord: 'mijn wachtwoord' }) })))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Verwijderen' })[0])
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/wachtwoorden?wachtwoord=Secret+%26+key&afzender=Poster+X', expect.objectContaining({ method: 'DELETE' })))
+  })
+
+  it('slaat de instellingen op en toont 400-veldmeldingen', async () => {
+    const fetchMock = await toonWachtwoorden()
+    fireEvent.click(screen.getByLabelText('Wachtwoorden onthouden en automatisch proberen'))
+    fireEvent.change(screen.getByLabelText('Maximaal proberen'), { target: { value: '12' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    await screen.findByText('Opgeslagen')
+    let put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(put?.[0]).toBe('/api/instellingen/wachtwoorden')
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ aan: false, maxKandidaten: 12 })
+
+    cleanup()
+    await toonWachtwoorden(Response.json({ fouten: { maxKandidaten: 'Kies een getal van 1 tot 50.' } }, { status: 400 }))
+    fireEvent.change(screen.getByLabelText('Maximaal proberen'), { target: { value: '11' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    expect(await screen.findByText('Kies een getal van 1 tot 50.')).toBeInTheDocument()
   })
 })
