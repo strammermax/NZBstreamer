@@ -7,4 +7,5 @@ export const CATEGORIEEN: { id: Categorie; naam: string; icoon: string }[] = [
   { id: 'spellen', naam: 'Spellen', icoon: '🎮' },
   { id: 'applicaties', naam: 'Apps', icoon: '💻' },
   { id: 'boeken', naam: 'Boeken', icoon: '📚' },
+  { id: 'erotiek', naam: 'Erotiek', icoon: '🔞' },
 ]

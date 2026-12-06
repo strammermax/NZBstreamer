@@ -1,6 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { DownloadStatus, NzbInfo, PluginManifest } from './typen'
+import type { DownloadStatus, NzbInfo, PluginManifest, SpotLijst, SpotVraag, SpotSyncStatus } from './typen'
 
 export class ApiFout extends Error {
   readonly status: number
@@ -27,6 +27,13 @@ export const api = {
   plugins: () => haal<PluginManifest[]>('/api/plugins'),
   films: nep.films,
   aantallen: nep.aantallen,
+  spots: (vraag: SpotVraag = {}) => {
+    const params = new URLSearchParams()
+    for (const [key, value] of Object.entries(vraag)) if (value !== undefined && value !== '') params.set(key, String(value))
+    return haal<SpotLijst>(`/api/spots${params.size ? `?${params}` : ''}`)
+  },
+  spotsSyncStatus: () => haal<SpotSyncStatus>('/api/spots/sync'),
+  spotsSyncStart: () => haal<SpotSyncStatus>('/api/spots/sync', { method: 'POST' }),
   film: nep.film,
   streamStatus: nep.streamStatus,
   nzbOpenen: async (bestand: File) => haal<NzbInfo>('/api/nzb', { method: 'POST', headers: { 'Content-Type': 'application/x-nzb' }, body: bestand }),
