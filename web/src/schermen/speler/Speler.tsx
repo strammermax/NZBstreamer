@@ -13,7 +13,7 @@ import { UsenetBeschikbaarheid } from '../../onderdelen/UsenetBeschikbaarheid'
 const faseTekst = (fase: string) => ({ wachten: 'Wachten…', downloaden: 'Downloaden…', herstellen: 'Herstellen…', uitpakken: 'Uitpakken…' }[fase] || fase)
 const GEEN_ONDERTITELS: Ondertitel[] = []
 
-export function Speler({ releaseId, standalone = false, context }: { releaseId: string; standalone?: boolean; context?: SpelerContext }) {
+export function Speler({ releaseId, standalone = false, context, bestand }: { releaseId: string; standalone?: boolean; context?: SpelerContext; bestand?: string }) {
   const cache = useQueryClient()
   const [laden, setLaden] = useState(true)
   const [fout, setFout] = useState('')
@@ -87,8 +87,8 @@ export function Speler({ releaseId, standalone = false, context }: { releaseId: 
     onError: e => setFout(e instanceof Error ? e.message : 'Download verwijderen is mislukt.'),
   })
   const gedownload = status.data?.fase === 'klaar'
-  const bronUrl = api.streamUrl(releaseId, wachtwoord || undefined)
-  const url = gedownload ? api.downloadStreamUrl(releaseId) : omgezet ? api.mp4Url(releaseId, wachtwoord || undefined, mp4Start) : bronUrl
+  const bronUrl = api.streamUrl(releaseId, wachtwoord || undefined, bestand)
+  const url = gedownload ? api.downloadStreamUrl(releaseId) : omgezet ? api.mp4Url(releaseId, wachtwoord || undefined, mp4Start, bestand) : bronUrl
 
   useEffect(() => {
     let actief = true

@@ -47,7 +47,7 @@ export default function App() {
     window.addEventListener('dragover', over); window.addEventListener('drop', drop)
     return () => { window.removeEventListener('dragover', over); window.removeEventListener('drop', drop) }
   }, [])
-  if (route.scherm === 'speler' && route.los) return <main className={styles.app}><Speler releaseId={route.releaseId} standalone /></main>
+  if (route.scherm === 'speler' && route.los) return <main className={styles.app}><Speler releaseId={route.releaseId} standalone bestand={route.bestand} /></main>
   const pagina = ({ posters: 'Spots', detail: 'Spots', nzb: 'NZB', speler: 'Speler', bibliotheek: 'Bibliotheek', downloads: 'Downloads', status: 'Overzicht', plugins: 'Plugins', instellingen: 'Instellingen' } as Record<string, string>)[route.scherm]
   return (
     <div className={styles.app}>
@@ -88,7 +88,7 @@ export default function App() {
         {route.scherm === 'status' && <StatusOverzicht />}
         {route.scherm === 'posters' && <Posters poster={route.poster} />}
         {route.scherm === 'detail' && <SpotDetail id={route.id} groep={route.groep} versies={route.versies} melding={route.melding} />}
-        {route.scherm === 'speler' && <Speler releaseId={route.releaseId} context={route.context} />}
+        {route.scherm === 'speler' && <Speler releaseId={route.releaseId} context={route.context} bestand={route.bestand} />}
         {route.scherm === 'nzb' && <NzbDetail id={route.id} />}
       </div>
       {hulpOpen && <SneltoetsHulp sluiten={() => setHulpOpen(false)} />}

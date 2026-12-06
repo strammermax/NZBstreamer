@@ -36,6 +36,9 @@ export function NzbDetail({ id }: { id: string }) {
       {download.data?.fase === 'klaar' ? '▶ Afspelen (gedownload)' : '▶ Afspelen'}
     </button>
     <h3>Bestanden ({q.data.bestanden.length})</h3>
-    <ul className={styles.lijst}>{q.data.bestanden.map((b, i) => <li key={`${b.naam}-${i}`}><span>{b.naam}{b.ontbrekend > 0 && <strong className={styles.waarschuwing}> ⚠ {b.ontbrekend} ontbrekend</strong>}</span><small>{grootte(b.grootte)} · {b.segmenten} segmenten</small></li>)}</ul>
+    <ul className={styles.lijst}>{q.data.bestanden.map((b, i) => {
+      const afspeelbaar = /\.(mkv|mp4|avi|m4v|mov|wmv)$/i.test(b.naam)
+      return <li key={`${b.naam}-${i}`}><span>{b.naam}{b.ontbrekend > 0 && <strong className={styles.waarschuwing}> ⚠ {b.ontbrekend} ontbrekend</strong>}</span><small>{grootte(b.grootte)} · {b.segmenten} segmenten</small>{afspeelbaar && <a href={`#/afspelen/${encodeURIComponent(id)}?bestand=${encodeURIComponent(b.naam)}`}>▶ Dit bestand afspelen</a>}</li>
+    })}</ul>
   </main>
 }

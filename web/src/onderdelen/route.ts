@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react'
 
 export interface SpelerContext { titel?: string; jaar?: number; tmdb?: number; imdb?: string; seizoen?: number; aflevering?: number }
-export type Route = { scherm: 'posters'; poster?: string } | { scherm: 'status' } | { scherm: 'instellingen' } | { scherm: 'plugins' } | { scherm: 'bibliotheek' } | { scherm: 'downloads' } | { scherm: 'detail'; id: string; groep?: string; versies?: number; melding?: string } | { scherm: 'speler'; releaseId: string; los?: boolean; context?: SpelerContext } | { scherm: 'nzb'; id: string }
+export type Route = { scherm: 'posters'; poster?: string } | { scherm: 'status' } | { scherm: 'instellingen' } | { scherm: 'plugins' } | { scherm: 'bibliotheek' } | { scherm: 'downloads' } | { scherm: 'detail'; id: string; groep?: string; versies?: number; melding?: string } | { scherm: 'speler'; releaseId: string; los?: boolean; context?: SpelerContext; bestand?: string } | { scherm: 'nzb'; id: string }
 
 export function leesRoute(hash: string, pathname = ''): Route {
   const solo = pathname.match(/^\/speler\/([^/]+)\/?$/)
@@ -34,7 +34,7 @@ export function leesRoute(hash: string, pathname = ''): Route {
       ...(Number.isInteger(seizoen) && seizoen > 0 ? { seizoen } : {}),
       ...(Number.isInteger(aflevering) && aflevering > 0 ? { aflevering } : {}),
     }
-    return { scherm: 'speler', releaseId: decodeURIComponent(b), ...(Object.keys(context).length ? { context } : {}) }
+    return { scherm: 'speler', releaseId: decodeURIComponent(b), ...(Object.keys(context).length ? { context } : {}), ...(params.has('bestand') ? { bestand: params.get('bestand')! } : {}) }
   }
   if (a === 'nzb' && b) return { scherm: 'nzb', id: decodeURIComponent(b) }
   return { scherm: 'posters' }
