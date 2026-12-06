@@ -1,0 +1,21 @@
+.scherm { max-width: 62rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+.scherm h2 { margin: 0 0 1rem; }
+.tabs { display: flex; gap: .35rem; flex-wrap: wrap; border-bottom: 1px solid #334155; padding-bottom: .6rem; }
+.scherm button { background: #1e293b; border: 1px solid #475569; color: #e2e8f0; border-radius: .35rem; padding: .5rem .75rem; cursor: pointer; }
+.scherm button:disabled { cursor: default; opacity: .65; }
+.tabs [aria-selected="true"], .acties button[type="submit"] { background: #f59e0b; border-color: #f59e0b; color: #0b1120; font-weight: 600; }
+.tabs small { display: block; font-size: .7rem; }
+.paneel { max-width: 34rem; padding-top: 1.25rem; }
+.velden { display: grid; gap: .85rem; border: 0; margin: 0; padding: 0; min-width: 0; }
+.velden legend { font-weight: 600; margin-bottom: .85rem; }
+.velden p { margin: 0; }
+.veld { display: grid; gap: .3rem; min-width: 0; }
+.veld > label { font-weight: 500; }
+.veld input:not([type="checkbox"]) { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid #475569; border-radius: .35rem; background: #0f172a; color: inherit; padding: .55rem .65rem; }
+.veld input[type="checkbox"] { margin: 0; width: 1.15rem; height: 1.15rem; accent-color: #f59e0b; }
+.veld input[aria-invalid="true"] { border-color: #fca5a5; }
+.wachtwoord, .acties { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.wachtwoord input { flex: 1 1 12rem; }
+.fout { color: #fca5a5; }
+.waarschuwing { color: #fcd34d; }
+.afgeleid { color: #cbd5e1; }

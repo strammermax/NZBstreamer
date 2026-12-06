@@ -1,0 +1,96 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Instellingen } from './Instellingen'
+import { leesRoute } from '../../onderdelen/route'
+
+const pad = '/api/instellingen/verbindingen'
+const opgeslagen = {
+  host: 'news.example.org', poort: 563, ssl: true, gebruiker: 'gebruiker',
+  wachtwoordIngesteld: true, maxVerbindingen: 12, syncVerbindingen: 3,
+  streamVerbindingen: 9, retentieJaren: null,
+}
+
+async function toon(antwoord = new Response(null, { status: 204 })) {
+  const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+    init?.method ? antwoord.clone() : Response.json(opgeslagen))
+  vi.stubGlobal('fetch', fetchMock)
+  const client = new QueryClient()
+  render(<QueryClientProvider client={client}><Instellingen /></QueryClientProvider>)
+  await screen.findByDisplayValue(opgeslagen.host)
+  return fetchMock
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+describe('Instellingen voor verbindingen', () => {
+  it('laadt opgeslagen gegevens en toont alleen de wachtwoordstatus', async () => {
+    const fetchMock = await toon()
+    expect(leesRoute('#/instellingen')).toEqual({ scherm: 'instellingen' })
+    expect(fetchMock).toHaveBeenCalledWith(pad, expect.anything())
+    expect(screen.getByLabelText('Poort')).toHaveValue(563)
+    expect(screen.getByLabelText('Gebruikersnaam')).toHaveValue('gebruiker')
+    expect(screen.getByLabelText('SSL')).toBeChecked()
+    expect(screen.getByText('•••••• (ingesteld)')).toBeInTheDocument()
+    expect(document.querySelector('input[type="password"]')).toBeNull()
+    expect(screen.getByRole('tab', { name: /synchroniseren/i })).toBeDisabled()
+  })
+
+  it('slaat op met wachtwoord null en laadt het formulier opnieuw', async () => {
+    const fetchMock = await toon()
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    expect(await screen.findByText('Opgeslagen')).toBeInTheDocument()
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+    expect(fetchMock).toHaveBeenNthCalledWith(2, pad, expect.objectContaining({ method: 'PUT' }))
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({
+      host: 'news.example.org', poort: 563, ssl: true, gebruiker: 'gebruiker',
+      wachtwoord: null, maxVerbindingen: 12, syncVerbindingen: 3, retentieJaren: null,
+    })
+  })
+
+  it('stuurt een lege string bij expliciet wissen', async () => {
+    const fetchMock = await toon()
+    fireEvent.click(screen.getByRole('button', { name: 'Wissen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    await screen.findByText('Opgeslagen')
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body)).wachtwoord).toBe('')
+  })
+
+  it('koppelt een validatiefout aan het juiste veld', async () => {
+    await toon(Response.json({ fouten: { host: 'Vul een host in.' } }, { status: 400 }))
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    expect(await screen.findByText('Vul een host in.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Host')).toHaveAccessibleDescription('Vul een host in.')
+    expect(screen.getByLabelText('Poort')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it.each([
+    { ok: true, code: null, melding: 'Verbonden', verwacht: 'Verbonden (42 ms)' },
+    { ok: false, code: 481, melding: 'Inloggen mislukt', verwacht: 'Inloggen mislukt (code 481)' },
+  ])('test met de actuele formulierwaarden en toont $verwacht', async ({ verwacht, ...resultaat }) => {
+    const fetchMock = await toon(Response.json({ ...resultaat, ms: 42 }))
+    fireEvent.change(screen.getByLabelText('Host'), { target: { value: 'test.example.org' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Wijzigen' }))
+    fireEvent.change(screen.getByLabelText('Wachtwoord'), { target: { value: 'nieuw' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Test verbinding' }))
+    expect(screen.getByRole('button', { name: 'Verbinding testen…' })).toBeDisabled()
+    expect(await screen.findByText(verwacht)).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenNthCalledWith(2, `${pad}/test`, expect.objectContaining({ method: 'POST' }))
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toMatchObject({
+      host: 'test.example.org', wachtwoord: 'nieuw',
+    })
+  })
+
+  it('werkt de streamruimte live bij en waarschuwt bij SSL uit', async () => {
+    await toon()
+    expect(screen.getByText('Streamen/downloaden: 9 verbindingen')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Maximum verbindingen'), { target: { value: '8' } })
+    fireEvent.change(screen.getByLabelText('Verbindingen voor synchroniseren'), { target: { value: '2' } })
+    expect(screen.getByText('Streamen/downloaden: 6 verbindingen')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('SSL'))
+    expect(screen.getByText('Alleen voor tests op deze computer')).toBeInTheDocument()
+  })
+})
