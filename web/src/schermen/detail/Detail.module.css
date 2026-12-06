@@ -1,0 +1,11 @@
+.pagina { padding: 1.25rem; max-width: 1100px; }
+.terug { background: #1f2937; color: #e2e8f0; border: 0; border-radius: 6px; padding: 0.4rem 0.8rem; cursor: pointer; margin-bottom: 1rem; }
+.kop { display: grid; grid-template-columns: 260px 1fr; gap: 1.5rem; }
+.kop img { width: 100%; border-radius: 8px; }
+.kop h2 { margin: 0 0 0.3rem; }
+.jaar { color: #94a3b8; font-weight: 400; }
+.meta { color: #94a3b8; margin: 0 0 1rem; }
+.releases { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.releases li { display: grid; grid-template-columns: 1fr auto auto auto; gap: 1rem; align-items: center; background: #111827; padding: 0.5rem 0.75rem; border-radius: 6px; }
+.naam { overflow-wrap: anywhere; font-size: 0.9rem; }
+.releases button { background: #f59e0b; color: #111; border: 0; border-radius: 6px; padding: 0.4rem 0.8rem; font-weight: 600; cursor: pointer; }

@@ -1,4 +1,6 @@
-// Dunne API-laag. Later gegenereerd uit de OpenAPI van de server; schermen gebruiken alleen deze functies.
+// API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
+import * as nep from './nep'
+
 export class ApiFout extends Error {
   readonly status: number
   constructor(status: number, bericht: string) {
@@ -13,11 +15,13 @@ export async function haal<T>(pad: string, init?: RequestInit): Promise<T> {
   return (await antwoord.json()) as T
 }
 
-export interface Gezondheid {
-  status: string
-  versie: string
-}
+export interface Gezondheid { status: string; versie: string }
 
 export const api = {
   gezondheid: () => haal<Gezondheid>('/api/health'),
+  films: nep.films,
+  aantallen: nep.aantallen,
+  film: nep.film,
+  streamStatus: nep.streamStatus,
+  streamUrl: (releaseId: string) => `/api/stream/${encodeURIComponent(releaseId)}`,
 }

@@ -1,0 +1,39 @@
+/* Sober: donker, één accentkleur (amber), geen gloed of badges. */
+.zoekbalk { display: flex; gap: 0.5rem; padding: 0.75rem 1.25rem; border-bottom: 1px solid #1e293b; }
+.zoek { flex: 1; background: #111827; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; padding: 0.55rem 0.8rem; font-size: 1rem; }
+.zoekbalk select { background: #111827; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; padding: 0 0.5rem; }
+.recent { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.5rem 1.25rem; border-bottom: 1px solid #1e293b; font-size: 0.85rem; color: #cbd5e1; }
+.recent button { background: #111827; border: 1px solid #1f2937; color: #e2e8f0; border-radius: 999px; padding: 0.2rem 0.6rem; cursor: pointer; }
+.recent button:hover { border-color: #475569; }
+.teller { color: #f59e0b; font-weight: 600; margin-left: 0.25rem; }
+
+.indeling { display: grid; grid-template-columns: 230px 1fr; gap: 1rem; padding: 1rem; }
+.zijbalk { background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 0.8rem; align-self: start; position: sticky; top: 1rem; }
+.kopje { font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: #94a3b8; margin: 0.2rem 0.4rem 0.6rem; }
+.categorieen { display: flex; flex-direction: column; gap: 0.2rem; }
+.categorieen button { display: flex; align-items: center; gap: 0.6rem; background: none; border: 1px solid transparent; color: #e2e8f0; padding: 0.5rem 0.6rem; border-radius: 8px; font-size: 0.95rem; cursor: pointer; text-align: left; }
+.categorieen button:hover, .categorieen button:focus-visible { background: #1f2937; outline: none; }
+.actief { background: #1e293b !important; border-color: #334155 !important; }
+.icoon { width: 1.4rem; text-align: center; }
+.catNaam { flex: 1; font-weight: 600; }
+
+.rechts { min-width: 0; }
+.raster { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.9rem; }
+.kaart { position: relative; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: #111827; border: 1px solid #1f2937; }
+.kaart:hover, .kaart:focus-within { border-color: #475569; }
+.beeld { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.beeld img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.beeld:focus-visible { outline: 2px solid #f59e0b; outline-offset: -2px; }
+.grootte { position: absolute; top: 0.5rem; right: 0.5rem; background: #000c; color: #e2e8f0; font: 600 0.75rem ui-monospace, monospace; padding: 0.15rem 0.45rem; border-radius: 6px; }
+.onder { position: absolute; inset: auto 0 0 0; padding: 2.5rem 0.65rem 0.6rem; background: linear-gradient(transparent, #000e 45%); display: flex; flex-direction: column; gap: 0.2rem; pointer-events: none; }
+.onder button, .onder .regel { pointer-events: auto; }
+.datum { color: #94a3b8; font-size: 0.72rem; }
+.titel { all: unset; cursor: pointer; font-weight: 700; font-size: 0.92rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.regel { display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; }
+.afzender { color: #cbd5e1; font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.knoppen { display: flex; gap: 0.3rem; align-items: center; }
+.kwaliteit { font-size: 0.7rem; color: #93c5fd; border: 1px solid #334155; border-radius: 4px; padding: 0 0.3rem; }
+.stream { background: #f59e0b; color: #111; border: 0; border-radius: 6px; width: 1.9rem; height: 1.6rem; font-weight: 700; cursor: pointer; }
+.stream:disabled { background: #475569; cursor: not-allowed; }
+
+@media (max-width: 700px) { .indeling { grid-template-columns: 1fr; } .zijbalk { position: static; } }
