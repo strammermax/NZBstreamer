@@ -6,4 +6,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="NZBstreamer.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+  </ItemGroup>
 </Project>

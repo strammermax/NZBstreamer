@@ -1,0 +1,180 @@
+using Microsoft.Data.Sqlite;
+
+namespace NZBstreamer.Core.Spotnet;
+
+public sealed record SpotRij(string MessageId, string Titel, string Tag, string Poster, int Categorie, IReadOnlyList<string> SubCats,
+    long Grootte, DateTimeOffset Datum, string? SpotterId);
+
+public sealed record SpotZoekVraag(string? Tekst = null, int? Categorie = null, IReadOnlyList<string>? SubCats = null,
+    string? Poster = null, int Pagina = 1, int PerPagina = 50);
+
+public sealed record SpotLijst(int Totaal, IReadOnlyList<SpotRij> Spots);
+
+/// <summary>
+/// Spots in SQLite (<c>data/spots.db</c>) met FTS5 voor snel zoeken op titel, tag en afzender. Eén schrijver
+/// (de sync), veel lezers; WAL-modus. Weinig geheugen: niets in RAM behalve de SQLite-cache.
+/// </summary>
+public sealed class SpotIndex : IDisposable
+{
+    private readonly string verbinding;
+    private readonly SemaphoreSlim schrijven = new(1, 1);
+
+    public SpotIndex(string map)
+    {
+        Directory.CreateDirectory(map);
+        verbinding = new SqliteConnectionStringBuilder { DataSource = Path.Combine(map, "spots.db"), Pooling = false }.ToString();
+        using var c = Open();
+        Voer(c, """
+            PRAGMA journal_mode=WAL;
+            PRAGMA synchronous=NORMAL;
+            CREATE TABLE IF NOT EXISTS spots (
+              id INTEGER PRIMARY KEY, messageid TEXT NOT NULL UNIQUE, titel TEXT NOT NULL, tag TEXT NOT NULL, poster TEXT NOT NULL,
+              categorie INTEGER NOT NULL, subcats TEXT NOT NULL, grootte INTEGER NOT NULL, datum INTEGER NOT NULL, spotterid TEXT);
+            CREATE INDEX IF NOT EXISTS spots_datum ON spots(datum DESC);
+            CREATE INDEX IF NOT EXISTS spots_cat_datum ON spots(categorie, datum DESC);
+            CREATE INDEX IF NOT EXISTS spots_spotter ON spots(spotterid);
+            CREATE VIRTUAL TABLE IF NOT EXISTS spots_fts USING fts5(titel, tag, poster, content='spots', content_rowid='id', tokenize='unicode61 remove_diacritics 2');
+            CREATE TRIGGER IF NOT EXISTS spots_ai AFTER INSERT ON spots BEGIN
+              INSERT INTO spots_fts(rowid, titel, tag, poster) VALUES (new.id, new.titel, new.tag, new.poster); END;
+            CREATE TRIGGER IF NOT EXISTS spots_ad AFTER DELETE ON spots BEGIN
+              INSERT INTO spots_fts(spots_fts, rowid, titel, tag, poster) VALUES ('delete', old.id, old.titel, old.tag, old.poster); END;
+            CREATE TABLE IF NOT EXISTS sync (groep TEXT PRIMARY KEY, laatste INTEGER NOT NULL);
+            """);
+    }
+
+    private SqliteConnection Open()
+    {
+        var c = new SqliteConnection(verbinding);
+        c.Open();
+        return c;
+    }
+
+    private static void Voer(SqliteConnection c, string sql, SqliteTransaction? t = null)
+    {
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.Transaction = t;
+        cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>Laatst verwerkte artikelnummer van een groep (0 = nog nooit).</summary>
+    public long Laatste(string groep)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT laatste FROM sync WHERE groep = $g";
+        cmd.Parameters.AddWithValue("$g", groep);
+        return cmd.ExecuteScalar() is long l ? l : 0;
+    }
+
+    /// <summary>Voegt spots toe (dubbele message-id's genegeerd), verwerkt verwijderverzoeken en zet het laatste nummer.</summary>
+    /// <returns>Aantal nieuwe spots.</returns>
+    public async Task<int> BewaarAsync(string groep, long laatste, IReadOnlyList<SpotKop> spots, IReadOnlyList<(string MessageId, string SpotterId)> verwijder, CancellationToken ct = default)
+    {
+        await schrijven.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            using var c = Open();
+            using var t = c.BeginTransaction();
+            var nieuw = 0;
+            using (var ins = c.CreateCommand())
+            {
+                ins.Transaction = t;
+                ins.CommandText = """
+                    INSERT OR IGNORE INTO spots (messageid, titel, tag, poster, categorie, subcats, grootte, datum, spotterid)
+                    VALUES ($m, $t, $g, $p, $c, $s, $z, $d, $i)
+                    """;
+                var p = new[] { "$m", "$t", "$g", "$p", "$c", "$s", "$z", "$d", "$i" }.Select(n => ins.Parameters.Add(n, SqliteType.Text)).ToArray();
+                foreach (var s in spots)
+                {
+                    p[0].Value = s.MessageId; p[1].Value = s.Titel; p[2].Value = s.Tag; p[3].Value = s.Poster; p[4].Value = s.Categorie;
+                    p[5].Value = "|" + string.Join('|', s.SubCats) + "|"; p[6].Value = s.Grootte; p[7].Value = s.Datum.ToUnixTimeSeconds();
+                    p[8].Value = (object?)s.SpotterId ?? DBNull.Value;
+                    nieuw += ins.ExecuteNonQuery();
+                }
+            }
+            using (var del = c.CreateCommand())
+            {
+                del.Transaction = t;
+                del.CommandText = "DELETE FROM spots WHERE messageid = $m AND spotterid = $i";      // alleen eigen spots
+                var m = del.Parameters.Add("$m", SqliteType.Text);
+                var i = del.Parameters.Add("$i", SqliteType.Text);
+                foreach (var (mid, sid) in verwijder) { m.Value = mid; i.Value = sid; del.ExecuteNonQuery(); }
+            }
+            using (var s = c.CreateCommand())
+            {
+                s.Transaction = t;
+                s.CommandText = "INSERT INTO sync (groep, laatste) VALUES ($g, $l) ON CONFLICT(groep) DO UPDATE SET laatste = excluded.laatste";
+                s.Parameters.AddWithValue("$g", groep);
+                s.Parameters.AddWithValue("$l", laatste);
+                s.ExecuteNonQuery();
+            }
+            t.Commit();
+            return nieuw;
+        }
+        finally { schrijven.Release(); }
+    }
+
+    public int Aantal()
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM spots";
+        return Convert.ToInt32(cmd.ExecuteScalar());
+    }
+
+    /// <summary>Zoeken: tekst via FTS5 (woorden, prefix met *), filters op categorie/subcategorie/afzender; nieuwste eerst.</summary>
+    public SpotLijst Zoek(SpotZoekVraag v)
+    {
+        var waar = new List<string>();
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        var fts = FtsVraag(v.Tekst);
+        if (fts is not null) { waar.Add("s.id IN (SELECT rowid FROM spots_fts WHERE spots_fts MATCH $q)"); cmd.Parameters.AddWithValue("$q", fts); }
+        if (v.Categorie is { } cat) { waar.Add("s.categorie = $c"); cmd.Parameters.AddWithValue("$c", cat); }
+        if (!string.IsNullOrWhiteSpace(v.Poster)) { waar.Add("s.poster = $p"); cmd.Parameters.AddWithValue("$p", v.Poster); }
+        var i = 0;
+        foreach (var sub in v.SubCats ?? [])
+        {
+            if (sub.Length < 2 || !"abcdz".Contains(sub[0]) || !sub.Skip(1).All(char.IsAsciiDigit)) continue;
+            waar.Add($"s.subcats LIKE $s{i}");
+            cmd.Parameters.AddWithValue($"$s{i++}", $"%|{sub}|%");
+        }
+        var filter = waar.Count == 0 ? "" : "WHERE " + string.Join(" AND ", waar);
+        var per = Math.Clamp(v.PerPagina, 1, 200);
+        var pagina = Math.Max(1, v.Pagina);
+        cmd.CommandText = $"""
+            SELECT COUNT(*) FROM spots s {filter};
+            SELECT messageid, titel, tag, poster, categorie, subcats, grootte, datum, spotterid FROM spots s {filter}
+            ORDER BY s.datum DESC LIMIT {per} OFFSET {(pagina - 1) * per};
+            """;
+        using var r = cmd.ExecuteReader();
+        r.Read();
+        var totaal = r.GetInt32(0);
+        r.NextResult();
+        var lijst = new List<SpotRij>();
+        while (r.Read())
+            lijst.Add(new SpotRij(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt32(4),
+                r.GetString(5).Split('|', StringSplitOptions.RemoveEmptyEntries), r.GetInt64(6),
+                DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(7)), r.IsDBNull(8) ? null : r.GetString(8)));
+        return new SpotLijst(totaal, lijst);
+    }
+
+    /// <summary>Gebruikerstekst → veilige FTS5-vraag: elk woord als "woord"* (prefix), alle woorden moeten voorkomen.</summary>
+    internal static string? FtsVraag(string? tekst)
+    {
+        if (string.IsNullOrWhiteSpace(tekst)) return null;
+        // Zelfde splitsing als de unicode61-tokenizer: alles behalve letters/cijfers scheidt woorden ("Spider-Man" = spider man).
+        var woorden = new string(tekst.Select(ch => char.IsLetterOrDigit(ch) ? ch : ' ').ToArray())
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(10).Select(w => $"\"{w}\"*");
+        var q = string.Join(' ', woorden);
+        return q.Length == 0 ? null : q;
+    }
+
+    /// <summary>Sluit de gepoolde verbindingen (anders blijft spots.db op Windows vergrendeld).</summary>
+    public void Dispose()
+    {
+        using (var c = new SqliteConnection(verbinding)) SqliteConnection.ClearPool(c);
+        schrijven.Dispose();
+    }
+}

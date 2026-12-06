@@ -19,6 +19,8 @@ public sealed class Verbindingen(InstellingenOpslag opslag) : IAsyncDisposable
 
     public IArtikelBron Sync => Pools().Sync;
     public IArtikelBron Stream => Pools().Stream;
+    /// <summary>Headers ophalen (spots) via de sync-pool.</summary>
+    public IOverzichtBron Overzicht => Pools().Sync;
 
     private (NntpPool Sync, NntpPool Stream) Pools()
     {

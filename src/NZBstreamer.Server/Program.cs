@@ -6,6 +6,7 @@ using NZBstreamer.Core.Nntp;
 using NZBstreamer.Core.Nzb;
 using NZBstreamer.Core.Plugins;
 using NZBstreamer.Core.Rar;
+using NZBstreamer.Core.Spotnet;
 using NZBstreamer.Core.Streamen;
 
 var builder = WebApplication.CreateSlimBuilder(args);
@@ -22,7 +23,30 @@ var zevenZip = new Lazy<IUitpakker?>(ZevenZip.Zoek);
 var par2 = new Lazy<IHersteller?>(Par2.Zoek);
 builder.Services.AddSingleton(sp => new DownloadBeheer(data, () => sp.GetRequiredService<Verbindingen>().Stream, () => zevenZip.Value, () => par2.Value));
 
+builder.Services.AddSingleton(_ => new SpotIndex(data));      // via fabriek: DI ruimt hem op
+builder.Services.AddSingleton(sp => new SpotSync(sp.GetRequiredService<SpotIndex>(), () => sp.GetRequiredService<Verbindingen>().Overzicht));
+
 var app = builder.Build();
+
+// Spot-sync op de achtergrond: elke N minuten (instelling SpotSyncMinuten, 0 = uit).
+var syncMinuten = builder.Configuration.GetValue("SpotSyncMinuten", 5);
+if (syncMinuten > 0)
+    app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+    {
+        var stop = app.Lifetime.ApplicationStopping;
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(10), stop);
+            var sync = app.Services.GetRequiredService<SpotSync>();          // pas nu: database openen na het opstarten
+            var verbindingen = app.Services.GetRequiredService<Verbindingen>();
+            while (!stop.IsCancellationRequested)
+            {
+                if (verbindingen.Ingesteld) await sync.RondeAsync(stop);
+                await Task.Delay(TimeSpan.FromMinutes(syncMinuten), stop);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }));
 
 app.MapGet("/api/health", () => new Gezondheid("ok", typeof(Program).Assembly.GetName().Version?.ToString() ?? "0"));
 app.MapGet("/api/plugins", () => PluginCatalogus.Lees(Path.Combine(data, "plugins")).Plugins);
@@ -50,6 +74,18 @@ inst.MapPost("/test", async (VerbindingenWijziging w, InstellingenOpslag opslag,
     if (Verbindingen.Controleer(v) is { Count: > 0 } fouten) return Results.BadRequest(new Fouten(fouten));
     var ww = w.Wachtwoord ?? opslag.LeesGeheimen().NewsWachtwoord;
     return Results.Ok(await Verbindingen.TestAsync(v, string.IsNullOrEmpty(ww) ? null : ww, ct));
+});
+
+// Spots (2.1–2.3): elke 5 minuten nieuwe koppen ophalen; zoeken in SQLite/FTS5.
+app.MapGet("/api/spots", (string? q, int? categorie, string? sub, string? poster, int? pagina, int? perPagina, SpotIndex index) =>
+    index.Zoek(new SpotZoekVraag(q, categorie, sub?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+        poster, pagina ?? 1, perPagina ?? 50)));
+app.MapGet("/api/spots/sync", (SpotSync sync) => sync.Status);
+app.MapPost("/api/spots/sync", (SpotSync sync, Verbindingen verbindingen) =>
+{
+    if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
+    _ = Task.Run(() => sync.RondeAsync());
+    return Results.Accepted("/api/spots/sync", sync.Status);
 });
 
 // Snelheidstest (5.9): per aantal verbindingen MB/s, met segmenten van een geüploade NZB. ?stappen=1,4,8 (max 50),
@@ -206,6 +242,8 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(NzbInfo))]
 [JsonSerializable(typeof(Melding))]
 [JsonSerializable(typeof(DownloadStatus))]
+[JsonSerializable(typeof(SpotLijst))]
+[JsonSerializable(typeof(SyncStatus))]
 [JsonSerializable(typeof(List<SnelheidMeting>))]
 internal sealed partial class ServerJson : JsonSerializerContext;
 
