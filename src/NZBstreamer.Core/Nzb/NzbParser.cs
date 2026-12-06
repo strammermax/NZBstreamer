@@ -8,6 +8,7 @@ namespace NZBstreamer.Core.Nzb;
 public static partial class NzbParser
 {
     private const string StandaardNamespace = "http://www.newzbin.com/DTD/2003/nzb";
+    private const string HttpsNamespace = "https://www.newzbin.com/DTD/2003/nzb";   // sommige indexers
 
     public static NzbDocument Lees(Stream invoer)
     {
@@ -26,7 +27,7 @@ public static partial class NzbParser
             using var xml = XmlReader.Create(invoer, instellingen);
             xml.MoveToContent();
             if (xml.NodeType != XmlNodeType.Element || xml.LocalName != "nzb" ||
-                xml.NamespaceURI is not ("" or StandaardNamespace))
+                xml.NamespaceURI is not ("" or StandaardNamespace or HttpsNamespace))
                 throw new NzbFout("Het document moet beginnen met een geldig NZB-element.");
 
             var ruimte = xml.NamespaceURI;
