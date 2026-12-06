@@ -104,9 +104,9 @@ inst.MapPost("/test", async (VerbindingenWijziging w, InstellingenOpslag opslag,
 });
 
 // Spots (2.1–2.3): elke 5 minuten nieuwe koppen ophalen; zoeken in SQLite/FTS5.
-app.MapGet("/api/spots", (string? q, int? categorie, string? sub, string? poster, int? pagina, int? perPagina, SpotIndex index) =>
+app.MapGet("/api/spots", (string? q, int? categorie, string? sub, string? poster, int? pagina, int? perPagina, bool? gegroepeerd, string? groep, SpotIndex index) =>
     index.Zoek(new SpotZoekVraag(q, categorie, sub?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
-        poster, pagina ?? 1, perPagina ?? 50)));
+        poster, pagina ?? 1, perPagina ?? 50, gegroepeerd ?? false, groep)));
 app.MapGet("/api/spots/sync", (SpotSync sync) => sync.Status);
 // Blokkeren (2.6): op spotter-id; spots en reacties van geblokkeerde spotters verdwijnen uit de lijsten.
 app.MapGet("/api/spots/geblokkeerd", (SpotIndex index) => index.Blokkades());

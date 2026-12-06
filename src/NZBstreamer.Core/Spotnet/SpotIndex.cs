@@ -3,13 +3,13 @@ using Microsoft.Data.Sqlite;
 namespace NZBstreamer.Core.Spotnet;
 
 public sealed record SpotRij(string MessageId, string Titel, string Tag, string Poster, int Categorie, IReadOnlyList<string> SubCats,
-    long Grootte, DateTimeOffset Datum, string? SpotterId, int Reacties = 0, double? Waardering = null);
+    long Grootte, DateTimeOffset Datum, string? SpotterId, int Reacties = 0, double? Waardering = null, string? Groep = null, int Versies = 1);
 
 /// <param name="Tekst">null = nog niet opgehaald (gebeurt bij openen van de spot).</param>
 public sealed record Reactie(string MessageId, string Poster, DateTimeOffset Datum, int Waardering, string? Tekst, bool Geverifieerd, string? SpotterId);
 
 public sealed record SpotZoekVraag(string? Tekst = null, int? Categorie = null, IReadOnlyList<string>? SubCats = null,
-    string? Poster = null, int Pagina = 1, int PerPagina = 50);
+    string? Poster = null, int Pagina = 1, int PerPagina = 50, bool Gegroepeerd = false, string? Groep = null);
 
 public sealed record SpotLijst(int Totaal, IReadOnlyList<SpotRij> Spots);
 
@@ -54,6 +54,44 @@ public sealed class SpotIndex : IDisposable
             CREATE TABLE IF NOT EXISTS verborgen (messageid TEXT PRIMARY KEY, reden TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS nzbspot (nzbid TEXT PRIMARY KEY, messageid TEXT NOT NULL);
             """);
+        if (!HeeftKolom(c, "spots", "groep")) Voer(c, "ALTER TABLE spots ADD COLUMN groep TEXT");
+        Voer(c, "CREATE INDEX IF NOT EXISTS spots_groep ON spots(groep, datum DESC)");
+        VulGroepen(c);
+    }
+
+    private static bool HeeftKolom(SqliteConnection c, string tabel, string kolom)
+    {
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = $"SELECT COUNT(*) FROM pragma_table_info('{tabel}') WHERE name = $k";
+        cmd.Parameters.AddWithValue("$k", kolom);
+        return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+    }
+
+    /// <summary>Groepsleutel voor beeld (categorie 0): zelfde film of aflevering = zelfde groep; anders de spot zelf.</summary>
+    internal static string? Groepsleutel(int categorie, string titel) => categorie == 0 ? ReleaseNaam.Lees(titel).Sleutel : null;
+
+    /// <summary>Spots van vóór de groepering (of na een betere lezer) alsnog een groep geven, in blokken.</summary>
+    private static void VulGroepen(SqliteConnection c)
+    {
+        while (true)
+        {
+            var rijen = new List<(long Id, string? Groep)>();
+            using (var sel = c.CreateCommand())
+            {
+                sel.CommandText = "SELECT id, titel FROM spots WHERE groep IS NULL AND categorie = 0 LIMIT 5000";
+                using var r = sel.ExecuteReader();
+                while (r.Read()) rijen.Add((r.GetInt64(0), Groepsleutel(0, r.GetString(1))));
+            }
+            if (rijen.Count == 0) return;
+            using var t = c.BeginTransaction();
+            using var upd = c.CreateCommand();
+            upd.Transaction = t;
+            upd.CommandText = "UPDATE spots SET groep = $g WHERE id = $i";
+            var g = upd.Parameters.Add("$g", SqliteType.Text);
+            var i = upd.Parameters.Add("$i", SqliteType.Integer);
+            foreach (var (id, groep) in rijen) { g.Value = groep; i.Value = id; upd.ExecuteNonQuery(); }
+            t.Commit();
+        }
     }
 
     private SqliteConnection Open()
@@ -95,15 +133,16 @@ public sealed class SpotIndex : IDisposable
             {
                 ins.Transaction = t;
                 ins.CommandText = """
-                    INSERT OR IGNORE INTO spots (messageid, titel, tag, poster, categorie, subcats, grootte, datum, spotterid)
-                    VALUES ($m, $t, $g, $p, $c, $s, $z, $d, $i)
+                    INSERT OR IGNORE INTO spots (messageid, titel, tag, poster, categorie, subcats, grootte, datum, spotterid, groep)
+                    VALUES ($m, $t, $g, $p, $c, $s, $z, $d, $i, $k)
                     """;
-                var p = new[] { "$m", "$t", "$g", "$p", "$c", "$s", "$z", "$d", "$i" }.Select(n => ins.Parameters.Add(n, SqliteType.Text)).ToArray();
+                var p = new[] { "$m", "$t", "$g", "$p", "$c", "$s", "$z", "$d", "$i", "$k" }.Select(n => ins.Parameters.Add(n, SqliteType.Text)).ToArray();
                 foreach (var s in spots)
                 {
                     p[0].Value = s.MessageId; p[1].Value = s.Titel; p[2].Value = s.Tag; p[3].Value = s.Poster; p[4].Value = s.Categorie;
                     p[5].Value = "|" + string.Join('|', s.SubCats) + "|"; p[6].Value = s.Grootte; p[7].Value = s.Datum.ToUnixTimeSeconds();
                     p[8].Value = (object?)s.SpotterId ?? DBNull.Value;
+                    p[9].Value = (object?)Groepsleutel(s.Categorie, s.Titel) ?? DBNull.Value;
                     nieuw += ins.ExecuteNonQuery();
                 }
             }
@@ -347,17 +386,26 @@ public sealed class SpotIndex : IDisposable
             waar.Add($"s.subcats LIKE $s{i}");
             cmd.Parameters.AddWithValue($"$s{i++}", $"%|{sub}|%");
         }
+        if (!string.IsNullOrWhiteSpace(v.Groep)) { waar.Add("s.groep = $k"); cmd.Parameters.AddWithValue("$k", v.Groep); }
         waar.Add("(s.spotterid IS NULL OR s.spotterid NOT IN (SELECT spotterid FROM geblokkeerd))");
         waar.Add("s.messageid NOT IN (SELECT messageid FROM verborgen)");
         var filter = "WHERE " + string.Join(" AND ", waar);
         var per = Math.Clamp(v.PerPagina, 1, 200);
         var pagina = Math.Max(1, v.Pagina);
+        // Gegroepeerd: per film/aflevering alleen de nieuwste versie, met het aantal versies (5.5).
+        var lijstje = !v.Gegroepeerd ? $"WITH k AS (SELECT s.*, 1 AS nr, 1 AS versies FROM spots s {filter})" : $"""
+            WITH k AS (SELECT s.*, ROW_NUMBER() OVER (g ORDER BY s.datum DESC) AS nr, COUNT(*) OVER g AS versies FROM spots s {filter}
+                       WINDOW g AS (PARTITION BY COALESCE(s.groep, s.messageid)))
+            """;
+        var alleenEerste = v.Gegroepeerd ? "WHERE s.nr = 1" : "";
         cmd.CommandText = $"""
-            SELECT COUNT(*) FROM spots s {filter};
+            {lijstje} SELECT COUNT(*) FROM k s {alleenEerste};
+            {lijstje}
             SELECT s.messageid, s.titel, s.tag, s.poster, s.categorie, s.subcats, s.grootte, s.datum, s.spotterid,
               (SELECT COUNT(*) FROM reacties r WHERE r.spot = s.messageid AND {GoedeReactie}),
-              (SELECT AVG(r.waardering) FROM reacties r WHERE r.spot = s.messageid AND r.waardering BETWEEN 1 AND 10 AND {GoedeReactie})
-            FROM spots s {filter}
+              (SELECT AVG(r.waardering) FROM reacties r WHERE r.spot = s.messageid AND r.waardering BETWEEN 1 AND 10 AND {GoedeReactie}),
+              s.groep, s.versies
+            FROM k s {alleenEerste}
             ORDER BY s.datum DESC LIMIT {per} OFFSET {(pagina - 1) * per};
             """;
         using var r = cmd.ExecuteReader();
@@ -369,7 +417,7 @@ public sealed class SpotIndex : IDisposable
             lijst.Add(new SpotRij(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt32(4),
                 r.GetString(5).Split('|', StringSplitOptions.RemoveEmptyEntries), r.GetInt64(6),
                 DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(7)), r.IsDBNull(8) ? null : r.GetString(8),
-                r.GetInt32(9), r.IsDBNull(10) ? null : Math.Round(r.GetDouble(10), 1)));
+                r.GetInt32(9), r.IsDBNull(10) ? null : Math.Round(r.GetDouble(10), 1), r.IsDBNull(11) ? null : r.GetString(11), r.GetInt32(12)));
         return new SpotLijst(totaal, lijst);
     }
 
