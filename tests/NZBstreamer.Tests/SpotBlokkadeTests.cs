@@ -82,4 +82,24 @@ public class SpotBlokkadeTests
         using (var weg = await client.DeleteAsync("/api/spots/geblokkeerd/AbC")) Assert.That(weg.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
         using (var nogmaals = await client.DeleteAsync("/api/spots/geblokkeerd/AbC")) Assert.That(nogmaals.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
     }
+
+    [Test]
+    public async Task WachtwoordTekst_UitBeschrijvingEnReacties()
+    {
+        using var index = new SpotIndex(map);
+        var vl = new SpotVoorlader(index, new AfbeeldingCache(Path.Combine(map, "img"), () => null!, () => null!, () => null), () => null!, () => null!);
+        Assert.That(vl.WachtwoordTekst("nzb1"), Is.Null, "NZB komt niet uit een spot");
+
+        await index.BewaarAsync("free.pt", 10, [Kop("1@s", "A")], []);
+        await index.ZetDetailAsync("1@s", """{"messageId":"1@s","titel":"t","beschrijving":"Mooie film, ww: Eerste","tag":"","poster":"p","categorie":0,"subCats":[],"grootte":1,"nzb":[],"afbeelding":[],"geverifieerd":true,"datum":"2026-01-01T00:00:00+00:00"}""");
+        await index.BewaarReactiesAsync("free.usenet", 5, [(new Reactie("r1@s", "a", DateTimeOffset.UtcNow, 0, null, true, null), "1@s")]);
+        await index.ZetReactieAsync(new Reactie("r1@s", "a", DateTimeOffset.UtcNow, 0, "Password: TheOG", true, "X"));
+        await index.ZetNzbSpotAsync("nzb1", "<1@s>");
+
+        var kandidaten = NZBstreamer.Core.Rar.WachtwoordKandidaten.Maak(NZBstreamer.Core.Rar.WachtwoordKandidaten.UitTekst(vl.WachtwoordTekst("nzb1")));
+        Assert.That(kandidaten, Is.EqualTo(new[] { "Eerste", "TheOG" }));
+
+        await index.BlokkeerAsync("X", null, null);
+        Assert.That(NZBstreamer.Core.Rar.WachtwoordKandidaten.UitTekst(vl.WachtwoordTekst("nzb1")), Is.EqualTo(new[] { "Eerste" }), "geblokkeerde reactie telt niet");
+    }
 }

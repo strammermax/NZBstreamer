@@ -24,6 +24,20 @@ public sealed class SpotVoorlader(SpotIndex index, AfbeeldingCache afbeeldingen,
         return s;
     }
 
+    /// <summary>
+    /// Tekst waarin een RAR-wachtwoord kan staan, voor een NZB die uit een spot komt: eerst de spotbeschrijving,
+    /// dan de reacties (nieuwste eerst: "Password: x" staat vaak in een late reactie). Alleen wat al in de database staat;
+    /// null als de NZB niet uit een spot komt.
+    /// </summary>
+    public string? WachtwoordTekst(string nzbId)
+    {
+        if (index.SpotVanNzb(nzbId) is not { } spot) return null;
+        var delen = new List<string>();
+        if (index.Detail(spot) is { } json && JsonSerializer.Deserialize(json, SpotJson.Default.SpotVolledig) is { } s) delen.Add(s.Beschrijving);
+        delen.AddRange(index.Reacties(spot).Select(r => r.Tekst).OfType<string>().Reverse());
+        return string.Join('\n', delen);
+    }
+
     public async Task RondeAsync(AchtergrondInstellingen inst, long sindsId, CancellationToken ct)
     {
         var opties = new ParallelOptions { MaxDegreeOfParallelism = tegelijk, CancellationToken = ct };

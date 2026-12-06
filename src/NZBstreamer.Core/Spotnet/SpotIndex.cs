@@ -52,6 +52,7 @@ public sealed class SpotIndex : IDisposable
             CREATE TABLE IF NOT EXISTS details (messageid TEXT PRIMARY KEY, json TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS geblokkeerd (spotterid TEXT PRIMARY KEY, poster TEXT, reden TEXT, sinds INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS verborgen (messageid TEXT PRIMARY KEY, reden TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS nzbspot (nzbid TEXT PRIMARY KEY, messageid TEXT NOT NULL);
             """);
     }
 
@@ -287,6 +288,19 @@ public sealed class SpotIndex : IDisposable
         SchrijfAsync("INSERT OR REPLACE INTO verborgen (messageid, reden) VALUES ($a, $b)", ct, messageId.Trim().Trim('<', '>'), reden);
 
     private const string GoedeReactie = "(r.spotterid IS NULL OR r.spotterid NOT IN (SELECT spotterid FROM geblokkeerd))";
+
+    /// <summary>Onthoud uit welke spot een opgeslagen NZB komt (voor wachtwoorden uit beschrijving en reacties).</summary>
+    public Task ZetNzbSpotAsync(string nzbId, string messageId, CancellationToken ct = default) =>
+        SchrijfAsync("INSERT OR REPLACE INTO nzbspot (nzbid, messageid) VALUES ($a, $b)", ct, nzbId, messageId.Trim().Trim('<', '>'));
+
+    public string? SpotVanNzb(string nzbId)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT messageid FROM nzbspot WHERE nzbid = $a";
+        cmd.Parameters.AddWithValue("$a", nzbId);
+        return cmd.ExecuteScalar() as string;
+    }
 
     private static readonly string[] Uitvoerbaar = [".exe", ".scr", ".msi", ".bat", ".cmd", ".com", ".pif", ".vbs", ".js", ".lnk", ".ps1"];
 
