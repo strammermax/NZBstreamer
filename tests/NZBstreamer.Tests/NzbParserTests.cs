@@ -112,6 +112,22 @@ public sealed class NzbParserTests
         }));
     }
 
+    [Test]
+    public void AccepteertDocTypeZoalsInEchteNzbs()
+    {
+        const string xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE nzb PUBLIC "-//newzBin//DTD NZB 1.0//EN" "http://www.newzbin.com/DTD/nzb/nzb-1.0.dtd">
+            <nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">
+              <file subject='"film.mkv" yEnc (1/1)' poster="p" date="1700000000">
+                <groups><group>a.b.c</group></groups>
+                <segments><segment bytes="10" number="1">een@example.org</segment></segments>
+              </file>
+            </nzb>
+            """;
+        Assert.That(Lees(xml).Bestanden.Single().Bestandsnaam, Is.EqualTo("film.mkv"));
+    }
+
     [TestCase("<nzb><file></nzb>")]
     [TestCase("<nzb/><nzb/>")]
     [TestCase("<!DOCTYPE nzb [<!ENTITY xxe SYSTEM 'file:///verboden.txt'>]><nzb>&xxe;</nzb>")]

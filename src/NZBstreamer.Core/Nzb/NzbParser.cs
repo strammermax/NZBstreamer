@@ -14,7 +14,7 @@ public static partial class NzbParser
         ArgumentNullException.ThrowIfNull(invoer);
         var instellingen = new XmlReaderSettings
         {
-            DtdProcessing = DtdProcessing.Prohibit,
+            DtdProcessing = DtdProcessing.Ignore,   // echte NZB's hebben een DOCTYPE; negeren = niets uitvouwen of ophalen
             XmlResolver = null,
             IgnoreComments = true,
             IgnoreProcessingInstructions = true,
@@ -55,7 +55,7 @@ public static partial class NzbParser
         }
         catch (XmlException fout)
         {
-            throw new NzbFout($"Ongeldige NZB-XML op regel {fout.LineNumber}, kolom {fout.LinePosition}. DTD's zijn niet toegestaan.", fout);
+            throw new NzbFout($"Ongeldige NZB-XML op regel {fout.LineNumber}, kolom {fout.LinePosition}.", fout);
         }
         catch (OverflowException fout)
         {

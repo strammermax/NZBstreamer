@@ -25,7 +25,7 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 | 1.6 | ✔ RAR-opslag (store, meerdelig) als stream uitpakken | Codex | 1.5 |
 | 1.7 | ✔ `/api/stream/{id}` met HTTP Range | C | 1.5 |
 | 1.8 | Extra tests (randgevallen parser, Range, pool) | A | 1.2, 1.7 |
-| 1.9 | ✔ Webclient: Instellingen-scherm (Verbindingen) + speler op echte stream | X | 1.4, 1.7 |
+| 1.9 | Webclient: Instellingen-scherm (Verbindingen) + speler op echte stream (half: scherm klaar, speler → opdracht 005) | X | 1.4, 1.7 |
 | 1.10 | Testen met echte newsserver en NZB | E | 1.7 |
 
 ## Fase 2 — Spots zoeken
