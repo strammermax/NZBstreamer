@@ -13,6 +13,9 @@ public sealed record SpotZoekVraag(string? Tekst = null, int? Categorie = null, 
 
 public sealed record SpotLijst(int Totaal, IReadOnlyList<SpotRij> Spots);
 
+/// <summary>Geblokkeerde spotter (op spotter-id: de naam kan iedereen gebruiken, de sleutel niet).</summary>
+public sealed record Blokkade(string SpotterId, string? Poster, string? Reden, DateTimeOffset Sinds);
+
 /// <summary>
 /// Spots in SQLite (<c>data/spots.db</c>) met FTS5 voor snel zoeken op titel, tag en afzender. Eén schrijver
 /// (de sync), veel lezers; WAL-modus. Weinig geheugen: niets in RAM behalve de SQLite-cache.
@@ -47,6 +50,8 @@ public sealed class SpotIndex : IDisposable
               tekst TEXT, geverifieerd INTEGER, spotterid TEXT);
             CREATE INDEX IF NOT EXISTS reacties_spot ON reacties(spot, datum);
             CREATE TABLE IF NOT EXISTS details (messageid TEXT PRIMARY KEY, json TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS geblokkeerd (spotterid TEXT PRIMARY KEY, poster TEXT, reden TEXT, sinds INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS verborgen (messageid TEXT PRIMARY KEY, reden TEXT NOT NULL);
             """);
     }
 
@@ -162,7 +167,7 @@ public sealed class SpotIndex : IDisposable
     {
         using var c = Open();
         using var cmd = c.CreateCommand();
-        cmd.CommandText = "SELECT messageid, poster, datum, waardering, tekst, geverifieerd, spotterid FROM reacties WHERE spot = $s ORDER BY datum LIMIT 500";
+        cmd.CommandText = "SELECT messageid, poster, datum, waardering, tekst, geverifieerd, spotterid FROM reacties WHERE spot = $s AND (spotterid IS NULL OR spotterid NOT IN (SELECT spotterid FROM geblokkeerd)) ORDER BY datum LIMIT 500";
         cmd.Parameters.AddWithValue("$s", spot.Trim().Trim('<', '>'));
         using var r = cmd.ExecuteReader();
         var uit = new List<Reactie>();
@@ -255,6 +260,54 @@ public sealed class SpotIndex : IDisposable
         return uit;
     }
 
+    /// <summary>Spotter blokkeren: zijn spots en reacties verdwijnen uit zoeken en lijsten (niet uit de database).</summary>
+    public Task BlokkeerAsync(string spotterId, string? poster, string? reden, CancellationToken ct = default) =>
+        SchrijfAsync("INSERT OR REPLACE INTO geblokkeerd (spotterid, poster, reden, sinds) VALUES ($a, $b, $c, $d)",
+            ct, spotterId, poster, reden, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+
+    /// <summary>Blokkade opheffen; false = stond niet geblokkeerd.</summary>
+    public async Task<bool> DeblokkeerAsync(string spotterId, CancellationToken ct = default) =>
+        await SchrijfAsync("DELETE FROM geblokkeerd WHERE spotterid = $a", ct, spotterId).ConfigureAwait(false) > 0;
+
+    public List<Blokkade> Blokkades()
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT spotterid, poster, reden, sinds FROM geblokkeerd ORDER BY sinds DESC";
+        using var r = cmd.ExecuteReader();
+        var uit = new List<Blokkade>();
+        while (r.Read())
+            uit.Add(new Blokkade(r.GetString(0), r.IsDBNull(1) ? null : r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2),
+                DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(3))));
+        return uit;
+    }
+
+    /// <summary>Spot verbergen (bijv. NZB met een .exe); blijft in de database zodat een nieuwe sync hem niet terugzet.</summary>
+    public Task VerbergAsync(string messageId, string reden, CancellationToken ct = default) =>
+        SchrijfAsync("INSERT OR REPLACE INTO verborgen (messageid, reden) VALUES ($a, $b)", ct, messageId.Trim().Trim('<', '>'), reden);
+
+    private const string GoedeReactie = "(r.spotterid IS NULL OR r.spotterid NOT IN (SELECT spotterid FROM geblokkeerd))";
+
+    private static readonly string[] Uitvoerbaar = [".exe", ".scr", ".msi", ".bat", ".cmd", ".com", ".pif", ".vbs", ".js", ".lnk", ".ps1"];
+
+    /// <summary>Zit er een programma tussen de bestanden? Zulke "films" zijn vrijwel altijd malware.</summary>
+    public static bool HeeftUitvoerbaar(IEnumerable<string> bestandsnamen) =>
+        bestandsnamen.Any(n => Uitvoerbaar.Any(e => n.EndsWith(e, StringComparison.OrdinalIgnoreCase)));
+
+    private async Task<int> SchrijfAsync(string sql, CancellationToken ct, params object?[] waarden)
+    {
+        await schrijven.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            using var c = Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = sql;
+            for (var i = 0; i < waarden.Length; i++) cmd.Parameters.AddWithValue("$" + (char)('a' + i), waarden[i] ?? DBNull.Value);
+            return cmd.ExecuteNonQuery();
+        }
+        finally { schrijven.Release(); }
+    }
+
     public int Aantal()
     {
         using var c = Open();
@@ -280,14 +333,16 @@ public sealed class SpotIndex : IDisposable
             waar.Add($"s.subcats LIKE $s{i}");
             cmd.Parameters.AddWithValue($"$s{i++}", $"%|{sub}|%");
         }
-        var filter = waar.Count == 0 ? "" : "WHERE " + string.Join(" AND ", waar);
+        waar.Add("(s.spotterid IS NULL OR s.spotterid NOT IN (SELECT spotterid FROM geblokkeerd))");
+        waar.Add("s.messageid NOT IN (SELECT messageid FROM verborgen)");
+        var filter = "WHERE " + string.Join(" AND ", waar);
         var per = Math.Clamp(v.PerPagina, 1, 200);
         var pagina = Math.Max(1, v.Pagina);
         cmd.CommandText = $"""
             SELECT COUNT(*) FROM spots s {filter};
             SELECT s.messageid, s.titel, s.tag, s.poster, s.categorie, s.subcats, s.grootte, s.datum, s.spotterid,
-              (SELECT COUNT(*) FROM reacties r WHERE r.spot = s.messageid),
-              (SELECT AVG(r.waardering) FROM reacties r WHERE r.spot = s.messageid AND r.waardering BETWEEN 1 AND 10)
+              (SELECT COUNT(*) FROM reacties r WHERE r.spot = s.messageid AND {GoedeReactie}),
+              (SELECT AVG(r.waardering) FROM reacties r WHERE r.spot = s.messageid AND r.waardering BETWEEN 1 AND 10 AND {GoedeReactie})
             FROM spots s {filter}
             ORDER BY s.datum DESC LIMIT {per} OFFSET {(pagina - 1) * per};
             """;

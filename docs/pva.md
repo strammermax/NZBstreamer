@@ -38,7 +38,7 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 | 2.3 | ✔ API: lijst, zoeken, filters, detail, reacties | C | 2.2 |
 | 2.4 | Webclient: nepdata vervangen door echte API | X (bezig: codex 012) | 2.3 |
 | 2.5 | Posters/IMDb-gegevens ophalen (eigen API-sleutel gebruiker) | X | 2.3 |
-| 2.6 | Blacklist + geblokkeerde afzenders, .exe verbergen | X | 2.3 |
+| 2.6 | Blacklist + geblokkeerde afzenders, .exe verbergen (server ✔: `GET/POST /api/spots/geblokkeerd`, `DELETE …/{spotterId}`; NZB met .exe → 422 + verborgen; scherm: X) | X | 2.3 |
 | 2.7 | Documentatie API en installatie | A | 2.3 |
 | 2.8 | (server ✔; scherm: bezig: Codex 014) Achtergrond: periode (dagen / alles = retentie), vooraf laden van afbeeldingen, beschrijvingen en reactieteksten (aan/uit), sync-interval — zoals Start "Pre-cache & Geschiedenis" | C/X | 2.1 |
 | 2.9 | Wachtwoorden uit reacties ("Password: x") als kandidaat bij RAR-wachtwoord (5.7) | C | 2.3, 1.11 |

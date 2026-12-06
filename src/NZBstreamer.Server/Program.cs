@@ -108,6 +108,17 @@ app.MapGet("/api/spots", (string? q, int? categorie, string? sub, string? poster
     index.Zoek(new SpotZoekVraag(q, categorie, sub?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
         poster, pagina ?? 1, perPagina ?? 50)));
 app.MapGet("/api/spots/sync", (SpotSync sync) => sync.Status);
+// Blokkeren (2.6): op spotter-id; spots en reacties van geblokkeerde spotters verdwijnen uit de lijsten.
+app.MapGet("/api/spots/geblokkeerd", (SpotIndex index) => index.Blokkades());
+app.MapPost("/api/spots/geblokkeerd", async (BlokkeerVerzoek v, SpotIndex index, CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(v.SpotterId) || v.SpotterId.Length > 64)
+        return Results.Json(new Melding("Spotter-id ontbreekt of is ongeldig."), ServerJson.Default.Melding, statusCode: 400);
+    await index.BlokkeerAsync(v.SpotterId.Trim(), v.Poster?.Trim(), v.Reden?.Trim(), ct);
+    return Results.NoContent();
+});
+app.MapDelete("/api/spots/geblokkeerd/{spotterId}", async (string spotterId, SpotIndex index, CancellationToken ct) =>
+    await index.DeblokkeerAsync(spotterId, ct) ? Results.NoContent() : Results.NotFound());
 // Detail (2.3): volledige spot van de newsserver. NZB → in de NZB-opslag (dan werken speler en downloaden meteen).
 var spot = app.MapGroup("/api/spots/{messageId}");
 spot.MapGet("", async (string messageId, Verbindingen verbindingen, SpotVoorlader voorlader, CancellationToken ct) =>
@@ -118,7 +129,7 @@ spot.MapGet("", async (string messageId, Verbindingen verbindingen, SpotVoorlade
     catch (ArgumentException) { return Results.NotFound(); }
     catch (NntpFout e) { return Results.Json(new Melding($"Newsserver: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
 });
-spot.MapPost("/nzb", async (string messageId, Verbindingen verbindingen, NzbOpslag opslag, SpotVoorlader voorlader, CancellationToken ct) =>
+spot.MapPost("/nzb", async (string messageId, Verbindingen verbindingen, NzbOpslag opslag, SpotVoorlader voorlader, SpotIndex index, CancellationToken ct) =>
 {
     if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
     try
@@ -126,6 +137,11 @@ spot.MapPost("/nzb", async (string messageId, Verbindingen verbindingen, NzbOpsl
         if (await voorlader.DetailAsync(messageId, ct) is not { Nzb.Count: > 0 } s) return Results.NotFound();
         var bytes = await SpotDetail.LeesBinairAsync(verbindingen.Sync, s.Nzb, gecomprimeerd: true, NzbOpslag.MaxGrootte, ct);
         var (id, nzb) = opslag.Bewaar(bytes);
+        if (SpotIndex.HeeftUitvoerbaar(nzb.Bestanden.Select(b => b.Bestandsnaam)))
+        {
+            await index.VerbergAsync(messageId, "uitvoerbaar bestand", ct);
+            return Results.Json(new Melding("Deze spot bevat een programma (.exe e.d.) en is verborgen: vrijwel zeker malware."), ServerJson.Default.Melding, statusCode: 422);
+        }
         return Results.Ok(NzbInfo.Van(id, nzb));
     }
     catch (ArtikelNietGevonden) { return Results.Json(new Melding("De NZB van deze spot staat niet meer op de newsserver."), ServerJson.Default.Melding, statusCode: 404); }
@@ -294,6 +310,7 @@ public sealed record Gezondheid(string Status, string Versie);
 public sealed record Melding(string melding, bool WachtwoordNodig = false);
 public sealed record NzbBestandInfo(string Naam, long Grootte, int Segmenten, int Ontbrekend);
 /// <summary><c>Wachtwoord</c> = de NZB bevat een wachtwoord (de waarde zelf wordt niet teruggestuurd).</summary>
+public sealed record BlokkeerVerzoek(string? SpotterId, string? Poster, string? Reden);
 public sealed record NzbInfo(string Id, IReadOnlyList<NzbBestandInfo> Bestanden, string? Video, bool Wachtwoord = false)
 {
     public static NzbInfo Van(string id, NzbDocument nzb) => new(id,
@@ -333,6 +350,8 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(AchtergrondInstellingen))]
 [JsonSerializable(typeof(List<Reactie>))]
 [JsonSerializable(typeof(List<SnelheidMeting>))]
+[JsonSerializable(typeof(List<Blokkade>))]
+[JsonSerializable(typeof(BlokkeerVerzoek))]
 internal sealed partial class ServerJson : JsonSerializerContext;
 
 public partial class Program;
