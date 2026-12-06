@@ -143,6 +143,7 @@ describe('posters → detail → speler', () => {
     expect(leesRoute('#/detail/msg%40example.test')).toEqual({ scherm: 'detail', id: 'msg@example.test' })
     expect(leesRoute('#/?poster=Naam%20Test')).toEqual({ scherm: 'posters', poster: 'Naam Test' })
     expect(leesRoute('#/afspelen/f3-a')).toEqual({ scherm: 'speler', releaseId: 'f3-a' })
+    expect(leesRoute('#/status')).toEqual({ scherm: 'status' })
     expect(leesRoute('')).toEqual({ scherm: 'posters' })
   })
 })

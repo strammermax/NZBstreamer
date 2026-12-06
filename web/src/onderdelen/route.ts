@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react'
 
 export interface SpelerContext { titel?: string; jaar?: number; tmdb?: number; imdb?: string; seizoen?: number; aflevering?: number }
-export type Route = { scherm: 'posters'; poster?: string } | { scherm: 'instellingen' } | { scherm: 'plugins' } | { scherm: 'bibliotheek' } | { scherm: 'detail'; id: string; groep?: string; versies?: number; melding?: string } | { scherm: 'speler'; releaseId: string; los?: boolean; context?: SpelerContext } | { scherm: 'nzb'; id: string }
+export type Route = { scherm: 'posters'; poster?: string } | { scherm: 'status' } | { scherm: 'instellingen' } | { scherm: 'plugins' } | { scherm: 'bibliotheek' } | { scherm: 'detail'; id: string; groep?: string; versies?: number; melding?: string } | { scherm: 'speler'; releaseId: string; los?: boolean; context?: SpelerContext } | { scherm: 'nzb'; id: string }
 
 export function leesRoute(hash: string, pathname = ''): Route {
   const solo = pathname.match(/^\/speler\/([^/]+)\/?$/)
@@ -14,6 +14,7 @@ export function leesRoute(hash: string, pathname = ''): Route {
     return { scherm: 'posters', ...(poster ? { poster } : {}) }
   }
   if (a === 'instellingen' && !b) return { scherm: 'instellingen' }
+  if (a === 'status' && !b) return { scherm: 'status' }
   if (a === 'plugins' && !b) return { scherm: 'plugins' }
   if (a === 'bibliotheek' && !b) return { scherm: 'bibliotheek' }
   if ((a === 'detail' || a === 'film') && b) {

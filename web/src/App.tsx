@@ -1,4 +1,5 @@
 import { ServerStatus } from './schermen/status/ServerStatus'
+import { StatusOverzicht } from './schermen/status/ServerStatus'
 import { Posters } from './schermen/posters/Posters'
 import { SpotDetail } from './schermen/detail/SpotDetail'
 import { Instellingen } from './schermen/instellingen/Instellingen'
@@ -55,6 +56,7 @@ export default function App() {
           <ServerStatus />
           <a className={styles.navlink} href="#/plugins" aria-current={route.scherm === 'plugins' ? 'page' : undefined}>Plugins</a>
           <a className={styles.navlink} href="#/bibliotheek" aria-current={route.scherm === 'bibliotheek' ? 'page' : undefined}>Bibliotheek</a>
+          <a className={styles.navlink} href="#/status" aria-current={route.scherm === 'status' ? 'page' : undefined}>Overzicht</a>
           <button type="button" className={styles.hulpKnop} aria-label="Sneltoetshulp openen" title="Sneltoetsen (?)" onClick={() => setHulpOpen(true)}>?</button>
           <a className={styles.instellingen} href="#/instellingen" aria-label="Instellingen" aria-current={route.scherm === 'instellingen' ? 'page' : undefined} title="Instellingen">
             <span aria-hidden="true">&#9881;</span>
@@ -64,6 +66,7 @@ export default function App() {
       {route.scherm === 'instellingen' && <Instellingen />}
       {route.scherm === 'plugins' && <Plugins />}
       {route.scherm === 'bibliotheek' && <Bibliotheek />}
+      {route.scherm === 'status' && <StatusOverzicht />}
       {route.scherm === 'posters' && <Posters poster={route.poster} />}
       {route.scherm === 'detail' && <SpotDetail id={route.id} groep={route.groep} versies={route.versies} melding={route.melding} />}
       {route.scherm === 'speler' && <Speler releaseId={route.releaseId} context={route.context} />}
