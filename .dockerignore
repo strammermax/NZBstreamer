@@ -2,3 +2,10 @@
 **/obj/
 .git/
 tests/
+# Betaalde template: nooit in een image (licentie).
+HTML-template/
+**/node_modules/
+web/dist/
+graphify-out/
+tools/
+deploy/
