@@ -1,3 +1,4 @@
+using NZBstreamer.Core.Streamen;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -82,6 +83,9 @@ public class StreamApiTests
         var vtt = await r.Content.ReadAsStringAsync();
         Assert.That(vtt, Does.StartWith("WEBVTT\n\n").And.Contain("00:00:01.500 --> 00:00:03.000").And.Contain("Hé daar"));
         Assert.That((await client.GetAsync($"/api/nzb/{id}/ondertitel?bestand=film.mkv")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound), "alleen ondertitels");
+        var mh = await client.GetFromJsonAsync<JsonElement>($"/api/nzb/{id}/moviehash");
+        Assert.That(mh.GetProperty("hash").GetString(), Is.EqualTo(await MovieHash.BerekenAsync(new MemoryStream(film))));
+        Assert.That(mh.GetProperty("grootte").GetInt64(), Is.EqualTo(film.Length));
     }
 
     [Test]

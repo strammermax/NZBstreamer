@@ -154,3 +154,5 @@ export interface Ondertitel { bestand: string; taal: string | null; label: strin
 // → GevondenOndertitel[] (beste eerst). GET /api/plugin/ondertitels/ondertitel/{id} → text/vtt.
 // 503 = plugin draait niet of sleutel ontbreekt; 429 = daglimiet; body dan { detail } (ProblemDetails).
 export interface GevondenOndertitel { id: string; taal: string; naam: string; downloads: number; bron: string; hashKlopt: boolean; slechthorend: boolean; score: number }
+// GET /api/nzb/{id}/moviehash → MovieHash; geef hash mee als &hash= bij het zoeken. 404/409/502 = gewoon zonder hash zoeken.
+export interface MovieHash { hash: string; grootte: number }

@@ -109,3 +109,5 @@ Antwoorden:
   `nl`, `en`, `de`, `fr`, `es`; Nederlands eerst).
 - `GET /api/nzb/{id}/ondertitel?bestand=…`: de ondertitel als WebVTT (`text/vtt`), SRT wordt omgezet; Latin-1 en
   UTF-8 worden allebei goed gelezen. Max 5 MB.
+- `GET /api/nzb/{id}/moviehash` → `{ hash, grootte }`: OpenSubtitles-hash van de video (leest 128 KB); geef `hash`
+  mee aan de ondertitelplugin. 404 = bestand te klein.

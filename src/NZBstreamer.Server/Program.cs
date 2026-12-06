@@ -502,6 +502,21 @@ app.MapGet("/api/nzb/{id}", (string id, NzbOpslag opslag) =>
 // Ondertitels uit de release (5.6): losse .srt/.vtt in de NZB, als WebVTT voor <track>.
 app.MapGet("/api/nzb/{id}/ondertitels", (string id, NzbOpslag opslag) =>
     opslag.Lees(id) is { } nzb ? Results.Ok(NZBstreamer.Core.Streamen.Ondertitels.Lijst(nzb)) : Results.NotFound());
+// Moviehash van de video (5.6): voor ondertitels die precies bij dit bestand passen. Leest maar 128 KB.
+app.MapGet("/api/nzb/{id}/moviehash", async (string id, string? bestand, HttpRequest req, NzbOpslag opslag, Verbindingen verbindingen, StreamSessies sessies, SpotVoorlader spots, BekendeWachtwoorden bekend, CancellationToken ct) =>
+{
+    if (opslag.Lees(id) is not { } nzb) return Results.NotFound();
+    if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
+    try
+    {
+        var (stroom, _) = await sessies.OpenAsync(id, nzb, bestand, req.Headers["X-Wachtwoord"].FirstOrDefault(), ct, spots.WachtwoordTekst(id), bekend.Voor(id), bekend.Max);
+        await using (stroom)
+            return await NZBstreamer.Core.Streamen.MovieHash.BerekenAsync(stroom, ct) is { } h ? Results.Ok(new MovieHashAntwoord(h, stroom.Length)) : Results.NotFound();
+    }
+    catch (RarWachtwoordNodig e) { return Results.Json(new Melding(e.Message, WachtwoordNodig: true), ServerJson.Default.Melding, statusCode: 409); }
+    catch (Exception e) when (e is GeenVideo or NotSupportedException) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 409); }
+    catch (Exception e) when (e is NntpFout or IOException or InvalidDataException) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
+});
 app.MapGet("/api/nzb/{id}/ondertitel", async (string id, string bestand, NzbOpslag opslag, Verbindingen verbindingen, CancellationToken ct) =>
 {
     if (opslag.Lees(id) is not { } nzb) return Results.NotFound();
@@ -605,6 +620,7 @@ public sealed record Gezondheid(string Status, string Versie);
 /// <summary>Foutmelding voor de client; <c>wachtwoordNodig</c> = vraag de gebruiker om een (ander) wachtwoord.</summary>
 public sealed record PluginWachtwoord(string? Wachtwoord);
 public sealed record PluginImport(string? Wachtwoord, string? Bestand);
+public sealed record MovieHashAntwoord(string Hash, long Grootte);
 public sealed record Melding(string melding, bool WachtwoordNodig = false);
 public sealed record NzbBestandInfo(string Naam, long Grootte, int Segmenten, int Ontbrekend);
 /// <summary><c>Wachtwoord</c> = de NZB bevat een wachtwoord (de waarde zelf wordt niet teruggestuurd).</summary>
@@ -679,6 +695,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(MetadataDto))]
 [JsonSerializable(typeof(PluginWaarden))]
 [JsonSerializable(typeof(PluginInstallatie))]
+[JsonSerializable(typeof(MovieHashAntwoord))]
 [JsonSerializable(typeof(List<NZBstreamer.Core.Streamen.Ondertitel>))]
 [JsonSerializable(typeof(PluginWachtwoord))]
 [JsonSerializable(typeof(PluginImport))]

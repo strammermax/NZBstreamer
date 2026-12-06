@@ -29,3 +29,18 @@ public class OndertitelTests
         Assert.That(Ondertitels.Tekst([0xE9]), Is.EqualTo("é"), "Latin-1");
     }
 }
+
+public class MovieHashTests
+{
+    [Test]
+    public async Task Hash_IsGroottePlusSomVanBeginEnEind()
+    {
+        var data = new byte[200_000];
+        BitConverter.GetBytes(5UL).CopyTo(data, 0);                 // begin: 5
+        BitConverter.GetBytes(7UL).CopyTo(data, 200_000 - 8);       // eind: 7
+        BitConverter.GetBytes(ulong.MaxValue).CopyTo(data, 8);      // overloop: -1
+        var h = await MovieHash.BerekenAsync(new MemoryStream(data));
+        Assert.That(h, Is.EqualTo((200_000UL + 5 + 7 - 1).ToString("x16")));
+        Assert.That(await MovieHash.BerekenAsync(new MemoryStream(new byte[1000])), Is.Null, "te klein");
+    }
+}

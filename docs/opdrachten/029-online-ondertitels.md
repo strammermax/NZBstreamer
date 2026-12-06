@@ -6,7 +6,8 @@
 In het ondertitelmenu van de speler (028), onder de ondertitels uit de release:
 1. Knop **"Online zoeken"**. Roept `GET /api/plugin/ondertitels/zoek` aan met wat bekend is: `titel` en `jaar` (uit
    TMDB-info of de releasenaam), `seizoen`/`aflevering` bij series, `tmdb`/`imdb` als die er zijn, en `release` =
-   de releasenaam (voor de beste timing). Type `GevondenOndertitel` in `typen.ts`.
+   de releasenaam (voor de beste timing). Vraag eerst `GET /api/nzb/{id}/moviehash` en geef `hash` mee (mislukt dat,
+   dan zonder). Types `GevondenOndertitel` en `MovieHash` in `typen.ts`.
 2. Toon de resultaten (max 10): taal, naam, downloads; badge **"past precies"** als `hashKlopt`, **"SDH"** als
    `slechthorend`. De eerste (beste) staat bovenaan en is voorgeselecteerd.
 3. Kiezen voegt een `<track>` toe met `src="/api/plugin/ondertitels/ondertitel/{encodeURIComponent(id)}"` en zet hem aan.
