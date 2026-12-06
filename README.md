@@ -1,7 +1,11 @@
 # NZBstreamer
 
-Server/client-opzet rond Start (Spotnet-client van Loek): een **headless backend** en een **losse webinterface**
-(later ook een exe-client). Doel: de interface los van de backend draaien en verspreiden.
+**Doel: NZB's live streamen**: een film of serie kijken terwijl hij nog van Usenet komt, zonder eerst alles te
+downloaden. In de browser, op tv (Jellyfin/Plex) of in een eigen client.
+
+Opzet: server/client rond Start (Spotnet-client van Loek). Een **headless backend** (Start + de streaming-plugins:
+MovieSeriesStreamer, webspeler, StartPlexStreamer) en een **losse webinterface** (later ook een exe-client).
+Eerste stap: de interface los van de backend.
 
 ## Opzet
 
