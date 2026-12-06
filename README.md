@@ -13,7 +13,7 @@ Eén **server** praat met Usenet (news) en levert streams; elke kijk-app sluit e
 
 ```
 news ◄──► server ◄──► webclient ◄──► extra plugins (webspeler, ondertitels, …)
-news ◄──► server ◄──► desktop (webclient in een eigen venster) ◄──► extra plugins
+news ◄──► server ◄──► desktop (webclient in een eigen venster, server optioneel ingebouwd) ◄──► extra plugins
 news ◄──► server ◄──► Jellyfin-plugin ◄──► Jellyfin
 news ◄──► server ◄──► Kodi-plugin ◄──► Kodi
 news ◄──► server ◄──► Plex-plugin (op de server) ◄──► Plex
@@ -23,6 +23,13 @@ news ◄──► server ◄──► Plex-plugin (op de server) ◄──► Pl
 |---|---|---|---|
 | Webclient | browser | webinterface + webspeler via de API | Start.html + movieserieswebspeler (nog vast aan de backend) |
 | Desktop | Windows-exe (WebView2) | dezelfde webclient in een eigen venster; lokaal VLC/PotPlayer openen | nee, nieuw (nu: Start Desktop = server + interface in één) |
+
+**Desktop: twee standen**
+- *Alleen client*: verbindt met een server elders (LXC, NAS, andere pc). Bevat geen code van Loek: vrij te verspreiden.
+- *Met ingebouwde server*: start de server zelf op de pc (zoals Start Desktop nu). Handig voor wie geen aparte
+  server heeft; bevat wél Loeks code, dus verspreiden alleen in overleg.
+- Zelfde venster en webclient in beide standen; de ingebouwde server is een los onderdeel (optionele download/installatie),
+  zodat de client-only versie apart kan blijven.
 | Jellyfin-plugin | in Jellyfin | `.strm` + live intro | StartJellyfinStreamer |
 | Kodi-plugin | in Kodi (add-on) | Kodi speelt de stream-URL van de server | nee, nieuw |
 | Plex-plugin | op de server | virtuele map (FUSE/WinFsp), Plex leest echte bestanden | StartPlexStreamer |
