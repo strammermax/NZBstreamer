@@ -1,0 +1,105 @@
+# API: spots
+
+Alle paden beginnen bij de server, standaard http://localhost:8100. `messageId` en `groep` altijd URL-coderen.
+Fouten komen terug als `{ melding }`, tenzij anders vermeld.
+
+## GET /api/spots
+Zoeken in de spots.
+
+| Naam | Soort | Uitleg |
+|---|---|---|
+| q | tekst | zoekwoorden; elk woord telt als voorvoegsel |
+| categorie | getal 0–3 | hoofdcategorie |
+| sub | tekst | subcategorieën met komma, bijv. `a9,b4` |
+| poster | tekst | exacte afzender |
+| pagina | getal | vanaf 1 (standaard 1) |
+| perPagina | getal | 1–200, standaard 50 |
+| gegroepeerd | true/false | true = één rij per film of aflevering, met `versies` = aantal versies |
+| groep | tekst | alle versies van één groep |
+
+Antwoorden:
+- 200: `{ totaal, spots[] }`
+
+## GET /api/spots/sync
+Status van het ophalen van spots.
+
+Antwoorden:
+- 200: `{ bezig, laatste, hoogste, spots, nieuwLaatsteRonde, laatsteRonde, fout }`
+
+## POST /api/spots/sync
+Nu spots ophalen (draait op de achtergrond).
+
+Antwoorden:
+- 202: gestart, met de status
+- 503: geen newsserver ingesteld
+
+## GET /api/spots/{messageId}
+De volledige spot, van de newsserver.
+
+Antwoorden:
+- 200: de spot
+- 404: niet gevonden
+- 502: fout van de newsserver
+- 503: geen newsserver ingesteld
+
+## POST /api/spots/{messageId}/nzb
+De NZB van de spot ophalen en opslaan; daarna werken afspelen en downloaden meteen.
+
+Antwoorden:
+- 200: `{ id, bestanden, video, wachtwoord }`
+- 404: spot of NZB niet gevonden
+- 422: de NZB bevat een programma (.exe e.d.); de spot wordt verborgen
+- 502: NZB onleesbaar of fout van de newsserver
+- 503: geen newsserver ingesteld
+
+## GET /api/spots/{messageId}/afbeelding
+De afbeelding van de spot (uit de cache).
+
+| Naam | Soort | Uitleg |
+|---|---|---|
+| breedte | getal | 200 of 400 = verkleind; weglaten = origineel |
+
+Antwoorden:
+- 200: de afbeelding
+- 404: geen afbeelding
+- 502: fout van de newsserver
+- 503: geen newsserver ingesteld
+
+## GET /api/spots/{messageId}/reacties
+De reacties op de spot, oudste eerst. Reacties van geblokkeerde spotters staan er niet bij.
+
+Antwoorden:
+- 200: lijst met reacties
+
+## GET /api/spots/beste
+De beste versie in een groep volgens de releasevoorkeur (Instellingen → Release).
+
+| Naam | Soort | Uitleg |
+|---|---|---|
+| groep | tekst | verplicht; de groep uit een gegroepeerde zoekvraag |
+
+Antwoorden:
+- 200: de spot
+- 404: geen versie past binnen de voorkeuren
+
+## GET /api/spots/geblokkeerd
+De geblokkeerde spotters.
+
+Antwoorden:
+- 200: lijst `{ spotterId, poster, reden, sinds }`
+
+## POST /api/spots/geblokkeerd
+Een spotter blokkeren. Zijn spots en reacties verdwijnen uit de lijsten.
+
+Body: `{ spotterId, poster, reden }` (alleen `spotterId` is verplicht, hooguit 64 tekens).
+
+Antwoorden:
+- 204: geblokkeerd
+- 400: spotter-id ontbreekt of is ongeldig
+
+## DELETE /api/spots/geblokkeerd/{spotterId}
+Een blokkade opheffen.
+
+Antwoorden:
+- 204: opgeheven
+- 404: deze spotter was niet geblokkeerd
