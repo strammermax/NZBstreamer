@@ -61,3 +61,27 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 ## Bewust niet
 - Slaapstand op de server
 - Bovenbalk-indeling/"Studio", bewegende effecten (sober houden)
+
+## Functies uit onze eigen Start-plugins
+Wat we in Start als plugin hebben gebouwd, komt terug in NZBstreamer. **Kern** = in de server zelf; **Plugin** = los
+proces met `plugin.json`. Wie: zie legenda bovenaan. Nieuw geschreven, niet gekopieerd.
+
+| # | Functie (Start-plugin) | NZBstreamer | Wie | Fase |
+|---|---|---|---|---|
+| 5.1 | Streamen + releasekeuze: max. resolutie, codec-voorkeur, max. grootte (MovieSeriesStreamer) | Kern | C | 1 |
+| 5.2 | Webspeler: afspelen in pagina / pop-up / venster / tabblad, VLC of PotPlayer openen, FFmpeg-omzetting voor wat de browser niet kan (MovieSeriesWebSpeler) | Kern (server) + webclient | C/X | 1 |
+| 5.3 | Bioscooptrailers tijdens voorbereiden/downloaden, met uitfaden naar de film (webspeler + Jellyfin) | Kern + clients | X | 3 |
+| 5.4 | Streamingbibliotheek: films/series automatisch toevoegen, terugkijkperiode, `.strm` voor Jellyfin/Kodi/Emby | Plugin "bibliotheek" | C | 3 |
+| 5.5 | Ontdubbelaar: één poster per film, versies kiezen (resolutie, grootte, afzender) | Kern (zoekindex) + webclient | C/X | 2 |
+| 5.6 | Ondertitels: meegeleverd eerst, dan OpenSubtitles / Subdl / SubSource / Bazarr met aan/uit en prioriteit; talen; volgende aflevering vooraf; dvd VobSub → SRT (OCR) | Plugin "ondertitels" | X | 3 |
+| 5.7 | Wachtwoorden: uit beschrijving halen + lijst vaak geziene wachtwoorden proberen bij uitpakken (PasswordGrabber) | Kern | C | 1 |
+| 5.8 | Usenet-beschikbaarheid: steekproef of releases nog compleet zijn, kapotte vervangen, rustig 's nachts (UsenetControle) | Kern (taak) | C | 2 |
+| 5.9 | Snelle yEnc (UsenetTurbo) | Kern — zit al in onze decoder | ✔ | – |
+| 5.10 | Lezer voor PDF/CBR/CBZ (PdfCbrLezer) | Plugin "lezer" + webclient | A/X | 3 |
+| 5.11 | Spot toevoegen/publiceren: NZB of bestanden, RAR/7z inpakken, PAR2, afbeelding, eigen postserver (SpotToevoegen) | Plugin "publiceren" | X | 3 |
+| 5.12 | Pluginbeheer: ZIP toevoegen (install/upgrade/downgrade), verwijderen met behoud van instellingen, versleuteld exporteren/importeren | Kern | C | 3 |
+| 5.13 | Plugin-updater: ondertekende releases, automatisch installeren optioneel | Kern | C | 3 |
+| 5.14 | Plex: virtuele map (FUSE/WinFsp) met gewone videobestanden, exacte grootte meten (StartPlexStreamer) | Plugin "plex" | C | 3 |
+| 5.15 | Jellyfin: zoeken vanuit Jellyfin, trailer-cache, dynamische intro, opslaan; later series en zoeken voor gewone gebruikers (StartJellyfinStreamer) | Plugin "jellyfin" | C/X | 3 |
+| 5.16 | Te weinig schijfruimte: andere release van dezelfde film proberen | Kern | C | 2 |
+| 5.17 | Series herkennen en dubbele series samenvoegen (tools) | Kern (zoekindex) | X | 2 |
