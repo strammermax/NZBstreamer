@@ -17,15 +17,15 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 ## Fase 1 — Werkende stream (eerste openbare versie)
 | # | Taak | Wie | Hangt af van |
 |---|---|---|---|
-| 1.1 | NZB-parser (XML → bestanden/segmenten) | X | — (branch `codex/nzb-parser`) |
-| 1.2 | Review en samenvoegen NZB-parser | C | 1.1 |
-| 1.3 | Instellingen-opslag: `settings.json` + `secrets.json` (rechten 600) | C | — |
-| 1.4 | Verbindingen: `GET/PUT /api/instellingen/verbindingen` + testknop-endpoint; aparte sync- en streampool | C | 1.3 |
-| 1.5 | NzbStream: lezen met Range (seek) over segmenten, vooruit-lezen, cache | C | 1.2 |
+| 1.1 | ✔ NZB-parser (XML → bestanden/segmenten) | X | — (branch `codex/nzb-parser`) |
+| 1.2 | ✔ Review en samenvoegen NZB-parser | C | 1.1 |
+| 1.3 | ✔ Instellingen-opslag: `settings.json` + `secrets.json` (rechten 600) | C | — |
+| 1.4 | ✔ Verbindingen: `GET/PUT /api/instellingen/verbindingen` + testknop-endpoint; aparte sync- en streampool | C | 1.3 |
+| 1.5 | NzbStream: lezen met Range (seek) over segmenten, vooruit-lezen, cache (bezig) | C | 1.2 |
 | 1.6 | RAR-opslag (store, meerdelig) als stream uitpakken | C/X | 1.5 |
 | 1.7 | `/api/stream/{id}` met HTTP Range | C | 1.5 |
 | 1.8 | Extra tests (randgevallen parser, Range, pool) | A | 1.2, 1.7 |
-| 1.9 | Webclient: Instellingen-scherm (Verbindingen) + speler op echte stream | X | 1.4, 1.7 |
+| 1.9 | ✔ Webclient: Instellingen-scherm (Verbindingen) + speler op echte stream | X | 1.4, 1.7 |
 | 1.10 | Testen met echte newsserver en NZB | E | 1.7 |
 
 ## Fase 2 — Spots zoeken
@@ -86,6 +86,14 @@ proces met `plugin.json`. Wie: zie legenda bovenaan. Nieuw geschreven, niet geko
 | 5.16 | Te weinig schijfruimte: andere release van dezelfde film proberen | Kern | C | 2 |
 | 5.17 | Series herkennen en dubbele series samenvoegen (tools) | Kern (zoekindex) | X | 2 |
 
-## Werkafspraak
-Geen branches of pull requests: iedereen (Claude, Codex, Aider) commit en pusht direct naar `main`, na een groene
-`pwsh build.ps1 -Snel`. Werk zo verdeeld dat niemand tegelijk in dezelfde bestanden zit.
+## Werkafspraak (niet in elkaars vaarwater)
+1. **Eén pusher: Claude.** Codex en Aider committen alleen lokaal op `main`, ze pushen niet. Claude bekijkt de
+   commits, draait `pwsh build.ps1 -Snel` en pusht. Geen branches of PR's.
+2. **Claimen vóór beginnen:** zet je naam in de kolom *Wie* en `(bezig)` achter de taak in dit PvA, en commit dat.
+   Een taak met `(bezig)` van een ander laat je liggen.
+3. **Eigen mappen per taak.** Een opdracht noemt de bestanden/mappen die erbij horen; daarbuiten alleen na overleg.
+   Vaste verdeling: Claude = `src/` (server, Core) + review; Codex = `web/` en opdrachten uit `docs/opdrachten/`;
+   Aider = `tests/` en `docs/` (aanvullingen, geen bestaande tests herschrijven).
+4. **Gedeelde contracten** (API-vormen, `typen.ts`, `plugin.json`) wijzigt alleen Claude, en eerst in de opdracht.
+5. **Klein en vaak committen**, met een duidelijke boodschap. Vóór je begint: `git status` moet schoon zijn.
+6. **Klaar = melden** ("opdracht 00X klaar, N tests groen"); Claude pusht en zet de taak in het PvA op klaar.

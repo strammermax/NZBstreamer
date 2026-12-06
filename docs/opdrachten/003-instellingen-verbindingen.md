@@ -5,7 +5,7 @@ Een Instellingen-scherm in de webclient met als eerste tabblad **Verbindingen** 
 scherm dat de **echte server-API** gebruikt (geen nepdata). Eisen: `docs/instellingen.md` §1.
 
 ## Werkwijze
-- **Geen branch of PR**: direct committen en pushen naar `main`. Vóór elke push `pwsh build.ps1 -Snel` groen; daarna CI controleren.
+- **Geen branch of PR, niet pushen**: lokaal committen op `main` na groene `pwsh build.ps1 -Snel`; Claude pusht.
 - Alleen in `web/`. De server-endpoints bouwt Claude tegelijk (zelfde contract hieronder); tot die er zijn kun je
   in de tests `fetch` mocken.
 - Geen nieuwe npm-pakketten. Stijl: sober, zoals de bestaande schermen (CSS modules, donker).
