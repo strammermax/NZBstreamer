@@ -36,20 +36,30 @@ function Kaart({ spot }: { spot: Spot }) {
     <div className={styles.onder}>
       <small className={styles.datum} title={new Date(spot.datum).toLocaleString('nl-NL')}>{relatief(spot.datum)}</small>
       <button className={styles.titel} onClick={open}>{spot.titel}</button>
-      <div className={styles.regel}><span className={styles.afzender}>{spot.poster || 'Onbekende afzender'}</span><span className={styles.kwaliteit}>{spot.tag}</span></div>
+      <div className={styles.regel}>
+        <span className={styles.afzender}>{spot.poster || 'Onbekende afzender'}</span>
+        <span className={styles.kwaliteit}>{spot.tag}</span>
+      </div>
+      <div className={styles.spotStats}>
+        {spot.reacties !== undefined && <span>💬 {spot.reacties}</span>}
+        {spot.waardering != null && <span>★ {spot.waardering.toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>}
+      </div>
     </div>
   </li>
 }
 
-export function Posters() {
+export function Posters({ poster: routePoster }: { poster?: string }) {
   const [vraag, zetVraag] = useState<Zoekvraag>(bewaard)
   const [zoek, zetZoek] = useState(vraag.tekst ?? '')
   const [q, zetQ] = useState(zoek)
+  const [afzenderState, zetAfzenderState] = useState(() => ({ route: routePoster, value: routePoster ?? '' }))
+  const afzender = afzenderState.route === routePoster ? afzenderState.value : routePoster ?? ''
+  const zetAfzender = (value: string) => zetAfzenderState({ route: routePoster, value })
   const queryClient = useQueryClient()
   useEffect(() => { const timer = window.setTimeout(() => zetQ(zoek.trim()), 300); return () => window.clearTimeout(timer) }, [zoek])
   const wijzig = (v: Zoekvraag) => { bewaard = v; zetVraag(v) }
   const categorie = vraag.categorie && vraag.categorie !== 'nieuw' && vraag.categorie !== 'laatste24' ? mapping[vraag.categorie] : undefined
-  const basis: Omit<SpotVraag, 'pagina'> = { ...(q ? { q } : {}), ...(categorie ? { categorie: categorie.categorie, ...(categorie.sub ? { sub: categorie.sub } : {}) } : {}) }
+  const basis: Omit<SpotVraag, 'pagina'> = { ...(q ? { q } : {}), ...(categorie ? { categorie: categorie.categorie, ...(categorie.sub ? { sub: categorie.sub } : {}) } : {}), ...(afzender ? { poster: afzender } : {}) }
   const lijst = useInfiniteQuery({ queryKey: ['spots', basis], initialPageParam: 1, queryFn: ({ pageParam }) => api.spots({ ...basis, pagina: pageParam, perPagina: 50 }), getNextPageParam: (last, pages) => pages.flatMap(p => p.spots).length < last.totaal ? pages.length + 1 : undefined, placeholderData: keepPreviousData })
   const sync = useQuery({ queryKey: ['spots-sync'], queryFn: api.spotsSyncStatus, refetchInterval: 5000 })
   const startSync = async () => { await api.spotsSyncStart(); await queryClient.invalidateQueries({ queryKey: ['spots-sync'] }) }
@@ -57,6 +67,7 @@ export function Posters() {
   if (spots.length) onthoudLijst(spots.map(s => s.messageId))
   const totaal = lijst.data?.pages[0]?.totaal ?? 0
   const laatst = sync.data?.laatsteRonde ? relatief(sync.data.laatsteRonde) : null
+  const wisAfzender = () => { zetAfzender(''); window.location.hash = '/' }
 
   return <>
     <div className={styles.zoekbalk}>
@@ -66,13 +77,14 @@ export function Posters() {
       <span>{sync.data?.bezig ? 'Bezig met ophalen…' : sync.data?.fout ? `Fout bij ophalen: ${sync.data.fout}` : laatst ? `Spots bijgewerkt ${laatst}` : 'Spotsynchronisatie nog niet uitgevoerd'}</span>
       <button onClick={() => void startSync()} disabled={sync.data?.bezig}>↻ Nu ophalen</button>
     </div>
+    {afzender && <div className={styles.afzenderFilter}><span>Afzender: {afzender}</span><button type="button" aria-label="Afzenderfilter wissen" onClick={wisAfzender}>✕</button></div>}
     <div className={styles.indeling}>
       <Zijbalk vraag={vraag} wijzig={wijzig} />
       <section className={styles.rechts}>
         {totaal > 0 && <p className={styles.totaal}>{totaal.toLocaleString('nl-NL')} spots</p>}
         {lijst.isPending && <p>Laden…</p>}
         {lijst.isError && <p role="alert">De spots konden niet geladen worden.</p>}
-        {!lijst.isPending && !lijst.isError && totaal === 0 && <p>{q || vraag.categorie ? 'Niets gevonden.' : 'Nog geen spots — eerste keer ophalen duurt enkele minuten'}</p>}
+        {!lijst.isPending && !lijst.isError && totaal === 0 && <p>{afzender ? `Geen spots van ${afzender} gevonden.` : q || vraag.categorie ? 'Niets gevonden.' : 'Nog geen spots — eerste keer ophalen duurt enkele minuten'}</p>}
         <ul className={styles.raster}>{spots.map(spot => <Kaart key={spot.messageId} spot={spot} />)}</ul>
         {lijst.hasNextPage && <button className={styles.meer} onClick={() => void lijst.fetchNextPage()} disabled={lijst.isFetchingNextPage}>{lijst.isFetchingNextPage ? 'Laden…' : 'Meer laden'}</button>}
       </section>

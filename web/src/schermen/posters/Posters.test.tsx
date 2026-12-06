@@ -14,7 +14,7 @@ beforeEach(() => {
   vi.spyOn(api, 'spotReacties').mockResolvedValue([])
 })
 
-const spot = (messageId: string, titel: string) => ({ messageId, titel, tag: '1080p', poster: 'Afzender', categorie: 0, subCats: ['z0'], grootte: 1_000_000_000, datum: new Date().toISOString(), spotterId: null })
+const spot = (messageId: string, titel: string, waardering: number | null = 7.5) => ({ messageId, titel, tag: '1080p', poster: 'Afzender', categorie: 0, subCats: ['z0'], grootte: 1_000_000_000, datum: new Date().toISOString(), spotterId: null, reacties: 3, waardering })
 const spotVolledig = (overrides: Partial<import('../../api/typen').SpotVolledig> = {}) => ({
   messageId: 'message-1@example.test', titel: 'Echte spot', beschrijving: 'Regel één\nRegel twee', tag: '1080p', poster: 'Spotter', website: 'https://example.test', categorie: 0, subCats: ['z0'], grootte: 2_000_000_000,
   bestandsnaam: 'release.mkv', nzb: ['article@example.test'], afbeelding: [], afbeeldingUrl: null, afbeeldingBreedte: null, afbeeldingHoogte: null,
@@ -30,6 +30,8 @@ describe('posters → detail → speler', () => {
     const { container } = toon(<Posters />)
     expect(await screen.findByRole('button', { name: 'Echte film' })).toBeInTheDocument()
     expect(screen.getByText('Afzender')).toBeInTheDocument()
+    expect(screen.getByText('💬 3')).toBeInTheDocument()
+    expect(screen.getByText('★ 7,5')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Originele afbeelding openen' })).toHaveAttribute('href', '/api/spots/msg-1/afbeelding')
     expect(container.querySelector('img')).toHaveAttribute('src', '/api/spots/msg-1/afbeelding?breedte=200')
   })
@@ -82,6 +84,7 @@ describe('posters → detail → speler', () => {
   it('routes worden goed gelezen', () => {
     expect(leesRoute('#/film/f3')).toEqual({ scherm: 'detail', id: 'f3' })
     expect(leesRoute('#/detail/msg%40example.test')).toEqual({ scherm: 'detail', id: 'msg@example.test' })
+    expect(leesRoute('#/?poster=Naam%20Test')).toEqual({ scherm: 'posters', poster: 'Naam Test' })
     expect(leesRoute('#/afspelen/f3-a')).toEqual({ scherm: 'speler', releaseId: 'f3-a' })
     expect(leesRoute('')).toEqual({ scherm: 'posters' })
   })
@@ -162,6 +165,35 @@ describe('echte spotdetails', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Terug naar spotlijst' }))
     await waitFor(() => expect(window.location.hash).toBe('#/'))
+  })
+
+  it('linkt naar de spotlijst met exacte afzenderfilter', async () => {
+    vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig({ poster: 'A & B' }))
+    toon(<SpotDetail id="message-1@example.test" />)
+    fireEvent.click(await screen.findByRole('link', { name: 'Alle spots van A & B' }))
+    expect(window.location.hash).toBe('#/?poster=A%20%26%20B')
+    const route = leesRoute(window.location.hash)
+    cleanup()
+    const spots = vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 0, spots: [] })
+    toon(<Posters poster={route.scherm === 'posters' ? route.poster : undefined} />)
+    await waitFor(() => expect(spots).toHaveBeenLastCalledWith(expect.objectContaining({ poster: 'A & B' })))
+  })
+
+  it('haalt de afzender uit de API-vraag met de verwijderknop', async () => {
+    const spots = vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 0, spots: [] })
+    toon(<Posters poster="SpamPoster" />)
+    expect(await screen.findByText('Geen spots van SpamPoster gevonden.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Afzenderfilter wissen' }))
+    await waitFor(() => expect(spots).toHaveBeenLastCalledWith(expect.not.objectContaining({ poster: 'SpamPoster' })))
+    expect(screen.queryByText('Afzender: SpamPoster')).toBeNull()
+  })
+
+  it('verbergt de ster als er geen waardering is', async () => {
+    vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 1, spots: [spot('msg-null', 'Geen waardering', null)] })
+    toon(<Posters />)
+    expect(await screen.findByRole('button', { name: 'Geen waardering' })).toBeInTheDocument()
+    expect(screen.getByText('💬 3')).toBeInTheDocument()
+    expect(screen.queryByText(/★/)).toBeNull()
   })
 })
 

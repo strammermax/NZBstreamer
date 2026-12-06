@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiFout } from '../../api/client'
 import { grootte } from '../../onderdelen/opmaak'
+import { ga } from '../../onderdelen/route'
 import styles from './Detail.module.css'
 
 const datum = (iso: string) => new Date(iso).toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short' })
@@ -62,7 +63,7 @@ function SpotDetailInhoud({ id, f }: { id: string; f: import('../../api/typen').
       <h2>{f.titel}</h2>
     </header>
     <section className={styles.spotMeta} aria-label="Spotgegevens">
-      <span>👤 {f.poster}</span>
+      <a href={`#/?poster=${encodeURIComponent(f.poster)}`} onClick={e => { e.preventDefault(); ga(`/?poster=${encodeURIComponent(f.poster)}`) }}>Alle spots van {f.poster}</a>
       {f.spotterId && <small>Spotter-id: {f.spotterId}</small>}
       <span>📅 {datum(f.datum)}</span>
       <span>📦 {grootte(f.grootte)}</span>
