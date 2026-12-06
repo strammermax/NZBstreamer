@@ -65,3 +65,6 @@ De plugin moet `GET /health` beantwoorden met 200; de server wacht daar maximaal
 `plugin.json` in de root van de ZIP, of in één map in de root (zoals `mijnplugin-1.0/plugin.json`), met het programma
 ernaast. De kern pakt veilig uit (geen paden buiten de map, max 10 000 bestanden en 1 GB), controleert het manifest
 en of het programma erin zit, en maakt het op Linux/macOS uitvoerbaar. Pas daarna wordt de oude versie vervangen.
+- `POST /api/plugins/export` met `{ wachtwoord }` (min. 8 tekens): alle plugininstellingen, geheimen inbegrepen, als
+  versleuteld bestand (AES-GCM, sleutel via PBKDF2-SHA256, 600 000 rondes).
+- `POST /api/plugins/import` met `{ wachtwoord, bestand }` (base64): zet ze terug; antwoord = lijst met plugin-ids.

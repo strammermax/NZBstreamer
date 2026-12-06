@@ -35,6 +35,7 @@ public sealed record PluginInstelling(
 [JsonSerializable(typeof(PluginManifest))]
 [JsonSerializable(typeof(List<PluginManifest>))]
 [JsonSerializable(typeof(Dictionary<string, JsonElement>))]
+[JsonSerializable(typeof(PluginExport))]
 public sealed partial class PluginJson : JsonSerializerContext;
 
 /// <summary>Leest plugins/&lt;id&gt;/plugin.json; ongeldige plugins worden overgeslagen met een melding.</summary>

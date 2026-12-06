@@ -142,3 +142,6 @@ export interface PluginStatus { id: string; draait: boolean; poort: number | nul
 // 5.12 Pluginbeheer. POST /api/plugins (body = ZIP, Content-Type application/zip) → PluginInstallatie; 400 → { melding }.
 // DELETE /api/plugins/{id}?gegevens=true → 204 (zonder ?gegevens blijven instellingen en gegevens bewaard); 404 = onbekend.
 export interface PluginInstallatie { plugin: PluginManifest; vorigeVersie: string | null }
+// 5.12 Versleutelde export: POST /api/plugins/export { wachtwoord } (min. 8 tekens) → bestand nzbstreamer-plugins.nzbsp.
+// Import: POST /api/plugins/import { wachtwoord, bestand: base64 } → string[] (ids); 400 → { melding } (o.a. verkeerd wachtwoord).
+export interface PluginImport { wachtwoord: string; bestand: string }

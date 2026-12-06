@@ -84,3 +84,33 @@ public class PluginPakketTests
         Assert.That(await beheer.VerwijderAsync("../plugins", false), Is.False, "geen paden als id");
     }
 }
+
+public class PluginExportTests
+{
+    [Test]
+    public void ExportImport_MetGoedEnFoutWachtwoord()
+    {
+        var a = Directory.CreateTempSubdirectory("exp-a").FullName;
+        var b = Directory.CreateTempSubdirectory("exp-b").FullName;
+        try
+        {
+            var m = new PluginManifest("demo", "Demo", "1", "demo", Instellingen: [new("naam", "tekst", "Naam"), new("sleutel", "geheim", "Sleutel")]);
+            var bron = new PluginInstellingen(a);
+            Assert.That(bron.Bewaar(m, new() { ["naam"] = JsonDocument.Parse("\"Jan\"").RootElement, ["sleutel"] = JsonDocument.Parse("\"g3h31m\"").RootElement }), Is.Empty);
+            var export = bron.Exporteer("lang-wachtwoord");
+            Assert.That(System.Text.Encoding.UTF8.GetString(export), Does.Not.Contain("g3h31m").And.Not.Contain("Jan"), "versleuteld");
+
+            var doel = new PluginInstellingen(b);
+            Assert.That(Assert.Throws<PluginPakketFout>(() => doel.Importeer(export, "verkeerd!!"))!.Message, Does.Contain("Verkeerd wachtwoord"));
+            export[^1] ^= 1;
+            Assert.Throws<PluginPakketFout>(() => doel.Importeer(export, "lang-wachtwoord"), "beschadigd");
+            export[^1] ^= 1;
+            Assert.That(doel.Importeer(export, "lang-wachtwoord"), Is.EqualTo(new[] { "demo" }));
+            var w = doel.VoorPlugin(m);
+            Assert.That(w["naam"].GetString(), Is.EqualTo("Jan"));
+            Assert.That(w["sleutel"].GetString(), Is.EqualTo("g3h31m"));
+            Assert.Throws<PluginPakketFout>(() => doel.Importeer("rommel"u8.ToArray(), "x"));
+        }
+        finally { Directory.Delete(a, true); Directory.Delete(b, true); }
+    }
+}

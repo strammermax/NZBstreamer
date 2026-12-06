@@ -13,6 +13,11 @@ Op het pluginscherm uit 024:
    **"Ook instellingen en gegevens wissen"** (standaard uit). `DELETE /api/plugins/{id}` met `?gegevens=true` als het
    vinkje aan staat. Daarna lijst verversen.
 
+3. Knoppen **"Instellingen exporteren"** en **"Importeren"**: vraag een wachtwoord (tweemaal bij export, min. 8
+   tekens). Export: `POST /api/plugins/export` en het antwoord als bestand downloaden. Import: bestand kiezen, als base64
+   met het wachtwoord naar `POST /api/plugins/import`; toon welke plugins zijn teruggezet of de `melding`.
+   Het wachtwoord nooit bewaren (geen localStorage).
+
 ## Typen
 `PluginInstallatie` staat in `web/src/api/typen.ts` (niet aanpassen; vraag Claude als er iets mist).
 

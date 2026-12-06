@@ -159,6 +159,17 @@ app.MapPost("/api/plugins", async (HttpContext ctx, PluginBeheer beheer) =>
     try { return Results.Ok(await beheer.InstalleerAsync(ctx.Request.Body, app.Configuration.GetValue("PluginsStarten", true), ctx.RequestAborted)); }
     catch (PluginPakketFout e) { return Results.BadRequest(new Melding(e.Message)); }
 });
+// Versleutelde export/import van alle plugininstellingen (5.12); wachtwoord alleen in de body, nooit gelogd.
+app.MapPost("/api/plugins/export", (PluginWachtwoord v, PluginInstellingen opslag) =>
+    v.Wachtwoord is not { Length: >= 8 } ? Results.BadRequest(new Melding("Kies een wachtwoord van minstens 8 tekens."))
+    : Results.File(opslag.Exporteer(v.Wachtwoord), "application/octet-stream", "nzbstreamer-plugins.nzbsp"));
+app.MapPost("/api/plugins/import", (PluginImport v, PluginInstellingen opslag) =>
+{
+    byte[] bestand;
+    try { bestand = Convert.FromBase64String(v.Bestand ?? ""); } catch (FormatException) { return Results.BadRequest(new Melding("Het bestand is niet goed meegestuurd.")); }
+    try { return Results.Ok(opslag.Importeer(bestand, v.Wachtwoord ?? "")); }
+    catch (PluginPakketFout e) { return Results.BadRequest(new Melding(e.Message)); }
+});
 app.MapDelete("/api/plugins/{id}", async (string id, bool? gegevens, PluginBeheer beheer, PluginInstellingen opslag) =>
 {
     if (!await beheer.VerwijderAsync(id, gegevens == true)) return Results.NotFound();
@@ -578,6 +589,8 @@ app.Run();
 
 public sealed record Gezondheid(string Status, string Versie);
 /// <summary>Foutmelding voor de client; <c>wachtwoordNodig</c> = vraag de gebruiker om een (ander) wachtwoord.</summary>
+public sealed record PluginWachtwoord(string? Wachtwoord);
+public sealed record PluginImport(string? Wachtwoord, string? Bestand);
 public sealed record Melding(string melding, bool WachtwoordNodig = false);
 public sealed record NzbBestandInfo(string Naam, long Grootte, int Segmenten, int Ontbrekend);
 /// <summary><c>Wachtwoord</c> = de NZB bevat een wachtwoord (de waarde zelf wordt niet teruggestuurd).</summary>
@@ -652,6 +665,9 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(MetadataDto))]
 [JsonSerializable(typeof(PluginWaarden))]
 [JsonSerializable(typeof(PluginInstallatie))]
+[JsonSerializable(typeof(PluginWachtwoord))]
+[JsonSerializable(typeof(PluginImport))]
+[JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(IReadOnlyList<PluginStatus>))]
 [JsonSerializable(typeof(Dictionary<string, JsonElement>))]
 [JsonSerializable(typeof(BibliotheekVerzoek))]

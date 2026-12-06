@@ -5,6 +5,9 @@ namespace NZBstreamer.Core.Plugins;
 /// <summary>Wat de client van de instellingen van een plugin ziet: waarden zonder geheimen, en per geheim of het is ingevuld.</summary>
 public sealed record PluginWaarden(Dictionary<string, JsonElement> Waarden, Dictionary<string, bool> Geheimen);
 
+/// <summary>Inhoud van een versleutelde export: per plugin-id de waarden en de geheimen.</summary>
+public sealed record PluginExport(Dictionary<string, Dictionary<string, JsonElement>> Waarden, Dictionary<string, Dictionary<string, JsonElement>> Geheimen);
+
 /// <summary>
 /// Bewaart de instellingen van plugins (3.1) volgens het schema in plugin.json: <c>data/plugin-instellingen/&lt;id&gt;.json</c>
 /// en geheimen apart in <c>&lt;id&gt;.geheim.json</c> (op Linux rechten 600). Geheimen gaan alleen naar de plugin zelf.
@@ -82,6 +85,65 @@ public sealed class PluginInstellingen(string dataMap)
             foreach (var g in new[] { false, true })
                 if (File.Exists(Pad(id, g))) File.Delete(Pad(id, g));
     }
+
+    private static ReadOnlySpan<byte> Kop => "NZBSPI1"u8;
+    private const int Rondes = 600_000;
+
+    /// <summary>
+    /// Alle plugininstellingen, geheimen inbegrepen, versleuteld met een wachtwoord (5.12): AES-GCM met een sleutel uit
+    /// PBKDF2-SHA256 (600 000 rondes). Opbouw: "NZBSPI1" + zout(16) + nonce(12) + tag(16) + versleutelde JSON.
+    /// </summary>
+    public byte[] Exporteer(string wachtwoord)
+    {
+        var inhoud = new PluginExport([], []);
+        lock (schrijven)
+            if (Directory.Exists(Map))
+                foreach (var pad in Directory.EnumerateFiles(Map, "*.json"))
+                {
+                    var naam = Path.GetFileName(pad);
+                    var geheim = naam.EndsWith(".geheim.json", StringComparison.Ordinal);
+                    var id = naam[..^(geheim ? ".geheim.json".Length : ".json".Length)];
+                    if (PluginPakket.GeldigId(id)) (geheim ? inhoud.Geheimen : inhoud.Waarden)[id] = Lees(id, geheim);
+                }
+        var platte = JsonSerializer.SerializeToUtf8Bytes(inhoud, PluginJson.Default.PluginExport);
+        var zout = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
+        var nonce = System.Security.Cryptography.RandomNumberGenerator.GetBytes(12);
+        var uit = new byte[Kop.Length + 16 + 12 + 16 + platte.Length];
+        Kop.CopyTo(uit);
+        zout.CopyTo(uit, Kop.Length);
+        nonce.CopyTo(uit, Kop.Length + 16);
+        using var aes = new System.Security.Cryptography.AesGcm(Sleutel(wachtwoord, zout), 16);
+        aes.Encrypt(nonce, platte, uit.AsSpan(Kop.Length + 44), uit.AsSpan(Kop.Length + 28, 16));
+        System.Security.Cryptography.CryptographicOperations.ZeroMemory(platte);
+        return uit;
+    }
+
+    /// <summary>Zet een export terug (overschrijft per plugin). Geeft de ids terug. Gooit <see cref="PluginPakketFout"/> bij een fout wachtwoord of bestand.</summary>
+    public List<string> Importeer(byte[] bestand, string wachtwoord)
+    {
+        if (bestand.Length < Kop.Length + 44 || !bestand.AsSpan(0, Kop.Length).SequenceEqual(Kop)) throw new PluginPakketFout("Dit is geen export van NZBstreamer-plugins.");
+        var zout = bestand.AsSpan(Kop.Length, 16);
+        var platte = new byte[bestand.Length - Kop.Length - 44];
+        try
+        {
+            using var aes = new System.Security.Cryptography.AesGcm(Sleutel(wachtwoord, zout.ToArray()), 16);
+            aes.Decrypt(bestand.AsSpan(Kop.Length + 16, 12), bestand.AsSpan(Kop.Length + 44), bestand.AsSpan(Kop.Length + 28, 16), platte);
+        }
+        catch (System.Security.Cryptography.CryptographicException) { throw new PluginPakketFout("Verkeerd wachtwoord, of het bestand is beschadigd."); }
+        PluginExport inhoud;
+        try { inhoud = JsonSerializer.Deserialize(platte, PluginJson.Default.PluginExport) ?? throw new JsonException(); }
+        catch (JsonException) { throw new PluginPakketFout("De export is onleesbaar."); }
+        finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(platte); }
+        var ids = new SortedSet<string>(StringComparer.Ordinal);
+        lock (schrijven)
+            foreach (var (geheim, lijst) in new[] { (false, inhoud.Waarden), (true, inhoud.Geheimen) })
+                foreach (var (id, w) in lijst ?? [])
+                    if (PluginPakket.GeldigId(id)) { Schrijf(id, geheim, w); ids.Add(id); }
+        return [.. ids];
+    }
+
+    private static byte[] Sleutel(string wachtwoord, byte[] zout) =>
+        System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(wachtwoord, zout, Rondes, System.Security.Cryptography.HashAlgorithmName.SHA256, 32);
 
     internal static string? Fout(PluginInstelling i, JsonElement v) => i.Soort switch
     {
