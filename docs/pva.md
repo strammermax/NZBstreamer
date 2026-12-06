@@ -93,7 +93,13 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 | 5.17 | Series herkennen/samenvoegen (server ✔: SxxEyy in groep) | Kern (zoekindex) | Serieweergave (bezig: Codex 017) | C/X | 2 |
 | 5.18 | Pluginvoorbeeld + uitlegpagina's (_voorbeeld, uitleg.html) | Voorbeeldplugin + `plugin.json`-documentatie | Uitleg per instelling in de client | A | 3 |
 
-## Recent afgerond\n| Opdracht | Wie | Resultaat | Commit | Verificatie |\n|---|---|---|---|---|\n| 019 | Codex | Ruimtegebrek met kleinere versie, alternatief starten | `a8b2408` | 258 server- en 62 webtests groen |\n| 020 | Codex | Spelerweergave en externe spelers | `bd904cd` | `pwsh build.ps1 -Snel`: 279 server- en 67 webtests groen |\n\n## Werkafspraak (niet in elkaars vaarwater)
+## Recent afgerond
+| Opdracht | Wie | Resultaat | Commit | Verificatie |
+|---|---|---|---|---|
+| 019 | Codex | Ruimtegebrek met kleinere versie, alternatief starten | `a8b2408` | 258 server- en 62 webtests groen |
+| 020 | Codex | Spelerweergave en externe spelers | `bd904cd` | `pwsh build.ps1 -Snel`: 279 server- en 67 webtests groen |
+
+## Werkafspraak (niet in elkaars vaarwater)
 1. **Eén pusher: Claude.** Codex commit alleen lokaal op `main` en pusht niet. Claude bekijkt de
    commits, draait `pwsh build.ps1 -Snel` en pusht. Geen branches of PR's.
 2. **Claimen vóór beginnen:** zet je naam in de kolom *Wie* en `(bezig)` achter de taak in dit PvA, en commit dat.
