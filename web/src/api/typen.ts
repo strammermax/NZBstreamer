@@ -125,12 +125,17 @@ export interface ControleInstellingen {
 export interface BibliotheekInstellingen {
   map: string | null       // volledig pad op de server
   basisUrl: string | null  // adres van deze server zoals Jellyfin het ziet, bijv. http://192.168.1.10:8100
+  automatisch?: boolean    // nieuwe films/afleveringen zelf toevoegen (beste versie); 400 fouten.automatisch als map/adres ontbreekt
+  terugkijkDagen?: number  // 1–365, standaard 14; automatisch toegevoegde items ouder dan dit gaan er weer uit
+  maxPerRonde?: number     // 1–100, standaard 10
 }
 export interface BibliotheekItem {
   nzbId: string
   titel: string
   pad: string              // relatief, bijv. Films/Titel (2021)/Titel (2021).strm
   toegevoegd: string
+  groep?: string | null
+  automatisch?: boolean
 }
 // 3.1 Pluginstatus. GET /api/plugins/status → PluginStatus[]. De webinterface van een plugin zit onder /api/plugin/{id}/…
 export interface PluginStatus { id: string; draait: boolean; poort: number | null; herstarts: number; fout: string | null }

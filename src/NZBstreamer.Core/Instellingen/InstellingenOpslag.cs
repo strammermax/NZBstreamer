@@ -40,7 +40,9 @@ public sealed record MetadataInstellingen(bool Aan = true, string Taal = "nl-NL"
 public sealed record ControleInstellingen(bool Aan = true, int Uur = 4, int Dagen = 7);
 
 /// <summary>Streamingbibliotheek (5.4): map voor .strm-bestanden en het adres waarop Jellyfin/Kodi deze server bereiken.</summary>
-public sealed record BibliotheekInstellingen(string? Map = null, string? BasisUrl = null)
+/// <param name="Automatisch">Nieuwe films/afleveringen van de laatste <c>TerugkijkDagen</c> zelf toevoegen (beste versie volgens de releasevoorkeur).</param>
+/// <param name="TerugkijkDagen">Hoe ver terug automatisch toevoegen; automatisch toegevoegde items ouder dan dit verdwijnen weer.</param>
+public sealed record BibliotheekInstellingen(string? Map = null, string? BasisUrl = null, bool Automatisch = false, int TerugkijkDagen = 14, int MaxPerRonde = 10)
 {
     [JsonIgnore] public bool Ingesteld => !string.IsNullOrWhiteSpace(Map) && !string.IsNullOrWhiteSpace(BasisUrl);
 }

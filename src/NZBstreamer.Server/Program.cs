@@ -87,6 +87,30 @@ if (builder.Configuration.GetValue("SpotSyncMinuten", 1) > 0)
                     await sync.RondeAsync(stop);
                     try { await voorlader.RondeAsync(a, voor, stop); }
                     catch (Exception e) when (e is NntpFout or IOException) { }   // volgende ronde opnieuw
+                    // Automatische bibliotheek (5.4): nieuwe films/afleveringen toevoegen, oude automatische weghalen.
+                    var inst = opslag.LeesInstellingen();
+                    if (inst.BibliotheekOfStandaard.Ingesteld)
+                        try
+                        {
+                            var nzbs = app.Services.GetRequiredService<NzbOpslag>();
+                            var tmdb = app.Services.GetRequiredService<NZBstreamer.Core.Metadata.Tmdb>();
+                            await new NZBstreamer.Core.Bibliotheek.AutoBibliotheek(index, app.Services.GetRequiredService<NZBstreamer.Core.Bibliotheek.StrmBibliotheek>())
+                                .RondeAsync(inst.BibliotheekOfStandaard, inst.ReleaseOfStandaard,
+                                    async (mid, c) =>
+                                    {
+                                        try { var (u, id, _) = await SpotNzb.HaalAsync(voorlader, verbindingen.Sync, nzbs, index, mid, c); return u == SpotNzbUitslag.Ok ? id : null; }
+                                        catch (Exception e) when (e is ArtikelNietGevonden or InvalidDataException or NzbFout) { return null; }
+                                    },
+                                    inst.MetadataOfStandaard.Aan && tmdb.Ingesteld
+                                        ? async (titel, c) =>
+                                        {
+                                            try { return await tmdb.ZoekAsync(titel, c) is { } f ? (f.Titel, f.Jaar) : (null, null); }
+                                            catch (Exception e) when (e is NZBstreamer.Core.Metadata.TmdbFout or HttpRequestException) { return (null, null); }
+                                        }
+                                        : null,
+                                    stop);
+                        }
+                        catch (Exception e) when (e is NntpFout or IOException or UnauthorizedAccessException) { }
                 }
                 await Task.Delay(TimeSpan.FromMinutes(Math.Max(1, a.SyncMinuten)), stop);
             }
@@ -248,8 +272,11 @@ app.MapPut("/api/instellingen/bibliotheek", (BibliotheekInstellingen b, Instelli
     if (b.Map is { Length: > 0 } m && (!Path.IsPathFullyQualified(m) || m.Length > 400)) fouten["map"] = "Vul een volledig pad in, bijv. D:\\Media\\NZB of /media/nzb.";
     if (b.BasisUrl is { Length: > 0 } u && (!Uri.TryCreate(u, UriKind.Absolute, out var adres) || adres.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(adres.Query)))
         fouten["basisUrl"] = "Vul het adres van deze server in zoals Jellyfin het ziet, bijv. http://192.168.1.10:8100.";
+    if (b.TerugkijkDagen is < 1 or > 365) fouten["terugkijkDagen"] = "Kies 1 tot 365 dagen.";
+    if (b.MaxPerRonde is < 1 or > 100) fouten["maxPerRonde"] = "Kies 1 tot 100.";
+    if (b.Automatisch && (string.IsNullOrWhiteSpace(b.Map) || string.IsNullOrWhiteSpace(b.BasisUrl))) fouten["automatisch"] = "Vul eerst de map en het serveradres in.";
     if (fouten.Count > 0) return Results.BadRequest(new Fouten(fouten));
-    opslag.Bewaar(opslag.LeesInstellingen() with { Bibliotheek = new BibliotheekInstellingen(b.Map?.Trim() is { Length: > 0 } mm ? mm : null, b.BasisUrl?.Trim().TrimEnd('/') is { Length: > 0 } uu ? uu : null) }, opslag.LeesGeheimen());
+    opslag.Bewaar(opslag.LeesInstellingen() with { Bibliotheek = b with { Map = b.Map?.Trim() is { Length: > 0 } mm ? mm : null, BasisUrl = b.BasisUrl?.Trim().TrimEnd('/') is { Length: > 0 } uu ? uu : null } }, opslag.LeesGeheimen());
     return Results.NoContent();
 });
 app.MapGet("/api/bibliotheek", (NZBstreamer.Core.Bibliotheek.StrmBibliotheek bib) => bib.Lijst());
@@ -267,7 +294,7 @@ app.MapPost("/api/bibliotheek", async (BibliotheekVerzoek v, InstellingenOpslag 
         try { info = await tmdb.ZoekAsync(naam, ct); }
         catch (Exception e) when (e is NZBstreamer.Core.Metadata.TmdbFout or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested) { }
     var b = inst.BibliotheekOfStandaard;
-    try { return Results.Ok(bib.VoegToe(b.Map!, b.BasisUrl!, v.NzbId, naam, info?.Titel is { Length: > 0 } ti ? ti : null, info?.Jaar)); }
+    try { return Results.Ok(bib.VoegToe(b.Map!, b.BasisUrl!, v.NzbId, naam, info?.Titel is { Length: > 0 } ti ? ti : null, info?.Jaar, index.SpotVanNzb(v.NzbId) is { } sp ? index.GroepVan(sp) : null)); }
     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
     { return Results.Json(new Melding($"Kan niet schrijven in de bibliotheekmap: {e.Message}"), ServerJson.Default.Melding, statusCode: 500); }
 });

@@ -6,7 +6,7 @@ using NZBstreamer.Core.Spotnet;
 namespace NZBstreamer.Core.Bibliotheek;
 
 /// <summary>Eén film of aflevering in de bibliotheek (5.4).</summary>
-public sealed record BibliotheekItem(string NzbId, string Titel, string Pad, DateTimeOffset Toegevoegd);
+public sealed record BibliotheekItem(string NzbId, string Titel, string Pad, DateTimeOffset Toegevoegd, string? Groep = null, bool Automatisch = false);
 
 /// <summary>
 /// Streamingbibliotheek (5.4): per NZB een <c>.strm</c>-bestand met het streamadres van deze server, in de mappen
@@ -29,6 +29,25 @@ public sealed class StrmBibliotheek
             CREATE TABLE IF NOT EXISTS items (nzbid TEXT PRIMARY KEY, titel TEXT NOT NULL, pad TEXT NOT NULL, toegevoegd INTEGER NOT NULL);
             """;
         cmd.ExecuteNonQuery();
+        // Groep (film/aflevering) en of het automatisch kwam (5.4): oudere databases krijgen de kolommen erbij.
+        cmd.CommandText = "SELECT COUNT(*) FROM pragma_table_info('items') WHERE name = 'groep'";
+        if (Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture) == 0)
+        {
+            cmd.CommandText = "ALTER TABLE items ADD COLUMN groep TEXT; ALTER TABLE items ADD COLUMN automatisch INTEGER NOT NULL DEFAULT 0;";
+            cmd.ExecuteNonQuery();
+        }
+        cmd.CommandText = "CREATE INDEX IF NOT EXISTS items_groep ON items(groep)";
+        cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>Staat er al een versie van deze film/aflevering in de bibliotheek?</summary>
+    public bool HeeftGroep(string groep)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT 1 FROM items WHERE groep = $a LIMIT 1";
+        cmd.Parameters.AddWithValue("$a", groep);
+        return cmd.ExecuteScalar() is not null;
     }
 
     private SqliteConnection Open()
@@ -66,7 +85,8 @@ public sealed class StrmBibliotheek
     }
 
     /// <summary>Schrijft het .strm-bestand (overschrijft) en onthoudt het. Gooit bij een pad buiten de map.</summary>
-    public BibliotheekItem VoegToe(string map, string basisUrl, string nzbId, string releaseNaam, string? titel = null, int? jaar = null)
+    public BibliotheekItem VoegToe(string map, string basisUrl, string nzbId, string releaseNaam, string? titel = null, int? jaar = null,
+        string? groep = null, bool automatisch = false)
     {
         var relatief = RelatiefPad(releaseNaam, titel, jaar);
         var pad = Binnen(map, relatief);
@@ -77,10 +97,12 @@ public sealed class StrmBibliotheek
             Directory.CreateDirectory(Path.GetDirectoryName(pad)!);
             File.WriteAllText(pad + ".nieuw", adres + "\n");
             File.Move(pad + ".nieuw", pad, overwrite: true);
-            var item = new BibliotheekItem(nzbId, titel ?? ReleaseNaam.Lees(releaseNaam).Titel, relatief, DateTimeOffset.UtcNow);
+            var item = new BibliotheekItem(nzbId, titel ?? ReleaseNaam.Lees(releaseNaam).Titel, relatief, DateTimeOffset.UtcNow, groep, automatisch);
             using var c = Open();
             using var cmd = c.CreateCommand();
-            cmd.CommandText = "INSERT OR REPLACE INTO items (nzbid, titel, pad, toegevoegd) VALUES ($a, $b, $c, $d)";
+            cmd.CommandText = "INSERT OR REPLACE INTO items (nzbid, titel, pad, toegevoegd, groep, automatisch) VALUES ($a, $b, $c, $d, $e, $f)";
+            cmd.Parameters.AddWithValue("$e", (object?)groep ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$f", automatisch ? 1 : 0);
             cmd.Parameters.AddWithValue("$a", item.NzbId);
             cmd.Parameters.AddWithValue("$b", item.Titel);
             cmd.Parameters.AddWithValue("$c", item.Pad);
@@ -112,12 +134,13 @@ public sealed class StrmBibliotheek
     {
         using var c = Open();
         using var cmd = c.CreateCommand();
-        cmd.CommandText = nzbId is null ? "SELECT nzbid, titel, pad, toegevoegd FROM items ORDER BY toegevoegd DESC"
-            : "SELECT nzbid, titel, pad, toegevoegd FROM items WHERE nzbid = $a";
+        cmd.CommandText = nzbId is null ? "SELECT nzbid, titel, pad, toegevoegd, groep, automatisch FROM items ORDER BY toegevoegd DESC"
+            : "SELECT nzbid, titel, pad, toegevoegd, groep, automatisch FROM items WHERE nzbid = $a";
         if (nzbId is not null) cmd.Parameters.AddWithValue("$a", nzbId);
         using var r = cmd.ExecuteReader();
         var uit = new List<BibliotheekItem>();
-        while (r.Read()) uit.Add(new BibliotheekItem(r.GetString(0), r.GetString(1), r.GetString(2), DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(3))));
+        while (r.Read()) uit.Add(new BibliotheekItem(r.GetString(0), r.GetString(1), r.GetString(2), DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(3)),
+            r.IsDBNull(4) ? null : r.GetString(4), r.GetInt32(5) == 1));
         return uit;
     }
 
