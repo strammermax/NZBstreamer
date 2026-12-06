@@ -25,13 +25,14 @@ public sealed partial class StreamSessies(Func<IArtikelBron> bron, TimeSpan? hou
     private readonly ConcurrentDictionary<string, Lazy<Task<Sessie>>> sessies = new();
     private readonly long houdVastMs = (long)(houdVast ?? TimeSpan.FromMinutes(15)).TotalMilliseconds;
 
-    /// <param name="wachtwoord">Voor RAR met wachtwoord; null = uit de NZB-metadata (<c>password</c>).</param>
-    public async Task<(Stream Stroom, Afspeelbaar Info)> OpenAsync(string sleutel, NzbDocument nzb, string? bestand, string? wachtwoord, CancellationToken ct)
+    /// <param name="wachtwoord">Voor RAR met wachtwoord: eerst dit, dan de NZB-metadata (<c>password</c>), dan <paramref name="beschrijving"/>.</param>
+    /// <param name="beschrijving">Spottekst waarin een wachtwoord kan staan ("wachtwoord: …").</param>
+    public async Task<(Stream Stroom, Afspeelbaar Info)> OpenAsync(string sleutel, NzbDocument nzb, string? bestand, string? wachtwoord, CancellationToken ct, string? beschrijving = null)
     {
         Opruimen();
-        var ww = string.IsNullOrEmpty(wachtwoord) ? WachtwoordUit(nzb) : wachtwoord;
-        var sessiesleutel = $"{sleutel}|{bestand}|{(ww is null ? "" : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ww))))}";
-        var lui = sessies.GetOrAdd(sessiesleutel, _ => new Lazy<Task<Sessie>>(() => MaakAsync(nzb, bestand, ww)));
+        var kandidaten = WachtwoordKandidaten.Maak([wachtwoord, WachtwoordUit(nzb)], WachtwoordKandidaten.UitTekst(beschrijving));
+        var sessiesleutel = $"{sleutel}|{bestand}|{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join('\n', kandidaten))))}";
+        var lui = sessies.GetOrAdd(sessiesleutel, _ => new Lazy<Task<Sessie>>(() => MaakAsync(nzb, bestand, kandidaten)));
         Sessie s;
         try { s = await lui.Value.WaitAsync(ct).ConfigureAwait(false); }
         catch when (lui.Value.IsFaulted) { sessies.TryRemove(new(sessiesleutel, lui)); throw; }
@@ -39,7 +40,7 @@ public sealed partial class StreamSessies(Func<IArtikelBron> bron, TimeSpan? hou
         return (await s.Open().ConfigureAwait(false), s.Info);
     }
 
-    private async Task<Sessie> MaakAsync(NzbDocument nzb, string? bestand, string? wachtwoord)
+    private async Task<Sessie> MaakAsync(NzbDocument nzb, string? bestand, IReadOnlyList<string> kandidaten)
     {
         var ct = CancellationToken.None;                           // gedeeld door meerdere aanvragen
         var los = bestand is null ? NzbOpslag.KiesVideo(nzb) : nzb.Bestanden.FirstOrDefault(b => b.Bestandsnaam == bestand && !IsRarVolume(b.Bestandsnaam));
@@ -55,13 +56,33 @@ public sealed partial class StreamSessies(Func<IArtikelBron> bron, TimeSpan? hou
         var delen = nzb.Bestanden.Where(b => IsRarVolume(b.Bestandsnaam)).ToList();   // al gesorteerd (NzbDocument.Sorteer)
         if (delen.Count == 0) throw new GeenVideo("Geen videobestand of RAR-archief in deze NZB.");
         var volumes = await Task.WhenAll(delen.Select(d => NzbStream.OpenAsync(d, bron(), ct: ct))).ConfigureAwait(false);
-        var inhoud = await RarArchief.LeesAsync(volumes, wachtwoord, ct).ConfigureAwait(false);
+        // Headers: eerst zonder wachtwoord; zijn ze versleuteld, dan de kandidaten één voor één (controlewaarde = snel).
+        string? wachtwoord = null;
+        RarInhoud inhoud;
+        try { inhoud = await RarArchief.LeesAsync(volumes, null, ct).ConfigureAwait(false); }
+        catch (RarWachtwoordNodig) when (kandidaten.Count > 0)
+        {
+            (inhoud, wachtwoord) = await ProbeerAsync(kandidaten, async k => await RarArchief.LeesAsync(volumes, k, ct).ConfigureAwait(false)).ConfigureAwait(false);
+        }
         var item = (bestand is null
                 ? inhoud.Items.Where(i => NzbOpslag.IsVideo(i.Naam)).MaxBy(i => i.Grootte)
                 : inhoud.Items.FirstOrDefault(i => i.Naam == bestand || Path.GetFileName(i.Naam) == bestand))
             ?? throw new GeenVideo("Geen videobestand in het RAR-archief.");
-        using (RarStream.Open(item, volumes, wachtwoord)) { }                          // controleert store/versleuteld; gooit NotSupportedException
+        if (item.Versleuteld && wachtwoord is null && kandidaten.Count > 0)
+            (_, wachtwoord) = await ProbeerAsync(kandidaten, k => { using (RarStream.Open(item, volumes, k)) { } return Task.FromResult(true); }).ConfigureAwait(false);
+        using (RarStream.Open(item, volumes, wachtwoord)) { }      // controleert store/versleuteld; gooit NotSupportedException
         return new Sessie(new(Path.GetFileName(item.Naam), item.Grootte, true), () => Task.FromResult(RarStream.Open(item, volumes, wachtwoord)));
+    }
+
+    /// <summary>Probeert de kandidaten; de eerste zonder <see cref="RarWachtwoordFout"/> wint. Anders: wachtwoord klopt niet.</summary>
+    private static async Task<(T, string)> ProbeerAsync<T>(IReadOnlyList<string> kandidaten, Func<string, Task<T>> poging)
+    {
+        foreach (var k in kandidaten)
+        {
+            try { return (await poging(k).ConfigureAwait(false), k); }
+            catch (RarWachtwoordFout) { }
+        }
+        throw new RarWachtwoordFout();
     }
 
     /// <summary>Alle sessies vergeten (bijv. na nieuwe newsserver-instellingen).</summary>

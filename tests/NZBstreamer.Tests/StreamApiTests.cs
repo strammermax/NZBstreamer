@@ -168,12 +168,14 @@ public class StreamApiTests
         using var uitNzb = await Stream("test");
         using var uitVraag = await Stream(null, "?wachtwoord=test");
         using var fout = await Stream(null, "?wachtwoord=fout");
+        using var foutDanMeta = await Stream("test", "?wachtwoord=fout");   // volgende kandidaat (uit de NZB) wint
         Assert.Multiple(async () =>
         {
             Assert.That(zonder.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
             Assert.That(melding.GetProperty("wachtwoordNodig").GetBoolean(), Is.True);
             Assert.That(await uitNzb.Content.ReadAsByteArrayAsync(), Is.EqualTo(verwacht));
             Assert.That(await uitVraag.Content.ReadAsByteArrayAsync(), Is.EqualTo(verwacht));
+            Assert.That(await foutDanMeta.Content.ReadAsByteArrayAsync(), Is.EqualTo(verwacht));
             Assert.That(fout.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
             Assert.That(await fout.Content.ReadAsStringAsync(), Does.Contain("klopt niet"));
         });
