@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, DownloadGeenRuimte } from '../../api/client'
-import type { GeenRuimte, StreamMelding } from '../../api/typen'
+import type { GeenRuimte, Ondertitel, StreamMelding } from '../../api/typen'
 import { bewaarSpelerWeergave, leesSpelerWeergave, type SpelerWeergave } from './spelerWeergave'
+import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur } from '../../onderdelen/voorkeuren'
 import styles from './Speler.module.css'
 import { UsenetBeschikbaarheid } from '../../onderdelen/UsenetBeschikbaarheid'
 
 const faseTekst = (fase: string) => ({ wachten: 'Wachten…', downloaden: 'Downloaden…', herstellen: 'Herstellen…', uitpakken: 'Uitpakken…' }[fase] || fase)
+const GEEN_ONDERTITELS: Ondertitel[] = []
 
 export function Speler({ releaseId, standalone = false }: { releaseId: string; standalone?: boolean }) {
   const cache = useQueryClient()
@@ -23,6 +25,8 @@ export function Speler({ releaseId, standalone = false }: { releaseId: string; s
   const [popupOpen, setPopupOpen] = useState(() => leesSpelerWeergave() === 'popup')
   const [externTip, setExternTip] = useState(false)
   const [wachtwoordIngevoerd, setWachtwoordIngevoerd] = useState(false)
+  const [ondertitelVoorkeur, setOndertitelVoorkeur] = useState(leesOndertitelVoorkeur)
+  const [ondertitelKeuze, setOndertitelKeuze] = useState('uit')
   const popupSluitKnop = useRef<HTMLButtonElement>(null)
   const [omgezet, setOmgezet] = useState(false)
   const [mp4Start, setMp4Start] = useState(0)
@@ -34,6 +38,8 @@ export function Speler({ releaseId, standalone = false }: { releaseId: string; s
     retry: false,
     refetchInterval: q => q.state.data && !['klaar', 'fout'].includes(q.state.data.fase) ? 1500 : false,
   })
+  const ondertitelQuery = useQuery({ queryKey: ['ondertitels', releaseId], queryFn: () => api.ondertitels(releaseId), retry: false })
+  const ondertitels: Ondertitel[] = Array.isArray(ondertitelQuery.data) ? ondertitelQuery.data : GEEN_ONDERTITELS
   const starten = useMutation({
     mutationFn: (ww?: string) => api.downloadStart(releaseId, ww),
     onSuccess: data => { cache.setQueryData(downloadKey, data); setFout(''); setGeenRuimte(null); setDownloadAanbieden(false) },
@@ -56,6 +62,29 @@ export function Speler({ releaseId, standalone = false }: { releaseId: string; s
     void api.nzb(releaseId).then(info => { if (actief) setNzbBevatWachtwoord(info.wachtwoord) }).catch(() => {})
     return () => { actief = false }
   }, [releaseId])
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video || ondertitels.length === 0) return
+    const index = ondertitelVoorkeur.aan && ondertitelVoorkeur.taal !== 'uit'
+      ? ondertitels.findIndex(ondertitel => ondertitel.taal === ondertitelVoorkeur.taal)
+      : -1
+    const keuze = index >= 0 ? String(index) : 'uit'
+    setOndertitelKeuze(keuze)
+    for (let i = 0; i < video.textTracks.length; i++) video.textTracks[i].mode = i === index ? 'showing' : 'disabled'
+  }, [url, ondertitels, ondertitelVoorkeur.aan, ondertitelVoorkeur.taal])
+
+  const kiesOndertitel = (keuze: string) => {
+    setOndertitelKeuze(keuze)
+    const index = keuze === 'uit' ? -1 : Number(keuze)
+    const video = videoRef.current
+    if (video) for (let i = 0; i < video.textTracks.length; i++) video.textTracks[i].mode = i === index ? 'showing' : 'disabled'
+    const voorkeur = index < 0
+      ? { aan: false, taal: 'uit' as const }
+      : { aan: true, taal: ondertitels[index]?.taal === 'nl' ? 'nl' as const : 'en' as const }
+    setOndertitelVoorkeur(voorkeur)
+    bewaarOndertitelVoorkeur(voorkeur)
+  }
 
   const kopieer = async () => {
     const volledig = new URL(api.streamUrl(releaseId), location.origin).toString()
@@ -158,6 +187,10 @@ export function Speler({ releaseId, standalone = false }: { releaseId: string; s
       {wachtwoordIngevoerd && <p role="status">Speel eerst kort af, dan werkt het adres ook in VLC.</p>}
       {nzbBevatWachtwoord && <p role="status">Deze NZB bevat een wachtwoord; de server probeert dat eerst automatisch.</p>}
       <UsenetBeschikbaarheid key={releaseId} nzbId={releaseId} />
+      {ondertitels.length > 0 && <label className={styles.keuze}>Ondertitels <select aria-label="Ondertitels" value={ondertitelKeuze} onChange={e => kiesOndertitel(e.target.value)}>
+        <option value="uit">Uit</option>
+        {ondertitels.map((ondertitel, index) => <option key={`${ondertitel.bestand}-${index}`} value={String(index)}>{ondertitel.label}</option>)}
+      </select></label>}
       {laden && <p role="status">Laden…</p>}
       {downloadLoopt && <div className={styles.download} role="status">
         <span>{faseTekst(status.data?.fase ?? '')} {status.data?.procent ?? 0}%</span>
@@ -191,7 +224,9 @@ export function Speler({ releaseId, standalone = false }: { releaseId: string; s
       </button>}
       {status.data?.fase === 'klaar' && <button className={styles.verwijderen} onClick={() => verwijderen.mutate()} disabled={verwijderen.isPending}>🗑 Download verwijderen</button>}
       {status.data?.fase === 'fout' && <button className={styles.verwijderen} onClick={() => verwijderen.mutate()} disabled={verwijderen.isPending}>🗑 Download verwijderen</button>}
-      {(!weergave || weergave !== 'popup' || popupOpen) && <video ref={videoRef} key={url} className={styles.video} src={url} controls autoPlay onCanPlay={() => { setLaden(false); if (wachtwoordIngevoerd) setWachtwoordIngevoerd(false) }} onError={() => void videoFout()} />}
+      {(!weergave || weergave !== 'popup' || popupOpen) && <video ref={videoRef} key={url} className={styles.video} src={url} controls autoPlay onCanPlay={() => { setLaden(false); if (wachtwoordIngevoerd) setWachtwoordIngevoerd(false) }} onError={() => void videoFout()}>
+        {ondertitels.map((ondertitel, index) => <track key={`${ondertitel.bestand}-${index}`} kind="subtitles" src={api.ondertitelUrl(releaseId, ondertitel.bestand)} srcLang={ondertitel.taal ?? undefined} label={ondertitel.label} default={ondertitelKeuze === String(index)} />)}
+      </video>}
   </>
   if (weergave === 'popup' && !popupOpen) return <div className={standalone ? styles.solo : styles.pagina}>
     <button ref={popupSluitKnop} className={styles.terug} onClick={() => setPopupOpen(true)}>Pop-up opnieuw openen</button>

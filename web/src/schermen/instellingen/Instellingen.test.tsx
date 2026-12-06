@@ -135,6 +135,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   window.location.hash = ''
   localStorage.removeItem('nzbstreamer.weergave')
+  localStorage.removeItem('nzbstreamer.speler.ondertitels')
 })
 
 describe('Instellingen voor verbindingen', () => {
@@ -350,6 +351,18 @@ describe('Weergave-instellingen', () => {
     expect(hersteld.perPagina).toBe(50)
     expect(hersteld.gegroepeerd).toBe(true)
     expect(hersteld.kaartvelden.imdb).toBe(true)
+  })
+})
+
+describe('Ondertitelvoorkeur', () => {
+  it('bewaart de standaardtaal en de instelling voor standaard ondertitels lokaal', async () => {
+    await toon()
+    fireEvent.click(screen.getByRole('tab', { name: 'Speler' }))
+    expect(screen.getByLabelText('Ondertitels standaard aan')).toBeChecked()
+    fireEvent.change(screen.getByLabelText('Standaardtaal ondertitels'), { target: { value: 'en' } })
+    expect(JSON.parse(localStorage.getItem('nzbstreamer.speler.ondertitels')!)).toEqual({ aan: true, taal: 'en' })
+    fireEvent.click(screen.getByLabelText('Ondertitels standaard aan'))
+    expect(JSON.parse(localStorage.getItem('nzbstreamer.speler.ondertitels')!)).toEqual({ aan: false, taal: 'uit' })
   })
 })
 

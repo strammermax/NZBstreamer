@@ -255,3 +255,72 @@ describe('automatische MP4-omzetting', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('ffmpeg ontbreekt op de server — gebruik Open in VLC.')
   })
 })
+
+describe('ondertitels in de speler', () => {
+  const ondertitels = [
+    { bestand: 'Subs/Film nl.srt', taal: 'nl', label: 'Nederlands' },
+    { bestand: 'Film & extra.en.srt', taal: 'en', label: 'English' },
+  ]
+  const playerFetch = (lijst: unknown = ondertitels, status = 200) => vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input)
+    if (url.includes('/api/nzb/') && url.includes('/ondertitels')) return { ok: status < 400, status, json: async () => lijst }
+    if (url.includes('/api/nzb/') && url.endsWith('/beschikbaarheid')) return { ok: false, status: 404, json: async () => ({}) }
+    if (url.includes('/api/nzb/')) return { ok: true, status: 200, json: async () => ({ id: 'release-1', bestanden: [], video: null, wachtwoord: false }) }
+    if (url.includes('/api/download/')) return { ok: false, status: 404, json: async () => ({}) }
+    return { ok: false, status: 404, json: async () => ({}) }
+  })
+  const renderPlayer = (id = 'release/id') => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Speler releaseId={id} /></QueryClientProvider>)
+  const tracks = (video: HTMLVideoElement) => {
+    const modes = [{ mode: 'disabled' as TextTrackMode }, { mode: 'disabled' as TextTrackMode }]
+    Object.defineProperty(video, 'textTracks', { configurable: true, value: modes })
+    return modes
+  }
+
+  beforeEach(() => localStorage.removeItem('nzbstreamer.speler.ondertitels'))
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.removeItem('nzbstreamer.speler.ondertitels') })
+
+  it('maakt tracks met gecodeerde bestandsnaam, taal en label', async () => {
+    vi.stubGlobal('fetch', playerFetch())
+    const { container } = renderPlayer()
+    await screen.findByRole('combobox', { name: 'Ondertitels' })
+    const track = container.querySelector('track')!
+    expect(track.getAttribute('src')).toBe('/api/nzb/release%2Fid/ondertitel?bestand=Subs%2FFilm%20nl.srt')
+    expect(track).toHaveAttribute('srclang', 'nl')
+    expect(track).toHaveAttribute('label', 'Nederlands')
+  })
+
+  it('zet Nederlands standaard aan als de voorkeur aan staat', async () => {
+    localStorage.setItem('nzbstreamer.speler.ondertitels', JSON.stringify({ aan: true, taal: 'nl' }))
+    vi.stubGlobal('fetch', playerFetch())
+    const { container } = renderPlayer()
+    const modes = tracks(container.querySelector('video')!)
+    await screen.findByRole('combobox', { name: 'Ondertitels' })
+    await waitFor(() => expect(modes.map(track => track.mode)).toEqual(['showing', 'disabled']))
+  })
+
+  it('laat ondertitels uit wanneer de voorkeur uit staat en bewaart de handmatige keuze', async () => {
+    localStorage.setItem('nzbstreamer.speler.ondertitels', JSON.stringify({ aan: false, taal: 'uit' }))
+    vi.stubGlobal('fetch', playerFetch())
+    const { container } = renderPlayer()
+    const modes = tracks(container.querySelector('video')!)
+    const keuze = await screen.findByRole('combobox', { name: 'Ondertitels' })
+    await waitFor(() => expect(modes.map(track => track.mode)).toEqual(['disabled', 'disabled']))
+    fireEvent.change(keuze, { target: { value: '1' } })
+    expect(modes.map(track => track.mode)).toEqual(['disabled', 'showing'])
+    expect(JSON.parse(localStorage.getItem('nzbstreamer.speler.ondertitels')!)).toEqual({ aan: true, taal: 'en' })
+    fireEvent.change(keuze, { target: { value: 'uit' } })
+    expect(modes.map(track => track.mode)).toEqual(['disabled', 'disabled'])
+    expect(JSON.parse(localStorage.getItem('nzbstreamer.speler.ondertitels')!)).toEqual({ aan: false, taal: 'uit' })
+  })
+
+  it('verbergt het menu bij een lege ondertitellijst of een API-fout', async () => {
+    vi.stubGlobal('fetch', playerFetch([]))
+    renderPlayer()
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Ondertitels' })).not.toBeInTheDocument())
+    cleanup()
+    vi.stubGlobal('fetch', playerFetch([], 503))
+    renderPlayer()
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Ondertitels' })).not.toBeInTheDocument())
+    expect(document.querySelector('video')).toBeInTheDocument()
+  })
+})

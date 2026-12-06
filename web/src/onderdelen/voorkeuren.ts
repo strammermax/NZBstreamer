@@ -13,3 +13,20 @@ export function wissel(k: 'watchlist' | 'favorieten', waarde: string) {
 export function useLijst(k: 'watchlist' | 'favorieten') {
   return useSyncExternalStore(f => { luisteraars.add(f); return () => { luisteraars.delete(f) } }, () => haal(k))
 }
+
+export type OndertitelTaal = 'nl' | 'en' | 'uit'
+export interface OndertitelVoorkeur { aan: boolean; taal: OndertitelTaal }
+const sleutelOndertitel = 'nzbstreamer.speler.ondertitels'
+const standaardOndertitel: OndertitelVoorkeur = { aan: true, taal: 'nl' }
+
+export function leesOndertitelVoorkeur(): OndertitelVoorkeur {
+  try {
+    const waarde = JSON.parse(localStorage.getItem(sleutelOndertitel) ?? 'null') as Partial<OndertitelVoorkeur> | null
+    if (!waarde || typeof waarde.aan !== 'boolean' || !['nl', 'en', 'uit'].includes(waarde.taal ?? '')) return standaardOndertitel
+    return { aan: waarde.aan, taal: waarde.taal! }
+  } catch { return standaardOndertitel }
+}
+
+export function bewaarOndertitelVoorkeur(waarde: OndertitelVoorkeur) {
+  localStorage.setItem(sleutelOndertitel, JSON.stringify(waarde))
+}

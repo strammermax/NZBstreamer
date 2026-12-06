@@ -8,6 +8,7 @@ import styles from './Instellingen.module.css'
 import { bewaarSpelerWeergave, leesSpelerWeergave } from '../speler/spelerWeergave'
 import { CATEGORIEEN } from '../posters/categorieen'
 import { CATEGORIE_SUBCODE, STANDAARD_WEERGAVE, leesWeergave, schrijfWeergave, type Hoofdcategorie, type SpotWeergaveInstellingen } from '../posters/weergaveInstellingen'
+import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur } from '../../onderdelen/voorkeuren'
 
 const later = ['Synchroniseren', 'Filters', 'Downloaden', 'Server', 'Plugins']
 const queryKey = ['instellingen', 'verbindingen'] as const
@@ -130,6 +131,8 @@ export function Instellingen() {
 
 function SpelerVoorkeur() {
   const [weergave, zetWeergave] = useState(leesSpelerWeergave)
+  const [ondertitels, zetOndertitels] = useState(leesOndertitelVoorkeur)
+  const wijzigOndertitels = (nieuw: ReturnType<typeof leesOndertitelVoorkeur>) => { zetOndertitels(nieuw); bewaarOndertitelVoorkeur(nieuw) }
   return <div>
     <h3>Waar speelt de film?</h3>
     <label htmlFor="speler-weergave">Weergave</label>{' '}
@@ -137,6 +140,12 @@ function SpelerVoorkeur() {
       <option value="pagina">In de pagina</option><option value="popup">Pop-up over de pagina</option><option value="venster">Nieuw venster</option><option value="tabblad">Nieuw tabblad</option>
     </select>
     <p>Je keuze wordt op dit apparaat bewaard.</p>
+    <h3>Ondertitels</h3>
+    <label><input type="checkbox" checked={ondertitels.aan} onChange={e => wijzigOndertitels({ aan: e.target.checked, taal: e.target.checked ? ondertitels.taal === 'uit' ? 'nl' : ondertitels.taal : 'uit' })} /> Ondertitels standaard aan</label>
+    <label htmlFor="ondertitel-standaardtaal">Standaardtaal ondertitels</label>
+    <select id="ondertitel-standaardtaal" value={ondertitels.taal} onChange={e => { const taal = e.target.value as 'nl' | 'en' | 'uit'; wijzigOndertitels({ aan: taal !== 'uit', taal }) }}>
+      <option value="nl">Nederlands</option><option value="en">English</option><option value="uit">Uit</option>
+    </select>
   </div>
 }
 

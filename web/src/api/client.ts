@@ -1,6 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, MetadataInstellingen, MetadataWijziging, NzbInfo, PluginImport, PluginInstallatie, PluginManifest, PluginStatus, PluginWaarden, ReleaseVoorkeur, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, Uitslag, WachtwoordInstellingen } from './typen'
+import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, MetadataInstellingen, MetadataWijziging, NzbInfo, Ondertitel, PluginImport, PluginInstallatie, PluginManifest, PluginStatus, PluginWaarden, ReleaseVoorkeur, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, Uitslag, WachtwoordInstellingen } from './typen'
 
 export class ApiFout extends Error {
   readonly status: number
@@ -196,4 +196,6 @@ export const api = {
     if (!r.ok) throw new ApiFout(r.status, `Download verwijderen mislukt (${r.status}).`)
   },
   downloadStreamUrl: (id: string) => `/api/download/${encodeURIComponent(id)}/stream`,
+  ondertitels: (id: string) => haal<Ondertitel[]>(`/api/nzb/${encodeURIComponent(id)}/ondertitels`),
+  ondertitelUrl: (id: string, bestand: string) => `/api/nzb/${encodeURIComponent(id)}/ondertitel?bestand=${encodeURIComponent(bestand)}`,
 }
