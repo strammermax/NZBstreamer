@@ -528,6 +528,8 @@ app.MapPost("/api/nzb", async (HttpRequest req, NzbOpslag opslag, CancellationTo
 });
 app.MapGet("/api/nzb/{id}", (string id, NzbOpslag opslag) =>
     opslag.Lees(id) is { } nzb ? Results.Ok(NzbInfo.Van(id, nzb)) : Results.NotFound());
+app.MapGet("/api/nzb/{id}/bestand", (string id, NzbOpslag opslag) =>
+    opslag.LeesBytes(id) is { } bytes ? Results.File(bytes, "application/x-nzb", $"{id}.nzb") : Results.NotFound());
 // SABnzbd (8.4): een bewaarde NZB naar de externe wachtrij sturen en die wachtrij beheren.
 app.MapGet("/api/sabnzbd/queue", async (InstellingenOpslag opslag, CancellationToken ct) =>
 {

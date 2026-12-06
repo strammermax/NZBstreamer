@@ -178,6 +178,7 @@ export const api = {
   streamStatus: nep.streamStatus,
   nzbOpenen: async (bestand: File) => haal<NzbInfo>('/api/nzb', { method: 'POST', headers: { 'Content-Type': 'application/x-nzb' }, body: bestand }),
   nzb: (id: string) => haal<NzbInfo>(`/api/nzb/${encodeURIComponent(id)}`),
+  nzbBestandUrl: (id: string) => `/api/nzb/${encodeURIComponent(id)}/bestand`,
   plaatsReactie: nep.plaatsReactie,
   naarSab: nep.naarSab,
   blokkeer: nep.blokkeer,

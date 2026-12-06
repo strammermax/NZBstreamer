@@ -60,6 +60,10 @@ function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id
     onMutate: () => zetWaarschuwing(''),
     onError: (error) => { if (error instanceof ApiFout && error.status === 422) { zetWaarschuwing(error.message); void cache.invalidateQueries({ queryKey: ['spots'] }) } },
   })
+  const nzbDownload = useMutation({
+    mutationFn: () => api.spotNzb(id),
+    onSuccess: info => { window.location.href = api.nzbBestandUrl(info.id) },
+  })
   const naarSab = useMutation({
     mutationFn: async () => {
       const info = await api.spotNzb(id)
@@ -144,12 +148,14 @@ function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id
             <summary>Downloadmethode</summary>
             <div role="group" aria-label="Downloadmethode">
               <button type="button" onClick={() => nzb.mutate('nzb')} disabled={!f.nzb.length || nzb.isPending}>NZB-bestanden openen</button>
+              <button type="button" onClick={() => nzbDownload.mutate()} disabled={!f.nzb.length || nzbDownload.isPending}>{nzbDownload.isPending ? 'NZB ophalen…' : 'NZB-bestand downloaden'}</button>
               {sabInstellingen.data?.sleutelIngesteld && <button type="button" onClick={() => naarSab.mutate()} disabled={!f.nzb.length || naarSab.isPending}>{naarSab.isPending ? 'NZB naar SABnzbd sturen…' : 'Naar SABnzbd sturen'}</button>}
             </div>
           </details>
         </div>
         {naarSab.isError && <p role="alert">{naarSab.error instanceof Error ? naarSab.error.message : 'Versturen naar SABnzbd is mislukt.'}</p>}
         {naarSab.isSuccess && <p role="status">Verzonden naar SABnzbd: {naarSab.data.naam} · <a href="#/downloads">Wachtrij bekijken</a></p>}
+        {nzbDownload.isError && <p role="alert">{nzbDownload.error instanceof Error ? nzbDownload.error.message : 'NZB downloaden is mislukt.'}</p>}
         <UsenetBeschikbaarheid key={id} spotId={id} />
         <BibliotheekKnop key={`bibliotheek-${id}`} spotId={id} />
       </section>

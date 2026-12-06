@@ -17,6 +17,7 @@ export function NzbDetail({ id }: { id: string }) {
   const rar = q.data.bestanden.some(b => /\.rar$|\.r\d{2,3}$/i.test(b.naam))
   return <main className={styles.pagina}>
     <a href="#/">← Terug</a><h2>{q.data.video || q.data.bestanden[0]?.naam || 'NZB'}</h2>
+    <a href={api.nzbBestandUrl(id)} download={`${id}.nzb`}>NZB-bestand downloaden</a>
     <UsenetBeschikbaarheid key={id} nzbId={id} />
     <BibliotheekKnop key={`bibliotheek-${id}`} nzbId={id} />
     <div className={styles.sabActies}>
