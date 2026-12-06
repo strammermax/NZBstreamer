@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using NZBstreamer.Core.Spotnet;
+using System.Diagnostics;
 
 namespace NZBstreamer.Tests
 {
@@ -31,6 +32,7 @@ namespace NZBstreamer.Tests
         public void SpotterId_GeeftCorrectId(byte[] invoer, string verwacht)
         {
             var id = SpotFormaat.SpotterId(invoer);
+            Debug.WriteLine($"SpotterId({string.Join(", ", invoer)}) = {id}");
             Assert.That(id, Is.EqualTo(verwacht));
             Assert.That(id, Does.Not.Contain('/'));
             Assert.That(id, Does.Not.Contain('+'));
