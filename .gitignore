@@ -16,3 +16,6 @@ tools/**/*.dll
 
 # Betaalde template (SmartAdmin): alleen lokaal als voorbeeld, nooit in git
 HTML-template/
+
+# Ruwe aantekeningen van de PC (bevatten beschrijvingen per stuk Loek-code; alleen het eindverslag gaat in git)
+docs/functioneel/notities/
