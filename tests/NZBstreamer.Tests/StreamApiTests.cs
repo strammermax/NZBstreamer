@@ -207,6 +207,20 @@ public class StreamApiTests
     }
 
     [Test]
+    public async Task Snelheidstest_MeetPerAantalVerbindingen()
+    {
+        var id = await UploadAsync(Nzb(deel: 10_000));
+        using var r = await client.PostAsync($"/api/instellingen/verbindingen/snelheidstest/{id}?stappen=1,2", null);
+        var j = await r.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Multiple(() =>
+        {
+            Assert.That(r.StatusCode, Is.EqualTo(HttpStatusCode.OK), j.ToString());
+            Assert.That(j.EnumerateArray().First().GetProperty("verbindingen").GetInt32(), Is.EqualTo(1));
+            Assert.That(j.EnumerateArray().Sum(m => m.GetProperty("segmenten").GetInt32()), Is.EqualTo(30));   // NZB is op
+        });
+    }
+
+    [Test]
     public async Task RarGecomprimeerd_Geeft409MetMelding()
     {
         using var up = await client.PostAsync("/api/nzb", new StringContent(NzbVan([("r5-compressed.rar", Testdata("r5-compressed.rar"))])));

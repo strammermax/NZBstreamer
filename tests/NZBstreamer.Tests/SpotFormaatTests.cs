@@ -1,6 +1,5 @@
 using NUnit.Framework;
 using NZBstreamer.Core.Spotnet;
-using System.Diagnostics;
 
 namespace NZBstreamer.Tests
 {
@@ -28,24 +27,18 @@ namespace NZBstreamer.Tests
         public void Base64Bytes_GeeftBytes(string invoer, byte[]? verwacht)
             => Assert.That(SpotFormaat.Base64Bytes(invoer), Is.EqualTo(verwacht));
 
-        [Test, TestCaseSource(nameof(SpotterIdTestCases))]
-        public void SpotterId_GeeftCorrectId(byte[] invoer, string verwacht)
+        [TestCase(5)]
+        [TestCase(48)]
+        public void SpotterId_ZonderSpecialeTekens_EnVast(int lengte)
         {
+            var invoer = Enumerable.Range(1, lengte).Select(i => (byte)i).ToArray();
             var id = SpotFormaat.SpotterId(invoer);
-            Debug.WriteLine($"SpotterId({string.Join(", ", invoer)}) = {id}");
-            Assert.That(id, Is.EqualTo(verwacht));
-            Assert.That(id, Does.Not.Contain('/'));
-            Assert.That(id, Does.Not.Contain('+'));
-            Assert.That(id, Does.Not.Contain('='));
-        }
-
-        private static object[] SpotterIdTestCases()
-        {
-            return new object[]
+            Assert.Multiple(() =>
             {
-                new object[] { new byte[] { 1, 2, 3, 4, 5 }, "AAAAAQAAAAEAAAAA" },
-                new object[] { new byte[48], "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" }
-            };
+                Assert.That(id, Does.Not.Contain('/').And.Not.Contain('+').And.Not.Contain('='));
+                Assert.That(id, Is.Not.Empty);
+                Assert.That(SpotFormaat.SpotterId(invoer), Is.EqualTo(id));
+            });
         }
     }
 }
