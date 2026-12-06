@@ -112,3 +112,46 @@ describe('eerst downloaden, dan afspelen', () => {
     await waitFor(() => expect(verwijdering).toBe(true))
   })
 })
+
+describe('automatische MP4-omzetting', () => {
+  let fetchMock: ReturnType<typeof vi.fn>
+  let mp4Status = 200
+
+  beforeEach(() => {
+    mp4Status = 200
+    fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.includes('/api/nzb/')) return { ok: true, status: 200, json: async () => ({ id: 'release-1', bestanden: [], video: null, wachtwoord: false }) }
+      if (url.includes('/api/download/')) return { ok: false, status: 404, json: async () => ({}) }
+      if (url.includes('/mp4')) return { ok: mp4Status < 300, status: mp4Status, json: async () => ({ melding: 'ffmpeg ontbreekt' }), body: { cancel: async () => {} } }
+      return { ok: true, status: 206, json: async () => ({}), body: { cancel: async () => {} } }
+    })
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+  async function zetOm() {
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Speler releaseId="release-1" /></QueryClientProvider>)
+    fireEvent.error(document.querySelector('video')!)
+    await waitFor(() => expect(document.querySelector('video')).toHaveAttribute('src', '/api/stream/release-1/mp4?start=0'))
+  }
+
+  it('schakelt automatisch over naar de MP4-stream als de browser de originele video weigert', async () => {
+    await zetOm()
+    expect(screen.getByText('Omgezet voor de browser')).toBeInTheDocument()
+  })
+
+  it('verplaatst het startpunt met de zoekknoppen', async () => {
+    await zetOm()
+    fireEvent.click(screen.getByRole('button', { name: '+5 min' }))
+    await waitFor(() => expect(document.querySelector('video')).toHaveAttribute('src', '/api/stream/release-1/mp4?start=300'))
+  })
+
+  it('meldt wanneer ffmpeg ontbreekt', async () => {
+    mp4Status = 501
+    await zetOm()
+    fireEvent.error(document.querySelector('video')!)
+    expect(await screen.findByRole('alert')).toHaveTextContent('ffmpeg ontbreekt op de server — gebruik Open in VLC.')
+  })
+})

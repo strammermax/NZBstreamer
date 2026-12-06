@@ -36,6 +36,7 @@ export const api = {
   isGeblokkeerd: nep.isGeblokkeerd,
   nzbUrl: (id: string, bestand?: string) => `/api/nzb/${encodeURIComponent(id)}${bestand ? `?bestand=${encodeURIComponent(bestand)}` : ''}`,
   streamUrl: (releaseId: string, wachtwoord?: string) => `/api/stream/${encodeURIComponent(releaseId)}${wachtwoord ? `?wachtwoord=${encodeURIComponent(wachtwoord)}` : ''}`,
+  mp4Url: (id: string, wachtwoord?: string, start = 0) => `/api/stream/${encodeURIComponent(id)}/mp4?${new URLSearchParams({ ...(wachtwoord ? { wachtwoord } : {}), start: String(start) })}`,
   downloadStatus: async (id: string, signal?: AbortSignal): Promise<DownloadStatus | null> => {
     const r = await fetch(`/api/download/${encodeURIComponent(id)}`, { headers: { Accept: 'application/json' }, signal })
     if (r.status === 404) return null

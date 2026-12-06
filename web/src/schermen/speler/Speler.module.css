@@ -10,5 +10,7 @@
 .actie,.verwijderen { margin: 0 0.6rem 1rem 0; padding: 0.55rem 0.8rem; color: #111827; background: #f59e0b; border: 0; border-radius: 6px; cursor: pointer; }
 .verwijderen { color: #e2e8f0; background: #475569; }
 .actie:disabled,.verwijderen:disabled { opacity: 0.55; cursor: not-allowed; }
+.zoekknoppen { display: flex; gap: 0.45rem; margin: 0 0 1rem; }
+.zoekknoppen button { padding: 0.4rem 0.65rem; color: #e2e8f0; background: #1f2937; border: 1px solid #475569; border-radius: 6px; cursor: pointer; }
 .wacht { display: grid; place-items: center; gap: 0.5rem; padding: 4rem 1rem; background: #111827; border-radius: 8px; }
 .wacht progress { width: min(500px, 90%); accent-color: #f59e0b; }

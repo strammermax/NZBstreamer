@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import type { StreamMelding } from '../../api/typen'
@@ -15,6 +15,9 @@ export function Speler({ releaseId }: { releaseId: string }) {
   const [wachtwoordBron, setWachtwoordBron] = useState<'stream' | 'download' | null>(null)
   const [nzbBevatWachtwoord, setNzbBevatWachtwoord] = useState(false)
   const [downloadAanbieden, setDownloadAanbieden] = useState(false)
+  const [omgezet, setOmgezet] = useState(false)
+  const [mp4Start, setMp4Start] = useState(0)
+  const videoRef = useRef<HTMLVideoElement>(null)
   const downloadKey = ['download', releaseId] as const
   const status = useQuery({
     queryKey: downloadKey,
@@ -32,7 +35,10 @@ export function Speler({ releaseId }: { releaseId: string }) {
     onSuccess: () => { cache.setQueryData(downloadKey, null); window.location.hash = `/nzb/${encodeURIComponent(releaseId)}` },
     onError: e => setFout(e instanceof Error ? e.message : 'Download verwijderen is mislukt.'),
   })
-  const url = status.data?.fase === 'klaar' ? api.downloadStreamUrl(releaseId) : api.streamUrl(releaseId, wachtwoord || undefined)
+  const gedownload = status.data?.fase === 'klaar'
+  const bronUrl = api.streamUrl(releaseId, wachtwoord || undefined)
+  const url = gedownload ? api.downloadStreamUrl(releaseId) : omgezet ? api.mp4Url(releaseId, wachtwoord || undefined, mp4Start) : bronUrl
+  const vlcUrl = omgezet && !gedownload ? bronUrl : url
 
   useEffect(() => {
     let actief = true
@@ -41,22 +47,34 @@ export function Speler({ releaseId }: { releaseId: string }) {
   }, [releaseId])
 
   const kopieer = async () => {
-    const volledig = `${location.origin}${url}`
+    const volledig = `${location.origin}${vlcUrl}`
     try { await navigator.clipboard.writeText(volledig); setFout('Stream-URL gekopieerd: ' + volledig) }
     catch { setFout(volledig) }
   }
   const videoFout = async () => {
-    if (status.data?.fase === 'klaar') { setFout('De gedownloade video kan niet worden afgespeeld in deze browser.'); setLaden(false); return }
+    if (gedownload) { setFout('De gedownloade video kan niet worden afgespeeld in deze browser.'); setLaden(false); return }
     try {
-      const r = await fetch(url, { headers: { Range: 'bytes=0-0' } })
-      const d = await r.json() as StreamMelding
-      if (d.wachtwoordNodig) {
-        setWachtwoordBron('stream')
-        setFout(d.melding || 'Dit archief heeft een wachtwoord.')
-        setWachtwoordInvoer('')
+      const r = await fetch(url, omgezet ? {} : { headers: { Range: 'bytes=0-0' } })
+      if (!omgezet && r.ok) {
+        await r.body?.cancel()
+        setFout('')
+        setOmgezet(true)
+        setMp4Start(0)
+      } else if (omgezet && r.ok) {
+        await r.body?.cancel()
+        setFout('De omgezette video kon niet worden afgespeeld — gebruik Open in VLC.')
       } else {
-        setFout(d.melding || 'Je browser kan dit formaat niet afspelen — gebruik Open in VLC.')
-        setDownloadAanbieden(r.status === 409)
+        const d = await r.json() as StreamMelding
+        if (d.wachtwoordNodig) {
+          setWachtwoordBron('stream')
+          setFout(d.melding || 'Dit archief heeft een wachtwoord.')
+          setWachtwoordInvoer('')
+        } else if (r.status === 501) {
+          setFout('ffmpeg ontbreekt op de server — gebruik Open in VLC.')
+        } else {
+          setFout(d.melding || 'Je browser kan dit formaat niet afspelen — gebruik Open in VLC.')
+          setDownloadAanbieden(!omgezet && r.status === 409)
+        }
       }
     } catch { setFout('Je browser kan dit formaat niet afspelen — gebruik Open in VLC.') }
     setLaden(false)
@@ -68,12 +86,19 @@ export function Speler({ releaseId }: { releaseId: string }) {
     setFout('')
     setLaden(true)
     setWachtwoord(ww)
+    setOmgezet(false)
+    setMp4Start(0)
     if (wachtwoordBron === 'download' || (status.data?.fase === 'fout' && status.data.wachtwoordNodig)) starten.mutate(ww)
     setWachtwoordBron(null)
   }
   const vraagWachtwoord = wachtwoordBron !== null || (status.data?.fase === 'fout' && status.data.wachtwoordNodig)
   const downloadLoopt = status.data && !['klaar', 'fout'].includes(status.data.fase)
   const downloadFout = status.data?.fase === 'fout' ? status.data.melding : null
+  const verspring = (seconden: number) => {
+    const positie = videoRef.current?.currentTime ?? 0
+    setMp4Start(Math.max(0, Math.floor(mp4Start + positie + seconden)))
+    setLaden(true)
+  }
 
   return (
     <div className={styles.pagina}>
@@ -87,6 +112,14 @@ export function Speler({ releaseId }: { releaseId: string }) {
       </div>}
       {fout && <p role="alert">{fout} {fout.includes('newsserver') && <a href="#/instellingen">Naar instellingen</a>}</p>}
       {downloadFout && !vraagWachtwoord && <p role="alert">{downloadFout}</p>}
+      {omgezet && !gedownload && <>
+        <p role="status">Omgezet voor de browser</p>
+        <div className={styles.zoekknoppen} aria-label="Zoekpositie">
+          <button onClick={() => verspring(-30)}>−30 s</button>
+          <button onClick={() => verspring(30)}>+30 s</button>
+          <button onClick={() => verspring(300)}>+5 min</button>
+        </div>
+      </>}
       {vraagWachtwoord && <form className={styles.wachtwoord} onSubmit={probeerWachtwoord}>
         <label htmlFor="rar-wachtwoord">Dit archief heeft een wachtwoord. Vul het in om opnieuw te proberen.</label>
         <input id="rar-wachtwoord" type="password" autoComplete="current-password" value={wachtwoordInvoer}
@@ -99,7 +132,7 @@ export function Speler({ releaseId }: { releaseId: string }) {
       </button>}
       {status.data?.fase === 'klaar' && <button className={styles.verwijderen} onClick={() => verwijderen.mutate()} disabled={verwijderen.isPending}>🗑 Download verwijderen</button>}
       {status.data?.fase === 'fout' && <button className={styles.verwijderen} onClick={() => verwijderen.mutate()} disabled={verwijderen.isPending}>🗑 Download verwijderen</button>}
-      <video key={url} className={styles.video} src={url} controls autoPlay onCanPlay={() => setLaden(false)} onError={() => void videoFout()} />
+      <video ref={videoRef} key={url} className={styles.video} src={url} controls autoPlay onCanPlay={() => setLaden(false)} onError={() => void videoFout()} />
     </div>
   )
 }
