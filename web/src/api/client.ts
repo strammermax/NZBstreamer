@@ -1,6 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, MetadataInstellingen, MetadataWijziging, NzbInfo, PluginManifest, ReleaseVoorkeur, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, Uitslag, WachtwoordInstellingen } from './typen'
+import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, MetadataInstellingen, MetadataWijziging, NzbInfo, PluginManifest, PluginStatus, PluginWaarden, ReleaseVoorkeur, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, Uitslag, WachtwoordInstellingen } from './typen'
 
 export class ApiFout extends Error {
   readonly status: number
@@ -118,6 +118,17 @@ export const api = {
   achtergrondInstellingen: () => haal<AchtergrondInstellingen>('/api/instellingen/achtergrond'),
   achtergrondInstellingenOpslaan: (waarden: AchtergrondInstellingen) => haal<AchtergrondInstellingen>('/api/instellingen/achtergrond', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) }),
   plugins: () => haal<PluginManifest[]>('/api/plugins'),
+  pluginStatus: () => haal<PluginStatus[]>('/api/plugins/status'),
+  pluginInstellingen: (id: string) => haal<PluginWaarden>(`/api/plugins/${encodeURIComponent(id)}/instellingen`),
+  pluginInstellingenOpslaan: async (id: string, waarden: Record<string, unknown>) => {
+    const r = await fetch(`/api/plugins/${encodeURIComponent(id)}/instellingen`, { method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) })
+    if (!r.ok) {
+      let melding = `Plugininstellingen opslaan mislukt (${r.status}).`
+      let fouten: Record<string, string> | undefined
+      try { const data = await r.json(); melding = data.melding ?? melding; fouten = data.fouten } catch {}
+      throw new ApiFout(r.status, melding, fouten)
+    }
+  },
   films: nep.films,
   aantallen: nep.aantallen,
   spots: (vraag: SpotVraag = {}) => {

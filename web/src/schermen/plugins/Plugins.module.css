@@ -8,5 +8,18 @@
 .kop h3 { margin: 0; }
 .kop span { color: #94a3b8; white-space: nowrap; }
 .plugin p { color: #cbd5e1; }
+.status { display: inline-flex; padding: .2rem .65rem; border-radius: 999px; font-size: .85rem; }
+.actief { color: #bbf7d0; background: #14532d; }
+.inactief { color: #fecaca; background: #7f1d1d; }
 .labels { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; padding: 0; margin: .75rem 0 0; }
 .labels li { padding: .2rem .5rem; color: #cbd5e1; background: #1e293b; border-radius: 999px; font-size: .8rem; }
+.formulier { display: grid; gap: .75rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #334155; }
+.formulier h4 { margin: 0; }
+.veld { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(12rem, 2fr) auto; align-items: center; gap: .35rem .75rem; }
+.veld input:not([type="checkbox"]), .veld select { width: 100%; min-width: 0; padding: .5rem; color: #f8fafc; background: #0f172a; border: 1px solid #475569; border-radius: 4px; }
+.veld input[type="checkbox"] { justify-self: start; }
+.veld small { grid-column: 2 / -1; color: #94a3b8; }
+.veld .fout { color: #fca5a5; }
+.veld button { justify-self: end; }
+.geheimStatus { color: #86efac; }
+@media (max-width: 600px) { .veld { grid-template-columns: 1fr; } .veld small { grid-column: 1; } .veld button { justify-self: start; } }
