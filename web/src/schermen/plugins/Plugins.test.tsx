@@ -14,6 +14,20 @@ function antwoord(ok: boolean, data: unknown, status = 200) {
   return { ok, status, statusText: ok ? 'OK' : 'Unavailable', json: async () => data }
 }
 
+const pluginManifest = { id: 'boeken', naam: 'Boeken', versie: '1.2.0', programma: 'boeken.exe' }
+function mockPluginApi(overrides: Record<string, () => Response | Promise<Response>> = {}) {
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    const key = `${init?.method ?? 'GET'} ${url}`
+    if (overrides[key]) return overrides[key]()
+    if (url === '/api/health') return Response.json({ status: 'ok', versie: '1.0' })
+    if (url === '/api/plugins/status') return Response.json([{ id: 'boeken', draait: true, poort: 5050, herstarts: 0, fout: null }])
+    if (url === '/api/plugins') return Response.json([pluginManifest])
+    return new Response(null, { status: 204 })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
 describe('Plugins-scherm', () => {
   it('toont pluginnaam, versie, omschrijving en gebeurtenislabels', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/health'
@@ -111,5 +125,93 @@ describe('Plugins-scherm', () => {
     expect(await screen.findByText('Naam is verplicht.')).toBeInTheDocument()
     const put = fetchMock.mock.calls.find(([url, init]) => url.endsWith('/instellingen') && init?.method === 'PUT')
     expect(JSON.parse(String(put?.[1]?.body))).toEqual({ token: '', naam: '' })
+  })
+
+  it('installeert een zip met het juiste contenttype en toont de installatieversie', async () => {
+    const fetchMock = mockPluginApi({ 'POST /api/plugins': () => Response.json({ plugin: pluginManifest, vorigeVersie: null }) })
+    toon()
+    const zip = new File(['zipdata'], 'boeken.zip', { type: 'application/zip' })
+    fireEvent.change(screen.getByLabelText('Plugin-zipbestand kiezen'), { target: { files: [zip] } })
+    expect(await screen.findByText('Boeken 1.2.0 geïnstalleerd.')).toBeInTheDocument()
+    const call = fetchMock.mock.calls.find(([url, init]) => url === '/api/plugins' && init?.method === 'POST')
+    expect(call?.[1]?.headers).toMatchObject({ 'Content-Type': 'application/zip' })
+    expect(call?.[1]?.body).toBe(zip)
+  })
+
+  it('meldt bijwerken, terugzetten en fouten bij installatie', async () => {
+    const upgrade = mockPluginApi({ 'POST /api/plugins': () => Response.json({ plugin: pluginManifest, vorigeVersie: '1.0.0' }) })
+    toon()
+    fireEvent.change(screen.getByLabelText('Plugin-zipbestand kiezen'), { target: { files: [new File(['x'], 'boeken.zip')] } })
+    expect(await screen.findByText('Boeken bijgewerkt van 1.0.0 naar 1.2.0.')).toBeInTheDocument()
+    expect(upgrade).toHaveBeenCalled()
+
+    cleanup()
+    const downgrade = mockPluginApi({ 'POST /api/plugins': () => Response.json({ plugin: { ...pluginManifest, versie: '0.9.0' }, vorigeVersie: '1.0.0' }) })
+    toon()
+    fireEvent.change(screen.getByLabelText('Plugin-zipbestand kiezen'), { target: { files: [new File(['x'], 'boeken.zip')] } })
+    expect(await screen.findByText('Boeken teruggezet naar 0.9.0 (van 1.0.0).')).toBeInTheDocument()
+    expect(downgrade).toHaveBeenCalled()
+
+    cleanup()
+    mockPluginApi({ 'POST /api/plugins': () => Response.json({ melding: 'Deze ZIP is ongeldig.' }, { status: 400 }) })
+    toon()
+    fireEvent.change(screen.getByLabelText('Plugin-zipbestand kiezen'), { target: { files: [new File(['x'], 'boeken.zip')] } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Deze ZIP is ongeldig.')
+  })
+
+  it('vraagt bevestiging voor verwijderen en stuurt gegevens alleen met expliciet vinkje mee', async () => {
+    const fetchMock = mockPluginApi({ 'DELETE /api/plugins/boeken': () => new Response(null, { status: 204 }) })
+    toon()
+    await screen.findByText('Boeken')
+    fireEvent.click(screen.getByRole('button', { name: 'Verwijderen' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Annuleren' }))
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Verwijderen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Plugin verwijderen' }))
+    await screen.findByText('Boeken verwijderd.')
+    expect(fetchMock.mock.calls.some(([url, init]) => url === '/api/plugins/boeken' && init?.method === 'DELETE')).toBe(true)
+    expect(fetchMock.mock.calls.some(([url]) => url.includes('?gegevens=true'))).toBe(false)
+  })
+
+  it('voegt bij verwijderen alleen na het vinkje de gegevensquery toe', async () => {
+    const fetchMock = mockPluginApi({ 'DELETE /api/plugins/boeken?gegevens=true': () => new Response(null, { status: 204 }) })
+    toon()
+    await screen.findByText('Boeken')
+    fireEvent.click(screen.getByRole('button', { name: 'Verwijderen' }))
+    fireEvent.click(screen.getByLabelText('Ook instellingen en gegevens wissen'))
+    fireEvent.click(screen.getByRole('button', { name: 'Plugin verwijderen' }))
+    await screen.findByText('Boeken verwijderd.')
+    expect(fetchMock.mock.calls.some(([url, init]) => url === '/api/plugins/boeken?gegevens=true' && init?.method === 'DELETE')).toBe(true)
+  })
+
+  it('bevestigt het exportwachtwoord en stuurt het wachtwoord nooit naar localStorage', async () => {
+    const fetchMock = mockPluginApi({ 'POST /api/plugins/export': () => new Response(new Blob(['export']), { status: 200 }) })
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
+    const klik = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    toon()
+    fireEvent.change(screen.getByLabelText('Wachtwoord (minimaal 8 tekens)'), { target: { value: 'geheim123' } })
+    fireEvent.change(screen.getByLabelText('Herhaal wachtwoord'), { target: { value: 'anders123' } })
+    expect(screen.getByRole('button', { name: 'Instellingen exporteren' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Herhaal wachtwoord'), { target: { value: 'geheim123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Instellingen exporteren' }))
+    expect(await screen.findByText('Plugininstellingen geëxporteerd.')).toBeInTheDocument()
+    const call = fetchMock.mock.calls.find(([url, init]) => url === '/api/plugins/export' && init?.method === 'POST')
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ wachtwoord: 'geheim123' })
+    expect(localStorage.getItem('geheim123')).toBeNull()
+    expect(klik).toHaveBeenCalled()
+  })
+
+  it('importeert met base64 en toont welke plugins zijn teruggezet', async () => {
+    const fetchMock = mockPluginApi({ 'POST /api/plugins/import': () => Response.json(['boeken', 'ondertitels']) })
+    toon()
+    fireEvent.change(screen.getByLabelText('Exportbestand'), { target: { files: [new File(['zipbytes'], 'backup.nzbsp')] } })
+    fireEvent.change(screen.getByLabelText('Wachtwoord', { selector: 'input' }), { target: { value: 'geheim123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Importeren' }))
+    expect(await screen.findByText('Teruggezet: boeken, ondertitels.')).toBeInTheDocument()
+    const call = fetchMock.mock.calls.find(([url, init]) => url === '/api/plugins/import' && init?.method === 'POST')
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ wachtwoord: 'geheim123', bestand: 'emlwYnl0ZXM=' })
+    expect(localStorage.getItem('geheim123')).toBeNull()
   })
 })

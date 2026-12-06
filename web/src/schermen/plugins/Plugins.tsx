@@ -1,13 +1,20 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiFout, api } from '../../api/client'
 import type { PluginInstelling, PluginManifest, PluginStatus } from '../../api/typen'
 import styles from './Plugins.module.css'
 
 export function Plugins() {
+  const cache = useQueryClient()
+  const [teVerwijderen, zetTeVerwijderen] = useState<PluginManifest | null>(null)
+  const [beheerMelding, zetBeheerMelding] = useState('')
   const server = useQuery({ queryKey: ['gezondheid'], queryFn: api.gezondheid, retry: false, refetchOnWindowFocus: false })
   const plugins = useQuery({ queryKey: ['plugins'], queryFn: api.plugins, retry: false, refetchOnWindowFocus: false })
   const statussen = useQuery({ queryKey: ['plugin-status'], queryFn: api.pluginStatus, retry: false, refetchInterval: 10_000, refetchOnWindowFocus: false })
+  const verwijderen = useMutation({
+    mutationFn: ({ plugin, gegevens }: { plugin: PluginManifest; gegevens: boolean }) => api.pluginVerwijderen(plugin.id, gegevens),
+    onSuccess: async (_data, { plugin }) => { zetBeheerMelding(`${plugin.naam} verwijderd.`); zetTeVerwijderen(null); await Promise.all([cache.invalidateQueries({ queryKey: ['plugins'] }), cache.invalidateQueries({ queryKey: ['plugin-status'] })]) },
+  })
   const statusPerId = new Map((statussen.data ?? []).map(status => [status.id, status]))
 
   return (
@@ -16,14 +23,19 @@ export function Plugins() {
       <p className={styles.server} role={server.isError ? 'alert' : 'status'}>
         {server.isPending ? 'Serverstatus laden…' : server.isError ? 'Server niet bereikbaar' : `Server: versie ${server.data.versie}`}
       </p>
+      <PluginBeheer />
+      {beheerMelding && <p role="status">{beheerMelding}</p>}
       {plugins.isPending && <p role="status">Plugins laden…</p>}
       {plugins.isError && <p role="alert">De pluginlijst kon niet worden geladen.</p>}
       {plugins.data?.length === 0 && <p className={styles.leeg}>
         Nog geen plugins. Zet een map met <code>plugin.json</code> in <code>data/plugins/</code>. Lees de <a href="docs/plugins.md">uitleg over plugins</a>.
       </p>}
       {plugins.data && plugins.data.length > 0 && <ul className={styles.lijst}>
-        {plugins.data.map(plugin => <PluginKaart key={plugin.id} plugin={plugin} status={statusPerId.get(plugin.id)} />)}
+        {plugins.data.map(plugin => <PluginKaart key={plugin.id} plugin={plugin} status={statusPerId.get(plugin.id)} onVerwijderen={() => { verwijderen.reset(); zetTeVerwijderen(plugin) }} />)}
       </ul>}
+      {verwijderen.isError && !teVerwijderen && <p role="alert">{verwijderen.error.message}</p>}
+      {teVerwijderen && <PluginVerwijderDialoog plugin={teVerwijderen} bezig={verwijderen.isPending} fout={verwijderen.isError ? verwijderen.error.message : undefined}
+        annuleren={() => { if (!verwijderen.isPending) zetTeVerwijderen(null) }} bevestigen={gegevens => verwijderen.mutate({ plugin: teVerwijderen, gegevens })} />}
     </main>
   )
 }
@@ -34,7 +46,7 @@ function statusTekst(status?: PluginStatus) {
   return status.herstarts > 0 ? `Draait · herstart ${status.herstarts} keer` : 'Draait'
 }
 
-function PluginKaart({ plugin, status }: { plugin: PluginManifest; status?: PluginStatus }) {
+function PluginKaart({ plugin, status, onVerwijderen }: { plugin: PluginManifest; status?: PluginStatus; onVerwijderen: () => void }) {
   return <li className={styles.plugin}>
     <div className={styles.kop}>
       <h3>{plugin.naam}</h3>
@@ -46,6 +58,7 @@ function PluginKaart({ plugin, status }: { plugin: PluginManifest; status?: Plug
       {plugin.gebeurtenissen.map(gebeurtenis => <li key={gebeurtenis}>{gebeurtenis}</li>)}
     </ul>}
     {plugin.instellingen && plugin.instellingen.length > 0 && <PluginFormulier plugin={plugin} />}
+    <button type="button" onClick={onVerwijderen}>Verwijderen</button>
   </li>
 }
 
@@ -146,5 +159,136 @@ function PluginVeld({ instelling, waarde, gewijzigd, geheimIngesteld, fout, onCh
     {instelling.uitleg && <small id={beschrijving}>{instelling.uitleg}</small>}
     {fout && <small id={foutId} className={styles.fout} role="alert">{fout}</small>}
     <button type="button" onClick={onStandaard}>Standaard</button>
+  </div>
+}
+
+function lagereVersie(nieuw: string, oud: string) {
+  const a = nieuw.match(/\d+/g)?.map(Number) ?? []
+  const b = oud.match(/\d+/g)?.map(Number) ?? []
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0)
+  }
+  return false
+}
+
+function PluginBeheer() {
+  const cache = useQueryClient()
+  const invoer = useRef<HTMLInputElement>(null)
+  const importInvoer = useRef<HTMLInputElement>(null)
+  const [melding, zetMelding] = useState('')
+  const [meldingIsFout, zetMeldingIsFout] = useState(false)
+  const [wachtwoord, zetWachtwoord] = useState('')
+  const [herhaal, zetHerhaal] = useState('')
+  const [importWachtwoord, zetImportWachtwoord] = useState('')
+  const [bestand, zetBestand] = useState<File | null>(null)
+  const installeren = useMutation({
+    mutationFn: api.pluginInstalleren,
+    onSuccess: async ({ plugin, vorigeVersie }) => {
+      zetMeldingIsFout(false)
+      zetMelding(vorigeVersie === null
+        ? `${plugin.naam} ${plugin.versie} geïnstalleerd.`
+        : lagereVersie(plugin.versie, vorigeVersie)
+          ? `${plugin.naam} teruggezet naar ${plugin.versie} (van ${vorigeVersie}).`
+          : `${plugin.naam} bijgewerkt van ${vorigeVersie} naar ${plugin.versie}.`)
+      if (invoer.current) invoer.current.value = ''
+      await Promise.all([cache.invalidateQueries({ queryKey: ['plugins'] }), cache.invalidateQueries({ queryKey: ['plugin-status'] })])
+    },
+    onError: fout => { zetMeldingIsFout(true); zetMelding(fout instanceof Error ? fout.message : 'Plugin installeren mislukt.') },
+  })
+  const exporteren = useMutation({
+    mutationFn: api.pluginExporteren,
+    onSuccess: blob => {
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'nzbstreamer-plugins.nzbsp'
+      link.click()
+      URL.revokeObjectURL(url)
+      zetMeldingIsFout(false)
+      zetMelding('Plugininstellingen geëxporteerd.')
+      zetWachtwoord(''); zetHerhaal('')
+    },
+    onError: fout => { zetMeldingIsFout(true); zetMelding(fout instanceof Error ? fout.message : 'Exporteren mislukt.') },
+  })
+  const importeren = useMutation({
+    mutationFn: async ({ file, pass }: { file: File; pass: string }) => api.pluginImporteren({ wachtwoord: pass, bestand: await bestandNaarBase64(file) }),
+    onSuccess: async ids => {
+      zetMeldingIsFout(false)
+      zetMelding(ids.length ? `Teruggezet: ${ids.join(', ')}.` : 'Er zijn geen plugins teruggezet.')
+      zetImportWachtwoord(''); zetBestand(null)
+      if (importInvoer.current) importInvoer.current.value = ''
+      await Promise.all([cache.invalidateQueries({ queryKey: ['plugins'] }), cache.invalidateQueries({ queryKey: ['plugin-status'] })])
+    },
+    onError: fout => { zetMeldingIsFout(true); zetMelding(fout instanceof Error ? fout.message : 'Importeren mislukt.') },
+  })
+
+  const selecteerZip = (file?: File) => {
+    installeren.reset()
+    exporteren.reset()
+    importeren.reset()
+    zetMeldingIsFout(false)
+    zetMelding('')
+    if (!file) return
+    if (!file.name.toLowerCase().endsWith('.zip')) { zetMeldingIsFout(true); zetMelding('Kies een .zip-bestand.'); if (invoer.current) invoer.current.value = ''; return }
+    installeren.mutate(file)
+  }
+  const exportGeldig = wachtwoord.length >= 8 && wachtwoord === herhaal
+  const importGeldig = Boolean(bestand && importWachtwoord.length > 0)
+  return <section className={styles.beheer} aria-label="Pluginbeheer">
+    <h3>Plugins beheren</h3>
+    <label className={styles.bestandKnop}>
+      {installeren.isPending ? 'Installeren…' : 'Plugin installeren'}
+      <input ref={invoer} type="file" accept=".zip,application/zip" aria-label="Plugin-zipbestand kiezen" disabled={installeren.isPending} onChange={e => selecteerZip(e.target.files?.[0])} />
+    </label>
+    <form className={styles.exportForm} onSubmit={e => { e.preventDefault(); if (exportGeldig) { installeren.reset(); importeren.reset(); zetMelding(''); zetMeldingIsFout(false); exporteren.mutate(wachtwoord) } }}>
+      <h4>Instellingen exporteren</h4>
+      <label htmlFor="plugin-export-wachtwoord">Wachtwoord (minimaal 8 tekens)</label>
+      <input id="plugin-export-wachtwoord" type="password" autoComplete="new-password" value={wachtwoord} onChange={e => zetWachtwoord(e.target.value)} />
+      <label htmlFor="plugin-export-herhaal">Herhaal wachtwoord</label>
+      <input id="plugin-export-herhaal" type="password" autoComplete="new-password" value={herhaal} onChange={e => zetHerhaal(e.target.value)} />
+      <button type="submit" disabled={!exportGeldig || exporteren.isPending}>{exporteren.isPending ? 'Exporteren…' : 'Instellingen exporteren'}</button>
+    </form>
+    <form className={styles.exportForm} onSubmit={e => { e.preventDefault(); if (bestand && importGeldig) { installeren.reset(); exporteren.reset(); zetMelding(''); zetMeldingIsFout(false); importeren.mutate({ file: bestand, pass: importWachtwoord }) } }}>
+      <h4>Instellingen importeren</h4>
+      <label htmlFor="plugin-import-bestand">Exportbestand</label>
+      <input ref={importInvoer} id="plugin-import-bestand" type="file" accept=".nzbsp" onChange={e => zetBestand(e.target.files?.[0] ?? null)} />
+      <label htmlFor="plugin-import-wachtwoord">Wachtwoord</label>
+      <input id="plugin-import-wachtwoord" type="password" autoComplete="new-password" value={importWachtwoord} onChange={e => zetImportWachtwoord(e.target.value)} />
+      <button type="submit" disabled={!importGeldig || importeren.isPending}>{importeren.isPending ? 'Importeren…' : 'Importeren'}</button>
+    </form>
+    {melding && <p role={meldingIsFout ? 'alert' : 'status'}>{melding}</p>}
+  </section>
+}
+
+function bestandNaarBase64(bestand: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const lezer = new FileReader()
+    lezer.onerror = () => reject(new Error('Het exportbestand kon niet worden gelezen.'))
+    lezer.onload = () => {
+      const resultaat = String(lezer.result ?? '')
+      const komma = resultaat.indexOf(',')
+      if (komma < 0) reject(new Error('Het exportbestand heeft geen geldige inhoud.'))
+      else resolve(resultaat.slice(komma + 1))
+    }
+    lezer.readAsDataURL(bestand)
+  })
+}
+
+function PluginVerwijderDialoog({ plugin, bezig, fout, annuleren, bevestigen }: {
+  plugin: PluginManifest
+  bezig: boolean
+  fout?: string
+  annuleren: () => void
+  bevestigen: (gegevens: boolean) => void
+}) {
+  const [gegevens, zetGegevens] = useState(false)
+  return <div className={styles.dialoogAchtergrond}>
+    <section className={styles.dialoog} role="dialog" aria-modal="true" aria-labelledby="plugin-verwijderen-titel">
+      <h3 id="plugin-verwijderen-titel">Plugin verwijderen</h3>
+      <p>Weet je zeker dat je {plugin.naam} wilt verwijderen?</p>
+      <label><input type="checkbox" checked={gegevens} onChange={e => zetGegevens(e.target.checked)} /> Ook instellingen en gegevens wissen</label>
+      {fout && <p role="alert">{fout}</p>}
+      <div><button type="button" onClick={annuleren} disabled={bezig}>Annuleren</button> <button type="button" onClick={() => bevestigen(gegevens)} disabled={bezig}>{bezig ? 'Verwijderen…' : 'Plugin verwijderen'}</button></div>
+    </section>
   </div>
 }

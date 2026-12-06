@@ -1,6 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, MetadataInstellingen, MetadataWijziging, NzbInfo, PluginManifest, PluginStatus, PluginWaarden, ReleaseVoorkeur, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, Uitslag, WachtwoordInstellingen } from './typen'
+import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, MetadataInstellingen, MetadataWijziging, NzbInfo, PluginImport, PluginInstallatie, PluginManifest, PluginStatus, PluginWaarden, ReleaseVoorkeur, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, Uitslag, WachtwoordInstellingen } from './typen'
 
 export class ApiFout extends Error {
   readonly status: number
@@ -119,6 +119,21 @@ export const api = {
   achtergrondInstellingenOpslaan: (waarden: AchtergrondInstellingen) => haal<AchtergrondInstellingen>('/api/instellingen/achtergrond', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) }),
   plugins: () => haal<PluginManifest[]>('/api/plugins'),
   pluginStatus: () => haal<PluginStatus[]>('/api/plugins/status'),
+  pluginInstalleren: async (bestand: File) => {
+    const r = await fetch('/api/plugins', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/zip' }, body: bestand })
+    if (!r.ok) throw new ApiFout(r.status, await foutMelding(r, `Plugin installeren mislukt (${r.status}).`))
+    return await r.json() as PluginInstallatie
+  },
+  pluginVerwijderen: async (id: string, gegevens: boolean) => {
+    const r = await fetch(`/api/plugins/${encodeURIComponent(id)}${gegevens ? '?gegevens=true' : ''}`, { method: 'DELETE', headers: { Accept: 'application/json' } })
+    if (!r.ok && r.status !== 404) throw new ApiFout(r.status, await foutMelding(r, `Plugin verwijderen mislukt (${r.status}).`))
+  },
+  pluginExporteren: async (wachtwoord: string) => {
+    const r = await fetch('/api/plugins/export', { method: 'POST', headers: { Accept: 'application/octet-stream', 'Content-Type': 'application/json' }, body: JSON.stringify({ wachtwoord }) })
+    if (!r.ok) throw new ApiFout(r.status, await foutMelding(r, `Plugininstellingen exporteren mislukt (${r.status}).`))
+    return await r.blob()
+  },
+  pluginImporteren: (invoer: PluginImport) => haal<string[]>('/api/plugins/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(invoer) }),
   pluginInstellingen: (id: string) => haal<PluginWaarden>(`/api/plugins/${encodeURIComponent(id)}/instellingen`),
   pluginInstellingenOpslaan: async (id: string, waarden: Record<string, unknown>) => {
     const r = await fetch(`/api/plugins/${encodeURIComponent(id)}/instellingen`, { method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) })

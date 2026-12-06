@@ -23,3 +23,13 @@
 .veld button { justify-self: end; }
 .geheimStatus { color: #86efac; }
 @media (max-width: 600px) { .veld { grid-template-columns: 1fr; } .veld small { grid-column: 1; } .veld button { justify-self: start; } }
+.beheer { display: grid; gap: .75rem; margin: 1rem 0; padding: 1rem; background: #111827; border: 1px solid #1e293b; border-radius: 8px; }
+.beheer h3, .beheer h4 { margin: 0; }
+.bestandKnop { position: relative; display: inline-flex; width: fit-content; align-items: center; padding: .5rem .75rem; color: #111; background: #f59e0b; border-radius: 6px; font-weight: 700; cursor: pointer; }
+.bestandKnop input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.exportForm { display: grid; gap: .5rem; max-width: 28rem; padding-top: .75rem; border-top: 1px solid #334155; }
+.exportForm input { width: 100%; box-sizing: border-box; padding: .5rem; color: #f8fafc; background: #0f172a; border: 1px solid #475569; border-radius: 4px; }
+.dialoogAchtergrond { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 1rem; background: #000a; }
+.dialoog { width: min(100%, 32rem); padding: 1.25rem; color: #e2e8f0; background: #111827; border: 1px solid #475569; border-radius: 10px; box-shadow: 0 1rem 3rem #0008; }
+.dialoog h3 { margin-top: 0; }
+.dialoog > div { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
