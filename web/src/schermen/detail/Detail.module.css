@@ -52,6 +52,11 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .spotBeschrijving { min-width: 0; padding: 1rem; background: #111827; border: 1px solid #1f2937; border-radius: 10px; }
 .spotBeschrijving h3 { margin: 0 0 0.7rem; }
 .spotBeschrijving p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.downloadKeuze { position: relative; }
+.downloadKeuze summary { cursor: pointer; list-style: none; padding: .5rem .75rem; border: 1px solid #475569; border-radius: 6px; }
+.downloadKeuze summary::-webkit-details-marker { display: none; }
+.downloadKeuze[open] > div { position: absolute; z-index: 4; left: 0; top: calc(100% + .25rem); display: grid; min-width: 13rem; padding: .35rem; background: #111827; border: 1px solid #334155; border-radius: 7px; box-shadow: 0 8px 20px #0008; }
+.downloadKeuze[open] button { text-align: left; }
 .spotActies { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
 .spotVersies { padding: .8rem 1rem; background: #111827; border: 1px solid #1f2937; border-radius: 10px; }
 .spotVersies h3 { margin: 0 0 .6rem; }

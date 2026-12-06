@@ -38,6 +38,7 @@ function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id
   const [blokkeerFout, zetBlokkeerFout] = useState('')
   const [waarschuwing, zetWaarschuwing] = useState(routeMelding ?? '')
   const reacties = useQuery({ queryKey: ['spot-reacties', id], queryFn: () => api.spotReacties(id), retry: false })
+  const sabInstellingen = useQuery({ queryKey: ['instellingen', 'sabnzbd'], queryFn: api.sabnzbdInstellingen, retry: false })
   const groepsVersies = useQuery({
     queryKey: ['spot-versies', groep],
     queryFn: () => api.spots({ groep, perPagina: Math.max(50, versies ?? 0) }),
@@ -58,6 +59,12 @@ function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id
     },
     onMutate: () => zetWaarschuwing(''),
     onError: (error) => { if (error instanceof ApiFout && error.status === 422) { zetWaarschuwing(error.message); void cache.invalidateQueries({ queryKey: ['spots'] }) } },
+  })
+  const naarSab = useMutation({
+    mutationFn: async () => {
+      const info = await api.spotNzb(id)
+      return api.sabnzbdNzbToevoegen(info.id)
+    },
   })
   const blokkeren = useMutation({
     mutationFn: (doel: BlokkadeDoel) => api.spotterBlokkeren({ spotterId: doel.spotterId, poster: doel.poster, ...(reden.trim() ? { reden: reden.trim() } : {}) }),
@@ -133,8 +140,16 @@ function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id
         {waarschuwing && <div className={styles.waarschuwingSpot} role="status"><p>{waarschuwing}</p><button type="button" onClick={() => { void cache.invalidateQueries({ queryKey: ['spots'] }); window.location.hash = '/' }}>Terug naar spotlijst</button></div>}
         <div className={styles.spotActies}>
           <button className={styles.afspelen} onClick={() => nzb.mutate('afspelen')} disabled={!f.nzb.length || nzb.isPending}>{nzb.isPending ? 'NZB ophalen…' : '▶ Afspelen'}</button>
-          <button onClick={() => nzb.mutate('nzb')} disabled={!f.nzb.length || nzb.isPending}>📄 NZB-bestanden</button>
+          <details className={styles.downloadKeuze}>
+            <summary>Downloadmethode</summary>
+            <div role="group" aria-label="Downloadmethode">
+              <button type="button" onClick={() => nzb.mutate('nzb')} disabled={!f.nzb.length || nzb.isPending}>NZB-bestanden openen</button>
+              {sabInstellingen.data?.sleutelIngesteld && <button type="button" onClick={() => naarSab.mutate()} disabled={!f.nzb.length || naarSab.isPending}>{naarSab.isPending ? 'NZB naar SABnzbd sturen…' : 'Naar SABnzbd sturen'}</button>}
+            </div>
+          </details>
         </div>
+        {naarSab.isError && <p role="alert">{naarSab.error instanceof Error ? naarSab.error.message : 'Versturen naar SABnzbd is mislukt.'}</p>}
+        {naarSab.isSuccess && <p role="status">Verzonden naar SABnzbd: {naarSab.data.naam} · <a href="#/downloads">Wachtrij bekijken</a></p>}
         <UsenetBeschikbaarheid key={id} spotId={id} />
         <BibliotheekKnop key={`bibliotheek-${id}`} spotId={id} />
       </section>
