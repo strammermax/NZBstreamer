@@ -7,7 +7,7 @@ import { Detail } from '../detail/Detail'
 import { SpotDetail } from '../detail/SpotDetail'
 import { Speler } from '../speler/Speler'
 import { leesRoute } from '../../onderdelen/route'
-afterEach(cleanup)
+afterEach(() => { cleanup(); localStorage.removeItem('nzbstreamer.spots.gegroepeerd') })
 beforeEach(() => {
   vi.restoreAllMocks()
   vi.spyOn(api, 'spotsSyncStatus').mockResolvedValue({ bezig: false, laatste: 1, hoogste: 1, spots: 1, nieuwLaatsteRonde: 0, laatsteRonde: null, fout: null })
@@ -15,6 +15,7 @@ beforeEach(() => {
 })
 
 const spot = (messageId: string, titel: string, waardering: number | null = 7.5) => ({ messageId, titel, tag: '1080p', poster: 'Afzender', categorie: 0, subCats: ['z0'], grootte: 1_000_000_000, datum: new Date().toISOString(), spotterId: null, reacties: 3, waardering })
+const spotGroep = (messageId: string, titel: string) => ({ ...spot(messageId, titel), groep: 'Dune|2021', versies: 4 })
 const spotVolledig = (overrides: Partial<import('../../api/typen').SpotVolledig> = {}) => ({
   messageId: 'message-1@example.test', titel: 'Echte spot', beschrijving: 'Regel één\nRegel twee', tag: '1080p', poster: 'Spotter', website: 'https://example.test', categorie: 0, subCats: ['z0'], grootte: 2_000_000_000,
   bestandsnaam: 'release.mkv', nzb: ['article@example.test'], afbeelding: [], afbeeldingUrl: null, afbeeldingBreedte: null, afbeeldingHoogte: null,
@@ -194,6 +195,54 @@ describe('echte spotdetails', () => {
     expect(await screen.findByRole('button', { name: 'Geen waardering' })).toBeInTheDocument()
     expect(screen.getByText('💬 3')).toBeInTheDocument()
     expect(screen.queryByText(/★/)).toBeNull()
+  })
+
+  it('groepeert standaard, toont versieaantal en onthoudt de schakelaar', async () => {
+    const spots = vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 1, spots: [spotGroep('msg-group', 'Dune')] })
+    toon(<Posters />)
+    expect(await screen.findByText('4 versies')).toBeInTheDocument()
+    await waitFor(() => expect(spots).toHaveBeenLastCalledWith(expect.objectContaining({ gegroepeerd: true })))
+    const schakelaar = screen.getByRole('checkbox', { name: 'Versies samenvoegen' })
+    expect(schakelaar).toBeChecked()
+    fireEvent.click(schakelaar)
+    await waitFor(() => expect(spots).toHaveBeenLastCalledWith(expect.not.objectContaining({ gegroepeerd: true })))
+    expect(localStorage.getItem('nzbstreamer.spots.gegroepeerd')).toBe('false')
+    cleanup()
+    toon(<Posters />)
+    expect(await screen.findByRole('checkbox', { name: 'Versies samenvoegen' })).not.toBeChecked()
+  })
+
+  it('vraagt de beste release op en opent die spot', async () => {
+    vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 1, spots: [spotGroep('clicked-id', 'Dune')] })
+    const beste = vi.spyOn(api, 'spotBeste').mockResolvedValue(spotGroep('best-id', 'Dune'))
+    toon(<Posters />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Dune' }))
+    await waitFor(() => expect(beste).toHaveBeenCalledWith('Dune|2021'))
+    await waitFor(() => expect(leesRoute(window.location.hash)).toMatchObject({ scherm: 'detail', id: 'best-id', groep: 'Dune|2021', versies: 4 }))
+  })
+
+  it('op 404 opent de aangeklikte versie en toont de servermelding', async () => {
+    vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 1, spots: [spotGroep('clicked-id', 'Dune')] })
+    vi.spyOn(api, 'spotBeste').mockRejectedValue(new ApiFout(404, 'Geen release past bij de voorkeur.'))
+    toon(<Posters />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Dune' }))
+    await waitFor(() => expect(leesRoute(window.location.hash)).toMatchObject({ scherm: 'detail', id: 'clicked-id', melding: 'Geen release past bij de voorkeur.' }))
+    const route = leesRoute(window.location.hash)
+    cleanup()
+    vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig())
+    toon(<SpotDetail id={route.scherm === 'detail' ? route.id : ''} melding={route.scherm === 'detail' ? route.melding : undefined} />)
+    const foutmelding = await screen.findByText('Geen release past bij de voorkeur.')
+    expect(foutmelding.parentElement).toHaveAttribute('role', 'status')
+  })
+
+  it('toont groepsversies en opent een aangeklikte andere versie', async () => {
+    vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig())
+    const versies = vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 2, spots: [spotGroep('message-1@example.test', 'Huidige titel'), spotGroep('other-id', 'Andere versie')] })
+    toon(<SpotDetail id="message-1@example.test" groep="Dune|2021" versies={4} />)
+    expect(await screen.findByText(/Huidige versie/)).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Andere versie' }))
+    expect(versies).toHaveBeenCalledWith({ groep: 'Dune|2021', perPagina: 50 })
+    await waitFor(() => expect(leesRoute(window.location.hash)).toMatchObject({ scherm: 'detail', id: 'other-id', groep: 'Dune|2021' }))
   })
 })
 

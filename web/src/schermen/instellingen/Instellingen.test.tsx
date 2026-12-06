@@ -7,6 +7,8 @@ import { leesRoute } from '../../onderdelen/route'
 const pad = '/api/instellingen/verbindingen'
 const achtergrondPad = '/api/instellingen/achtergrond'
 const achtergrondWaarden = { periodeDagen: 90, afbeeldingen: true, beschrijvingen: false, reacties: true, syncMinuten: 20 }
+const releasePad = '/api/instellingen/release'
+const releaseWaarden = { maxResolutie: 1080 as const, codec: 'H.265' as const, maxGrootteGb: 12 }
 const opgeslagen = {
   host: 'news.example.org', poort: 563, ssl: true, gebruiker: 'gebruiker',
   wachtwoordIngesteld: true, maxVerbindingen: 12, syncVerbindingen: 3,
@@ -50,6 +52,19 @@ async function toonGeblokkeerd() {
   await screen.findByDisplayValue(opgeslagen.host)
   fireEvent.click(screen.getByRole('tab', { name: 'Geblokkeerd' }))
   await screen.findByText('SpamPoster')
+  return fetchMock
+}
+
+async function toonRelease(antwoord = new Response(null, { status: 204 })) {
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === releasePad) return init?.method === 'PUT' ? antwoord.clone() : Response.json(releaseWaarden)
+    return Response.json(opgeslagen)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Instellingen /></QueryClientProvider>)
+  await screen.findByDisplayValue(opgeslagen.host)
+  fireEvent.click(screen.getByRole('tab', { name: 'Releasekeuze' }))
+  await screen.findByLabelText('Codec')
   return fetchMock
 }
 
@@ -207,5 +222,26 @@ describe('Geblokkeerde spotters', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Opheffen' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/spots/geblokkeerd/key%2Fwith%20space', expect.objectContaining({ method: 'DELETE' })))
     expect(await screen.findByText('Je hebt niemand geblokkeerd.')).toBeInTheDocument()
+  })
+})
+
+describe('Releasekeuze', () => {
+  it('slaat Geen voorkeur op als codec null', async () => {
+    const fetchMock = await toonRelease()
+    expect(screen.getByLabelText('Maximale resolutie')).toHaveValue('1080')
+    fireEvent.change(screen.getByLabelText('Codec'), { target: { value: 'geen' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Opgeslagen')
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(put?.[0]).toBe(releasePad)
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ maxResolutie: 1080, codec: null, maxGrootteGb: 12 })
+  })
+
+  it('toont 400-fouten bij het bijbehorende veld', async () => {
+    await toonRelease(Response.json({ fouten: { maxResolutie: 'Kies een lagere resolutie.' } }, { status: 400 }))
+    fireEvent.change(screen.getByLabelText('Codec'), { target: { value: 'AV1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    expect(await screen.findByText('Kies een lagere resolutie.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Maximale resolutie')).toHaveAttribute('aria-invalid', 'true')
   })
 })

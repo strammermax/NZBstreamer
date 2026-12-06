@@ -10,22 +10,28 @@ const subCategorie = (code: string) => ({ z0: 'Film', z1: 'Serie', z2: 'Boek', z
 type Actie = 'afspelen' | 'nzb'
 type BlokkadeDoel = { spotterId: string; poster: string; soort: 'spot' | 'reactie' }
 
-export function SpotDetail({ id }: { id: string }) {
+export function SpotDetail({ id, groep, versies, melding }: { id: string; groep?: string; versies?: number; melding?: string }) {
   const spot = useQuery({ queryKey: ['spot', id], queryFn: () => api.spot(id), retry: false })
   if (spot.isPending) return <main className={styles.pagina} role="status">Spot laden…</main>
   if (spot.isError) return <main className={styles.pagina}><button onClick={() => history.back()}>← Terug</button><p role="alert">{spot.error.message || 'De spot kon niet worden geladen.'}</p></main>
-  return <SpotDetailInhoud key={id} id={id} f={spot.data} />
+  return <SpotDetailInhoud key={id} id={id} f={spot.data} groep={groep} versies={versies} melding={melding} />
 }
 
-function SpotDetailInhoud({ id, f }: { id: string; f: import('../../api/typen').SpotVolledig }) {
+function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id: string; f: import('../../api/typen').SpotVolledig; groep?: string; versies?: number; melding?: string }) {
   const cache = useQueryClient()
   const [externeAfbeelding, zetExterneAfbeelding] = useState(false)
   const [afbeeldingFout, zetAfbeeldingFout] = useState(false)
   const [blokkadeDoel, zetBlokkadeDoel] = useState<BlokkadeDoel | null>(null)
   const [reden, zetReden] = useState('')
   const [blokkeerFout, zetBlokkeerFout] = useState('')
-  const [waarschuwing, zetWaarschuwing] = useState('')
+  const [waarschuwing, zetWaarschuwing] = useState(routeMelding ?? '')
   const reacties = useQuery({ queryKey: ['spot-reacties', id], queryFn: () => api.spotReacties(id), retry: false })
+  const groepsVersies = useQuery({
+    queryKey: ['spot-versies', groep],
+    queryFn: () => api.spots({ groep, perPagina: Math.max(50, versies ?? 0) }),
+    enabled: Boolean(groep && (versies ?? 0) > 1),
+    retry: false,
+  })
   const nzb = useMutation({
     mutationFn: (_actie: Actie) => api.spotNzb(id),
     onSuccess: (data, actie: Actie) => { window.location.hash = `/${actie === 'afspelen' ? 'afspelen' : 'nzb'}/${encodeURIComponent(data.id)}` },
@@ -54,6 +60,10 @@ function SpotDetailInhoud({ id, f }: { id: string; f: import('../../api/typen').
   const labels = f.subCats.map(subCategorie)
   const isVerborgenProgramma = nzb.error instanceof ApiFout && nzb.error.status === 422
   const vraagBlokkade = (doel: BlokkadeDoel) => { zetBlokkadeDoel(doel); zetReden(''); zetBlokkeerFout('') }
+  const openVersie = (messageId: string) => {
+    const params = new URLSearchParams({ groep: groep!, versies: String(versies) })
+    ga(`/detail/${encodeURIComponent(messageId)}?${params}`)
+  }
 
   return <main className={styles.pagina}>
     <header className={styles.kop}>
@@ -100,6 +110,16 @@ function SpotDetailInhoud({ id, f }: { id: string; f: import('../../api/typen').
         </div>
       </section>
     </div>
+    {groep && (versies ?? 0) > 1 && <section className={styles.spotVersies} aria-label="Andere versies">
+      <h3>Andere versies</h3>
+      {groepsVersies.isPending && <p role="status">Versies laden…</p>}
+      {groepsVersies.isError && <p role="alert">De versies konden niet worden geladen.</p>}
+      {groepsVersies.data && <ul>{groepsVersies.data.spots.map(v => <li key={v.messageId}>
+        {v.messageId === id ? <strong aria-current="true">{v.titel} — Huidige versie</strong> : <button type="button" onClick={() => openVersie(v.messageId)}>{v.titel}</button>}
+        <span>{grootte(v.grootte)} · {datum(v.datum)}</span>
+        {v.waardering != null && <span>★ {v.waardering.toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>}
+      </li>)}</ul>}
+    </section>}
     <section className={styles.reacties} aria-label="Spotreacties">
       <h3>Reacties</h3>
       {reacties.isPending && <p role="status">Reacties laden…</p>}

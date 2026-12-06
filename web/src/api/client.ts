@@ -1,12 +1,14 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { AchtergrondInstellingen, Blokkade, DownloadStatus, NzbInfo, PluginManifest, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie } from './typen'
+import type { AchtergrondInstellingen, Blokkade, DownloadStatus, NzbInfo, PluginManifest, ReleaseVoorkeur, Spot, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie } from './typen'
 
 export class ApiFout extends Error {
   readonly status: number
-  constructor(status: number, bericht: string) {
+  readonly fouten?: Record<string, string>
+  constructor(status: number, bericht: string, fouten?: Record<string, string>) {
     super(bericht)
     this.status = status
+    this.fouten = fouten
   }
 }
 
@@ -28,6 +30,16 @@ export interface Gezondheid { status: string; versie: string }
 
 export const api = {
   gezondheid: () => haal<Gezondheid>('/api/health'),
+  releaseVoorkeur: () => haal<ReleaseVoorkeur>('/api/instellingen/release'),
+  releaseVoorkeurOpslaan: async (waarden: ReleaseVoorkeur) => {
+    const r = await fetch('/api/instellingen/release', { method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) })
+    if (!r.ok) {
+      let melding = `Releasevoorkeur opslaan mislukt (${r.status}).`
+      let fouten: Record<string, string> | undefined
+      try { const data = await r.json(); melding = data.melding ?? melding; fouten = data.fouten } catch {}
+      throw new ApiFout(r.status, melding, fouten)
+    }
+  },
   achtergrondInstellingen: () => haal<AchtergrondInstellingen>('/api/instellingen/achtergrond'),
   achtergrondInstellingenOpslaan: (waarden: AchtergrondInstellingen) => haal<AchtergrondInstellingen>('/api/instellingen/achtergrond', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) }),
   plugins: () => haal<PluginManifest[]>('/api/plugins'),
@@ -38,6 +50,7 @@ export const api = {
     for (const [key, value] of Object.entries(vraag)) if (value !== undefined && value !== '') params.set(key, String(value))
     return haal<SpotLijst>(`/api/spots${params.size ? `?${params}` : ''}`)
   },
+  spotBeste: (groep: string) => haal<Spot>(`/api/spots/beste?groep=${encodeURIComponent(groep)}`),
   spotsSyncStatus: () => haal<SpotSyncStatus>('/api/spots/sync'),
   spotsSyncStart: () => haal<SpotSyncStatus>('/api/spots/sync', { method: 'POST' }),
   spot: (messageId: string) => haal<SpotVolledig>(`/api/spots/${encodeURIComponent(messageId)}`),

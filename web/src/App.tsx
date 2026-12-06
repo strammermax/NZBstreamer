@@ -34,7 +34,7 @@ export default function App() {
       {route.scherm === 'instellingen' && <Instellingen />}
       {route.scherm === 'plugins' && <Plugins />}
       {route.scherm === 'posters' && <Posters poster={route.poster} />}
-      {route.scherm === 'detail' && <SpotDetail id={route.id} />}
+      {route.scherm === 'detail' && <SpotDetail id={route.id} groep={route.groep} versies={route.versies} melding={route.melding} />}
       {route.scherm === 'speler' && <Speler releaseId={route.releaseId} />}
       {route.scherm === 'nzb' && <NzbDetail id={route.id} />}
     </div>

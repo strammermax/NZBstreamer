@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { verbindingenApi, VeldenFout, type SnelheidMeting, type Verbindingen, type VerbindingenWijziging, type VerbindingsTest } from '../../api/verbindingen'
 import { leesRecenteNzbs, type RecenteNzb } from '../../api/recenteNzbs'
-import { api } from '../../api/client'
-import type { AchtergrondInstellingen } from '../../api/typen'
+import { api, ApiFout } from '../../api/client'
+import type { AchtergrondInstellingen, ReleaseVoorkeur } from '../../api/typen'
 import styles from './Instellingen.module.css'
 
 const later = ['Synchroniseren', 'Filters', 'Weergave', 'Downloaden', 'Server', 'Plugins']
@@ -30,7 +30,7 @@ function beginwaarden(bron: Verbindingen) {
 
 export function Instellingen() {
   const cache = useQueryClient()
-  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd'>('verbindingen')
+  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd' | 'release'>('verbindingen')
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => verbindingenApi.lees(signal),
@@ -51,6 +51,13 @@ export function Instellingen() {
     retry: false,
     refetchOnWindowFocus: false,
   })
+  const release = useQuery({
+    queryKey: ['instellingen', 'release'],
+    queryFn: api.releaseVoorkeur,
+    enabled: tab === 'release',
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
 
   return (
     <main className={styles.scherm}>
@@ -59,6 +66,7 @@ export function Instellingen() {
         <button type="button" role="tab" id="verbindingen-tab" aria-selected={tab === 'verbindingen'} aria-controls="verbindingen-paneel" onClick={() => zetTab('verbindingen')}>Verbindingen</button>
         <button type="button" role="tab" id="achtergrond-tab" aria-selected={tab === 'achtergrond'} aria-controls="achtergrond-paneel" onClick={() => zetTab('achtergrond')}>Achtergrond</button>
         <button type="button" role="tab" id="geblokkeerd-tab" aria-selected={tab === 'geblokkeerd'} aria-controls="geblokkeerd-paneel" onClick={() => zetTab('geblokkeerd')}>Geblokkeerd</button>
+        <button type="button" role="tab" id="release-tab" aria-selected={tab === 'release'} aria-controls="release-paneel" onClick={() => zetTab('release')}>Releasekeuze</button>
         {later.map(tab => <button key={tab} type="button" role="tab" aria-selected="false" disabled title="Komt later">{tab}<small>Komt later</small></button>)}
       </div>
       {tab === 'verbindingen' && <section id="verbindingen-paneel" role="tabpanel" aria-labelledby="verbindingen-tab" className={styles.paneel}>
@@ -81,8 +89,72 @@ export function Instellingen() {
         {geblokkeerd.isError && !geblokkeerd.data && <div role="alert"><p>De blokkadelijst kon niet worden geladen.</p><button type="button" onClick={() => void geblokkeerd.refetch()}>Opnieuw proberen</button></div>}
         {geblokkeerd.data && <GeblokkeerdPaneel blokkades={geblokkeerd.data} />}
       </section>}
+      {tab === 'release' && <section id="release-paneel" role="tabpanel" aria-labelledby="release-tab" className={styles.paneel}>
+        {release.isPending && <p role="status">Releasevoorkeur laden…</p>}
+        {release.isError && !release.data && <div role="alert"><p>De releasevoorkeur kon niet worden geladen.</p><button type="button" onClick={() => void release.refetch()}>Opnieuw proberen</button></div>}
+        {release.data && <ReleasekeuzeFormulier bron={release.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'release'], waarden)} />}
+      </section>}
     </main>
   )
+}
+
+function ReleasekeuzeFormulier({ bron, bijwerken }: { bron: ReleaseVoorkeur; bijwerken: (waarden: ReleaseVoorkeur) => void }) {
+  const [waarden, zetWaarden] = useState(bron)
+  const [bezig, zetBezig] = useState(false)
+  const [melding, zetMelding] = useState('')
+  const [fout, zetFout] = useState('')
+  const [veldfouten, zetVeldfouten] = useState<Record<string, string>>({})
+  const gewijzigd = JSON.stringify(waarden) !== JSON.stringify(bron)
+  async function opslaan(event: FormEvent) {
+    event.preventDefault()
+    if (!gewijzigd || bezig) return
+    zetBezig(true)
+    zetMelding('')
+    zetFout('')
+    zetVeldfouten({})
+    try {
+      await api.releaseVoorkeurOpslaan(waarden)
+      bijwerken(waarden)
+      zetMelding('Opgeslagen')
+    } catch (e) {
+      if (e instanceof ApiFout && e.fouten) zetVeldfouten(e.fouten)
+      else zetFout(e instanceof Error ? e.message : 'Opslaan is mislukt.')
+    } finally { zetBezig(false) }
+  }
+  function wijzig<K extends keyof ReleaseVoorkeur>(veld: K, waarde: ReleaseVoorkeur[K]) {
+    zetWaarden(v => ({ ...v, [veld]: waarde }))
+    zetVeldfouten(v => ({ ...v, [veld]: '' }))
+    zetMelding('')
+    zetFout('')
+  }
+  return <form noValidate onSubmit={opslaan}>
+    <fieldset disabled={bezig} className={styles.velden}>
+      <legend>Releasekeuze</legend>
+      <div className={styles.veld}>
+        <label htmlFor="release-resolutie">Maximale resolutie</label>
+        <select id="release-resolutie" value={waarden.maxResolutie} aria-invalid={Boolean(veldfouten.maxResolutie)} onChange={e => wijzig('maxResolutie', Number(e.target.value) as ReleaseVoorkeur['maxResolutie'])}>
+          {[480, 576, 720, 1080, 2160].map(n => <option key={n} value={n}>{n}p</option>)}
+        </select>
+        {veldfouten.maxResolutie && <span className={styles.fout}>{veldfouten.maxResolutie}</span>}
+      </div>
+      <div className={styles.veld}>
+        <label htmlFor="release-codec">Codec</label>
+        <select id="release-codec" value={waarden.codec ?? 'geen'} aria-invalid={Boolean(veldfouten.codec)} onChange={e => wijzig('codec', e.target.value === 'geen' ? null : e.target.value as Exclude<ReleaseVoorkeur['codec'], null>)}>
+          <option value="geen">Geen voorkeur</option><option value="H.264">H.264</option><option value="H.265">H.265</option><option value="AV1">AV1</option>
+        </select>
+        {veldfouten.codec && <span className={styles.fout}>{veldfouten.codec}</span>}
+      </div>
+      <div className={styles.veld}>
+        <label htmlFor="release-grootte">Maximale grootte (GB)</label>
+        <input id="release-grootte" type="number" min="1" max="1000" step="1" value={waarden.maxGrootteGb ?? ''} aria-invalid={Boolean(veldfouten.maxGrootteGb)} onChange={e => wijzig('maxGrootteGb', e.target.value === '' ? null : Number(e.target.value))} />
+        <small>Leeg = geen grens</small>
+        {veldfouten.maxGrootteGb && <span className={styles.fout}>{veldfouten.maxGrootteGb}</span>}
+      </div>
+      <div className={styles.acties}><button type="submit" disabled={!gewijzigd || bezig}>{bezig ? 'Opslaan…' : 'Opslaan'}</button></div>
+    </fieldset>
+    {melding && <p role="status">{melding}</p>}
+    {fout && <p role="alert" className={styles.fout}>{fout}</p>}
+  </form>
 }
 
 function GeblokkeerdPaneel({ blokkades }: { blokkades: import('../../api/typen').Blokkade[] }) {

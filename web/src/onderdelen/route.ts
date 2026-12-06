@@ -1,7 +1,7 @@
 // Minimale hash-router (geen extra pakket): #/  #/detail/<id>  #/afspelen/<releaseId>  #/instellingen
 import { useSyncExternalStore } from 'react'
 
-export type Route = { scherm: 'posters'; poster?: string } | { scherm: 'instellingen' } | { scherm: 'plugins' } | { scherm: 'detail'; id: string } | { scherm: 'speler'; releaseId: string } | { scherm: 'nzb'; id: string }
+export type Route = { scherm: 'posters'; poster?: string } | { scherm: 'instellingen' } | { scherm: 'plugins' } | { scherm: 'detail'; id: string; groep?: string; versies?: number; melding?: string } | { scherm: 'speler'; releaseId: string } | { scherm: 'nzb'; id: string }
 
 export function leesRoute(hash: string): Route {
   const [pad, zoek = ''] = hash.replace(/^#/, '').split('?')
@@ -12,7 +12,11 @@ export function leesRoute(hash: string): Route {
   }
   if (a === 'instellingen' && !b) return { scherm: 'instellingen' }
   if (a === 'plugins' && !b) return { scherm: 'plugins' }
-  if ((a === 'detail' || a === 'film') && b) return { scherm: 'detail', id: decodeURIComponent(b) }
+  if ((a === 'detail' || a === 'film') && b) {
+    const params = new URLSearchParams(zoek)
+    const aantal = Number(params.get('versies'))
+    return { scherm: 'detail', id: decodeURIComponent(b), ...(params.has('groep') ? { groep: params.get('groep')! } : {}), ...(Number.isInteger(aantal) && aantal > 0 ? { versies: aantal } : {}), ...(params.has('melding') ? { melding: params.get('melding')! } : {}) }
+  }
   if (a === 'afspelen' && b) return { scherm: 'speler', releaseId: decodeURIComponent(b) }
   if (a === 'nzb' && b) return { scherm: 'nzb', id: decodeURIComponent(b) }
   return { scherm: 'posters' }
