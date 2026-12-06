@@ -37,7 +37,7 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 | 2.2 | ✔ SQLite + FTS5 zoeken (snel, weinig geheugen) | C | 2.1 |
 | 2.3 | ✔ API: lijst, zoeken, filters, detail, reacties | C | 2.2 |
 | 2.4 | Webclient: nepdata vervangen door echte API | X (bezig: codex 016) | 2.3 |
-| 2.5 | Posters/IMDb-gegevens ophalen (eigen API-sleutel gebruiker) (server ✔: TMDB, `/api/instellingen/metadata`, `POST /api/spots/info`; scherm: bezig: Codex 021) | C/X | 2.3 |
+| 2.5 | ✔ Posters en filminfo via TMDB; scherm klaar (Codex 021) | C/X | 2.3 |
 | 2.6 | Blacklist + geblokkeerde afzenders, .exe verbergen (server ✔: `GET/POST /api/spots/geblokkeerd`, `DELETE …/{spotterId}`; NZB met .exe → 422 + verborgen; scherm: bezig: Codex 015) | X | 2.3 |
 | 2.7 | ✔ Documentatie API en installatie (`docs/installatie.md`, `docs/api-spots.md`) | C | 2.3 |
 | 2.8 | ✔ (server + scherm; terug-ophalen bij grotere periode ✔) Achtergrond: periode (dagen / alles = retentie), vooraf laden van afbeeldingen, beschrijvingen en reactieteksten (aan/uit), sync-interval — zoals Start "Pre-cache & Geschiedenis" | C/X | 2.1 |
@@ -98,6 +98,7 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 |---|---|---|---|---|
 | 019 | Codex | Ruimtegebrek met kleinere versie, alternatief starten | `a8b2408` | 258 server- en 62 webtests groen |
 | 020 | Codex | Spelerweergave en externe spelers | `bd904cd` | `pwsh build.ps1 -Snel`: 279 server- en 67 webtests groen |
+| 021 | Codex | TMDB-instellingen, posters en detailmetadata/IMDb | `57937ee` | `pwsh build.ps1 -Snel`: 295 server- en 75 webtests groen |
 
 ## Werkafspraak (niet in elkaars vaarwater)
 1. **Eén pusher: Claude.** Codex commit alleen lokaal op `main` en pusht niet. Claude bekijkt de
