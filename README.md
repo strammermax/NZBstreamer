@@ -13,6 +13,7 @@ Eén **server** praat met Usenet (news) en levert streams; elke kijk-app sluit e
 
 ```
 news ◄──► server ◄──► webclient ◄──► extra plugins (webspeler, ondertitels, …)
+news ◄──► server ◄──► desktop (webclient in een eigen venster) ◄──► extra plugins
 news ◄──► server ◄──► Jellyfin-plugin ◄──► Jellyfin
 news ◄──► server ◄──► Kodi-plugin ◄──► Kodi
 news ◄──► server ◄──► Plex-plugin (op de server) ◄──► Plex
@@ -20,7 +21,8 @@ news ◄──► server ◄──► Plex-plugin (op de server) ◄──► Pl
 
 | Koppeling | Waar draait hij | Hoe kijkt de app | Bestaat al? |
 |---|---|---|---|
-| Webclient | browser / exe | webinterface + webspeler via de API | Start.html + movieserieswebspeler (nog vast aan de backend) |
+| Webclient | browser | webinterface + webspeler via de API | Start.html + movieserieswebspeler (nog vast aan de backend) |
+| Desktop | Windows-exe (WebView2) | dezelfde webclient in een eigen venster; lokaal VLC/PotPlayer openen | nee, nieuw (nu: Start Desktop = server + interface in één) |
 | Jellyfin-plugin | in Jellyfin | `.strm` + live intro | StartJellyfinStreamer |
 | Kodi-plugin | in Kodi (add-on) | Kodi speelt de stream-URL van de server | nee, nieuw |
 | Plex-plugin | op de server | virtuele map (FUSE/WinFsp), Plex leest echte bestanden | StartPlexStreamer |
