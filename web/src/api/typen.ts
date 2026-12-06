@@ -139,3 +139,6 @@ export interface BibliotheekItem {
 }
 // 3.1 Pluginstatus. GET /api/plugins/status → PluginStatus[]. De webinterface van een plugin zit onder /api/plugin/{id}/…
 export interface PluginStatus { id: string; draait: boolean; poort: number | null; herstarts: number; fout: string | null }
+// 5.12 Pluginbeheer. POST /api/plugins (body = ZIP, Content-Type application/zip) → PluginInstallatie; 400 → { melding }.
+// DELETE /api/plugins/{id}?gegevens=true → 204 (zonder ?gegevens blijven instellingen en gegevens bewaard); 404 = onbekend.
+export interface PluginInstallatie { plugin: PluginManifest; vorigeVersie: string | null }

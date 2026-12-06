@@ -151,6 +151,20 @@ app.MapGet("/api/plugins", () => PluginCatalogus.Lees(Path.Combine(data, "plugin
 if (builder.Configuration.GetValue("PluginsStarten", true))
     app.Lifetime.ApplicationStarted.Register(() => app.Services.GetRequiredService<PluginBeheer>().StartAlles());
 app.MapGet("/api/plugins/status", (PluginBeheer beheer) => beheer.Status());
+// Pluginbeheer (5.12): ZIP installeren / up- of downgraden (instellingen blijven), verwijderen (?gegevens=true: ook de gegevens).
+app.MapPost("/api/plugins", async (HttpContext ctx, PluginBeheer beheer) =>
+{
+    if (ctx.Request.ContentLength > PluginPakket.MaxZip) return Results.BadRequest(new Melding("Het pakket is groter dan 200 MB."));
+    if (ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } grens) grens.MaxRequestBodySize = PluginPakket.MaxZip + 1;
+    try { return Results.Ok(await beheer.InstalleerAsync(ctx.Request.Body, app.Configuration.GetValue("PluginsStarten", true), ctx.RequestAborted)); }
+    catch (PluginPakketFout e) { return Results.BadRequest(new Melding(e.Message)); }
+});
+app.MapDelete("/api/plugins/{id}", async (string id, bool? gegevens, PluginBeheer beheer, PluginInstellingen opslag) =>
+{
+    if (!await beheer.VerwijderAsync(id, gegevens == true)) return Results.NotFound();
+    if (gegevens == true) opslag.Wis(id);
+    return Results.NoContent();
+});
 // Kern-API voor plugins: alleen met het eigen token van de plugin (kop X-Plugin-Token).
 app.MapGet("/api/kern/instellingen", (HttpRequest req, PluginBeheer beheer, PluginInstellingen opslag) =>
     beheer.VanToken(req.Headers["X-Plugin-Token"].FirstOrDefault()) is { } m ? Results.Ok(opslag.VoorPlugin(m)) : Results.Unauthorized());
@@ -637,6 +651,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(GeenRuimte))]
 [JsonSerializable(typeof(MetadataDto))]
 [JsonSerializable(typeof(PluginWaarden))]
+[JsonSerializable(typeof(PluginInstallatie))]
 [JsonSerializable(typeof(IReadOnlyList<PluginStatus>))]
 [JsonSerializable(typeof(Dictionary<string, JsonElement>))]
 [JsonSerializable(typeof(BibliotheekVerzoek))]

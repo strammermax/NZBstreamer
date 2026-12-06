@@ -54,16 +54,8 @@ public static class PluginCatalogus
             try
             {
                 var m = JsonSerializer.Deserialize(File.ReadAllText(pad), PluginJson.Default.PluginManifest);
-                if (m is null || string.IsNullOrWhiteSpace(m.Id) || m.Id != Path.GetFileName(dir))
-                    fouten.Add($"{Path.GetFileName(dir)}: id ontbreekt of wijkt af van de mapnaam");
-                else if (!m.Id.All(ch => char.IsAsciiLetterLower(ch) || char.IsAsciiDigit(ch) || ch == '-'))
-                    fouten.Add($"{m.Id}: id mag alleen kleine letters, cijfers en - bevatten");
-                else if (m.Programma.Contains("..") || Path.IsPathRooted(m.Programma))
-                    fouten.Add($"{m.Id}: programma moet binnen de pluginmap staan");
-                else if (SchemaFout(m) is { } f)
-                    fouten.Add($"{m.Id}: {f}");
-                else
-                    plugins.Add(m);
+                if (Fout(m, Path.GetFileName(dir)) is { } f) fouten.Add($"{m?.Id ?? Path.GetFileName(dir)}: {f}");
+                else plugins.Add(m!);
             }
             catch (JsonException e)
             {
@@ -71,6 +63,16 @@ public static class PluginCatalogus
             }
         }
         return (plugins, fouten);
+    }
+
+    /// <summary>Wat er mis is met een manifest (null = goed). <paramref name="mapNaam"/> null = niet tegen de map controleren.</summary>
+    public static string? Fout(PluginManifest? m, string? mapNaam)
+    {
+        if (m is null || string.IsNullOrWhiteSpace(m.Id) || (mapNaam is not null && m.Id != mapNaam)) return "id ontbreekt of wijkt af van de mapnaam";
+        if (!PluginPakket.GeldigId(m.Id)) return "id mag alleen kleine letters, cijfers en - bevatten";
+        if (string.IsNullOrWhiteSpace(m.Naam) || string.IsNullOrWhiteSpace(m.Versie)) return "naam of versie ontbreekt";
+        if (string.IsNullOrWhiteSpace(m.Programma) || m.Programma.Contains("..") || Path.IsPathRooted(m.Programma)) return "programma moet binnen de pluginmap staan";
+        return SchemaFout(m);
     }
 
     private static string? SchemaFout(PluginManifest m)

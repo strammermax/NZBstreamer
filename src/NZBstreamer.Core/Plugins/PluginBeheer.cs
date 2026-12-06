@@ -35,6 +35,8 @@ public sealed class PluginBeheer : IAsyncDisposable
         public int Herstarts;
         public string? Fout;
         public bool Klaar;
+        public required CancellationTokenSource Cts;
+        public Task? Taak;
     }
 
     public PluginBeheer(string dataMap, Func<string> kernUrl)
@@ -61,16 +63,68 @@ public sealed class PluginBeheer : IAsyncDisposable
     /// <summary>Start alle geldige plugins (op de achtergrond; wacht niet).</summary>
     public void StartAlles()
     {
-        foreach (var m in PluginCatalogus.Lees(pluginMap).Plugins)
-            if (!lopend.ContainsKey(m.Id))
-            {
-                var l = new Lopend { Manifest = m, Token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32)) };
-                if (lopend.TryAdd(m.Id, l)) _ = Task.Run(() => HoudLevendAsync(l));
-            }
+        foreach (var m in PluginCatalogus.Lees(pluginMap).Plugins) Start(m);
+    }
+
+    /// <summary>Start één plugin (als hij nog niet loopt).</summary>
+    public void Start(PluginManifest m)
+    {
+        if (stop.IsCancellationRequested || lopend.ContainsKey(m.Id)) return;
+        var l = new Lopend { Manifest = m, Token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32)), Cts = CancellationTokenSource.CreateLinkedTokenSource(stop.Token) };
+        if (lopend.TryAdd(m.Id, l)) l.Taak = Task.Run(() => HoudLevendAsync(l));
+    }
+
+    /// <summary>Stopt één plugin en wacht tot het proces weg is (bestanden zijn daarna vrij). False = liep niet.</summary>
+    public async Task<bool> StopAsync(string id)
+    {
+        if (!lopend.TryRemove(id, out var l)) return false;
+        await l.Cts.CancelAsync().ConfigureAwait(false);
+        if (l.Proces is { HasExited: false } p) try { p.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+        if (l.Taak is { } t) try { await t.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false); } catch (Exception e) when (e is TimeoutException or OperationCanceledException) { }
+        l.Cts.Dispose();
+        return true;
+    }
+
+    /// <summary>
+    /// Installeert (of up-/downgradet) een plugin uit een ZIP (5.12). De ZIP wordt eerst veilig uitgepakt en gecontroleerd;
+    /// pas daarna stopt de oude versie en komt de nieuwe op zijn plek. Instellingen en gegevens blijven staan.
+    /// </summary>
+    public async Task<PluginInstallatie> InstalleerAsync(Stream zip, bool starten = true, CancellationToken ct = default)
+    {
+        var tmp = Path.Combine(dataMap, "plugin-tmp");
+        var (map, m) = await PluginPakket.UitpakkenAsync(zip, tmp, ct).ConfigureAwait(false);
+        var doel = Path.Combine(pluginMap, m.Id);
+        var oud = PluginCatalogus.Lees(pluginMap).Plugins.FirstOrDefault(p => p.Id == m.Id)?.Versie;
+        await StopAsync(m.Id).ConfigureAwait(false);
+        Directory.CreateDirectory(pluginMap);
+        string? weg = null;
+        if (Directory.Exists(doel))
+        {
+            weg = Path.Combine(tmp, "oud-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(6)));
+            Directory.Move(doel, weg);
+        }
+        try { Directory.Move(map, doel); }
+        catch (IOException) { if (weg is not null) Directory.Move(weg, doel); throw; }       // oude versie terugzetten
+        if (weg is not null) try { Directory.Delete(weg, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        if (starten) Start(m);
+        return new PluginInstallatie(m, oud);
+    }
+
+    /// <summary>Stopt en verwijdert een plugin; met <paramref name="metGegevens"/> ook zijn gegevensmap. False = bestaat niet.</summary>
+    public async Task<bool> VerwijderAsync(string id, bool metGegevens)
+    {
+        var doel = Path.Combine(pluginMap, id);
+        if (!PluginPakket.GeldigId(id) || !Directory.Exists(doel)) return false;
+        await StopAsync(id).ConfigureAwait(false);
+        Directory.Delete(doel, true);
+        var eigen = Path.Combine(dataMap, "plugin-data", id);
+        if (metGegevens && Directory.Exists(eigen)) Directory.Delete(eigen, true);
+        return true;
     }
 
     private async Task HoudLevendAsync(Lopend l)
     {
+        var stop = l.Cts;
         var wacht = TimeSpan.FromSeconds(2);
         while (!stop.IsCancellationRequested)
         {
@@ -89,6 +143,7 @@ public sealed class PluginBeheer : IAsyncDisposable
     private async Task DraaiAsync(Lopend l)
     {
         var m = l.Manifest;
+        var stop = l.Cts;
         var map = Path.Combine(pluginMap, m.Id);
         var programma = Path.Combine(map, m.Programma);
         if (OperatingSystem.IsWindows() && !File.Exists(programma) && File.Exists(programma + ".exe")) programma += ".exe";
@@ -136,7 +191,7 @@ public sealed class PluginBeheer : IAsyncDisposable
         catch (OperationCanceledException) { }
         finally
         {
-            if (!p.HasExited) try { p.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            if (!p.HasExited) try { p.Kill(entireProcessTree: true); p.WaitForExit(5000); } catch (InvalidOperationException) { }
         }
     }
 

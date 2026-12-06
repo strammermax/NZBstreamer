@@ -57,3 +57,11 @@ De plugin moet `GET /health` beantwoorden met 200; de server wacht daar maximaal
 - `GET /api/plugins`: geïnstalleerde plugins met hun schema.
 - `GET /api/plugins/status`: per plugin `draait`, `herstarts`, `fout`.
 - `GET/PUT /api/plugins/<id>/instellingen`: zie opdracht 024 en `web/src/api/typen.ts`.
+- `POST /api/plugins` (body = ZIP, max 200 MB): installeren, of up-/downgraden als het id al bestaat. Antwoord
+  `{ plugin, vorigeVersie }`; bij een fout 400 met `{ melding }`. Instellingen en gegevens blijven staan.
+- `DELETE /api/plugins/<id>`: stoppen en verwijderen; met `?gegevens=true` ook instellingen en `plugin-data/<id>`.
+
+## Pakket (ZIP)
+`plugin.json` in de root van de ZIP, of in één map in de root (zoals `mijnplugin-1.0/plugin.json`), met het programma
+ernaast. De kern pakt veilig uit (geen paden buiten de map, max 10 000 bestanden en 1 GB), controleert het manifest
+en of het programma erin zit, en maakt het op Linux/macOS uitvoerbaar. Pas daarna wordt de oude versie vervangen.
