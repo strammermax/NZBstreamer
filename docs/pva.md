@@ -28,7 +28,7 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 | 1.9 | Webclient: Instellingen-scherm + NZB openen, bestanden tonen en speler op echte stream ✔ | X | 1.4, 1.7 |
 | 1.10 | Testen met echte newsserver en NZB (bezig: verbinding, parser en RAR-headers werken met echte data; 73 volumes in 3,4 s; nog een streambare release afspelen) | E | 1.7 |
 | 1.11 | ✔ (RAR5; RAR4-wachtwoord nog niet) RAR met wachtwoord streamen: RAR5 AES-256-CBC (sleutel via PBKDF2) en RAR4 AES-128, ontsleutelen tijdens lezen met doorspoelen (IV = vorig blok); wachtwoord uit NZB-metadata, spot of gebruiker | C | 1.6, 5.7 |
-| 1.12 | ✔ (server; scherm nog: Codex) Eerst downloaden, dan afspelen (gecomprimeerde RAR): downloaden + PAR2-controle/herstel + uitpakken naar tijdelijke map, voortgang via API, daarna afspelen; opruimen na kijken | C/X | 1.7 |
+| 1.12 | ✔ Eerst downloaden, dan afspelen (gecomprimeerde RAR): downloaden + PAR2-controle/herstel + uitpakken naar tijdelijke map, voortgang via API, daarna afspelen; opruimen na kijken | C/X | 1.7 |
 
 ## Fase 2 — Spots zoeken
 | # | Taak | Wie | Hangt af van |
@@ -101,3 +101,4 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 4. **Gedeelde contracten** (API-vormen, `typen.ts`, `plugin.json`) wijzigt alleen Claude, en eerst in de opdracht.
 5. **Klein en vaak committen**, met een duidelijke boodschap. Vóór je begint: `git status` moet schoon zijn.
 6. **Klaar = melden** ("opdracht 00X klaar, N tests groen"); Claude pusht en zet de taak in het PvA op klaar.
+7. **Server en build parallel:** een tweede server kan op een andere poort draaien (bijv. `8101`), maar een andere poort voorkomt geen DLL-vergrendeling door een draaiende server. Voor `pwsh build.ps1 -Snel` moet die server stoppen, of moet de build aparte uitvoermappen gebruiken.
