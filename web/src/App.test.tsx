@@ -20,3 +20,18 @@ describe('sneltoetshulp', () => {
     expect(openen).toHaveFocus()
   })
 })
+
+describe('mobiele navigatie', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+  it('toont op smalle breedte een menuknop en klapt de zijbalk open', async () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, media: '(max-width: 760px)', addEventListener: vi.fn(), removeEventListener: vi.fn() })))
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404, json: async () => ({ melding: 'Niet gevonden' }) })))
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><App /></QueryClientProvider>)
+    const openen = await screen.findByRole('button', { name: 'Navigatiemenu openen' })
+    expect(screen.queryByRole('complementary', { name: 'Navigatie' })).not.toBeInTheDocument()
+    fireEvent.click(openen)
+    expect(screen.getByRole('complementary', { name: 'Navigatie' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Navigatiemenu sluiten' })).toHaveAttribute('aria-expanded', 'true')
+  })
+})

@@ -18,6 +18,9 @@
 .instellingen:hover, .instellingen[aria-current="page"] { background: #29233a; color: var(--sa-accent); }
 :global(:focus-visible) { outline: 2px solid var(--sa-accent); outline-offset: 3px; }
 .hulpKnop { width: 2rem; height: 2rem; border: 1px solid #475569; border-radius: 50%; color: #e2e8f0; background: #1e293b; font-weight: 700; cursor: pointer; }
+.menuKnop { display: none; flex: 0 0 2.75rem; width: 2.75rem; height: 2.75rem; border: 1px solid var(--sa-line); border-radius: .4rem; color: var(--sa-ink); background: #1e293b; font-size: 1.3rem; cursor: pointer; }
+.pwaBanner { position: fixed; z-index: 40; right: 1rem; bottom: 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .8rem 1rem; border: 1px solid #53627a; border-radius: .6rem; color: var(--sa-ink); background: #172235; box-shadow: 0 .5rem 1.5rem #0008; }
+.pwaBanner button { min-height: 44px; padding: .45rem .8rem; border: 0; border-radius: .35rem; color: #111827; background: #d7c6f0; font-weight: 700; }
 .hulpAchtergrond { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 1rem; background: #18202dbb; }
 .hulp { width: min(36rem, 100%); max-height: 90vh; overflow: auto; padding: 1.25rem; color: #e2e8f0; background: #111827; border: 1px solid var(--sa-line); border-radius: .5rem; box-shadow: 0 1rem 3rem #0008; }
 .hulp h2 { margin-top: 0; }
@@ -35,19 +38,27 @@
 .inhoud :global(th) { color: #9eabc0; font-size: .75rem; font-weight: 700; letter-spacing: .045em; text-transform: uppercase; }
 .inhoud :global(td), .inhoud :global(th) { border-color: #263449; }
 @media (max-width: 760px) {
-  .app { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "header" "sidebar" "content"; }
-  .kop { position: sticky; align-items: center; padding: .55rem .8rem; }
-  .kop h1 { flex-basis: auto; }
+  .compact { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "header" "content"; }
+  .compact { width: 100%; max-width: 100vw; overflow-x: clip; }
+  .compact.menuOpen { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: "header" "sidebar" "content"; }
+  .compact .kop { position: sticky; align-items: center; padding: .45rem .65rem; }
+  .compact .menuKnop { display: block; }
+  .compact .kop h1 { flex: 1 1 auto; min-width: 0; font-size: .95rem; }
+  .compact .kopActies { flex: 0 1 auto; }
   .kopActies { gap: .5rem; }
   .paginatitel { display: none; }
-  .zijbalk { position: sticky; top: 3.25rem; z-index: 10; height: auto; flex-direction: row; align-items: center; gap: .35rem; padding: .4rem .55rem; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--sa-line); }
-  .navLabel,.zijbalkVoet { display: none; }
-  .navigatie { display: flex; width: max-content; }
-  .navlink { white-space: nowrap; }
-  .inhoud { padding: .85rem; }
+  .compact .zijbalk { display: none; position: static; height: auto; flex-direction: column; align-items: stretch; gap: .25rem; padding: .6rem; overflow: visible; border-right: 0; border-bottom: 1px solid var(--sa-line); }
+  .compact.menuOpen .zijbalk { display: flex; }
+  .compact .navLabel { display: block; }
+  .compact .zijbalkVoet { display: none; }
+  .compact .navigatie { display: grid; width: auto; }
+  .compact .navlink { min-height: 44px; white-space: nowrap; }
+  .compact .inhoud { padding: .55rem; }
+  .compact :global(button), .compact :global([role="button"]) { min-height: 44px; }
 }
 @media (max-width: 520px) {
-  .kop { flex-wrap: wrap; }
-  .kopActies { flex-wrap: wrap; }
-  .hulpKnop { display: none; }
+  .compact .kop { flex-wrap: wrap; gap: .4rem; }
+  .compact .kopActies { flex: 1 0 100%; justify-content: flex-start; flex-wrap: wrap; gap: .35rem; }
+  .compact .hulpKnop, .compact .instellingen { width: 2.75rem; height: 2.75rem; }
+  .compact .inhoud :global(button), .compact .inhoud :global(a[role="button"]) { min-height: 44px; }
 }

@@ -32,6 +32,38 @@ function SneltoetsHulp({ sluiten }: { sluiten: () => void }) {
 export default function App() {
   const route = useRoute()
   const [hulpOpen, setHulpOpen] = useState(false)
+  const [compact, setCompact] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [nieuweVersie, setNieuweVersie] = useState(false)
+  const versieVernieuwd = useRef(false)
+  useEffect(() => {
+    const media = window.matchMedia?.('(max-width: 760px)')
+    if (!media) return
+    const wijzig = () => { setCompact(media.matches); if (!media.matches) setMenuOpen(false) }
+    wijzig()
+    media.addEventListener?.('change', wijzig)
+    return () => media.removeEventListener?.('change', wijzig)
+  }, [])
+  useEffect(() => {
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+    let registratie: ServiceWorkerRegistration | undefined
+    const klaar = (worker?: ServiceWorker | null) => {
+      if (worker?.state === 'installed' && navigator.serviceWorker.controller) setNieuweVersie(true)
+    }
+    const update = () => { if (registratie?.waiting && navigator.serviceWorker.controller) setNieuweVersie(true) }
+    const gevonden = () => {
+      const worker = registratie?.installing
+      worker?.addEventListener('statechange', () => klaar(worker))
+    }
+    const controller = () => { if (versieVernieuwd.current) window.location.reload() }
+    void navigator.serviceWorker.register('/sw.js').then(reg => {
+      registratie = reg
+      update()
+      reg.addEventListener('updatefound', gevonden)
+    }).catch(() => {})
+    navigator.serviceWorker.addEventListener('controllerchange', controller)
+    return () => { registratie?.removeEventListener('updatefound', gevonden); navigator.serviceWorker.removeEventListener('controllerchange', controller) }
+  }, [])
   useEffect(() => {
     const toets = (event: KeyboardEvent) => {
       const doel = event.target instanceof HTMLElement ? event.target : null
@@ -50,8 +82,9 @@ export default function App() {
   if (route.scherm === 'speler' && route.los) return <main className={styles.app}><Speler releaseId={route.releaseId} standalone bestand={route.bestand} /></main>
   const pagina = ({ posters: 'Spots', detail: 'Spots', nzb: 'NZB', speler: 'Speler', bibliotheek: 'Bibliotheek', downloads: 'Downloads', status: 'Overzicht', plugins: 'Plugins', instellingen: 'Instellingen' } as Record<string, string>)[route.scherm]
   return (
-    <div className={styles.app}>
+    <div className={`${styles.app} ${compact ? styles.compact : ''} ${menuOpen ? styles.menuOpen : ''}`}>
       <header className={styles.kop}>
+        {compact && <button type="button" className={styles.menuKnop} aria-label={menuOpen ? 'Navigatiemenu sluiten' : 'Navigatiemenu openen'} aria-expanded={menuOpen} aria-controls="hoofdnavigatie" onClick={() => setMenuOpen(open => !open)}>{menuOpen ? '×' : '☰'}</button>}
         <h1><a href="#/" aria-label="NZBstreamer, naar Spots">NZBstreamer</a></h1>
         <div className={styles.kopActies}>
           <span className={styles.paginatitel}>{pagina}</span>
@@ -65,21 +98,21 @@ export default function App() {
           </div>
         </div>
       </header>
-      <aside className={styles.zijbalk} aria-label="Navigatie">
+      {(!compact || menuOpen) && <aside id="hoofdnavigatie" className={styles.zijbalk} aria-label="Navigatie">
         <div className={styles.navLabel}>WERKRUIMTE</div>
         <nav className={styles.navigatie} aria-label="Hoofdnavigatie">
-          <a className={styles.navlink} href="#/" aria-current={['posters', 'detail'].includes(route.scherm) ? 'page' : undefined}><span aria-hidden="true">▦</span> Spots</a>
-          <a className={styles.navlink} href="#/bibliotheek" aria-current={route.scherm === 'bibliotheek' ? 'page' : undefined}><span aria-hidden="true">▤</span> Bibliotheek</a>
-          <a className={styles.navlink} href="#/downloads" aria-current={route.scherm === 'downloads' ? 'page' : undefined}><span aria-hidden="true">⇩</span> Downloads</a>
-          <a className={styles.navlink} href="#/status" aria-current={route.scherm === 'status' ? 'page' : undefined}><span aria-hidden="true">◫</span> Overzicht</a>
+          <a className={styles.navlink} href="#/" onClick={() => setMenuOpen(false)} aria-current={['posters', 'detail'].includes(route.scherm) ? 'page' : undefined}><span aria-hidden="true">▦</span> Spots</a>
+          <a className={styles.navlink} href="#/bibliotheek" onClick={() => setMenuOpen(false)} aria-current={route.scherm === 'bibliotheek' ? 'page' : undefined}><span aria-hidden="true">▤</span> Bibliotheek</a>
+          <a className={styles.navlink} href="#/downloads" onClick={() => setMenuOpen(false)} aria-current={route.scherm === 'downloads' ? 'page' : undefined}><span aria-hidden="true">⇩</span> Downloads</a>
+          <a className={styles.navlink} href="#/status" onClick={() => setMenuOpen(false)} aria-current={route.scherm === 'status' ? 'page' : undefined}><span aria-hidden="true">◫</span> Overzicht</a>
         </nav>
         <div className={styles.navLabel}>BEHEER</div>
         <nav className={styles.navigatie} aria-label="Beheer">
-          <a className={styles.navlink} href="#/plugins" aria-current={route.scherm === 'plugins' ? 'page' : undefined}><span aria-hidden="true">⌘</span> Plugins</a>
-          <a className={styles.navlink} href="#/instellingen" aria-current={route.scherm === 'instellingen' ? 'page' : undefined}><span aria-hidden="true">⚙</span> Instellingen</a>
+          <a className={styles.navlink} href="#/plugins" onClick={() => setMenuOpen(false)} aria-current={route.scherm === 'plugins' ? 'page' : undefined}><span aria-hidden="true">⌘</span> Plugins</a>
+          <a className={styles.navlink} href="#/instellingen" onClick={() => setMenuOpen(false)} aria-current={route.scherm === 'instellingen' ? 'page' : undefined}><span aria-hidden="true">⚙</span> Instellingen</a>
         </nav>
         <div className={styles.zijbalkVoet}><span className={styles.punt} /> NZBstreamer</div>
-      </aside>
+      </aside>}
       <div className={styles.inhoud}>
         {route.scherm === 'instellingen' && <Instellingen />}
         {route.scherm === 'plugins' && <Plugins />}
@@ -91,6 +124,7 @@ export default function App() {
         {route.scherm === 'speler' && <Speler releaseId={route.releaseId} context={route.context} bestand={route.bestand} />}
         {route.scherm === 'nzb' && <NzbDetail id={route.id} />}
       </div>
+      {nieuweVersie && <div className={styles.pwaBanner} role="status"><span>Nieuwe versie beschikbaar</span><button type="button" onClick={() => { versieVernieuwd.current = true; navigator.serviceWorker.controller?.postMessage({ type: 'SKIP_WAITING' }) }}>Nieuwe versie — vernieuwen</button></div>}
       {hulpOpen && <SneltoetsHulp sluiten={() => setHulpOpen(false)} />}
     </div>
   )
