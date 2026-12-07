@@ -177,7 +177,7 @@ const SpotsPagina = () => {
       {!bezig && !fout && zichtbaar.length === 0 && <Card body>Geen spots gevonden.</Card>}
 
       {weergave.indeling === 'lijst' ? (
-        zichtbaar.length > 0 && <SpotTabel spots={zichtbaar} info={info} bewaard={bewaard} sab={sab} wisselBewaard={wisselBewaard} velden={weergave.kaartvelden} />
+        zichtbaar.length > 0 && <SpotTabel spots={zichtbaar} info={info} bewaard={bewaard} sab={sab} wisselBewaard={wisselBewaard} weergave={weergave} zetWeergave={(nieuw) => { schrijfWeergave(nieuw); setWeergave(nieuw) }} />
       ) : (
         <div className="spotwand" style={{ '--hoogte': '22rem' } as CSSProperties}>
           {zichtbaar.map((spot) => (

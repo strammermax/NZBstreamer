@@ -215,8 +215,12 @@ export const api = {
     if (!r.ok) throw new ApiFout(r.status, `Downloadstatus ophalen mislukt (${r.status}).`)
     return await r.json() as DownloadStatus
   },
-  downloadStart: async (id: string, wachtwoord?: string): Promise<DownloadStatus> => {
-    const pad = `/api/download/${encodeURIComponent(id)}${wachtwoord ? `?wachtwoord=${encodeURIComponent(wachtwoord)}` : ''}`
+  // alles: ook zonder video geslaagd (boeken, muziek, apps).
+  downloadStart: async (id: string, wachtwoord?: string, alles?: boolean): Promise<DownloadStatus> => {
+    const vraag = new URLSearchParams()
+    if (wachtwoord) vraag.set('wachtwoord', wachtwoord)
+    if (alles) vraag.set('alles', 'true')
+    const pad = `/api/download/${encodeURIComponent(id)}${vraag.size ? `?${vraag}` : ''}`
     const r = await fetch(pad, { method: 'POST', headers: { Accept: 'application/json' } })
     if (r.status === 507) throw new DownloadGeenRuimte(await r.json() as GeenRuimte)
     if (!r.ok) throw new ApiFout(r.status, await foutMelding(r, `Download starten mislukt (${r.status}).`))
@@ -226,6 +230,11 @@ export const api = {
     const r = await fetch(`/api/download/${encodeURIComponent(id)}`, { method: 'DELETE' })
     if (!r.ok) throw new ApiFout(r.status, `Download verwijderen mislukt (${r.status}).`)
   },
+  downloadBestanden: (id: string) => haal<{ nr: number; naam: string; grootte: number }[]>(`/api/download/${encodeURIComponent(id)}/bestanden`),
+  downloadBestandUrl: (id: string, nr: number) => `/api/download/${encodeURIComponent(id)}/bestanden/${nr}`,
+  // Zonder nummers: alles.
+  downloadZipUrl: (id: string, naam: string, nummers: number[] = []) =>
+    `/api/download/${encodeURIComponent(id)}/zip?${new URLSearchParams([['naam', naam], ...nummers.map((n) => ['nr', String(n)])])}`,
   downloadStreamUrl: (id: string) => `/api/download/${encodeURIComponent(id)}/stream`,
   ondertitels: (id: string) => haal<Ondertitel[]>(`/api/nzb/${encodeURIComponent(id)}/ondertitels`),
   ondertitelUrl: (id: string, bestand: string) => `/api/nzb/${encodeURIComponent(id)}/ondertitel?bestand=${encodeURIComponent(bestand)}`,

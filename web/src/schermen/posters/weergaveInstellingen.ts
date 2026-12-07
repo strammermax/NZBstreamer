@@ -13,6 +13,8 @@ export type SpotWeergaveInstellingen = {
   gegroepeerd: boolean
   autoLaden: boolean
   kaartvelden: { imdb: boolean; reacties: boolean; grootte: boolean; afzender: boolean; datum: boolean }
+  lijstkolommen?: string[] // extra kolommen in de lijstweergave
+  kolomvolgorde?: string[]
 }
 
 export const STANDAARD_WEERGAVE: SpotWeergaveInstellingen = {
@@ -41,6 +43,8 @@ export function leesWeergave(): SpotWeergaveInstellingen {
         gegroepeerd: typeof waarde.gegroepeerd === 'boolean' ? waarde.gegroepeerd : true,
         autoLaden: typeof waarde.autoLaden === 'boolean' ? waarde.autoLaden : true,
         kaartvelden: { ...STANDAARD_WEERGAVE.kaartvelden, ...waarde.kaartvelden },
+        lijstkolommen: Array.isArray(waarde.lijstkolommen) ? waarde.lijstkolommen : [],
+        kolomvolgorde: Array.isArray(waarde.kolomvolgorde) ? waarde.kolomvolgorde : [],
       }
     }
     return { ...STANDAARD_WEERGAVE, gegroepeerd: localStorage.getItem('nzbstreamer.spots.gegroepeerd') !== 'false' }

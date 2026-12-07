@@ -1,7 +1,7 @@
 export type Spot = {
   tag: string
   spotterId: string | null
-  messageId: string
+  waardering?: number | null; messageId: string
   titel: string
   poster: string // naam van de spotter
   categorie: number

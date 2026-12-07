@@ -1,20 +1,46 @@
 // De lijstweergave van het overzicht: één regel per spot, met dezelfde knoppen als de kaart.
 import { Link, useSearchParams } from 'react-router'
-import { Badge, Button, Card, Table } from 'react-bootstrap'
+import { Badge, Button, Card, Dropdown, Form, Table } from 'react-bootstrap'
 import type { SpotWeergaveInstellingen } from '@/schermen/posters/weergaveInstellingen'
 import { datum, grootte, soort } from './soort'
 import type { FilmInfo, Spot } from './types'
 import { useNzbActie } from './useNzbActie'
 import SpotDownloadKnoppen from './SpotDownloadKnoppen'
-import { useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import Sortable from 'sortablejs'
 
-type RijProps = { spot: Spot; info: FilmInfo | null; bewaard: boolean; sab: boolean; wisselBewaard: (id: string) => void; velden: SpotWeergaveInstellingen['kaartvelden'] }
+// Extra kolommen die je zelf aan de lijst kunt toevoegen.
+const EXTRA: { id: string; naam: string; waarde: (spot: Spot) => string | number }[] = [
+  { id: 'categorie', naam: 'Categorie', waarde: (s) => soort(s).naam },
+  { id: 'resolutie', naam: 'Resolutie', waarde: (s) => /2160p|1080p|720p|576p|480p/i.exec(s.titel)?.[0].toLowerCase() ?? '' },
+  { id: 'versies', naam: 'Versies', waarde: (s) => s.versies ?? 1 },
+  { id: 'tag', naam: 'Tag', waarde: (s) => s.tag ?? '' },
+  { id: 'spottercijfer', naam: 'Cijfer spotters', waarde: (s) => s.waardering?.toLocaleString('nl-NL', { maximumFractionDigits: 1 }) ?? '' },
+]
+const STANDAARDKOLOMMEN = [['imdb', 'Cijfer'], ['reacties', 'Reacties'], ['grootte', 'Grootte'], ['afzender', 'Spotter'], ['datum', 'Datum']] as const
+
+// De kolommen tussen Titel en de knoppen; je sleept ze in een eigen volgorde.
+const VOLGORDE: string[] = [...STANDAARDKOLOMMEN.map(([id]) => id), ...EXTRA.map((k) => k.id)]
+
+function cel(kolom: string, spot: Spot, info: FilmInfo | null): ReactNode {
+  switch (kolom) {
+    case 'imdb': return info?.waardering ? <Badge bg="warning" text="dark">★ {info.waardering.toLocaleString('nl-NL', { maximumFractionDigits: 1 })}</Badge> : null
+    case 'reacties': return spot.reacties || ''
+    case 'grootte': return grootte(spot.grootte)
+    case 'afzender': return spot.poster
+    case 'datum': return datum(spot.datum)
+    default: return EXTRA.find((k) => k.id === kolom)?.waarde(spot)
+  }
+}
+const celKlasse = (kolom: string) => (kolom === 'reacties' || kolom === 'grootte' ? 'text-end text-nowrap' : kolom === 'afzender' ? 'text-break' : 'text-nowrap')
+
+type RijProps = { kolommen: string[]; spot: Spot; info: FilmInfo | null; bewaard: boolean; sab: boolean; wisselBewaard: (id: string) => void }
 
 const Icoon = ({ naam, kleur }: { naam: string; kleur?: string }) => (
   <svg className="sa-icon kaart-icoon" style={kleur ? { color: kleur, stroke: kleur } : undefined} aria-hidden="true"><use href={`/icons/sprite.svg#${naam}`}></use></svg>
 )
 
-const Rij = ({ spot, info, bewaard, sab, wisselBewaard, velden }: RijProps) => {
+const Rij = ({ spot, info, bewaard, sab, wisselBewaard, kolommen }: RijProps) => {
   const { doe, bezig, melding } = useNzbActie(spot.messageId)
   const s = soort(spot)
   const [fout, setFout] = useState('')
@@ -34,25 +60,21 @@ const Rij = ({ spot, info, bewaard, sab, wisselBewaard, velden }: RijProps) => {
           {fout && <span role="alert" className="ms-2 text-danger">{fout}</span>}
         </div>
       </td>
-      {velden.imdb && <td className="text-nowrap">{info?.waardering ? <Badge bg="warning" text="dark">★ {info.waardering.toLocaleString('nl-NL', { maximumFractionDigits: 1 })}</Badge> : null}</td>}
-      {velden.reacties && <td className="text-end">{spot.reacties || ''}</td>}
-      {velden.grootte && <td className="text-end text-nowrap">{grootte(spot.grootte)}</td>}
-      {velden.afzender && <td className="text-break">{spot.poster}</td>}
-      {velden.datum && <td className="text-nowrap">{datum(spot.datum)}</td>}
+      {kolommen.map((k) => <td key={k} className={celKlasse(k)}>{cel(k, spot, info)}</td>)}
       <td className="text-end text-nowrap">
-        <Button size="sm" className="me-1" variant={bewaard ? 'warning' : 'outline-secondary'} aria-pressed={bewaard} title={bewaard ? 'Niet meer bewaren' : 'Bewaren'} onClick={() => wisselBewaard(spot.messageId)}>★</Button>
-        {video && <SpotDownloadKnoppen spot={spot} info={info} meld={setFout} />}
+        <SpotDownloadKnoppen spot={spot} info={info} video={video} meld={setFout} />
         {sab && <Button size="sm" className="me-1" variant="success" disabled={bezig} title="Naar SABnzbd" onClick={() => void doe('sab')}>SAB</Button>}
-        <Button size="sm" variant="outline-primary" disabled={bezig} title="NZB-bestand downloaden" onClick={() => void doe('nzb')}>NZB</Button>
+        <Button size="sm" className="me-1" variant="outline-primary" disabled={bezig} title="NZB-bestand downloaden" onClick={() => void doe('nzb')}>NZB</Button>
+        <Button size="sm" variant={bewaard ? 'warning' : 'outline-secondary'} aria-pressed={bewaard} title={bewaard ? 'Niet meer bewaren' : 'Bewaren'} onClick={() => wisselBewaard(spot.messageId)}>★</Button>
       </td>
     </tr>
   )
 }
 
-type Props = { spots: Spot[]; info: Record<string, FilmInfo | null>; bewaard: Set<string>; sab: boolean; wisselBewaard: (id: string) => void; velden: SpotWeergaveInstellingen['kaartvelden'] }
+type Props = { weergave: SpotWeergaveInstellingen; zetWeergave: (nieuw: SpotWeergaveInstellingen) => void; spots: Spot[]; info: Record<string, FilmInfo | null>; bewaard: Set<string>; sab: boolean; wisselBewaard: (id: string) => void }
 
 // Klikbare kolomkop: sorteert alle spots op de server; nog eens klikken keert de volgorde om.
-const Kop = ({ veld, eerst = 'asc', rechts, children }: { veld: string; eerst?: 'asc' | 'desc'; rechts?: boolean; children: string }) => {
+const Kop = ({ veld, kolom, eerst = 'asc', rechts, children }: { kolom?: string; veld: string; eerst?: 'asc' | 'desc'; rechts?: boolean; children: string }) => {
   const [adres, zetAdres] = useSearchParams()
   const [nu, richting] = (adres.get('sorteer') ?? 'datum-desc').split('-')
   const actief = nu === veld
@@ -62,7 +84,7 @@ const Kop = ({ veld, eerst = 'asc', rechts, children }: { veld: string; eerst?: 
     zetAdres(nieuw)
   }
   return (
-    <th className={rechts ? 'text-end' : undefined} aria-sort={actief ? (richting === 'asc' ? 'ascending' : 'descending') : undefined}>
+    <th data-kolom={kolom} className={`${kolom ? 'kolom' : ''}${rechts ? ' text-end' : ''}`} title={kolom ? 'Sleep om te verplaatsen' : undefined} aria-sort={actief ? (richting === 'asc' ? 'ascending' : 'descending') : undefined}>
       <button type="button" className={`btn btn-link p-0 fw-bold text-nowrap text-decoration-none ${actief ? 'text-primary' : 'text-body'}`} title={`Sorteren op ${children.toLowerCase()}`} onClick={klik}>
         {children} <span aria-hidden="true" className={actief ? undefined : 'opacity-25'}>{actief ? (richting === 'asc' ? '▲' : '▼') : '↕'}</span>
       </button>
@@ -70,26 +92,69 @@ const Kop = ({ veld, eerst = 'asc', rechts, children }: { veld: string; eerst?: 
   )
 }
 
-const SpotTabel = ({ spots, info, bewaard, sab, wisselBewaard, velden }: Props) => (
+const SpotTabel = ({ spots, info, bewaard, sab, wisselBewaard, weergave, zetWeergave }: Props) => {
+  const velden = weergave.kaartvelden
+  const gekozen = weergave.lijstkolommen ?? []
+  const bewaardeVolgorde = weergave.kolomvolgorde ?? []
+  const volgorde = [...bewaardeVolgorde.filter((k) => VOLGORDE.includes(k)), ...VOLGORDE.filter((k) => !bewaardeVolgorde.includes(k))]
+  const kolommen = volgorde.filter((k) => (k in velden ? velden[k as keyof typeof velden] : gekozen.includes(k)))
+
+  // Slepen aan een kolomkop; Sortable zet de kop terug, React tekent daarna de nieuwe volgorde.
+  const kopregel = useRef<HTMLTableRowElement>(null)
+  const laatste = useRef({ weergave, volgorde, zetWeergave })
+  laatste.current = { weergave, volgorde, zetWeergave }
+  useEffect(() => {
+    if (!kopregel.current) return
+    const sleep = Sortable.create(kopregel.current, {
+      draggable: '.kolom',
+      animation: 150,
+      onEnd: ({ item, from, oldIndex, newIndex }) => {
+        if (oldIndex === undefined || newIndex === undefined || oldIndex === newIndex) return
+        const zichtbaar = [...from.querySelectorAll<HTMLElement>('.kolom')].map((th) => th.dataset.kolom!)
+        from.removeChild(item)
+        from.insertBefore(item, from.children[oldIndex] ?? null)
+        const nu = laatste.current
+        let i = 0
+        // Verborgen kolommen houden hun plek.
+        nu.zetWeergave({ ...nu.weergave, kolomvolgorde: nu.volgorde.map((k) => (zichtbaar.includes(k) ? zichtbaar[i++] : k)) })
+      },
+    })
+    return () => sleep.destroy()
+  }, [])
+
+  const kop = (k: string) => {
+    if (k === 'grootte') return <Kop key={k} kolom={k} veld="grootte" eerst="desc" rechts>Grootte</Kop>
+    if (k === 'afzender') return <Kop key={k} kolom={k} veld="afzender">Spotter</Kop>
+    if (k === 'datum') return <Kop key={k} kolom={k} veld="datum" eerst="desc">Datum</Kop>
+    const naam = STANDAARDKOLOMMEN.find(([id]) => id === k)?.[1] ?? EXTRA.find((e) => e.id === k)?.naam
+    return <th key={k} data-kolom={k} className={`kolom text-nowrap${k === 'reacties' ? ' text-end' : ''}`} title="Sleep om te verplaatsen" style={{ cursor: 'move' }}>{naam}</th>
+  }
+  return (
   <Card className="shadow-sm">
     <Table hover responsive className="spotlijst align-middle mb-0">
       <thead>
-        <tr>
+        <tr ref={kopregel}>
           <th><span className="visually-hidden">Afbeelding</span></th>
           <Kop veld="titel">Titel</Kop>
-          {velden.imdb && <th>Cijfer</th>}
-          {velden.reacties && <th className="text-end">Reacties</th>}
-          {velden.grootte && <Kop veld="grootte" eerst="desc" rechts>Grootte</Kop>}
-          {velden.afzender && <Kop veld="afzender">Spotter</Kop>}
-          {velden.datum && <Kop veld="datum" eerst="desc">Datum</Kop>}
-          <th><span className="visually-hidden">Acties</span></th>
+          {kolommen.map(kop)}
+          <th className="text-end">
+            <Dropdown autoClose="outside" align="end">
+              <Dropdown.Toggle size="sm" variant="outline-secondary">Kolommen</Dropdown.Toggle>
+              <Dropdown.Menu popperConfig={{ strategy: 'fixed' }} renderOnMount className="p-3 fw-normal text-start">
+                {STANDAARDKOLOMMEN.map(([id, naam]) => <Form.Check key={id} type="switch" id={`kolom-${id}`} label={naam} checked={velden[id]} onChange={(e) => zetWeergave({ ...weergave, kaartvelden: { ...velden, [id]: e.target.checked } })} />)}
+                <Dropdown.Divider />
+                {EXTRA.map((k) => <Form.Check key={k.id} type="switch" id={`kolom-${k.id}`} label={k.naam} checked={gekozen.includes(k.id)} onChange={(e) => zetWeergave({ ...weergave, lijstkolommen: e.target.checked ? [...gekozen, k.id] : gekozen.filter((g) => g !== k.id) })} />)}
+              </Dropdown.Menu>
+            </Dropdown>
+          </th>
         </tr>
       </thead>
       <tbody>
-        {spots.map((spot) => <Rij key={spot.messageId} spot={spot} info={info[spot.messageId] ?? null} bewaard={bewaard.has(spot.messageId)} sab={sab} wisselBewaard={wisselBewaard} velden={velden} />)}
+        {spots.map((spot) => <Rij key={spot.messageId} spot={spot} info={info[spot.messageId] ?? null} bewaard={bewaard.has(spot.messageId)} sab={sab} wisselBewaard={wisselBewaard} kolommen={kolommen} />)}
       </tbody>
     </Table>
   </Card>
-)
+  )
+}
 
 export default SpotTabel
