@@ -63,6 +63,7 @@ Basisadres: `https://getwebora.com/smartadmin/html/`. Ook lokaal in `HTML-templa
 | Detailpagina | `profile.html` | door eigenaar gekozen |
 | Blokken op de schermen (inklapbaar, volledig scherm) | `ui-panels.html` | door eigenaar genoemd |
 | Vensters (bevestigen, sneltoetshulp, NZB openen) | `ui-modal.html` | door eigenaar gekozen |
+| Diavoorstelling (voorstel: nieuwste films bovenaan, of beelden op de detailpagina) | `ui-carousels.html` | door eigenaar genoemd; plek nog kiezen |
 | Overzicht | `dashboard-control-center.html` | voorstel |
 | Reacties bij een spot | `forum-discussion.html` | voorstel |
 | Instellingen en plugins | `forms-*.html` | voorstel |
