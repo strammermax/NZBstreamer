@@ -111,11 +111,12 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 ## Nu bezig
 | Opdracht | Wie | Werk |
 |---|---|---|
-| 041 | Codex (daarna) | Subfilters inklappen |
+| 042 | Codex (volgende) | Spotdetail, navigatie, knoppen en instellingen-opmaak controleren en rechttrekken |
 
 ## Recent afgerond
 | Opdracht | Wie | Resultaat | Commit | Verificatie |
 |---|---|---|---|---|
+| 041 | Codex | Subfilters standaard ingeklapt met onthouden voorkeur, actieve chips, teller, wissen en gegroepeerde opties | lokaal | `pwsh build.ps1 -Snel`: 355 NUnit- en 145 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |
 | 040 | Codex | Trailerknop op spotdetail opent de YouTube-link in een nieuw tabblad; tests met en zonder trailer | lokaal | `pwsh build.ps1 -Snel`: 355 NUnit- en 142 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |
 | 039 | Codex | Centrale watchlist, ster op spotkaart/lijst/detail, combineerbaar bewaard-filter en lege-/foutstatus | `9526d0a` | `pwsh build.ps1 -Snel`: 355 NUnit- en 140 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |
 | 037 | Codex | Instellingen exporteren/importeren met wachtwoordbevestiging, overschrijfbevestiging, foutmelding en verversen van instellingenqueries | `26b19f9` | `pwsh build.ps1 -Snel`: 355 NUnit- en 137 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |

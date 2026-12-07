@@ -99,6 +99,16 @@ const resolutieFilters: SubFilter[] = [
   { id: '720p', label: '720p', match: s => /720p/i.test(`${s.titel} ${s.tag}`) },
   { id: 'x265', label: 'x265 / HEVC', match: s => /x265|h265|hevc/i.test(`${s.titel} ${s.tag}`) },
 ]
+const SUBFILTERS_OPEN_KEY = 'nzbstreamer.spots.subfilters.open'
+const filterLabel = (filter: SubFilter) => filter.group ? filter.label.slice(filter.group.length + 3) : filter.label
+const filterGroep = (filter: SubFilter) => {
+  if (filter.group === 'Formaat') return 'Formaat'
+  if (filter.group === 'Bron') return 'Bron'
+  if (filter.group?.startsWith('Taal')) return 'Taal/ondertitels'
+  if (filter.group === 'Genre') return 'Genre'
+  if (['2160p', '1080p', '720p', 'x265'].includes(filter.id)) return 'Resolutie'
+  return 'Overig'
+}
 const SUBFILTERS: Record<Categorie | 'alles', SubFilter[]> = {
   alles: latestFilters,
   beeld: [...videoFilters, ...resolutieFilters], series: [...videoFilters, ...resolutieFilters, { id: 'seizoen', label: 'Compleet seizoen', match: s => /compleet|complete|season|seizoen/i.test(s.titel) }],
@@ -165,6 +175,9 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
   const [vraag, zetVraag] = useState<ZoekvraagUi>(leesZoekvraagRoute)
   const [zoek, zetZoek] = useState(vraag.tekst ?? '')
   const [q, zetQ] = useState(zoek)
+  const [filtersOpen, zetFiltersOpen] = useState(() => {
+    try { return localStorage.getItem(SUBFILTERS_OPEN_KEY) === 'true' } catch { return false }
+  })
   const zoekveld = useRef<HTMLInputElement>(null)
   const zoekTimer = useRef<number | null>(null)
   const [weergave, zetWeergave] = useState<SpotWeergaveInstellingen>(leesWeergave)
@@ -213,6 +226,14 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
   const gekozenHoofdcategorie = gekozenCategorie && gekozenCategorie !== 'nieuw' && gekozenCategorie !== 'laatste24' ? gekozenCategorie : undefined
   const subfilters = [...(gekozenHoofdcategorie ? SUBFILTERS[gekozenHoofdcategorie] : []), ...SUBFILTERS.alles]
   const geselecteerdeSubfilters = vraag.subfilters ?? []
+  const subfilterGroepen = ['Formaat', 'Bron', 'Taal/ondertitels', 'Genre', 'Resolutie', 'Overig'].map(groep => ({
+    groep,
+    filters: subfilters.filter(filter => filterGroep(filter) === groep),
+  })).filter(item => item.filters.length > 0)
+  const zetFiltersOpenOpgeslagen = (open: boolean) => {
+    zetFiltersOpen(open)
+    try { localStorage.setItem(SUBFILTERS_OPEN_KEY, String(open)) } catch {}
+  }
   const categorie = gekozenCategorie && gekozenCategorie !== 'nieuw' && gekozenCategorie !== 'laatste24' ? mapping[gekozenCategorie] : undefined
   const subCodesPerGroep = new Map<string, string[]>()
   for (const filter of subfilters.filter(filter => filter.code && geselecteerdeSubfilters.includes(filter.id))) {
@@ -307,18 +328,29 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
           <label className={styles.samenvoegen}><input type="checkbox" checked={weergave.gegroepeerd} onChange={e => schrijfWeergave({ ...weergave, gegroepeerd: e.target.checked })} /> Versies samenvoegen</label>
           <button type="button" aria-pressed={vraag.bewaard ?? false} className={vraag.bewaard ? styles.filterActief : undefined} onClick={() => { const tekst = zoek.trim(); zetQ(tekst); wijzig({ ...vraag, tekst, bewaard: !vraag.bewaard }) }}>★ Bewaard</button>
         </div>
-        <div className={styles.subFilters} aria-label="Subfilters; Ctrl of Command selecteert meerdere">
-          <strong>Subfilters</strong>
-          {subfilters.map(filter => <button key={filter.id} type="button" aria-pressed={geselecteerdeSubfilters.includes(filter.id)} className={geselecteerdeSubfilters.includes(filter.id) ? styles.filterActief : undefined}
-            onClick={event => {
-              const actief = geselecteerdeSubfilters.includes(filter.id)
-              const volgende = event.ctrlKey || event.metaKey
-                ? actief ? geselecteerdeSubfilters.filter(id => id !== filter.id) : [...geselecteerdeSubfilters, filter.id]
-                : actief && geselecteerdeSubfilters.length === 1 ? [] : [filter.id]
-              wijzig({ ...vraag, subfilters: volgende })
-            }}>{filter.label}</button>)}
-          {geselecteerdeSubfilters.length > 0 && <button type="button" onClick={() => wijzig({ ...vraag, subfilters: [] })}>Filters wissen</button>}
-        </div>
+        <section className={styles.subFilters} aria-label="Subfilters">
+          <button type="button" aria-expanded={filtersOpen} aria-controls="spots-subfilters-paneel" onClick={() => zetFiltersOpenOpgeslagen(!filtersOpen)}>
+            Filters{geselecteerdeSubfilters.length > 0 ? ` (${geselecteerdeSubfilters.length})` : ''}
+          </button>
+          {!filtersOpen && geselecteerdeSubfilters.length > 0 && <div className={styles.actieveSubfilters} aria-label="Actieve filters">
+            {subfilters.filter(filter => geselecteerdeSubfilters.includes(filter.id)).map(filter => <button key={filter.id} type="button" aria-label={`Filter ${filterLabel(filter)} verwijderen`}
+              onClick={() => wijzig({ ...vraag, subfilters: geselecteerdeSubfilters.filter(id => id !== filter.id) })}>{filterLabel(filter)} ×</button>)}
+            <button type="button" onClick={() => wijzig({ ...vraag, subfilters: [] })}>Alles wissen</button>
+          </div>}
+          <div id="spots-subfilters-paneel" className={styles.subFilterPaneel} hidden={!filtersOpen} aria-label="Subfilteropties; Ctrl of Command selecteert meerdere">
+            {subfilterGroepen.map(({ groep, filters }) => <fieldset key={groep} className={styles.subFilterGroep}>
+              <legend>{groep}</legend>
+              {filters.map(filter => <button key={filter.id} type="button" aria-pressed={geselecteerdeSubfilters.includes(filter.id)} className={geselecteerdeSubfilters.includes(filter.id) ? styles.filterActief : undefined}
+                onClick={event => {
+                  const actief = geselecteerdeSubfilters.includes(filter.id)
+                  const volgende = event.ctrlKey || event.metaKey
+                    ? actief ? geselecteerdeSubfilters.filter(id => id !== filter.id) : [...geselecteerdeSubfilters, filter.id]
+                    : actief && geselecteerdeSubfilters.length === 1 ? [] : [filter.id]
+                  wijzig({ ...vraag, subfilters: volgende })
+                }}>{filterLabel(filter)}</button>)}
+            </fieldset>)}
+          </div>
+        </section>
         {totaal > 0 && <p className={styles.totaal}>{ongeveer ? 'ongeveer ' : ''}{totaal.toLocaleString('nl-NL')} spots</p>}
         {lijst.isPending && <p>Laden…</p>}
         {lijst.isError && <p role="alert">De spots konden niet geladen worden.</p>}

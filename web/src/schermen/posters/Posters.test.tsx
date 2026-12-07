@@ -8,7 +8,7 @@ import { SpotDetail } from '../detail/SpotDetail'
 import { Speler } from '../speler/Speler'
 import { leesRoute } from '../../onderdelen/route'
 import { STANDAARD_WEERGAVE, type SpotWeergaveInstellingen } from './weergaveInstellingen'
-afterEach(() => { cleanup(); localStorage.removeItem('nzbstreamer.spots.gegroepeerd'); localStorage.removeItem('nzbstreamer.weergave'); localStorage.removeItem('nzbstreamer.spots.sortering'); window.location.hash = '#/' })
+afterEach(() => { cleanup(); localStorage.removeItem('nzbstreamer.spots.gegroepeerd'); localStorage.removeItem('nzbstreamer.weergave'); localStorage.removeItem('nzbstreamer.spots.sortering'); localStorage.removeItem('nzbstreamer.spots.subfilters.open'); window.location.hash = '#/' })
 beforeEach(() => {
   window.location.hash = '#/'
   vi.restoreAllMocks()
@@ -31,6 +31,46 @@ const toon = (ui: React.ReactNode) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>)
 
 describe('posters → detail → speler', () => {
+  it('houdt het filterpaneel standaard dicht en onthoudt openen en sluiten', async () => {
+    vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 0, spots: [] })
+    toon(<Posters />)
+
+    const knop = screen.getByRole('button', { name: 'Filters' })
+    expect(knop).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByLabelText('Subfilteropties; Ctrl of Command selecteert meerdere')).toHaveAttribute('hidden')
+    fireEvent.click(knop)
+    expect(screen.getByRole('button', { name: 'Filters' })).toHaveAttribute('aria-expanded', 'true')
+    expect(localStorage.getItem('nzbstreamer.spots.subfilters.open')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    expect(localStorage.getItem('nzbstreamer.spots.subfilters.open')).toBe('false')
+  })
+
+  it('toont het actieve aantal en laat een ingeklapte filterchip uitzetten', async () => {
+    vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 0, spots: [] })
+    toon(<Posters />)
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Met reacties' }))
+
+    const knop = await screen.findByRole('button', { name: 'Filters (1)' })
+    fireEvent.click(knop)
+    expect(await screen.findByRole('button', { name: 'Filter Met reacties verwijderen' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Filter Met reacties verwijderen' }))
+    expect(await screen.findByRole('button', { name: 'Filters' })).toBeInTheDocument()
+  })
+
+  it('wist alle actieve subfilters met Alles wissen en groepeert opties', async () => {
+    vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 0, spots: [] })
+    toon(<Posters />)
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    expect(screen.getByRole('group', { name: 'Overig' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Met reacties' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Populair (5+)' }), { ctrlKey: true })
+    expect(await screen.findByRole('button', { name: 'Filters (2)' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Filters (2)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Alles wissen' }))
+    expect(await screen.findByRole('button', { name: 'Filters' })).toBeInTheDocument()
+  })
+
   it('filtert op bewaarde spots in combinatie met zoeken en bewaart de filter in de route', async () => {
     const ophalen = vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 0, spots: [] })
     toon(<Posters />)
