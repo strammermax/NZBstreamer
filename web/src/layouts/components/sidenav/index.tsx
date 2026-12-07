@@ -5,6 +5,9 @@ import { menuItems } from '@/layouts/components/data'
 import SimplebarClient from '@/components/client-wrappers/SimplebarClient'
 import { basePath } from '@/helpers'
 import type { MenuItemType } from '@/types/layout.ts'
+import type { Categorie } from '@/api/typen'
+import { leesWeergave, zichtbareCategorie, WEERGAVE_EVENT } from '@/schermen/posters/weergaveInstellingen'
+import { CATEGORIEEN } from '@/schermen/posters/categorieen'
 
 const Sidenav = () => {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -18,17 +21,28 @@ const Sidenav = () => {
         .then((r) => (r.ok ? r.json() : Promise.reject(r)))
         .then((data: Record<string, unknown>) => {
           const per = Object.fromEntries(Object.entries(data).filter((e): e is [string, number] => typeof e[1] === 'number'))
-          setAantallen({ ...per, alles: Object.values(per).reduce((som, n) => som + n, 0) })
+          setAantallen(per)
         })
         .catch(() => {})
     void haal()
     const timer = window.setInterval(haal, 60_000)
     return () => window.clearInterval(timer)
   }, [])
-  const items = useMemo(
-    () => menuItems.map((item) => (item.teller && item.teller in aantallen ? { ...item, badge: { variant: 'secondary' as const, text: String(aantallen[item.teller]) } } : item)),
-    [aantallen],
-  )
+  // Wat bij Instellingen → Weergave uit staat, verdwijnt uit het menu en telt niet mee bij Alles.
+  const [weergave, setWeergave] = useState(leesWeergave)
+  useEffect(() => {
+    const bij = () => setWeergave(leesWeergave())
+    window.addEventListener(WEERGAVE_EVENT, bij)
+    return () => window.removeEventListener(WEERGAVE_EVENT, bij)
+  }, [])
+  const items = useMemo(() => {
+    const verborgen = new Set<string>(CATEGORIEEN.filter((c) => !zichtbareCategorie(c.id as Categorie, weergave)).map((c) => c.id))
+    const tellers: Record<string, number> = { ...aantallen }
+    if (Object.keys(aantallen).length) tellers.alles = Object.entries(aantallen).reduce((som, [naam, n]) => (verborgen.has(naam) ? som : som + n), 0)
+    return menuItems
+      .filter((item) => !verborgen.has(item.key))
+      .map((item) => (item.teller && item.teller in tellers ? { ...item, badge: { variant: 'secondary' as const, text: String(tellers[item.teller]) } } : item))
+  }, [aantallen, weergave])
   const { filtered, openKeys } = useMemo<{ filtered: MenuItemType[]; openKeys: Set<string> }>(() => {
     if (!search.trim()) return { filtered: items, openKeys: new Set<string>() }
     const keyword = search.toLowerCase()

@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Badge, Button, Card, Spinner } from 'react-bootstrap'
 import PageMeta from '@/components/PageMeta'
-import { leesWeergave, schrijfWeergave } from '@/schermen/posters/weergaveInstellingen'
+import { leesWeergave, schrijfWeergave, toonSpot } from '@/schermen/posters/weergaveInstellingen'
 import type { Categorie } from '@/api/typen'
 import FilterBalk from './FilterBalk'
 import { SUBFILTERS } from './filters'
 import SpotKaart from './SpotKaart'
+import SpotTabel from './SpotTabel'
 import type { FilmInfo, Spot } from './types'
 
 const CATEGORIEEN: Record<string, { naam: string; categorie: number; sub?: string }> = {
@@ -123,7 +124,7 @@ const SpotsPagina = () => {
     return () => afbreken.abort()
   }, [sleutel, pagina]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const zichtbaar = spots.filter((s) => opPagina.every((f) => f.match!(s, spots)))
+  const zichtbaar = spots.filter((s) => toonSpot(s, weergave) && opPagina.every((f) => f.match!(s, spots)))
 
   // Voor Vorige en Volgende op de detailpagina.
   const ids = zichtbaar.map((s) => s.messageId).join('\n')
@@ -158,6 +159,12 @@ const SpotsPagina = () => {
 
       <FilterBalk
         subfilters={subfilters}
+        indeling={weergave.indeling}
+        zetIndeling={(indeling) => {
+          const nieuw = { ...weergave, indeling }
+          schrijfWeergave(nieuw)
+          setWeergave(nieuw)
+        }}
         gegroepeerd={weergave.gegroepeerd}
         zetGegroepeerd={(gegroepeerd) => {
           const nieuw = { ...weergave, gegroepeerd }
@@ -169,11 +176,15 @@ const SpotsPagina = () => {
       {fout && <Card body className="text-danger">{fout}</Card>}
       {!bezig && !fout && zichtbaar.length === 0 && <Card body>Geen spots gevonden.</Card>}
 
-      <div className="spotwand" style={{ '--hoogte': '22rem' } as CSSProperties}>
-        {zichtbaar.map((spot) => (
-          <SpotKaart key={spot.messageId} spot={spot} info={info[spot.messageId] ?? null} bewaard={bewaard.has(spot.messageId)} sab={sab} wisselBewaard={wisselBewaard} />
-        ))}
-      </div>
+      {weergave.indeling === 'lijst' ? (
+        zichtbaar.length > 0 && <SpotTabel spots={zichtbaar} info={info} bewaard={bewaard} sab={sab} wisselBewaard={wisselBewaard} velden={weergave.kaartvelden} />
+      ) : (
+        <div className="spotwand" style={{ '--hoogte': '22rem' } as CSSProperties}>
+          {zichtbaar.map((spot) => (
+            <SpotKaart key={spot.messageId} spot={spot} info={info[spot.messageId] ?? null} bewaard={bewaard.has(spot.messageId)} sab={sab} wisselBewaard={wisselBewaard} />
+          ))}
+        </div>
+      )}
 
       <div className="text-center my-3" ref={onderkant}>
         {bezig && <Spinner animation="border" variant="primary" role="status" />}

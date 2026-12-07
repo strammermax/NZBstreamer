@@ -2,25 +2,14 @@ import { useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { Badge, Button, Card } from 'react-bootstrap'
 import type { FilmInfo, Spot } from './types'
-
-const grootte = (bytes: number) => (bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(2)} GB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`)
-const datum = (iso: string) => new Date(iso).toLocaleString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+import { datum, grootte, soort } from './soort'
+import { useNzbActie } from './useNzbActie'
 
 const Icoon = ({ naam }: { naam: string }) => (
   <svg className="sa-icon kaart-icoon" aria-hidden="true">
     <use href={`/icons/sprite.svg#${naam}`}></use>
   </svg>
 )
-
-function soort(spot: Spot) {
-  if (spot.categorie === 1) return { icoon: 'music', kleur: '#ec4899' }
-  if (spot.categorie === 2) return { icoon: 'target', kleur: '#10b981' }
-  if (spot.categorie === 3) return { icoon: 'monitor', kleur: '#0ea5e9' }
-  if (spot.subCats.includes('z1')) return { icoon: 'tv', kleur: '#8b5cf6' }
-  if (spot.subCats.includes('z2')) return { icoon: 'book-open', kleur: '#f59e0b' }
-  if (spot.subCats.includes('z3')) return { icoon: 'eye-off', kleur: '#ef4444' }
-  return { icoon: 'film', kleur: '#f97316' }
-}
 
 type Props = {
   spot: Spot
@@ -34,33 +23,10 @@ const SpotKaart = ({ spot, info, bewaard, sab, wisselBewaard }: Props) => {
   // De kaart volgt de verhouding van de afbeelding, zodat elke rij vol staat.
   const [verhouding, setVerhouding] = useState(0.7)
   const [geenBeeld, setGeenBeeld] = useState(false)
-  const [melding, setMelding] = useState('')
-  const [bezig, setBezig] = useState(false)
   const { icoon, kleur } = soort(spot)
   const id = encodeURIComponent(spot.messageId)
 
-  const haalNzb = async () => {
-    const antwoord = await fetch(`/api/spots/${id}/nzb`, { method: 'POST' })
-    if (!antwoord.ok) throw new Error('NZB ophalen mislukt')
-    return ((await antwoord.json()) as { id: string }).id
-  }
-  const doe = async (actie: 'nzb' | 'sab') => {
-    setBezig(true)
-    setMelding('')
-    try {
-      const nzb = encodeURIComponent(await haalNzb())
-      if (actie === 'nzb') window.location.href = `/api/nzb/${nzb}/bestand`
-      else {
-        const antwoord = await fetch(`/api/sabnzbd/nzb/${nzb}`, { method: 'POST' })
-        if (!antwoord.ok) throw new Error('Sturen naar SABnzbd mislukt')
-        setMelding('Naar SABnzbd gestuurd')
-      }
-    } catch (e) {
-      setMelding((e as Error).message)
-    } finally {
-      setBezig(false)
-    }
-  }
+  const { doe, bezig, melding } = useNzbActie(spot.messageId)
 
   return (
     <Card className="spotkaart text-white" style={{ '--v': verhouding, '--kleur': kleur } as CSSProperties}>

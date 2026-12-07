@@ -15,7 +15,7 @@ const OudScherm = () => {
   return (
     <div className="content-wrapper">
       {/* De oude stijlen zijn donker; dit kader houdt ze leesbaar tot ze licht zijn gemaakt. */}
-      <div className="oud-scherm" data-bs-theme="dark">
+      <div className={route.scherm === 'instellingen' ? undefined : 'oud-scherm'} data-bs-theme={route.scherm === 'instellingen' ? undefined : 'dark'}>
       {route.scherm === 'detail' && <SpotDetail id={route.id} groep={route.groep} versies={route.versies} melding={route.melding} />}
       {/* key: een ander onderdeel uit het menu bouwt het scherm opnieuw op */}
       {route.scherm === 'instellingen' && <Instellingen key={search} />}

@@ -171,13 +171,9 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
     <div className="content-wrapper detail">
       <PageMeta title={titel} />
 
-      {/* kop: categorie, cijfer, titel — rechts bladeren en sluiten */}
+      {/* kop: categorie, titel — rechts bladeren en sluiten */}
       <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
         <Badge bg="primary">{soort(f)}</Badge>
-        {cijfer && <Badge bg="warning" text="dark" title={info?.stemmen != null ? `${info.stemmen.toLocaleString('nl-NL')} stemmen` : undefined}><Icoon naam="star" /> {cijfer}</Badge>}
-        {f.geverifieerd && <Badge bg="success">Geverifieerd</Badge>}
-        <CompleetLabel spotId={id} />
-        {info?.genres.map((g) => <Badge key={g} bg="secondary" className="flex-shrink-0">{g}</Badge>)}
         <h1 className="h4 fw-bold mb-0 me-auto min-w-0">{titel}{info?.jaar ? <span className="text-muted fw-normal"> ({info.jaar})</span> : null}</h1>
         <div className="d-flex gap-2 flex-shrink-0">
           {bladerKnoppen}
@@ -242,32 +238,41 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
                 </div>
           ),
           poster: (
-            <Card className="detail-poster shadow">
-              <div className="sleepgreep" title="Sleep om de poster te verplaatsen" aria-hidden="true">⠿</div>
-              {beeld && !geenBeeld ? (
-                <a href={origineel ?? beeld} target="_blank" rel="noopener noreferrer" title="Originele afbeelding openen">
-                  <img src={intern ? api.spotAfbeeldingUrl(id) : beeld} alt={`Afbeelding: ${f.titel}`} onError={() => setGeenBeeld(true)} />
-                </a>
-              ) : (
-                <div className="detail-leeg" role="img" aria-label="Geen afbeelding">{f.titel.charAt(0).toUpperCase()}</div>
-              )}
-              {!intern && f.afbeeldingUrl && !extern && <Button variant="link" size="sm" onClick={() => { setGeenBeeld(false); setExtern(true) }}>Externe afbeelding tonen</Button>}
+            <Card className="detail-poster shadow-sm">
+              <Card.Body className="p-0">
+                {beeld && !geenBeeld ? (
+                  <a href={origineel ?? beeld} target="_blank" rel="noopener noreferrer" title="Originele afbeelding openen">
+                    <img src={intern ? api.spotAfbeeldingUrl(id) : beeld} alt={`Afbeelding: ${f.titel}`} onError={() => setGeenBeeld(true)} />
+                  </a>
+                ) : (
+                  <div className="detail-leeg" role="img" aria-label="Geen afbeelding">{f.titel.charAt(0).toUpperCase()}</div>
+                )}
+                {!intern && f.afbeeldingUrl && !extern && <Button variant="link" size="sm" onClick={() => { setGeenBeeld(false); setExtern(true) }}>Externe afbeelding tonen</Button>}
+              </Card.Body>
+              <Card.Footer className="sleepgreep d-flex flex-wrap gap-2 text-start" title="Sleep om de poster te verplaatsen">
+                {cijfer && <Badge bg="warning" text="dark" title={info?.stemmen != null ? `${info.stemmen.toLocaleString('nl-NL')} stemmen` : undefined}><Icoon naam="star" /> {cijfer}</Badge>}
+                {f.geverifieerd && <Badge bg="success">Geverifieerd</Badge>}
+                <CompleetLabel spotId={id} />
+                {info?.genres.map((g) => <Badge key={g} bg="secondary">{g}</Badge>)}
+                <small className="text-muted w-100">{datum(f.datum)}</small>
+              </Card.Footer>
             </Card>
           ),
           cast: f.categorie === 0 && <CastEnMeer id={id} deel="cast" />,
           meer: f.categorie === 0 && <CastEnMeer id={id} deel="meer" />,
           inhoud: (
 
-            <Card className="detail-tabkaart shadow-sm">
-              <Card.Header className="d-flex flex-wrap align-items-end gap-2">
-                <Nav variant="tabs" activeKey={tab} onSelect={(k) => setTab(k ?? 'over')} className="card-header-tabs me-auto">
+            <ComponentCard title={<h2>Inhoud <span className="fw-300"><i>{tab === 'bestanden' ? 'Bestanden in NZB' : tab === 'nfo' ? 'Ruwe NFO' : 'Beschrijving'}</i></span></h2>} toolbox zonderSluiten onthoud="nzbs_paneel_inhoud">
+              <div className="panel-content detail-tabkaart">
+              <div className="d-flex flex-wrap align-items-end border-bottom">
+                <Nav variant="tabs" activeKey={tab} onSelect={(k) => setTab(k ?? 'over')} className="me-auto">
                   <Nav.Item><Nav.Link as="button" type="button" eventKey="over"><Icoon naam="file-text" /> Beschrijving</Nav.Link></Nav.Item>
                   <Nav.Item><Nav.Link as="button" type="button" eventKey="bestanden"><Icoon naam="folder" /> Bestanden in NZB</Nav.Link></Nav.Item>
                   <Nav.Item><Nav.Link as="button" type="button" eventKey="nfo"><Icoon naam="file" /> Ruwe NFO</Nav.Link></Nav.Item>
                 </Nav>
                 <div className="detail-oud"><UsenetBeschikbaarheid key={id} spotId={id} /></div>
-              </Card.Header>
-              <Card.Body className="detail-inhoud">
+              </div>
+              <div className="detail-inhoud border border-top-0 rounded-bottom p-3">
                 {tab === 'over' && (
                   <>
                     {info?.overzicht && <p>{info.overzicht}</p>}
@@ -287,14 +292,15 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
                 )}
                 {tab === 'nfo' && (
                   <section aria-labelledby="ruwe-nfo-titel">
-                    <h2 id="ruwe-nfo-titel" className="h5">Ruwe NFO</h2>
+                    <h2 id="ruwe-nfo-titel" className="visually-hidden">Ruwe NFO</h2>
                     {nfo.isLoading && <p role="status">Ruwe NFO ophalen…</p>}
                     {nfo.isError && <Alert variant="danger">{nfo.error.message || 'Ruwe NFO kon niet worden geladen.'}</Alert>}
                     {nfo.data !== undefined && <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{nfo.data}</pre>}
                   </section>
                 )}
-              </Card.Body>
-            </Card>
+              </div>
+              </div>
+            </ComponentCard>
           ),
           reacties: (
             <ComponentCard title={<h2>Reacties <span className="fw-light"><i>{reacties.data?.length ?? '…'}</i></span></h2>} toolbox zonderSluiten onthoud="nzbs_paneel_reacties">

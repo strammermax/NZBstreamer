@@ -112,11 +112,8 @@ a.detail-persoon[target]:not(.btn) { text-decoration: none !important; font-weig
 /* de uitklaplijsten staan los in dezelfde rij als de andere keuzes */
 .d-contents { display: contents; }
 /* tabbladen in de kop van de kaart: lage kop, controle rechts in dezelfde regel */
-.detail .detail-tabkaart { margin-bottom: 1.5rem; }
-.detail .detail-tabkaart > .card-header { padding-block: .5rem 0; }
 .detail .detail-tabkaart .detail-oud { align-self: center; margin-bottom: .5rem; }
 .detail .detail-tabkaart .detail-oud * { margin-block: 0 !important; min-height: 0 !important; }
-.detail .detail-tabkaart .card-header-tabs { margin: 0 0 -1px; border-bottom: 0; }
 .verplaatsbaar .panel-hdr, .verplaatsbaar .card-header { cursor: move; }
 .verplaatsbaar .sortable-ghost { opacity: .4; }
 .verplaats-kolom { min-height: 6rem; height: 100%; }
@@ -128,3 +125,7 @@ a.detail-persoon[target]:not(.btn) { text-decoration: none !important; font-weig
 .detail-balk > .sleepgreep { font-size: 1.25rem; }
 /* in de smalle linkerkolom lopen cast en posters door op de volgende regel */
 [data-kolom="links"] .detail-rij { flex-wrap: wrap; justify-content: center; }
+.detail .detail-tabkaart .nav-tabs { margin-bottom: -1px; border-bottom: 0; }
+.spotlijst .spotlijst-beeld { width: 4rem; }
+.spotlijst .spotlijst-beeld img { display: block; width: 3rem; height: 4.25rem; object-fit: cover; border-radius: .35rem; }
+.spotlijst .sa-icon.kaart-icoon { display: inline-block; width: .9rem; height: .9rem; vertical-align: -.125em; fill: none; }

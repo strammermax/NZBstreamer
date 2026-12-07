@@ -15,9 +15,11 @@ type Props = {
   subfilters: SubFilter[]
   gegroepeerd: boolean
   zetGegroepeerd: (aan: boolean) => void
+  indeling: 'lijst' | 'kaarten'
+  zetIndeling: (indeling: 'lijst' | 'kaarten') => void
 }
 
-const FilterBalk = ({ subfilters, gegroepeerd, zetGegroepeerd }: Props) => {
+const FilterBalk = ({ subfilters, gegroepeerd, zetGegroepeerd, indeling, zetIndeling }: Props) => {
   const [adres, zetAdres] = useSearchParams()
   const jaarInAdres = adres.get('jaar') ?? ''
   const [jaar, setJaar] = useState(jaarInAdres)
@@ -74,6 +76,10 @@ const FilterBalk = ({ subfilters, gegroepeerd, zetGegroepeerd }: Props) => {
         </Form>
         <Button size="sm" variant={bewaard ? 'warning' : 'outline-secondary'} aria-pressed={bewaard} onClick={() => zet('bewaard', bewaard ? '' : 'true')}>★ Bewaard</Button>
         <Form.Check type="switch" id="filter-versies" className="mb-0" label="Samenvoegen" title="Versies van dezelfde titel samenvoegen" checked={gegroepeerd} onChange={(e) => zetGegroepeerd(e.target.checked)} />
+        {/* het pictogram toont waar je naartoe wisselt */}
+        <Button size="sm" variant="outline-primary" className="ms-auto" title={indeling === 'lijst' ? 'Toon als kaarten' : 'Toon als lijst'} aria-label={indeling === 'lijst' ? 'Toon als kaarten' : 'Toon als lijst'} onClick={() => zetIndeling(indeling === 'lijst' ? 'kaarten' : 'lijst')}>
+          <svg className="sa-icon knop-icoon" aria-hidden="true"><use href={`/icons/sprite.svg#${indeling === 'lijst' ? 'grid' : 'list'}`}></use></svg>
+        </Button>
       </div>
 
       {actief.length > 0 && (

@@ -1,3 +1,5 @@
+import Tip from './Tip'
+import ComponentCard from '@/components/ComponentCard'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { INSTELLINGEN_TABS, type InstellingenTab } from './tabs'
@@ -51,6 +53,35 @@ const gekozenTab = (): InstellingenTab => {
   return INSTELLINGEN_TABS.find(([id]) => id === gevraagd)?.[0] ?? 'verbindingen'
 }
 
+function Paneel({ titel, children }: { titel: string; children: ReactNode }) {
+  return <ComponentCard title={<h2>{titel}</h2>} toolbox zonderSluiten><div className="panel-content">{children}</div></ComponentCard>
+}
+
+function Teken({ naam }: { naam: string }) {
+  return <svg className={`sa-icon ${styles.icoon}`} aria-hidden="true"><use href={`/icons/sprite.svg#${naam}`}></use></svg>
+}
+
+const ICONEN: Record<InstellingenTab, string> = {
+  verbindingen: 'server', achtergrond: 'clock', geblokkeerd: 'user-x', release: 'sliders', wachtwoorden: 'key', speler: 'play-circle',
+  posters: 'image', controle: 'check-circle', bibliotheek: 'archive', weergave: 'layout', sabnzbd: 'download', meenemen: 'package',
+}
+
+// Per tabblad: wat kun je hier, en waarom zou je dat doen.
+const INTRO: Record<InstellingenTab, [wat: string, waarom: string]> = {
+  verbindingen: ['Hier stel je je newsserver in: het adres, je account en het aantal verbindingen. Met de snelheidstest zie je wat je haalt.', 'Zonder newsserver kan NZBstreamer geen spots ophalen, niets downloaden en niets afspelen.'],
+  achtergrond: ['Hier bepaal je wat de server zelf doet: hoe vaak nieuwe spots worden opgehaald en wat alvast wordt klaargezet.', 'Vooraf laden maakt het bladeren sneller, maar kost schijfruimte en verbindingen.'],
+  geblokkeerd: ['Hier zie je welke spotters je hebt geblokkeerd en kun je ze weer vrijgeven. Je kunt ook een centrale blacklist gebruiken.', 'Zo houd je spam en nepspots uit je overzicht.'],
+  release: ['Hier geef je op welke versie je voorkeur heeft: resolutie, codec en maximale grootte.', 'Is een film er in meerdere versies, dan kiest NZBstreamer de versie die bij je scherm en verbinding past.'],
+  wachtwoorden: ['Hier staan de wachtwoorden die eerder een archief hebben geopend. Je kunt er zelf ook toevoegen.', 'Sommige releases zijn met een wachtwoord ingepakt; zo hoef je dat niet steeds opnieuw in te typen.'],
+  speler: ['Hier stel je in hoe je kijkt, waaronder of ondertitels standaard aan staan en in welke taal.', 'Dan hoef je dat niet bij elke film opnieuw te kiezen.'],
+  posters: ['Hier vul je je eigen TMDB-sleutel in en zet je het ophalen van filminfo aan.', 'Daarmee krijg je posters, cijfers, genres, cast en trailers bij films en series.'],
+  controle: ['Hier laat je de server controleren of releases nog compleet op Usenet staan.', 'Zo zie je vooraf of iets waarschijnlijk nog af te spelen is.'],
+  bibliotheek: ['Hier kies je een map waarin NZBstreamer films en series klaarzet, met de hand of automatisch.', 'Voeg die map toe in Jellyfin en je kijkt je titels daar, zonder ze eerst te downloaden.'],
+  weergave: ['Hier kies je welke categorieën je ziet, of je kaarten of een lijst wilt en wat er per spot wordt getoond.', 'Zo houd je het overzicht rustig en zie je alleen wat jou interesseert. Dit geldt per apparaat.'],
+  sabnzbd: ['Hier koppel je een eigen SABnzbd-installatie met het adres en de API-sleutel.', 'Alleen nodig als je downloads door SABnzbd wilt laten doen; NZBstreamer heeft ook een eigen downloader (DDL).'],
+  meenemen: ['Hier sla je je instellingen op in een versleuteld bestand en zet je ze weer terug.', 'Handig als reservekopie of bij een verhuizing naar een andere computer.'],
+}
+
 const naam = (tab: InstellingenTab) => INSTELLINGEN_TABS.find(([id]) => id === tab)![1]
 
 export function Instellingen() {
@@ -90,56 +121,70 @@ export function Instellingen() {
 
   return (
     <main className={styles.scherm}>
-      <h2>Instellingen</h2>
+      <ComponentCard title={<h2>Instellingen <span className="fw-300"><i>{naam(tab)}</i></span></h2>} toolbox zonderSluiten>
+      <div className="panel-content">
+        <nav aria-label="Onderdelen" className="nav nav-tabs">
+          {INSTELLINGEN_TABS.map(([id, label]) => <a key={id} className={`nav-link d-flex align-items-center text-body ${tab === id ? 'active' : ''}`} aria-current={tab === id ? 'page' : undefined} href={`#/instellingen?tab=${id}`}>
+            <svg className={`sa-icon me-2 ${styles.icoon}`} aria-hidden="true"><use href={`/icons/sprite.svg#${ICONEN[id]}`}></use></svg>{label}
+          </a>)}
+        </nav>
+        <div className="border border-top-0 rounded-bottom p-3">
+      <div className={`alert alert-success border-0 border-start border-4 border-success bg-success bg-opacity-10 text-body ${styles.intro}`}>
+        <p className="mb-1">{INTRO[tab][0]}</p>
+        <p className="mb-0"><strong>Waarom:</strong> {INTRO[tab][1]}</p>
+      </div>
       {tab === 'verbindingen' && <section id="verbindingen-paneel" aria-label={naam('verbindingen')} className={styles.paneel}>
         {query.isPending && <p role="status">Verbindingen laden…</p>}
         {query.isError && !query.data && (
           <div role="alert">
             <p>De verbindingsinstellingen konden niet worden geladen.</p>
-            <button type="button" onClick={() => void query.refetch()}>Opnieuw proberen</button>
+            <button className="btn btn-sm btn-outline-primary" type="button" onClick={() => void query.refetch()}>Opnieuw proberen</button>
           </div>
         )}
         {query.data && <Formulier bron={query.data} bijwerken={waarden => cache.setQueryData(queryKey, waarden)} />}
       </section>}
       {tab === 'achtergrond' && <section id="achtergrond-paneel" aria-label={naam('achtergrond')} className={styles.paneel}>
         {achtergrond.isPending && <p role="status">Achtergrondinstellingen laden…</p>}
-        {achtergrond.isError && !achtergrond.data && <div role="alert"><p>De achtergrondinstellingen konden niet worden geladen.</p><button type="button" onClick={() => void achtergrond.refetch()}>Opnieuw proberen</button></div>}
+        {achtergrond.isError && !achtergrond.data && <div role="alert"><p>De achtergrondinstellingen konden niet worden geladen.</p><button className="btn btn-sm btn-outline-primary" type="button" onClick={() => void achtergrond.refetch()}>Opnieuw proberen</button></div>}
         {achtergrond.data && <AchtergrondFormulier bron={achtergrond.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'achtergrond'], waarden)} />}
       </section>}
       {tab === 'geblokkeerd' && <section id="geblokkeerd-paneel" aria-label={naam('geblokkeerd')} className={styles.paneel}>
         {geblokkeerd.isPending && <p role="status">Geblokkeerde spotters laden…</p>}
-        {geblokkeerd.isError && !geblokkeerd.data && <div role="alert"><p>De blokkadelijst kon niet worden geladen.</p><button type="button" onClick={() => void geblokkeerd.refetch()}>Opnieuw proberen</button></div>}
+        {geblokkeerd.isError && !geblokkeerd.data && <div role="alert"><p>De blokkadelijst kon niet worden geladen.</p><button className="btn btn-sm btn-outline-primary" type="button" onClick={() => void geblokkeerd.refetch()}>Opnieuw proberen</button></div>}
         {geblokkeerd.data && <GeblokkeerdPaneel blokkades={geblokkeerd.data} />}
       </section>}
       {tab === 'release' && <section id="release-paneel" aria-label={naam('release')} className={styles.paneel}>
         {release.isPending && <p role="status">Releasevoorkeur laden…</p>}
-        {release.isError && !release.data && <div role="alert"><p>De releasevoorkeur kon niet worden geladen.</p><button type="button" onClick={() => void release.refetch()}>Opnieuw proberen</button></div>}
+        {release.isError && !release.data && <div role="alert"><p>De releasevoorkeur kon niet worden geladen.</p><button className="btn btn-sm btn-outline-primary" type="button" onClick={() => void release.refetch()}>Opnieuw proberen</button></div>}
         {release.data && <ReleasekeuzeFormulier bron={release.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'release'], waarden)} />}
       </section>}
       {tab === 'wachtwoorden' && <section id="wachtwoorden-paneel" aria-label={naam('wachtwoorden')} className={styles.paneel}><WachtwoordenPaneel /></section>}
       {tab === 'speler' && <section id="speler-paneel" aria-label={naam('speler')} className={styles.paneel}><SpelerVoorkeur /></section>}
       {tab === 'posters' && <section id="posters-paneel" aria-label={naam('posters')} className={styles.paneel}>
         {metadata.isPending && <p role="status">Posterinstellingen laden…</p>}
-        {metadata.isError && !metadata.data && <div role="alert"><p>Posterinstellingen konden niet worden geladen.</p><button type="button" onClick={() => void metadata.refetch()}>Opnieuw proberen</button></div>}
+        {metadata.isError && !metadata.data && <div role="alert"><p>Posterinstellingen konden niet worden geladen.</p><button className="btn btn-sm btn-outline-primary" type="button" onClick={() => void metadata.refetch()}>Opnieuw proberen</button></div>}
         {metadata.data && <MetadataFormulier bron={metadata.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'metadata'], waarden)} />}
       </section>}
       {tab === 'controle' && <section id="controle-paneel" aria-label={naam('controle')} className={styles.paneel}>
         {controle.isPending && <p role="status">Usenet-controle laden…</p>}
-        {controle.isError && !controle.data && <div role="alert"><p>Usenet-controle kon niet worden geladen.</p><button type="button" onClick={() => void controle.refetch()}>Opnieuw proberen</button></div>}
+        {controle.isError && !controle.data && <div role="alert"><p>Usenet-controle kon niet worden geladen.</p><button className="btn btn-sm btn-outline-primary" type="button" onClick={() => void controle.refetch()}>Opnieuw proberen</button></div>}
         {controle.data && <ControleFormulier bron={controle.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'controle'], waarden)} />}
       </section>}
       {tab === 'bibliotheek' && <section id="bibliotheek-paneel" aria-label={naam('bibliotheek')} className={styles.paneel}>
         {bibliotheek.isPending && <p role="status">Bibliotheekinstellingen laden…</p>}
-        {bibliotheek.isError && !bibliotheek.data && <div role="alert"><p>Bibliotheekinstellingen konden niet worden geladen.</p><button type="button" onClick={() => void bibliotheek.refetch()}>Opnieuw proberen</button></div>}
+        {bibliotheek.isError && !bibliotheek.data && <div role="alert"><p>Bibliotheekinstellingen konden niet worden geladen.</p><button className="btn btn-sm btn-outline-primary" type="button" onClick={() => void bibliotheek.refetch()}>Opnieuw proberen</button></div>}
         {bibliotheek.data && <BibliotheekFormulier bron={bibliotheek.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'bibliotheek'], waarden)} />}
       </section>}
       {tab === 'sabnzbd' && <section id="sabnzbd-paneel" aria-label={naam('sabnzbd')} className={styles.paneel}>
         {sabnzbd.isPending && <p role="status">SABnzbd-instellingen laden…</p>}
-        {sabnzbd.isError && !sabnzbd.data && <div role="alert"><p>SABnzbd-instellingen konden niet worden geladen.</p><button type="button" onClick={() => void sabnzbd.refetch()}>Opnieuw proberen</button></div>}
+        {sabnzbd.isError && !sabnzbd.data && <div role="alert"><p>SABnzbd-instellingen konden niet worden geladen.</p><button className="btn btn-sm btn-outline-primary" type="button" onClick={() => void sabnzbd.refetch()}>Opnieuw proberen</button></div>}
         {sabnzbd.data && <SabnzbdFormulier bron={sabnzbd.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'sabnzbd'], waarden)} />}
       </section>}
       {tab === 'weergave' && <section id="weergave-paneel" aria-label={naam('weergave')} className={styles.paneel}><WeergaveInstellingenFormulier /></section>}
       {tab === 'meenemen' && <section id="meenemen-paneel" aria-label={naam('meenemen')} className={styles.paneel}><InstellingenMeenemen /></section>}
+        </div>
+      </div>
+      </ComponentCard>
     </main>
   )
 }
@@ -172,25 +217,25 @@ function InstellingenMeenemen() {
   })
   const exportGeldig = exportWachtwoord.length >= 8 && exportWachtwoord === herhaal
   const importGeldig = Boolean(bestand && importWachtwoord)
-  return <div className={styles.formulier}>
-    <h3>Instellingen meenemen</h3>
+  return <div className={styles.kolommen}>
+    <h3 className="visually-hidden">Instellingen meenemen</h3>
     <p>Exporteer een versleutelde kopie of herstel instellingen uit een exportbestand.</p>
-    <form onSubmit={event => { event.preventDefault(); if (exportGeldig) exporteren.mutate(exportWachtwoord) }}>
-      <h4>Exporteren</h4>
-      <label htmlFor="instellingen-export-wachtwoord">Wachtwoord (minimaal 8 tekens)</label>
-      <input id="instellingen-export-wachtwoord" type="password" autoComplete="new-password" value={exportWachtwoord} onChange={event => zetExportWachtwoord(event.target.value)} />
-      <label htmlFor="instellingen-export-herhaal">Herhaal wachtwoord</label>
-      <input id="instellingen-export-herhaal" type="password" autoComplete="new-password" value={herhaal} onChange={event => zetHerhaal(event.target.value)} />
-      <button type="submit" disabled={!exportGeldig || exporteren.isPending}>{exporteren.isPending ? 'Exporteren…' : 'Instellingen exporteren'}</button>
-    </form>
-    <form onSubmit={event => { event.preventDefault(); if (bestand && importGeldig && window.confirm('Dit overschrijft de instellingen. Doorgaan?')) importeren.mutate() }}>
-      <h4>Importeren</h4>
-      <label htmlFor="instellingen-import-bestand">Exportbestand</label>
-      <input id="instellingen-import-bestand" type="file" accept=".nzbs" onChange={event => zetBestand(event.target.files?.[0] ?? null)} />
-      <label htmlFor="instellingen-import-wachtwoord">Wachtwoord</label>
-      <input id="instellingen-import-wachtwoord" type="password" autoComplete="new-password" value={importWachtwoord} onChange={event => zetImportWachtwoord(event.target.value)} />
-      <button type="submit" disabled={!importGeldig || importeren.isPending}>{importeren.isPending ? 'Importeren…' : 'Instellingen importeren'}</button>
-    </form>
+    <Paneel titel="Exporteren"><form className={styles.formulier} onSubmit={event => { event.preventDefault(); if (exportGeldig) exporteren.mutate(exportWachtwoord) }}>
+      <h4 className="visually-hidden">Exporteren</h4>
+      <label className="form-label" htmlFor="instellingen-export-wachtwoord">Wachtwoord (minimaal 8 tekens)<Tip bij="instellingen-export-wachtwoord" /></label>
+      <div className="input-group"><span className="input-group-text"><Teken naam="lock" /></span><input className="form-control" id="instellingen-export-wachtwoord" type="password" autoComplete="new-password" value={exportWachtwoord} onChange={event => zetExportWachtwoord(event.target.value)} /></div>
+      <label className="form-label" htmlFor="instellingen-export-herhaal">Herhaal wachtwoord<Tip bij="instellingen-export-herhaal" /></label>
+      <div className="input-group"><span className="input-group-text"><Teken naam="lock" /></span><input className="form-control" id="instellingen-export-herhaal" type="password" autoComplete="new-password" value={herhaal} onChange={event => zetHerhaal(event.target.value)} /></div>
+      <button className="btn btn-primary" type="submit" disabled={!exportGeldig || exporteren.isPending}>{exporteren.isPending ? 'Exporteren…' : 'Instellingen exporteren'}</button>
+    </form></Paneel>
+    <Paneel titel="Importeren"><form className={styles.formulier} onSubmit={event => { event.preventDefault(); if (bestand && importGeldig && window.confirm('Dit overschrijft de instellingen. Doorgaan?')) importeren.mutate() }}>
+      <h4 className="visually-hidden">Importeren</h4>
+      <label className="form-label" htmlFor="instellingen-import-bestand">Exportbestand<Tip bij="instellingen-import-bestand" /></label>
+      <input className="form-control" id="instellingen-import-bestand" type="file" accept=".nzbs" onChange={event => zetBestand(event.target.files?.[0] ?? null)} />
+      <label className="form-label" htmlFor="instellingen-import-wachtwoord">Wachtwoord<Tip bij="instellingen-import-wachtwoord" /></label>
+      <div className="input-group"><span className="input-group-text"><Teken naam="lock" /></span><input className="form-control" id="instellingen-import-wachtwoord" type="password" autoComplete="new-password" value={importWachtwoord} onChange={event => zetImportWachtwoord(event.target.value)} /></div>
+      <button className="btn btn-primary" type="submit" disabled={!importGeldig || importeren.isPending}>{importeren.isPending ? 'Importeren…' : 'Instellingen importeren'}</button>
+    </form></Paneel>
     {melding && <p role={meldingIsFout ? 'alert' : 'status'}>{melding}</p>}
   </div>
 }
@@ -208,19 +253,22 @@ function SpelerVoorkeur() {
   const [weergave, zetWeergave] = useState(leesSpelerWeergave)
   const [ondertitels, zetOndertitels] = useState(leesOndertitelVoorkeur)
   const wijzigOndertitels = (nieuw: ReturnType<typeof leesOndertitelVoorkeur>) => { zetOndertitels(nieuw); bewaarOndertitelVoorkeur(nieuw) }
-  return <div>
-    <h3>Waar speelt de film?</h3>
-    <label htmlFor="speler-weergave">Weergave</label>{' '}
-    <select id="speler-weergave" value={weergave} onChange={e => { const waarde = e.target.value as Parameters<typeof bewaarSpelerWeergave>[0]; zetWeergave(waarde); bewaarSpelerWeergave(waarde) }}>
+  return <div className={styles.kolommen}>
+    <Paneel titel="Waar speelt de film?"><div className={styles.formulier}>
+    <h3 className="visually-hidden">Waar speelt de film?</h3>
+    <label className="form-label" htmlFor="speler-weergave">Weergave<Tip bij="speler-weergave" /></label>{' '}
+    <select className="form-select" id="speler-weergave" value={weergave} onChange={e => { const waarde = e.target.value as Parameters<typeof bewaarSpelerWeergave>[0]; zetWeergave(waarde); bewaarSpelerWeergave(waarde) }}>
       <option value="pagina">In de pagina</option><option value="popup">Pop-up over de pagina</option><option value="venster">Nieuw venster</option><option value="tabblad">Nieuw tabblad</option>
     </select>
     <p>Je keuze wordt op dit apparaat bewaard.</p>
-    <h3>Ondertitels</h3>
-    <label><input type="checkbox" checked={ondertitels.aan} onChange={e => wijzigOndertitels({ aan: e.target.checked, taal: e.target.checked ? ondertitels.taal === 'uit' ? 'nl' : ondertitels.taal : 'uit' })} /> Ondertitels standaard aan</label>
-    <label htmlFor="ondertitel-standaardtaal">Standaardtaal ondertitels</label>
-    <select id="ondertitel-standaardtaal" value={ondertitels.taal} onChange={e => { const taal = e.target.value as 'nl' | 'en' | 'uit'; wijzigOndertitels({ aan: taal !== 'uit', taal }) }}>
+    </div></Paneel>
+      <Paneel titel="Ondertitels"><div className={styles.formulier}><h3 className="visually-hidden">Ondertitels</h3>
+    <label><span className="form-check form-switch d-inline-block mb-0 me-2 align-middle"><input role="switch" className="form-check-input" type="checkbox" checked={ondertitels.aan} onChange={e => wijzigOndertitels({ aan: e.target.checked, taal: e.target.checked ? ondertitels.taal === 'uit' ? 'nl' : ondertitels.taal : 'uit' })} /></span> Ondertitels standaard aan<Tip bij="ondertitels-aan" /></label>
+    <label className="form-label" htmlFor="ondertitel-standaardtaal">Standaardtaal ondertitels<Tip bij="ondertitel-standaardtaal" /></label>
+    <select className="form-select" id="ondertitel-standaardtaal" value={ondertitels.taal} onChange={e => { const taal = e.target.value as 'nl' | 'en' | 'uit'; wijzigOndertitels({ aan: taal !== 'uit', taal }) }}>
       <option value="nl">Nederlands</option><option value="en">English</option><option value="uit">Uit</option>
     </select>
+    </div></Paneel>
   </div>
 }
 
@@ -241,22 +289,22 @@ function MetadataFormulier({ bron, bijwerken }: { bron: MetadataInstellingen; bi
     onError: error => { if (error instanceof ApiFout && error.fouten) zetVeldfouten(error.fouten); else zetFout(error instanceof Error ? error.message : 'Posters opslaan mislukt.') },
   })
   const testen = useMutation({ mutationFn: api.metadataTesten, onSuccess: r => { zetMelding(r.melding); zetFout('') }, onError: error => { zetFout(error instanceof Error ? error.message : 'TMDB-test mislukt.'); zetMelding('') } })
-  return <form className={styles.formulier} onSubmit={e => { e.preventDefault(); opslaan.mutate() }}>
-    <h3>Posters en filminfo (TMDB)</h3>
+  return <Paneel titel="Posters en filminfo (TMDB)"><form className={styles.formulier} onSubmit={e => { e.preventDefault(); opslaan.mutate() }}>
+    <h3 className="visually-hidden">Posters en filminfo (TMDB)</h3>
     <p>Gebruik je eigen TMDB API-sleutel. <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer">TMDB API-instellingen</a></p>
-    <label><input type="checkbox" checked={aan} onChange={e => zetAan(e.target.checked)} /> Posters en filminfo ophalen</label>
-    <label htmlFor="metadata-taal">Taal</label>
-    <select id="metadata-taal" value={taal} onChange={e => zetTaal(e.target.value)}><option value="nl-NL">Nederlands</option><option value="en-US">English</option><option value="de-DE">Deutsch</option><option value="fr-FR">Français</option></select>
-    <label htmlFor="metadata-sleutel">TMDB API-sleutel</label>
-    <input id="metadata-sleutel" type="password" autoComplete="new-password" value={sleutel} placeholder={bron.sleutelIngesteld && !wissen ? 'Sleutel ingesteld; leeg laten om te behouden' : 'Voer je API-sleutel in'} onChange={e => { zetSleutel(e.target.value); zetWissen(false) }} />
+    <label><span className="form-check form-switch d-inline-block mb-0 me-2 align-middle"><input role="switch" className="form-check-input" type="checkbox" checked={aan} onChange={e => zetAan(e.target.checked)} /></span> Posters en filminfo ophalen<Tip bij="metadata-aan" /></label>
+    <label className="form-label" htmlFor="metadata-taal">Taal<Tip bij="metadata-taal" /></label>
+    <select className="form-select" id="metadata-taal" value={taal} onChange={e => zetTaal(e.target.value)}><option value="nl-NL">Nederlands</option><option value="en-US">English</option><option value="de-DE">Deutsch</option><option value="fr-FR">Français</option></select>
+    <label className="form-label" htmlFor="metadata-sleutel">TMDB API-sleutel<Tip bij="metadata-sleutel" /></label>
+    <div className="input-group"><span className="input-group-text"><Teken naam="key" /></span><input className="form-control" id="metadata-sleutel" type="password" autoComplete="new-password" value={sleutel} placeholder={bron.sleutelIngesteld && !wissen ? 'Sleutel ingesteld; leeg laten om te behouden' : 'Voer je API-sleutel in'} onChange={e => { zetSleutel(e.target.value); zetWissen(false) }} /></div>
     {sleutel.trim() && <p>Een nieuwe sleutel wordt getest nadat je hem hebt opgeslagen.</p>}
     {veldfouten.sleutel && <p role="alert">{veldfouten.sleutel}</p>}
-    {bron.sleutelIngesteld && <button type="button" onClick={() => { zetSleutel(''); zetWissen(true); zetMelding('') }}>Sleutel wissen</button>}
+    {bron.sleutelIngesteld && <button className="btn btn-sm btn-outline-primary" type="button" onClick={() => { zetSleutel(''); zetWissen(true); zetMelding('') }}>Sleutel wissen</button>}
     {veldfouten.taal && <p role="alert">{veldfouten.taal}</p>}
     {fout && <p role="alert">{fout}</p>}{melding && <p role="status">{melding}</p>}
-    <button type="submit" disabled={opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
-    <button type="button" onClick={() => testen.mutate()} disabled={testen.isPending || !bron.sleutelIngesteld || Boolean(sleutel.trim()) || wissen}>{testen.isPending ? 'Testen…' : 'Testen'}</button>
-  </form>
+    <button className="btn btn-primary" type="submit" disabled={opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
+    <button className="btn btn-sm btn-outline-primary" type="button" onClick={() => testen.mutate()} disabled={testen.isPending || !bron.sleutelIngesteld || Boolean(sleutel.trim()) || wissen}>{testen.isPending ? 'Testen…' : 'Testen'}</button>
+  </form></Paneel>
 }
 
 function ControleFormulier({ bron, bijwerken }: { bron: ControleInstellingen; bijwerken: (waarden: ControleInstellingen) => void }) {
@@ -279,19 +327,19 @@ function ControleFormulier({ bron, bijwerken }: { bron: ControleInstellingen; bi
     zetFouten(nieuweFouten); zetMelding('')
     if (!Object.keys(nieuweFouten).length) opslaan.mutate({ aan, uur: uurNummer, dagen: dagenNummer })
   }
-  return <form className={styles.formulier} noValidate onSubmit={submit}>
-    <h3>Usenet-beschikbaarheid controleren</h3>
+  return <Paneel titel="Usenet-beschikbaarheid controleren"><form className={styles.formulier} noValidate onSubmit={submit}>
+    <h3 className="visually-hidden">Usenet-beschikbaarheid controleren</h3>
     <p>De server controleert een steekproef van 2% (20–200 stukjes); er wordt niets gedownload.</p>
-    <label><input type="checkbox" checked={aan} onChange={e => zetAan(e.target.checked)} /> Nachtelijke controle inschakelen</label>
-    <label htmlFor="controle-uur">Uur (0–23)</label>
-    <input id="controle-uur" type="number" min="0" max="23" step="1" value={uur} aria-invalid={Boolean(fouten.uur)} onChange={e => zetUur(e.target.value)} />
+    <label><span className="form-check form-switch d-inline-block mb-0 me-2 align-middle"><input role="switch" className="form-check-input" type="checkbox" checked={aan} onChange={e => zetAan(e.target.checked)} /></span> Nachtelijke controle inschakelen<Tip bij="controle-aan" /></label>
+    <label className="form-label" htmlFor="controle-uur">Uur (0–23)<Tip bij="controle-uur" /></label>
+    <div className="input-group"><input className="form-control" id="controle-uur" type="number" min="0" max="23" step="1" value={uur} aria-invalid={Boolean(fouten.uur)} onChange={e => zetUur(e.target.value)} /><span className="input-group-text">uur</span></div>
     {fouten.uur && <p role="alert">{fouten.uur}</p>}
-    <label htmlFor="controle-dagen">Elke hoeveel dagen (1–365)</label>
-    <input id="controle-dagen" type="number" min="1" max="365" step="1" value={dagen} aria-invalid={Boolean(fouten.dagen)} onChange={e => zetDagen(e.target.value)} />
+    <label className="form-label" htmlFor="controle-dagen">Elke hoeveel dagen (1–365)<Tip bij="controle-dagen" /></label>
+    <div className="input-group"><input className="form-control" id="controle-dagen" type="number" min="1" max="365" step="1" value={dagen} aria-invalid={Boolean(fouten.dagen)} onChange={e => zetDagen(e.target.value)} /><span className="input-group-text">dagen</span></div>
     {fouten.dagen && <p role="alert">{fouten.dagen}</p>}{fouten.algemeen && <p role="alert">{fouten.algemeen}</p>}
     {melding && <p role="status">{melding}</p>}
-    <button type="submit" disabled={opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
-  </form>
+    <button className="btn btn-primary" type="submit" disabled={opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
+  </form></Paneel>
 }
 
 function BibliotheekFormulier({ bron, bijwerken }: { bron: BibliotheekInstellingen; bijwerken: (waarden: BibliotheekInstellingen) => void }) {
@@ -307,29 +355,33 @@ function BibliotheekFormulier({ bron, bijwerken }: { bron: BibliotheekInstelling
     onSuccess: (_data, waarden) => { bijwerken(waarden); zetMelding('Opgeslagen'); zetFouten({}) },
     onError: error => { if (error instanceof ApiFout && error.fouten) zetFouten(error.fouten); else zetFouten({ algemeen: error instanceof Error ? error.message : 'Bibliotheekinstellingen opslaan mislukt.' }) },
   })
-  return <form className={styles.formulier} noValidate onSubmit={e => { e.preventDefault(); zetMelding(''); opslaan.mutate({ map: map.trim() || null, basisUrl: basisUrl.trim() || null, automatisch, terugkijkDagen: Number(terugkijkDagen), maxPerRonde: Number(maxPerRonde) }) }}>
-    <h3>Streamingbibliotheek</h3>
+  return <form className={styles.kolommen} noValidate onSubmit={e => { e.preventDefault(); zetMelding(''); opslaan.mutate({ map: map.trim() || null, basisUrl: basisUrl.trim() || null, automatisch, terugkijkDagen: Number(terugkijkDagen), maxPerRonde: Number(maxPerRonde) }) }}>
+    <Paneel titel="Streamingbibliotheek"><div className={styles.formulier}>
+    <h3 className="visually-hidden">Streamingbibliotheek</h3>
     <p>Voeg deze map in Jellyfin toe als bibliotheek (Films en Series apart). Het serveradres moet bereikbaar zijn vanaf Jellyfin; gebruik dus geen localhost als Jellyfin op een ander apparaat draait.</p>
-    <label htmlFor="bibliotheek-map">Map op de server</label>
-    <input id="bibliotheek-map" value={map} onChange={e => zetMap(e.target.value)} aria-invalid={Boolean(fouten.map)} />
+    <label className="form-label" htmlFor="bibliotheek-map">Map op de server<Tip bij="bibliotheek-map" /></label>
+    <div className="input-group"><span className="input-group-text"><Teken naam="folder" /></span><input className="form-control" id="bibliotheek-map" value={map} onChange={e => zetMap(e.target.value)} aria-invalid={Boolean(fouten.map)} /></div>
     {fouten.map && <p role="alert">{fouten.map}</p>}
-    <label htmlFor="bibliotheek-url">Serveradres</label>
-    <input id="bibliotheek-url" type="url" placeholder="http://192.168.1.10:8100" value={basisUrl} onChange={e => zetBasisUrl(e.target.value)} aria-invalid={Boolean(fouten.basisUrl)} />
+    <label className="form-label" htmlFor="bibliotheek-url">Serveradres<Tip bij="bibliotheek-url" /></label>
+    <div className="input-group"><span className="input-group-text"><Teken naam="globe" /></span><input className="form-control" id="bibliotheek-url" type="url" placeholder="http://192.168.1.10:8100" value={basisUrl} onChange={e => zetBasisUrl(e.target.value)} aria-invalid={Boolean(fouten.basisUrl)} /></div>
     {fouten.basisUrl && <p role="alert">{fouten.basisUrl}</p>}
-    <label><input type="checkbox" checked={automatisch} onChange={e => zetAutomatisch(e.target.checked)} aria-invalid={Boolean(fouten.automatisch)} /> Automatisch toevoegen</label>
+    </div></Paneel>
+    <Paneel titel="Automatisch toevoegen"><div className={styles.formulier}>
+    <label><span className="form-check form-switch d-inline-block mb-0 me-2 align-middle"><input role="switch" className="form-check-input" type="checkbox" checked={automatisch} onChange={e => zetAutomatisch(e.target.checked)} aria-invalid={Boolean(fouten.automatisch)} /></span> Automatisch toevoegen<Tip bij="bibliotheek-automatisch" /></label>
     {fouten.automatisch && <p role="alert">{fouten.automatisch}</p>}
     {automatisch && <>
-      <label htmlFor="bibliotheek-terugkijk">Terugkijkperiode (dagen)</label>
-      <input id="bibliotheek-terugkijk" type="number" min="1" max="365" step="1" value={terugkijkDagen} onChange={e => zetTerugkijkDagen(e.target.value)} aria-invalid={Boolean(fouten.terugkijkDagen)} />
+      <label className="form-label" htmlFor="bibliotheek-terugkijk">Terugkijkperiode (dagen)<Tip bij="bibliotheek-terugkijk" /></label>
+      <div className="input-group"><input className="form-control" id="bibliotheek-terugkijk" type="number" min="1" max="365" step="1" value={terugkijkDagen} onChange={e => zetTerugkijkDagen(e.target.value)} aria-invalid={Boolean(fouten.terugkijkDagen)} /><span className="input-group-text">dagen</span></div>
       {fouten.terugkijkDagen && <p role="alert">{fouten.terugkijkDagen}</p>}
-      <label htmlFor="bibliotheek-max-per-ronde">Maximaal per ronde</label>
-      <input id="bibliotheek-max-per-ronde" type="number" min="1" max="100" step="1" value={maxPerRonde} onChange={e => zetMaxPerRonde(e.target.value)} aria-invalid={Boolean(fouten.maxPerRonde)} />
+      <label className="form-label" htmlFor="bibliotheek-max-per-ronde">Maximaal per ronde<Tip bij="bibliotheek-max-per-ronde" /></label>
+      <input className="form-control" id="bibliotheek-max-per-ronde" type="number" min="1" max="100" step="1" value={maxPerRonde} onChange={e => zetMaxPerRonde(e.target.value)} aria-invalid={Boolean(fouten.maxPerRonde)} />
       {fouten.maxPerRonde && <p role="alert">{fouten.maxPerRonde}</p>}
       <p>Na elke spot-ophaalronde zet de server nieuwe films en afleveringen van de laatste N dagen in de bibliotheek (beste versie volgens Instellingen → Release). Automatisch toegevoegde items gaan er na N dagen weer uit; wat je zelf toevoegt blijft.</p>
     </>}
     {fouten.algemeen && <p role="alert">{fouten.algemeen}</p>}
     {melding && <p role="status">{melding}</p>}
-    <button type="submit" disabled={opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
+    <button className="btn btn-primary" type="submit" disabled={opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
+    </div></Paneel>
   </form>
 }
 
@@ -347,22 +399,22 @@ function SabnzbdFormulier({ bron, bijwerken }: { bron: SabnzbdInstellingen; bijw
   })
   const testen = useMutation({ mutationFn: api.sabnzbdTest, onSuccess: resultaat => { zetMelding(resultaat.melding); zetFout('') }, onError: error => { zetFout(error instanceof Error ? error.message : 'SABnzbd-test mislukt.'); zetMelding('') } })
   const gewijzigd = url !== bron.url || Boolean(sleutel.trim()) || wissen
-  return <form className={styles.formulier} onSubmit={event => { event.preventDefault(); opslaan.mutate() }}>
-    <h3>SABnzbd-verbinding</h3>
+  return <Paneel titel="SABnzbd-verbinding"><form className={styles.formulier} onSubmit={event => { event.preventDefault(); opslaan.mutate() }}>
+    <h3 className="visually-hidden">SABnzbd-verbinding</h3>
     <p>NZBstreamer stuurt NZB-bestanden rechtstreeks naar de SABnzbd-wachtrij. De API-sleutel wordt alleen op de server opgeslagen.</p>
-    <label htmlFor="sabnzbd-url">SABnzbd-adres</label>
-    <input id="sabnzbd-url" type="url" inputMode="url" placeholder="http://192.168.1.20:8080" value={url} onChange={event => { zetUrl(event.target.value); zetMelding('') }} aria-invalid={Boolean(veldfouten.url)} />
+    <label className="form-label" htmlFor="sabnzbd-url">SABnzbd-adres<Tip bij="sabnzbd-url" /></label>
+    <div className="input-group"><span className="input-group-text"><Teken naam="globe" /></span><input className="form-control" id="sabnzbd-url" type="url" inputMode="url" placeholder="http://192.168.1.20:8080" value={url} onChange={event => { zetUrl(event.target.value); zetMelding('') }} aria-invalid={Boolean(veldfouten.url)} /></div>
     {veldfouten.url && <p role="alert">{veldfouten.url}</p>}
-    <label htmlFor="sabnzbd-sleutel">API-sleutel</label>
-    <input id="sabnzbd-sleutel" type="password" autoComplete="new-password" value={sleutel} placeholder={bron.sleutelIngesteld && !wissen ? 'Sleutel ingesteld; leeg laten om te behouden' : 'Voer de SABnzbd API-sleutel in'} onChange={event => { zetSleutel(event.target.value); zetWissen(false); zetMelding('') }} />
-    {bron.sleutelIngesteld && <label><input type="checkbox" checked={wissen} onChange={event => { zetWissen(event.target.checked); zetSleutel(''); zetMelding('') }} /> API-sleutel wissen</label>}
+    <label className="form-label" htmlFor="sabnzbd-sleutel">API-sleutel<Tip bij="sabnzbd-sleutel" /></label>
+    <div className="input-group"><span className="input-group-text"><Teken naam="key" /></span><input className="form-control" id="sabnzbd-sleutel" type="password" autoComplete="new-password" value={sleutel} placeholder={bron.sleutelIngesteld && !wissen ? 'Sleutel ingesteld; leeg laten om te behouden' : 'Voer de SABnzbd API-sleutel in'} onChange={event => { zetSleutel(event.target.value); zetWissen(false); zetMelding('') }} /></div>
+    {bron.sleutelIngesteld && <label><span className="form-check form-switch d-inline-block mb-0 me-2 align-middle"><input role="switch" className="form-check-input" type="checkbox" checked={wissen} onChange={event => { zetWissen(event.target.checked); zetSleutel(''); zetMelding('') }} /></span> API-sleutel wissen<Tip bij="sabnzbd-wissen" /></label>}
     {fout && <p role="alert">{fout}</p>}{melding && <p role="status">{melding}</p>}
     <div className={styles.acties}>
-      <button type="submit" disabled={!gewijzigd || opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
-      <button type="button" onClick={() => testen.mutate()} disabled={gewijzigd || !bron.sleutelIngesteld || testen.isPending}>{testen.isPending ? 'Testen…' : 'Verbinding testen'}</button>
+      <button className="btn btn-primary" type="submit" disabled={!gewijzigd || opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
+      <button className="btn btn-sm btn-outline-primary" type="button" onClick={() => testen.mutate()} disabled={gewijzigd || !bron.sleutelIngesteld || testen.isPending}>{testen.isPending ? 'Testen…' : 'Verbinding testen'}</button>
     </div>
     <p className={styles.afgeleid}>{bron.sleutelIngesteld ? 'API-sleutel is ingesteld.' : 'Nog geen API-sleutel ingesteld.'}</p>
-  </form>
+  </form></Paneel>
 }
 
 function WeergaveInstellingenFormulier() {
@@ -375,36 +427,38 @@ function WeergaveInstellingenFormulier() {
     { sleutel: 'beeld', label: 'Beeld' }, { sleutel: 'geluid', label: 'Geluid' },
     { sleutel: 'spellen', label: 'Spellen' }, { sleutel: 'applicaties', label: 'Applicaties' },
   ]
-  return <div>
-    <h3>Weergave</h3>
-    <fieldset className={styles.velden}>
-      <legend>Hoofdcategorieën</legend>
-      {hoofdcategorieen.map(c => <label key={c.sleutel}><input type="checkbox" checked={waarden.hoofdcategorieen[c.sleutel]} onChange={e => wijzigHoofd(c.sleutel, e.target.checked)} /> {c.label}</label>)}
-    </fieldset>
-    <fieldset className={styles.velden}>
-      <legend>Subcategorieën</legend>
-      {CATEGORIEEN.filter(c => CATEGORIE_SUBCODE[c.id]).map(c => <label key={c.id}><input type="checkbox" checked={waarden.subcategorieen[c.id as keyof SpotWeergaveInstellingen['subcategorieen']]} onChange={e => wijzigSub(c.id as keyof SpotWeergaveInstellingen['subcategorieen'], e.target.checked)} /> {c.naam}</label>)}
-    </fieldset>
+  return <div className={styles.kolommen}>
+    <h3 className="visually-hidden">Weergave</h3>
+    <Paneel titel="Hoofdcategorieën"><fieldset className={styles.velden}>
+      <legend className="visually-hidden">Hoofdcategorieën</legend>
+      {hoofdcategorieen.map(c => <label key={c.sleutel}><span className="form-check form-switch d-inline-block mb-0 me-2 align-middle"><input role="switch" className="form-check-input" type="checkbox" checked={waarden.hoofdcategorieen[c.sleutel]} onChange={e => wijzigHoofd(c.sleutel, e.target.checked)} /></span> {c.label}</label>)}
+    </fieldset></Paneel>
+    <Paneel titel="Subcategorieën"><fieldset className={styles.velden}>
+      <legend className="visually-hidden">Subcategorieën</legend>
+      {CATEGORIEEN.filter(c => CATEGORIE_SUBCODE[c.id]).map(c => <label key={c.id}><span className="form-check form-switch d-inline-block mb-0 me-2 align-middle"><input role="switch" className="form-check-input" type="checkbox" checked={waarden.subcategorieen[c.id as keyof SpotWeergaveInstellingen['subcategorieen']]} onChange={e => wijzigSub(c.id as keyof SpotWeergaveInstellingen['subcategorieen'], e.target.checked)} /></span> {c.naam}</label>)}
+    </fieldset></Paneel>
+    <Paneel titel="Lijst"><div className={styles.formulier}>
     <div className={styles.veld}>
-      <label htmlFor="weergave-indeling">Standaardweergave</label>
-      <select id="weergave-indeling" value={waarden.indeling} onChange={e => wijzig({ ...waarden, indeling: e.target.value as SpotWeergaveInstellingen['indeling'] })}>
+      <label className="form-label" htmlFor="weergave-indeling">Standaardweergave<Tip bij="weergave-indeling" /></label>
+      <select className="form-select" id="weergave-indeling" value={waarden.indeling} onChange={e => wijzig({ ...waarden, indeling: e.target.value as SpotWeergaveInstellingen['indeling'] })}>
         <option value="kaarten">Kaarten</option><option value="lijst">Lijst</option>
       </select>
     </div>
     <div className={styles.veld}>
-      <label htmlFor="weergave-per-pagina">Aantal per pagina</label>
-      <select id="weergave-per-pagina" value={waarden.perPagina} onChange={e => wijzig({ ...waarden, perPagina: Number(e.target.value) as SpotWeergaveInstellingen['perPagina'] })}>
+      <label className="form-label" htmlFor="weergave-per-pagina">Aantal per pagina<Tip bij="weergave-per-pagina" /></label>
+      <select className="form-select" id="weergave-per-pagina" value={waarden.perPagina} onChange={e => wijzig({ ...waarden, perPagina: Number(e.target.value) as SpotWeergaveInstellingen['perPagina'] })}>
         {[25, 50, 100, 200].map(aantal => <option key={aantal} value={aantal}>{aantal}</option>)}
       </select>
     </div>
-    <label><input type="checkbox" checked={waarden.gegroepeerd} onChange={e => wijzig({ ...waarden, gegroepeerd: e.target.checked })} /> Versies groeperen</label>
-    <label><input type="checkbox" checked={waarden.autoLaden} onChange={e => wijzig({ ...waarden, autoLaden: e.target.checked })} /> Automatisch bijladen bij scrollen</label>
-    <fieldset className={styles.velden}>
-      <legend>Op kaarten tonen</legend>
+    <label><span className="form-check form-switch d-inline-block mb-0 me-2 align-middle"><input role="switch" className="form-check-input" type="checkbox" checked={waarden.gegroepeerd} onChange={e => wijzig({ ...waarden, gegroepeerd: e.target.checked })} /></span> Versies groeperen<Tip bij="weergave-groeperen" /></label>
+    <label><span className="form-check form-switch d-inline-block mb-0 me-2 align-middle"><input role="switch" className="form-check-input" type="checkbox" checked={waarden.autoLaden} onChange={e => wijzig({ ...waarden, autoLaden: e.target.checked })} /></span> Automatisch bijladen bij scrollen<Tip bij="weergave-autoladen" /></label>
+    </div></Paneel>
+    <Paneel titel="Op kaarten tonen"><fieldset className={styles.velden}>
+      <legend className="visually-hidden">Op kaarten tonen</legend>
       {([["imdb", "IMDb-cijfer"], ["reacties", "Reacties"], ["grootte", "Grootte"], ["afzender", "Afzender"], ["datum", "Datum"]] as const).map(([sleutel, label]) =>
-        <label key={sleutel}><input type="checkbox" checked={waarden.kaartvelden[sleutel]} onChange={e => wijzigKaart(sleutel, e.target.checked)} /> {label}</label>)}
-    </fieldset>
-    <button type="button" onClick={() => wijzig({ ...STANDAARD_WEERGAVE, hoofdcategorieen: { ...STANDAARD_WEERGAVE.hoofdcategorieen }, subcategorieen: { ...STANDAARD_WEERGAVE.subcategorieen }, kaartvelden: { ...STANDAARD_WEERGAVE.kaartvelden } })}>Standaard herstellen</button>
+        <label key={sleutel}><span className="form-check form-switch d-inline-block mb-0 me-2 align-middle"><input role="switch" className="form-check-input" type="checkbox" checked={waarden.kaartvelden[sleutel]} onChange={e => wijzigKaart(sleutel, e.target.checked)} /></span> {label}</label>)}
+    </fieldset></Paneel>
+    <button className="btn btn-sm btn-outline-primary" type="button" onClick={() => wijzig({ ...STANDAARD_WEERGAVE, hoofdcategorieen: { ...STANDAARD_WEERGAVE.hoofdcategorieen }, subcategorieen: { ...STANDAARD_WEERGAVE.subcategorieen }, kaartvelden: { ...STANDAARD_WEERGAVE.kaartvelden } })}>Standaard herstellen</button>
     <p>Wijzigingen worden op dit apparaat meteen bewaard.</p>
   </div>
 }
@@ -426,27 +480,27 @@ function WachtwoordenPaneel() {
     onSuccess: () => cache.invalidateQueries({ queryKey: ['wachtwoorden'] }),
   })
   if (lijst.isPending || instellingen.isPending) return <p role="status">Wachtwoorden laden…</p>
-  if (lijst.isError || instellingen.isError) return <div role="alert"><p>De wachtwoorden konden niet worden geladen.</p><button type="button" onClick={() => { void lijst.refetch(); void instellingen.refetch() }}>Opnieuw proberen</button></div>
+  if (lijst.isError || instellingen.isError) return <div role="alert"><p>De wachtwoorden konden niet worden geladen.</p><button className="btn btn-sm btn-outline-primary" type="button" onClick={() => { void lijst.refetch(); void instellingen.refetch() }}>Opnieuw proberen</button></div>
 
-  return <div className={styles.wachtwoorden}>
+  return <div className={styles.kolommen}>
     <WachtwoordVoorkeurForm bron={instellingen.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'wachtwoorden'], waarden)} />
-    <form className={styles.wachtwoordToevoegen} onSubmit={e => { e.preventDefault(); if (nieuw.trim()) toevoegen.mutate(nieuw) }}>
-      <label htmlFor="eigen-wachtwoord">Eigen wachtwoord toevoegen</label>
-      <input id="eigen-wachtwoord" type="password" autoComplete="new-password" maxLength={128} value={nieuw} onChange={e => zetNieuw(e.target.value)} />
-      <button type="submit" disabled={!nieuw.trim() || toevoegen.isPending}>{toevoegen.isPending ? 'Toevoegen…' : 'Toevoegen'}</button>
+    <Paneel titel="Wachtwoord toevoegen"><form className={styles.wachtwoordToevoegen} onSubmit={e => { e.preventDefault(); if (nieuw.trim()) toevoegen.mutate(nieuw) }}>
+      <label className="form-label" htmlFor="eigen-wachtwoord">Eigen wachtwoord toevoegen<Tip bij="eigen-wachtwoord" /></label>
+      <div className="input-group"><span className="input-group-text"><Teken naam="lock" /></span><input className="form-control" id="eigen-wachtwoord" type="password" autoComplete="new-password" maxLength={128} value={nieuw} onChange={e => zetNieuw(e.target.value)} /></div>
+      <button className="btn btn-primary" type="submit" disabled={!nieuw.trim() || toevoegen.isPending}>{toevoegen.isPending ? 'Toevoegen…' : 'Toevoegen'}</button>
       {toevoegen.isError && <p role="alert">{toevoegen.error.message || 'Wachtwoord toevoegen mislukt.'}</p>}
-    </form>
+    </form></Paneel>
     {verwijderen.isError && <p role="alert">{verwijderen.error.message || 'Wachtwoord verwijderen mislukt.'}</p>}
     {lijst.data.length === 0 ? <p>Nog geen wachtwoorden. Werkt een wachtwoord bij afspelen, dan komt het hier.</p> : <div className={styles.wachtwoordTabel}>
-      <table>
+      <table className="table table-striped table-hover align-middle">
         <thead><tr><th>Wachtwoord</th><th>Afzender</th><th>Keren gewerkt</th><th>Laatst</th><th>Type</th><th>Actie</th></tr></thead>
         <tbody>{lijst.data.map(r => {
           const sleutel = wachtwoordRijSleutel(r)
           const toon = zichtbaar.has(sleutel)
           return <tr key={sleutel}>
-            <td><code>{toon ? r.wachtwoord : '••••••'}</code> <button type="button" aria-label={toon ? 'Wachtwoord verbergen' : 'Wachtwoord tonen'} onClick={() => zetZichtbaar(huidig => { const nieuwSet = new Set(huidig); if (toon) nieuwSet.delete(sleutel); else nieuwSet.add(sleutel); return nieuwSet })}>{toon ? '🙈' : '👁'}</button></td>
+            <td><code>{toon ? r.wachtwoord : '••••••'}</code> <button className="btn btn-sm btn-outline-primary" type="button" aria-label={toon ? 'Wachtwoord verbergen' : 'Wachtwoord tonen'} onClick={() => zetZichtbaar(huidig => { const nieuwSet = new Set(huidig); if (toon) nieuwSet.delete(sleutel); else nieuwSet.add(sleutel); return nieuwSet })}>{toon ? '🙈' : '👁'}</button></td>
             <td>{r.afzender || 'iedereen'}</td><td>{r.keren}</td><td>{new Date(r.laatst).toLocaleDateString('nl-NL')}</td><td>{r.eigen ? 'eigen' : ''}</td>
-            <td><button type="button" onClick={() => verwijderen.mutate({ wachtwoord: r.wachtwoord, afzender: r.afzender })} disabled={verwijderen.isPending}>Verwijderen</button></td>
+            <td><button className="btn btn-sm btn-outline-danger" type="button" onClick={() => verwijderen.mutate({ wachtwoord: r.wachtwoord, afzender: r.afzender })} disabled={verwijderen.isPending}>Verwijderen</button></td>
           </tr>
         })}</tbody>
       </table>
@@ -469,17 +523,17 @@ function WachtwoordVoorkeurForm({ bron, bijwerken }: { bron: WachtwoordInstellin
   })
   const gewijzigd = JSON.stringify(waarden) !== JSON.stringify(bron)
   const wijzig = (patch: Partial<WachtwoordInstellingen>) => { zetWaarden(v => ({ ...v, ...patch })); zetMelding(''); zetFout(''); zetVeldfouten({}) }
-  return <form className={styles.wachtwoordVoorkeur} onSubmit={e => { e.preventDefault(); if (gewijzigd) opslaan.mutate(waarden) }}>
-    <h3>Automatisch proberen</h3>
+  return <Paneel titel="Automatisch proberen"><form className={styles.wachtwoordVoorkeur} onSubmit={e => { e.preventDefault(); if (gewijzigd) opslaan.mutate(waarden) }}>
+    <h3 className="visually-hidden">Automatisch proberen</h3>
     <fieldset disabled={opslaan.isPending} className={styles.wachtwoordVoorkeurVelden}>
-      <label><input type="checkbox" checked={waarden.aan} onChange={e => wijzig({ aan: e.target.checked })} /> Wachtwoorden onthouden en automatisch proberen</label>
-      <label htmlFor="max-kandidaten">Maximaal proberen</label>
-      <input id="max-kandidaten" type="number" min="1" max="50" step="1" value={waarden.maxKandidaten} aria-invalid={Boolean(veldfouten.maxKandidaten)} onChange={e => wijzig({ maxKandidaten: e.target.value === '' ? 1 : Number(e.target.value) })} />
+      <label><span className="form-check form-switch d-inline-block mb-0 me-2 align-middle"><input role="switch" className="form-check-input" type="checkbox" checked={waarden.aan} onChange={e => wijzig({ aan: e.target.checked })} /></span> Wachtwoorden onthouden en automatisch proberen<Tip bij="wachtwoorden-aan" /></label>
+      <label className="form-label" htmlFor="max-kandidaten">Maximaal proberen<Tip bij="max-kandidaten" /></label>
+      <input className="form-control" id="max-kandidaten" type="number" min="1" max="50" step="1" value={waarden.maxKandidaten} aria-invalid={Boolean(veldfouten.maxKandidaten)} onChange={e => wijzig({ maxKandidaten: e.target.value === '' ? 1 : Number(e.target.value) })} />
       {veldfouten.maxKandidaten && <span className={styles.fout}>{veldfouten.maxKandidaten}</span>}
     </fieldset>
     {fout && <p role="alert">{fout}</p>}{melding && <p role="status">{melding}</p>}
-    <button type="submit" disabled={!gewijzigd || opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
-  </form>
+    <button className="btn btn-primary" type="submit" disabled={!gewijzigd || opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
+  </form></Paneel>
 }
 
 function ReleasekeuzeFormulier({ bron, bijwerken }: { bron: ReleaseVoorkeur; bijwerken: (waarden: ReleaseVoorkeur) => void }) {
@@ -512,30 +566,30 @@ function ReleasekeuzeFormulier({ bron, bijwerken }: { bron: ReleaseVoorkeur; bij
     zetFout('')
   }
   return <form noValidate onSubmit={opslaan}>
-    <fieldset disabled={bezig} className={styles.velden}>
-      <legend>Releasekeuze</legend>
+    <Paneel titel="Releasekeuze"><fieldset disabled={bezig} className={styles.velden}>
+      <legend className="visually-hidden">Releasekeuze</legend>
       <div className={styles.veld}>
-        <label htmlFor="release-resolutie">Maximale resolutie</label>
-        <select id="release-resolutie" value={waarden.maxResolutie} aria-invalid={Boolean(veldfouten.maxResolutie)} onChange={e => wijzig('maxResolutie', Number(e.target.value) as ReleaseVoorkeur['maxResolutie'])}>
+        <label className="form-label" htmlFor="release-resolutie">Maximale resolutie<Tip bij="release-resolutie" /></label>
+        <select className="form-select" id="release-resolutie" value={waarden.maxResolutie} aria-invalid={Boolean(veldfouten.maxResolutie)} onChange={e => wijzig('maxResolutie', Number(e.target.value) as ReleaseVoorkeur['maxResolutie'])}>
           {[480, 576, 720, 1080, 2160].map(n => <option key={n} value={n}>{n}p</option>)}
         </select>
         {veldfouten.maxResolutie && <span className={styles.fout}>{veldfouten.maxResolutie}</span>}
       </div>
       <div className={styles.veld}>
-        <label htmlFor="release-codec">Codec</label>
-        <select id="release-codec" value={waarden.codec ?? 'geen'} aria-invalid={Boolean(veldfouten.codec)} onChange={e => wijzig('codec', e.target.value === 'geen' ? null : e.target.value as Exclude<ReleaseVoorkeur['codec'], null>)}>
+        <label className="form-label" htmlFor="release-codec">Codec<Tip bij="release-codec" /></label>
+        <select className="form-select" id="release-codec" value={waarden.codec ?? 'geen'} aria-invalid={Boolean(veldfouten.codec)} onChange={e => wijzig('codec', e.target.value === 'geen' ? null : e.target.value as Exclude<ReleaseVoorkeur['codec'], null>)}>
           <option value="geen">Geen voorkeur</option><option value="H.264">H.264</option><option value="H.265">H.265</option><option value="AV1">AV1</option>
         </select>
         {veldfouten.codec && <span className={styles.fout}>{veldfouten.codec}</span>}
       </div>
       <div className={styles.veld}>
-        <label htmlFor="release-grootte">Maximale grootte (GB)</label>
-        <input id="release-grootte" type="number" min="1" max="1000" step="1" value={waarden.maxGrootteGb ?? ''} aria-invalid={Boolean(veldfouten.maxGrootteGb)} onChange={e => wijzig('maxGrootteGb', e.target.value === '' ? null : Number(e.target.value))} />
+        <label className="form-label" htmlFor="release-grootte">Maximale grootte (GB)<Tip bij="release-grootte" /></label>
+        <div className="input-group"><input className="form-control" id="release-grootte" type="number" min="1" max="1000" step="1" value={waarden.maxGrootteGb ?? ''} aria-invalid={Boolean(veldfouten.maxGrootteGb)} onChange={e => wijzig('maxGrootteGb', e.target.value === '' ? null : Number(e.target.value))} /><span className="input-group-text">GB</span></div>
         <small>Leeg = geen grens</small>
         {veldfouten.maxGrootteGb && <span className={styles.fout}>{veldfouten.maxGrootteGb}</span>}
       </div>
-      <div className={styles.acties}><button type="submit" disabled={!gewijzigd || bezig}>{bezig ? 'Opslaan…' : 'Opslaan'}</button></div>
-    </fieldset>
+      <div className={styles.acties}><button className="btn btn-primary" type="submit" disabled={!gewijzigd || bezig}>{bezig ? 'Opslaan…' : 'Opslaan'}</button></div>
+    </fieldset></Paneel>
     {melding && <p role="status">{melding}</p>}
     {fout && <p role="alert" className={styles.fout}>{fout}</p>}
   </form>
@@ -547,16 +601,16 @@ function GeblokkeerdPaneel({ blokkades }: { blokkades: import('../../api/typen')
     mutationFn: api.spotterDeblokkeer,
     onSuccess: () => cache.invalidateQueries({ queryKey: ['instellingen', 'geblokkeerd'] }),
   })
-  return <div>
+  return <div className={styles.kolommen}>
     <CentraleBlacklist />
     {blokkades.length === 0 ? <p>Je hebt niemand geblokkeerd.</p> : <div className={styles.blokkades}>
       <h3>Geblokkeerde spotters</h3>
       {deblokkeren.isError && <p role="alert">{deblokkeren.error.message || 'Blokkade opheffen mislukt.'}</p>}
-      <table>
+      <table className="table table-striped table-hover align-middle">
         <thead><tr><th>Afzender</th><th>Spotter-id</th><th>Reden</th><th>Sinds</th><th>Actie</th></tr></thead>
         <tbody>{blokkades.map(b => <tr key={b.spotterId}>
           <td>{b.poster || 'Onbekend'}</td><td>{b.spotterId}</td><td>{b.reden || '—'}</td><td>{new Date(b.sinds).toLocaleDateString('nl-NL')}</td>
-          <td><button type="button" onClick={() => deblokkeren.mutate(b.spotterId)} disabled={deblokkeren.isPending}>Opheffen</button></td>
+          <td><button className="btn btn-sm btn-outline-primary" type="button" onClick={() => deblokkeren.mutate(b.spotterId)} disabled={deblokkeren.isPending}>Opheffen</button></td>
         </tr>)}</tbody>
       </table>
     </div>}
@@ -565,12 +619,12 @@ function GeblokkeerdPaneel({ blokkades }: { blokkades: import('../../api/typen')
 
 function CentraleBlacklist() {
   const query = useQuery({ queryKey: ['instellingen', 'blacklist'], queryFn: api.blacklist, retry: false, refetchOnWindowFocus: false })
-  return <section aria-labelledby="centrale-blacklist-kop">
-    <h3 id="centrale-blacklist-kop">Centrale blacklist</h3>
+  return <Paneel titel="Centrale blacklist"><section aria-labelledby="centrale-blacklist-kop">
+    <h3 id="centrale-blacklist-kop" className="visually-hidden">Centrale blacklist</h3>
     {query.isPending && <p role="status">Blacklistinstellingen laden…</p>}
-    {query.isError && <div role="alert"><p>{query.error.message || 'De blacklistinstellingen konden niet worden geladen.'}</p><button type="button" onClick={() => void query.refetch()}>Opnieuw proberen</button></div>}
+    {query.isError && <div role="alert"><p>{query.error.message || 'De blacklistinstellingen konden niet worden geladen.'}</p><button className="btn btn-sm btn-outline-primary" type="button" onClick={() => void query.refetch()}>Opnieuw proberen</button></div>}
     {query.data && <CentraleBlacklistForm bron={query.data} />}
-  </section>
+  </section></Paneel>
 }
 
 function CentraleBlacklistForm({ bron }: { bron: Blacklist }) {
@@ -590,11 +644,11 @@ function CentraleBlacklistForm({ bron }: { bron: Blacklist }) {
   })
   return <>
     <form onSubmit={event => { event.preventDefault(); zetMelding(''); opslaan.mutate() }}>
-      <label htmlFor="centrale-blacklist-url">Adres van de centrale blacklist</label>
-      <input id="centrale-blacklist-url" type="text" inputMode="url" value={url} onChange={event => { zetUrl(event.target.value); zetVeldFout(''); zetMelding(''); opslaan.reset() }} aria-invalid={Boolean(veldFout)} aria-describedby={veldFout ? 'centrale-blacklist-fout' : undefined} placeholder="https://…" />
+      <label className="form-label" htmlFor="centrale-blacklist-url">Adres van de centrale blacklist<Tip bij="centrale-blacklist-url" /></label>
+      <div className="input-group"><span className="input-group-text"><Teken naam="link" /></span><input className="form-control" id="centrale-blacklist-url" type="text" inputMode="url" value={url} onChange={event => { zetUrl(event.target.value); zetVeldFout(''); zetMelding(''); opslaan.reset() }} aria-invalid={Boolean(veldFout)} aria-describedby={veldFout ? 'centrale-blacklist-fout' : undefined} placeholder="https://…" /></div>
       {veldFout && <p id="centrale-blacklist-fout" role="alert">{veldFout}</p>}
-      <button type="submit" disabled={opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
-      <button type="button" onClick={() => { zetMelding(''); bijwerken.mutate() }} disabled={!bron.url || bijwerken.isPending}>{bijwerken.isPending ? 'Bijwerken…' : 'Nu bijwerken'}</button>
+      <button className="btn btn-primary" type="submit" disabled={opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
+      <button className="btn btn-sm btn-outline-primary" type="button" onClick={() => { zetMelding(''); bijwerken.mutate() }} disabled={!bron.url || bijwerken.isPending}>{bijwerken.isPending ? 'Bijwerken…' : 'Nu bijwerken'}</button>
     </form>
     <p>{bron.aantal} afzenders{bron.bijgewerkt ? `, bijgewerkt op ${new Date(bron.bijgewerkt).toLocaleString('nl-NL')}` : ', nog niet bijgewerkt'}.</p>
     {melding && <p role={opslaan.isError || bijwerken.isError ? 'alert' : 'status'}>{melding}</p>}
@@ -642,11 +696,11 @@ function AchtergrondFormulier({ bron, bijwerken }: { bron: AchtergrondInstelling
   }
 
   return <form noValidate onSubmit={opslaan}>
-    <fieldset disabled={bezig} className={styles.velden}>
-      <legend>Achtergrond</legend>
+    <Paneel titel="Achtergrond"><fieldset disabled={bezig} className={styles.velden}>
+      <legend className="visually-hidden">Achtergrond</legend>
       <div className={styles.veld}>
-        <label htmlFor="achtergrond-periode">Periode</label>
-        <select id="achtergrond-periode" value={periodeWaarde} onChange={e => wijzig('periodeDagen', e.target.value === 'alles' ? null : Number(e.target.value))}>
+        <label className="form-label" htmlFor="achtergrond-periode">Periode<Tip bij="achtergrond-periode" /></label>
+        <select className="form-select" id="achtergrond-periode" value={periodeWaarde} onChange={e => wijzig('periodeDagen', e.target.value === 'alles' ? null : Number(e.target.value))}>
           {afwijkendePeriode && <option value={periodeWaarde}>{waarden.periodeDagen} dagen</option>}
           {periodes.map(p => <option key={p.dagen} value={p.dagen}>{p.label}</option>)}
           <option value="alles">Alles</option>
@@ -656,17 +710,17 @@ function AchtergrondFormulier({ bron, bijwerken }: { bron: AchtergrondInstelling
       {([
         ['afbeeldingen', 'Afbeeldingen'], ['beschrijvingen', 'Beschrijvingen'], ['reacties', 'Reacties'],
       ] as const).map(([naam, label]) => <div className={styles.veld} key={naam}>
-        <label htmlFor={`achtergrond-${naam}`}>{label}</label>
-        <input id={`achtergrond-${naam}`} type="checkbox" checked={waarden[naam]} onChange={e => wijzig(naam, e.target.checked)} />
+        <label className="form-label" htmlFor={`achtergrond-${naam}`}>{label}<Tip bij={`achtergrond-${naam}`} /></label>
+        <span className="form-check form-switch d-inline-block mb-0 me-2 align-middle"><input role="switch" className="form-check-input" id={`achtergrond-${naam}`} type="checkbox" checked={waarden[naam]} onChange={e => wijzig(naam, e.target.checked)} /></span>
         <small>Vooraf laden kost schijfruimte en verbindingen.</small>
       </div>)}
       <div className={styles.veld}>
-        <label htmlFor="achtergrond-sync">Synchroniseren elke (minuten)</label>
-        <input id="achtergrond-sync" type="number" min={0} max={1440} step={1} value={waarden.syncMinuten} onChange={e => wijzig('syncMinuten', e.target.value === '' ? 0 : Number(e.target.value))} />
+        <label className="form-label" htmlFor="achtergrond-sync">Synchroniseren elke (minuten)<Tip bij="achtergrond-sync" /></label>
+        <div className="input-group"><input className="form-control" id="achtergrond-sync" type="number" min={0} max={1440} step={1} value={waarden.syncMinuten} onChange={e => wijzig('syncMinuten', e.target.value === '' ? 0 : Number(e.target.value))} /><span className="input-group-text">min</span></div>
         <small>0 = alleen handmatig</small>
       </div>
-      <div className={styles.acties}><button type="submit" disabled={!gewijzigd || bezig}>{bezig ? 'Opslaan…' : 'Opslaan'}</button></div>
-    </fieldset>
+      <div className={styles.acties}><button className="btn btn-primary" type="submit" disabled={!gewijzigd || bezig}>{bezig ? 'Opslaan…' : 'Opslaan'}</button></div>
+    </fieldset></Paneel>
     {melding && <p role="status">{melding}</p>}
     {fout && <p role="alert" className={styles.fout}>{fout}</p>}
   </form>
@@ -675,7 +729,7 @@ function AchtergrondFormulier({ bron, bijwerken }: { bron: AchtergrondInstelling
 function Veld({ naam, label, fout, kinderen }: { naam: string; label: string; fout?: string; kinderen: ReactNode }) {
   return (
     <div className={styles.veld}>
-      <label htmlFor={naam}>{label}</label>
+      <label className="form-label" htmlFor={naam}>{label}<Tip bij={naam} /></label>
       {kinderen}
       {fout && <span id={`${naam}-fout`} className={styles.fout}>{fout}</span>}
     </div>
@@ -768,7 +822,7 @@ function Formulier({ bron, bijwerken }: { bron: Verbindingen; bijwerken: (waarde
   function toonGetal(veld: typeof getalvelden[number]) {
     return (
       <Veld key={veld.naam} naam={veld.naam} label={veld.label} fout={fouten[veld.naam]} kinderen={
-        <input id={veld.naam} type="number" min={veld.min} max={'max' in veld ? veld.max : undefined}
+        <input className="form-control" id={veld.naam} type="number" min={veld.min} max={'max' in veld ? veld.max : undefined}
           step={1}
           placeholder={veld.naam === 'retentieJaren' ? 'Onbekend' : undefined}
           value={waarden[veld.naam]} onChange={event => wijzig(veld.naam, event.target.value)} {...foutProps(veld.naam)} />
@@ -780,14 +834,14 @@ function Formulier({ bron, bijwerken }: { bron: Verbindingen; bijwerken: (waarde
   const toonIngesteld = bron.wachtwoordIngesteld && !wijzigWachtwoord
   function gebruikVerbindingen(aantal: number) { wijzig('maxVerbindingen', String(aantal)) }
   return (
-    <form noValidate onSubmit={event => { event.preventDefault(); void uitvoeren('opslaan') }}>
-      <fieldset disabled={bezig !== null} className={styles.velden}>
-        <legend>Newsserver</legend>
+    <form className={styles.kolommen} noValidate onSubmit={event => { event.preventDefault(); void uitvoeren('opslaan') }}>
+      <Paneel titel="Newsserver"><fieldset disabled={bezig !== null} className={styles.velden}>
+        <legend className="visually-hidden">Newsserver</legend>
         <Veld naam="bijnaam" label="Bijnaam" fout={fouten.bijnaam} kinderen={
-          <input id="bijnaam" maxLength={64} value={waarden.bijnaam} onChange={event => wijzig('bijnaam', event.target.value)} {...foutProps('bijnaam')} />
+          <div className="input-group"><span className="input-group-text"><Teken naam="smile" /></span><input className="form-control" id="bijnaam" maxLength={64} value={waarden.bijnaam} onChange={event => wijzig('bijnaam', event.target.value)} {...foutProps('bijnaam')} /></div>
         } />
         <Veld naam="provider" label="Provider (optioneel)" kinderen={
-          <select id="provider" value={nntpPresets.findIndex(p => p.host === waarden.host.trim() && String(p.poort) === waarden.poort)} onChange={event => {
+          <select className="form-select" id="provider" value={nntpPresets.findIndex(p => p.host === waarden.host.trim() && String(p.poort) === waarden.poort)} onChange={event => {
             const preset = nntpPresets[Number(event.target.value)]
             if (preset) { wijzig('host', preset.host); wijzig('poort', String(preset.poort)); wijzig('ssl', true) }
           }}>
@@ -796,35 +850,41 @@ function Formulier({ bron, bijwerken }: { bron: Verbindingen; bijwerken: (waarde
           </select>
         } />
         <Veld naam="host" label="Host" fout={fouten.host} kinderen={
-          <input id="host" value={waarden.host} onChange={event => wijzig('host', event.target.value)} {...foutProps('host')} />
+          <div className="input-group"><span className="input-group-text"><Teken naam="server" /></span><input className="form-control" id="host" value={waarden.host} onChange={event => wijzig('host', event.target.value)} {...foutProps('host')} /></div>
         } />
         {toonGetal(getalvelden[0])}
         <Veld naam="ssl" label="SSL" fout={fouten.ssl} kinderen={
-          <input id="ssl" type="checkbox" checked={waarden.ssl} onChange={event => wijzig('ssl', event.target.checked)} {...foutProps('ssl')} />
+          <span className="form-check form-switch d-inline-block mb-0 me-2 align-middle"><input role="switch" className="form-check-input" id="ssl" type="checkbox" checked={waarden.ssl} onChange={event => wijzig('ssl', event.target.checked)} {...foutProps('ssl')} /></span>
         } />
         {!waarden.ssl && <p className={styles.waarschuwing}>Alleen voor tests op deze computer</p>}
+        </fieldset></Paneel>
+      <Paneel titel="Account"><fieldset disabled={bezig !== null} className={styles.velden}>
+        <legend className="visually-hidden">Account</legend>
         <Veld naam="gebruiker" label="Gebruikersnaam" fout={fouten.gebruiker} kinderen={
-          <input id="gebruiker" autoComplete="off" value={waarden.gebruiker} onChange={event => wijzig('gebruiker', event.target.value)} {...foutProps('gebruiker')} />
+          <div className="input-group"><span className="input-group-text"><Teken naam="user" /></span><input className="form-control" id="gebruiker" autoComplete="off" value={waarden.gebruiker} onChange={event => wijzig('gebruiker', event.target.value)} {...foutProps('gebruiker')} /></div>
         } />
         <Veld naam="wachtwoord" label="Wachtwoord" fout={fouten.wachtwoord} kinderen={
           <div className={styles.wachtwoord}>
             {toonIngesteld
               ? <span id="wachtwoord">•••••• (ingesteld)</span>
-              : <input id="wachtwoord" type="password" autoComplete="new-password" value={waarden.wachtwoord ?? ''}
-                  onChange={event => wijzig('wachtwoord', event.target.value === '' ? null : event.target.value)} {...foutProps('wachtwoord')} />}
-            {toonIngesteld && <button type="button" onClick={() => zetWijzigWachtwoord(true)}>Wijzigen</button>}
+              : <div className="input-group"><span className="input-group-text"><Teken naam="lock" /></span><input className="form-control" id="wachtwoord" type="password" autoComplete="new-password" value={waarden.wachtwoord ?? ''}
+                  onChange={event => wijzig('wachtwoord', event.target.value === '' ? null : event.target.value)} {...foutProps('wachtwoord')} /></div>}
+            {toonIngesteld && <button className="btn btn-sm btn-outline-primary" type="button" onClick={() => zetWijzigWachtwoord(true)}>Wijzigen</button>}
             {(bron.wachtwoordIngesteld || waarden.wachtwoord) &&
-              <button type="button" onClick={() => { zetWijzigWachtwoord(true); wijzig('wachtwoord', '') }}>Wissen</button>}
+              <button className="btn btn-sm btn-outline-danger" type="button" onClick={() => { zetWijzigWachtwoord(true); wijzig('wachtwoord', '') }}>Wissen</button>}
           </div>
         } />
         {waarden.wachtwoord === '' && <p>Het wachtwoord wordt gewist bij opslaan.</p>}
+        </fieldset></Paneel>
+      <Paneel titel="Verbindingen"><fieldset disabled={bezig !== null} className={styles.velden}>
+        <legend className="visually-hidden">Verbindingen</legend>
         {getalvelden.slice(1).map(toonGetal)}
         <output className={styles.afgeleid}>Streamen/downloaden: {afgeleid} verbindingen</output>
         <div className={styles.acties}>
-          <button type="button" onClick={() => void uitvoeren('test')}>{bezig === 'test' ? 'Verbinding testen…' : 'Test verbinding'}</button>
-          <button type="submit">{bezig === 'opslaan' ? 'Opslaan…' : 'Opslaan'}</button>
+          <button className="btn btn-sm btn-outline-primary" type="button" onClick={() => void uitvoeren('test')}>{bezig === 'test' ? 'Verbinding testen…' : 'Test verbinding'}</button>
+          <button className="btn btn-primary" type="submit">{bezig === 'opslaan' ? 'Opslaan…' : 'Opslaan'}</button>
         </div>
-      </fieldset>
+      </fieldset></Paneel>
       <Snelheidstest recenteNzbs={recenteNzbs} maximum={bron.maxVerbindingen} gebruik={gebruikVerbindingen} />
       {melding && <p role="status">{melding}</p>}
       {actieFout && <p role="alert" className={styles.fout}>{actieFout}</p>}
@@ -850,32 +910,32 @@ function Snelheidstest({ recenteNzbs, maximum, gebruik }: { recenteNzbs: Recente
   const balkMaximum = Math.max(0, ...gelukte.map(r => r.mBps))
 
   return (
-    <section className={styles.snelheid} aria-labelledby="snelheidstitel">
-      <h3 id="snelheidstitel">Snelheidstest</h3>
+    <Paneel titel="Snelheidstest"><section className={styles.snelheid} aria-labelledby="snelheidstitel">
+      <h3 id="snelheidstitel" className="visually-hidden">Snelheidstest</h3>
       <p>Gebruikt een NZB om echte stukken op te halen.</p>
       {recenteNzbs.length > 0 ? <>
-        <label htmlFor="snelheid-nzb">NZB</label>
-        <select id="snelheid-nzb" value={nzbId} onChange={e => { zetNzbId(e.target.value); meting.reset() }}>
+        <label className="form-label" htmlFor="snelheid-nzb">NZB<Tip bij="snelheid-nzb" /></label>
+        <select className="form-select" id="snelheid-nzb" value={nzbId} onChange={e => { zetNzbId(e.target.value); meting.reset() }}>
           {recenteNzbs.map(n => <option key={n.id} value={n.id}>{n.naam}</option>)}
         </select>
-        <button type="button" onClick={() => meting.mutate(nzbId)} disabled={!nzbId || meting.isPending}>
+        <button className="btn btn-sm btn-outline-primary" type="button" onClick={() => meting.mutate(nzbId)} disabled={!nzbId || meting.isPending}>
           {meting.isPending ? `Bezig… (± ${aantalStappen(maximum)} × 5 s)` : 'Meten'}
         </button>
       </> : <p>Open eerst een NZB met de knop bovenaan.</p>}
       {meting.isError && <p role="alert" className={styles.fout}>{meting.error.message}</p>}
       {meting.data && <>
-        <table className={styles.metingen}>
+        <table className={`table table-striped table-hover align-middle ${styles.metingen}`}>
           <thead><tr><th>Verbindingen</th><th>MB/s</th><th>Segmenten</th><th>Resultaat</th><th>Instellen</th></tr></thead>
           <tbody>{meting.data.map(r => <tr key={r.verbindingen} className={r === snelste ? styles.snelste : undefined}>
             <td>{r.verbindingen}</td>
             <td>{r.fout ? '—' : r.mBps.toFixed(2)}{!r.fout && <div className={styles.balk}><span style={{ width: `${balkMaximum ? Math.max(2, r.mBps / balkMaximum * 100) : 0}%` }} /></div>}</td>
             <td>{r.segmenten}</td>
             <td>{r.fout || (r === snelste ? 'Snelste' : '')}</td>
-            <td><button type="button" onClick={() => gebruik(r.verbindingen)} disabled={Boolean(r.fout)}>Gebruik {r.verbindingen}</button></td>
+            <td><button className="btn btn-sm btn-outline-primary" type="button" onClick={() => gebruik(r.verbindingen)} disabled={Boolean(r.fout)}>Gebruik {r.verbindingen}</button></td>
           </tr>)}</tbody>
         </table>
         {advies && <p role="status">Advies: {advies.verbindingen} {advies.verbindingen === 1 ? 'verbinding' : 'verbindingen'}</p>}
       </>}
-    </section>
+    </section></Paneel>
   )
 }

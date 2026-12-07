@@ -13,4 +13,4 @@ export type Spot = {
   groep?: string | null
 }
 
-export type FilmInfo = { waardering: number | null }
+export type FilmInfo = { waardering: number | null; titel?: string | null; jaar?: number | null }

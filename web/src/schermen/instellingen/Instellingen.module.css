@@ -1,57 +1,52 @@
-.scherm { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; max-width: 72rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
-.scherm h2 { margin: 0 0 1rem; }
-.scherm button { background: #1e293b; border: 1px solid #475569; color: #e2e8f0; border-radius: .35rem; padding: .5rem .75rem; cursor: pointer; }
-.scherm button:disabled { cursor: default; opacity: .65; }
-.acties button[type="submit"] { background: #f59e0b; border-color: #f59e0b; color: #0b1120; font-weight: 600; }
-.paneel { max-width: 34rem; }
-.formulier { display: grid; gap: .65rem; max-width: 34rem; }
+/* Instellingen in de lichte SmartAdmin-stijl: Bootstrap-variabelen, zodat het donkere thema ook klopt. */
+.icoon { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.6; vertical-align: -.2em; }
+.scherm h3 { font-size: 1.05rem; }
+.formulier { display: grid; gap: .65rem; }
 .formulier h3,.formulier p { margin: 0; }
-.formulier input:not([type="checkbox"]),.formulier select,.formulier textarea { width: 100%; box-sizing: border-box; border: 1px solid #39465e; border-radius: .35rem; background: #0f172a; color: #e2e8f0; padding: .55rem .65rem; }
-.formulier input[type="checkbox"] { accent-color: #a78bca; }
 .velden { display: grid; gap: .85rem; border: 0; margin: 0; padding: 0; min-width: 0; }
 .velden legend { font-weight: 600; margin-bottom: .85rem; }
 .velden p { margin: 0; }
 .veld { display: grid; gap: .3rem; min-width: 0; }
 .veld:has(input[type="checkbox"]) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .veld:has(input[type="checkbox"]) > small, .veld:has(input[type="checkbox"]) > .fout { grid-column: 1 / -1; }
-.veld > label { font-weight: 500; }
-.veld input:not([type="checkbox"]) { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid #475569; border-radius: .35rem; background: #0f172a; color: inherit; padding: .55rem .65rem; }
-.veld input[type="checkbox"] { margin: 0; width: 1.15rem; height: 1.15rem; accent-color: #f59e0b; }
-.veld input[aria-invalid="true"] { border-color: #fca5a5; }
-.veld select { width: 100%; box-sizing: border-box; border: 1px solid #475569; border-radius: .35rem; background: #0f172a; color: inherit; padding: .55rem .65rem; }
 .wachtwoord, .acties { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
-.wachtwoord input { flex: 1 1 12rem; }
-.fout { color: #fca5a5; }
-.waarschuwing { color: #fcd34d; }
-.afgeleid { color: #cbd5e1; }
-.snelheid { display: grid; justify-items: start; gap: .55rem; margin-top: 1.5rem; padding: 1rem; background: #111827; border: 1px solid #1e293b; border-radius: .5rem; }
+.fout { color: var(--bs-danger); }
+.waarschuwing { color: #9a6700; }
+.afgeleid { color: var(--bs-secondary-color); }
+.snelheid { display: grid; justify-items: start; gap: .6rem; }
 .snelheid h3,.snelheid p { margin: 0; }
-.snelheid select { max-width: 100%; min-width: 15rem; padding: .5rem; color: inherit; background: #0f172a; border: 1px solid #475569; border-radius: .35rem; }
-.metingen { width: 100%; border-collapse: collapse; font-size: .9rem; }
-.metingen th,.metingen td { text-align: left; padding: .45rem; border-bottom: 1px solid #334155; }
-.metingen th { color: #94a3b8; font-weight: 500; }
-.metingen .snelste { color: #fbbf24; }
-.metingen button { white-space: nowrap; }
-.balk { height: .3rem; margin-top: .2rem; background: #1e293b; border-radius: 999px; overflow: hidden; }
-.balk span { display: block; height: 100%; background: #f59e0b; border-radius: inherit; }
+.balk { height: .3rem; margin-top: .2rem; background: var(--bs-border-color); border-radius: 999px; overflow: hidden; }
+.balk span { display: block; height: 100%; background: var(--bs-primary); border-radius: inherit; }
 .blokkades { overflow-x: auto; }
 .blokkades h3 { margin-top: 0; }
-.blokkades table { width: 100%; border-collapse: collapse; }
-.blokkades th, .blokkades td { padding: .5rem; border-bottom: 1px solid #334155; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-.blokkades th { color: #94a3b8; font-weight: 500; }
 .wachtwoorden { display: grid; gap: 1.25rem; }
-.wachtwoordVoorkeur, .wachtwoordToevoegen { display: grid; justify-items: start; gap: .6rem; padding: 1rem; background: #111827; border: 1px solid #1e293b; border-radius: .5rem; }
+.wachtwoordVoorkeur, .wachtwoordToevoegen { display: grid; justify-items: start; gap: .6rem; }
 .wachtwoordVoorkeur h3, .wachtwoordVoorkeur p, .wachtwoordToevoegen p { margin: 0; }
 .wachtwoordVoorkeurVelden { display: grid; gap: .55rem; border: 0; margin: 0; padding: 0; }
-.wachtwoordVoorkeurVelden input[type="checkbox"] { margin-right: .4rem; accent-color: #f59e0b; }
-.wachtwoordVoorkeurVelden input[type="number"], .wachtwoordToevoegen input { width: 100%; max-width: 24rem; box-sizing: border-box; border: 1px solid #475569; border-radius: .35rem; background: #0f172a; color: inherit; padding: .55rem .65rem; }
 .wachtwoordTabel { overflow-x: auto; }
-.wachtwoordTabel table { width: 100%; border-collapse: collapse; }
-.wachtwoordTabel th, .wachtwoordTabel td { padding: .45rem; border-bottom: 1px solid #334155; text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
-.wachtwoordTabel th { color: #94a3b8; font-weight: 500; }
 .wachtwoordTabel code { white-space: pre-wrap; }
-.wachtwoordTabel td:first-child { min-width: 9rem; }
 @media (max-width: 700px) {
   .scherm { padding: 1rem .75rem 2rem; }
-  .paneel { max-width: none; }
 }
+.scherm [aria-invalid="true"] { border-color: var(--bs-danger); }
+.metingen .snelste { color: var(--bs-primary); font-weight: 600; }
+.formulier > button, .velden > button { justify-self: start; }
+.wachtwoord :global(.input-group) { flex: 1 1 12rem; width: auto; }
+.snelheid select { width: auto; max-width: 100%; }
+.scherm label:has(input[role="switch"]) { display: flex; align-items: center; gap: .25rem; }
+.velden > .form-label { margin-bottom: 0; }
+
+/* Panelen in twee kolommen; op smalle schermen onder elkaar. */
+.kolommen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; align-items: start; }
+.kolommen > :global(.panel) { margin-bottom: 1rem; }
+.kolommen > :not(:global(.panel)) { grid-column: 1 / -1; }
+.paneel > :global(.panel), .paneel > form:not(.kolommen) { max-width: calc(50% - .5rem); }
+.velden, .formulier { min-width: 0; }
+@media (max-width: 1100px) {
+  .kolommen { grid-template-columns: minmax(0, 1fr); }
+  .paneel > :global(.panel), .paneel > form:not(.kolommen) { max-width: none; }
+}
+.kolommen > button { justify-self: start; }
+
+/* Uitleg boven elk tabblad. */
+.intro { max-width: none; }
