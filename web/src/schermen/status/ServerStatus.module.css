@@ -20,3 +20,4 @@
 .uitslagen li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem; }
 .uitslagen li a { margin: 0; color: #e2e8f0; }
 .uitslagen small { color: #94a3b8; }
+@media (max-width: 991.98px) { .status { width: .65rem; height: .65rem; min-width: .65rem; padding: 0; border: 0; border-radius: 50%; font-size: 0; } .status.ok { background: #198754; } .status.fout { background: #dc3545; } }
