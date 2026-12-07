@@ -9,7 +9,8 @@ public sealed record SpotRij(string MessageId, string Titel, string Tag, string 
 public sealed record Reactie(string MessageId, string Poster, DateTimeOffset Datum, int Waardering, string? Tekst, bool Geverifieerd, string? SpotterId);
 
 public sealed record SpotZoekVraag(string? Tekst = null, int? Categorie = null, IReadOnlyList<string>? SubCats = null,
-    string? Poster = null, int Pagina = 1, int PerPagina = 50, bool Gegroepeerd = false, string? Groep = null);
+    string? Poster = null, int Pagina = 1, int PerPagina = 50, bool Gegroepeerd = false, string? Groep = null,
+    string? Veld = null, string? Jaar = null, string? Sorteer = null, bool? Oplopend = null);
 
 public sealed record SpotLijst(int Totaal, IReadOnlyList<SpotRij> Spots);
 
@@ -430,7 +431,7 @@ public sealed class SpotIndex : IDisposable
         var waar = new List<string>();
         using var c = Open();
         using var cmd = c.CreateCommand();
-        var fts = FtsVraag(v.Tekst);
+        var fts = ZoekUitdrukking(v.Tekst, v.Veld, v.Jaar);
         if (fts is not null) { waar.Add("s.id IN (SELECT rowid FROM spots_fts WHERE spots_fts MATCH $q)"); cmd.Parameters.AddWithValue("$q", fts); }
         if (v.Categorie is { } cat) { waar.Add("s.categorie = $c"); cmd.Parameters.AddWithValue("$c", cat); }
         if (!string.IsNullOrWhiteSpace(v.Poster)) { waar.Add("s.poster = $p"); cmd.Parameters.AddWithValue("$p", v.Poster); }
@@ -476,7 +477,7 @@ public sealed class SpotIndex : IDisposable
               (SELECT AVG(r.waardering) FROM reacties r WHERE r.spot = s.messageid AND r.waardering BETWEEN 1 AND 10 AND {GoedeReactie}),
               s.groep, s.versies
             FROM k s {alleenEerste}
-            ORDER BY s.datum DESC LIMIT {per} OFFSET {(pagina - 1) * per};
+            ORDER BY {Volgorde(v.Sorteer, v.Oplopend)} LIMIT {per} OFFSET {(pagina - 1) * per};
             """;
         using var r = cmd.ExecuteReader();
         r.Read();
@@ -489,6 +490,33 @@ public sealed class SpotIndex : IDisposable
                 DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(7)), r.IsDBNull(8) ? null : r.GetString(8),
                 r.GetInt32(9), r.IsDBNull(10) ? null : Math.Round(r.GetDouble(10), 1), r.IsDBNull(11) ? null : r.GetString(11), r.GetInt32(12)));
         return new SpotLijst(totaal, lijst);
+    }
+
+    /// <summary>Tekst (in alles, alleen titel of alleen spotter) en/of jaar ("2010" of "2005-2010", in de titel).</summary>
+    internal static string? ZoekUitdrukking(string? tekst, string? veld, string? jaar)
+    {
+        var delen = new List<string>();
+        if (FtsVraag(tekst) is { } t)
+            delen.Add(veld switch { "titel" => $"titel : ({t})", "spotter" => $"poster : ({t})", _ => $"({t})" });
+        var j = (jaar ?? "").Split('-', StringSplitOptions.TrimEntries);
+        if (j.Length is 1 or 2 && int.TryParse(j[0], out var van) && int.TryParse(j[^1], out var tot) && van is >= 1900 and <= 2100 && tot >= van && tot - van <= 50)
+            delen.Add("titel : (" + string.Join(" OR ", Enumerable.Range(van, tot - van + 1).Select(x => $"\"{x}\"")) + ")");
+        return delen.Count == 0 ? null : string.Join(" AND ", delen);
+    }
+
+    /// <summary>Alleen vaste uitdrukkingen (nooit invoer van de gebruiker in de SQL). Standaard: nieuwste eerst.</summary>
+    private static string Volgorde(string? sorteer, bool? oplopend)
+    {
+        var (kolom, standaardOplopend) = sorteer switch
+        {
+            "titel" => ("s.titel COLLATE NOCASE", true),
+            "afzender" => ("s.poster COLLATE NOCASE", true),
+            "grootte" => ("s.grootte", false),
+            "score" => ($"(SELECT AVG(r.waardering) FROM reacties r WHERE r.spot = s.messageid AND r.waardering BETWEEN 1 AND 10 AND {GoedeReactie})", false),
+            _ => ("s.datum", false),
+        };
+        var richting = (oplopend ?? standaardOplopend) ? "ASC" : "DESC";
+        return $"{kolom} {richting} NULLS LAST, s.datum DESC, s.id DESC";
     }
 
     /// <summary>Gebruikerstekst → veilige FTS5-vraag: elk woord als "woord"* (prefix), alle woorden moeten voorkomen.</summary>

@@ -37,7 +37,7 @@ export interface PluginInstelling { sleutel: string; soort: PluginSoort; label: 
 export interface PluginWaarden { waarden: Record<string, unknown>; geheimen: Record<string, boolean> }
 export interface Spot { messageId: string; titel: string; tag: string; poster: string; categorie: number; subCats: string[]; grootte: number; datum: string; spotterId: string | null; reacties?: number; waardering?: number | null; groep?: string | null; versies?: number }
 export interface SpotLijst { totaal: number; spots: Spot[] }
-export interface SpotVraag { q?: string; categorie?: number; sub?: string; poster?: string; pagina?: number; perPagina?: number; gegroepeerd?: boolean; groep?: string }
+export interface SpotVraag { q?: string; categorie?: number; sub?: string; poster?: string; pagina?: number; perPagina?: number; gegroepeerd?: boolean; groep?: string; veld?: 'titel' | 'spotter'; jaar?: string; sorteer?: 'datum' | 'titel' | 'grootte' | 'afzender' | 'score'; oplopend?: boolean }
 export interface SpotSyncStatus { bezig: boolean; laatste: number; hoogste: number; spots: number; nieuwLaatsteRonde: number; laatsteRonde: string | null; fout: string | null }
 export interface SpotVolledig { messageId: string; titel: string; beschrijving: string; tag: string; poster: string; website: string | null; categorie: number; subCats: string[]; grootte: number; bestandsnaam: string | null; nzb: string[]; afbeelding: string[]; afbeeldingUrl: string | null; afbeeldingBreedte: number | null; afbeeldingHoogte: number | null; geverifieerd: boolean; spotterId: string | null; datum: string }
 

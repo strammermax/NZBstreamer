@@ -15,6 +15,10 @@ Zoeken in de spots.
 | pagina | getal | vanaf 1 (standaard 1) |
 | perPagina | getal | 1–200, standaard 50 |
 | gegroepeerd | true/false | true = één rij per film of aflevering, met `versies` = aantal versies |
+| veld | titel/spotter | waar `q` in zoekt; leeg = overal |
+| jaar | tekst | `2010` of `2005-2010` (jaar in de titel, max. 50 jaar); ongeldig telt niet |
+| sorteer | datum/titel/grootte/afzender/score | standaard datum; score = gemiddelde waardering, zonder score achteraan |
+| oplopend | true/false | standaard: titel en afzender oplopend, de rest aflopend |
 | groep | tekst | alle versies van één groep |
 
 Antwoorden:
