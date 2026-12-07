@@ -71,3 +71,9 @@ aanzetten van aanmelden opnieuw gemaakt kunnen worden. Kan iets hier niet veilig
   blijft; spelersleutel werkt en intrekken werkt; `Origin`-controle.
 - `dotnet test -c Release` groen, geen nieuwe AOT-waarschuwingen.
 - Kort verslag: wat gedaan is, welke keuzes je maakte en wat de webclient moet weten.
+
+## Schermen (Claude, na deze opdracht — niet voor Codex)
+
+De opmaak bestaat al in de template; die gebruiken we: `web/src/views/auth/login`, `views/auth/register`
+(alleen voor het eerste account), `views/auth/lockscreen` en `views/user-profile` (eigen account en instellingen).
+`views/landing` staat ook klaar; of die gebruikt wordt, is nog niet besloten.
