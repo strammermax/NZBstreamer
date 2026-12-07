@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Dropdown } from 'react-bootstrap'
-import { leesExterneSpelers, systeem, type ExterneSpeler } from './externeSpelers'
+import { externeSpelers, useSpelerKeuze, systeem, type ExterneSpeler } from './externeSpelers'
 import { haal } from '../../api/client'
 import { streamSleutel, type Aanmelding } from '../../onderdelen/aanmelding'
 import { api, ApiFout, DownloadGeenRuimte } from '../../api/client'
@@ -39,6 +39,7 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
   const [omgezet, setOmgezet] = useState(false)
   const [mp4Start, setMp4Start] = useState(0)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const { keuze: spelerKeuze } = useSpelerKeuze()
   const downloadKey = ['download', releaseId] as const
   const status = useQuery({
     queryKey: downloadKey,
@@ -265,7 +266,7 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
   }
   const metAdres = (doe: (adres: string) => void | Promise<void>) => void externAdres().then(doe).catch((e: unknown) => setFout(e instanceof Error ? e.message : 'Het streamadres maken is mislukt.'))
   const op = systeem()
-  const spelers = leesExterneSpelers(op).filter(s => s.hier && s.aan)
+  const spelers = externeSpelers(spelerKeuze, op).filter(s => s.zichtbaar)
   const openIn = (speler: ExterneSpeler) => {
     // De film gaat verder in de andere speler, dus hier pauzeren.
     videoRef.current?.pause()

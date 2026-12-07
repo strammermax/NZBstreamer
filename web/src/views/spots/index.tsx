@@ -181,7 +181,7 @@ const SpotsPagina = () => {
       ) : (
         <div className="spotwand" style={{ '--hoogte': '22rem' } as CSSProperties}>
           {zichtbaar.map((spot) => (
-            <SpotKaart key={spot.messageId} spot={spot} info={info[spot.messageId] ?? null} bewaard={bewaard.has(spot.messageId)} sab={sab} wisselBewaard={wisselBewaard} />
+            <SpotKaart key={spot.messageId} velden={weergave.kaartvelden} spot={spot} info={info[spot.messageId] ?? null} bewaard={bewaard.has(spot.messageId)} sab={sab} wisselBewaard={wisselBewaard} />
           ))}
         </div>
       )}

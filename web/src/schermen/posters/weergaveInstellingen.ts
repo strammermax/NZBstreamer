@@ -12,7 +12,7 @@ export type SpotWeergaveInstellingen = {
   perPagina: 25 | 50 | 100 | 200
   gegroepeerd: boolean
   autoLaden: boolean
-  kaartvelden: { imdb: boolean; reacties: boolean; grootte: boolean; afzender: boolean; datum: boolean }
+  kaartvelden: { imdb: boolean; reacties: boolean; grootte: boolean; afzender: boolean; datum: boolean; ster: boolean; nzb: boolean; ddl: boolean }
   lijstkolommen?: string[] // extra kolommen in de lijstweergave
   kolomvolgorde?: string[]
 }
@@ -25,7 +25,7 @@ export const STANDAARD_WEERGAVE: SpotWeergaveInstellingen = {
   perPagina: 50,
   gegroepeerd: true,
   autoLaden: true,
-  kaartvelden: { imdb: true, reacties: true, grootte: true, afzender: true, datum: true },
+  kaartvelden: { imdb: true, reacties: true, grootte: true, afzender: true, datum: true, ster: true, nzb: true, ddl: true },
 }
 
 export function leesWeergave(): SpotWeergaveInstellingen {

@@ -1,4 +1,10 @@
-// Externe videospelers die vanuit de webspeler te openen zijn; welke zichtbaar zijn kies je per apparaat.
+// Externe videospelers die vanuit de webspeler te openen zijn. Welke je wilt zien hoort bij je account (zonder
+// accounts: bij dit apparaat); wat hier niet werkt wordt standaard vanzelf verborgen.
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { haal } from '../../api/client'
+import { useAanmelding } from '../../onderdelen/aanmelding'
+
 export type Systeem = 'windows' | 'mac' | 'linux' | 'android' | 'ios'
 
 export function systeem(agent = navigator.userAgent): Systeem {
@@ -34,20 +40,55 @@ const SPELERS: ExterneSpeler[] = [
   { id: 'm3u', naam: 'Andere speler (.m3u)', voor: ['windows', 'mac', 'linux'], standaard: false, uitleg: 'Voor mpv, MPC-HC, SMPlayer en andere: het bestand opent in de speler die je computer voor .m3u gebruikt.', link: () => null },
 ]
 
-const SLEUTEL = 'nzbstreamer.externeSpelers'
-const leesKeuzes = (): Record<string, boolean> => {
-  try { const waarde: unknown = JSON.parse(localStorage.getItem(SLEUTEL) ?? '{}'); return waarde && typeof waarde === 'object' ? waarde as Record<string, boolean> : {} }
-  catch { return {} }
-}
-
 export const SYSTEMEN: [Systeem, string][] = [['windows', 'Windows'], ['mac', 'Mac'], ['linux', 'Linux'], ['android', 'Android'], ['ios', 'iPhone/iPad']]
 
-/** Alle spelers, met of ze op dit apparaat kunnen werken en of ze zichtbaar moeten zijn. */
-export function leesExterneSpelers(op = systeem()) {
-  const keuzes = leesKeuzes()
-  return SPELERS.map(s => ({ ...s, hier: s.voor.includes(op), aan: keuzes[s.id] ?? s.standaard }))
+export type SpelerKeuze = { keuzes: Record<string, boolean>; autoVerberg: boolean }
+
+function alsKeuze(waarde: unknown): SpelerKeuze | null {
+  if (!waarde || typeof waarde !== 'object') return null
+  const w = waarde as Partial<SpelerKeuze>
+  // Eerdere opslag was alleen de lijst met keuzes.
+  return w.keuzes ? { keuzes: w.keuzes, autoVerberg: w.autoVerberg !== false } : { keuzes: waarde as Record<string, boolean>, autoVerberg: true }
 }
 
-export function bewaarExterneSpeler(id: string, aan: boolean) {
-  try { localStorage.setItem(SLEUTEL, JSON.stringify({ ...leesKeuzes(), [id]: aan })) } catch { /* opslag geblokkeerd: dan alleen nu */ }
+const SLEUTEL = 'nzbstreamer.externeSpelers'
+function leesLokaal(): SpelerKeuze {
+  try { return alsKeuze(JSON.parse(localStorage.getItem(SLEUTEL) ?? '{}')) ?? { keuzes: {}, autoVerberg: true } }
+  catch { return { keuzes: {}, autoVerberg: true } }
+}
+
+type Voorkeuren = { weergave: Record<string, unknown>; release: unknown }
+const voorkeuren = () => haal<Voorkeuren>('/api/ik/instellingen')
+
+/** De keuze van deze gebruiker en een functie om hem te wijzigen. */
+export function useSpelerKeuze() {
+  const accounts = Boolean(useAanmelding().data?.accountsAan)
+  const cache = useQueryClient()
+  const server = useQuery({ queryKey: ['spelerkeuze'], queryFn: async () => alsKeuze((await voorkeuren()).weergave?.externeSpelers), enabled: accounts, retry: false })
+  const [lokaal, zetLokaal] = useState(leesLokaal)
+  const keuze = (accounts && server.data) || lokaal
+  const bewaren = useMutation({
+    // Na elkaar, zodat snel schakelen niet door elkaar loopt.
+    scope: { id: 'spelerkeuze' },
+    mutationFn: async (nieuw: SpelerKeuze) => {
+      const nu = await voorkeuren()
+      const r = await fetch('/api/ik/instellingen', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ weergave: { ...nu.weergave, externeSpelers: nieuw }, release: nu.release }) })
+      if (!r.ok) throw new Error('De keuze is niet bij je account opgeslagen.')
+    },
+  })
+  const zet = (nieuw: SpelerKeuze) => {
+    zetLokaal(nieuw)
+    try { localStorage.setItem(SLEUTEL, JSON.stringify(nieuw)) } catch { /* opslag geblokkeerd: dan alleen nu */ }
+    if (accounts) { cache.setQueryData(['spelerkeuze'], nieuw); bewaren.mutate(nieuw) }
+  }
+  return { keuze, zet, fout: bewaren.isError ? bewaren.error.message : '' }
+}
+
+/** Alle spelers, met of ze op dit apparaat werken, aan staan en in de videospeler zichtbaar zijn. */
+export function externeSpelers(keuze: SpelerKeuze, op = systeem()) {
+  return SPELERS.map(s => {
+    const hier = s.voor.includes(op)
+    const aan = keuze.keuzes[s.id] ?? s.standaard
+    return { ...s, hier, aan, zichtbaar: aan && (hier || !keuze.autoVerberg) }
+  })
 }

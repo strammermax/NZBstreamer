@@ -9,7 +9,7 @@ import { api, ApiFout } from '../../api/client'
 import type { AchtergrondInstellingen, BibliotheekInstellingen, Blacklist, ControleInstellingen, MetadataInstellingen, ReleaseVoorkeur, SabnzbdInstellingen, WachtwoordInstellingen } from '../../api/typen'
 import styles from './Instellingen.module.css'
 import { bewaarSpelerWeergave, leesSpelerWeergave } from '../speler/spelerWeergave'
-import { bewaarExterneSpeler, leesExterneSpelers, systeem, SYSTEMEN } from '../speler/externeSpelers'
+import { externeSpelers, useSpelerKeuze, systeem, SYSTEMEN } from '../speler/externeSpelers'
 import { CATEGORIEEN } from '../posters/categorieen'
 import { CATEGORIE_SUBCODE, STANDAARD_WEERGAVE, leesWeergave, schrijfWeergave, type Hoofdcategorie, type SpotWeergaveInstellingen } from '../posters/weergaveInstellingen'
 import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur } from '../../onderdelen/voorkeuren'
@@ -252,7 +252,8 @@ function bestandNaarBase64(bestand: File): Promise<string> {
 
 function SpelerVoorkeur() {
   const [weergave, zetWeergave] = useState(leesSpelerWeergave)
-  const [spelers, zetSpelers] = useState(() => leesExterneSpelers())
+  const { keuze, zet: zetKeuze, fout: keuzeFout } = useSpelerKeuze()
+  const spelers = externeSpelers(keuze)
   const [ondertitels, zetOndertitels] = useState(leesOndertitelVoorkeur)
   const wijzigOndertitels = (nieuw: ReturnType<typeof leesOndertitelVoorkeur>) => { zetOndertitels(nieuw); bewaarOndertitelVoorkeur(nieuw) }
   return <div className={styles.kolommen}>
@@ -272,13 +273,19 @@ function SpelerVoorkeur() {
     </select>
     </div></Paneel>
     <div><Paneel titel="Externe spelers">
-    <p>Welke spelers je onder "Meer" in de videospeler ziet. Je kunt alleen kiezen wat op dit apparaat werkt; de keuze wordt hier bewaard.</p>
+    <p>Welke spelers je onder "Meer" in de videospeler ziet. Met accounts geldt je keuze op al je apparaten.</p>
+    <div className="form-check form-switch mb-3">
+      <input id="extern-auto" role="switch" className="form-check-input" type="checkbox" checked={keuze.autoVerberg} onChange={e => zetKeuze({ ...keuze, autoVerberg: e.target.checked })} />
+      <label className="form-check-label" htmlFor="extern-auto">Automatisch verbergen wat niet op het apparaat werkt</label>
+      <div className="small text-muted">Staat PotPlayer aan en kijk je op een Mac, dan zie je hem daar niet.</div>
+    </div>
+    {keuzeFout && <p role="alert" className="text-danger">{keuzeFout}</p>}
     <div className="table-responsive"><table className="table table-hover align-middle mb-0">
       <thead><tr><th>Speler</th>{SYSTEMEN.map(([id, naam]) => <th key={id} className={`text-center${id === systeem() ? ' table-active' : ''}`}>{naam}{id === systeem() && <div className="small fw-normal text-muted">dit apparaat</div>}</th>)}<th className="text-center">Tonen</th></tr></thead>
       <tbody>{spelers.map(speler => <tr key={speler.id}>
-        <td><label className="fw-bold" htmlFor={`extern-${speler.id}`}>{speler.naam}</label><div className="small text-muted">{speler.uitleg}</div></td>
+        <td><label className="fw-bold" htmlFor={`extern-${speler.id}`}>{speler.naam}</label><div className="small text-muted">{speler.uitleg}</div>{speler.aan && !speler.zichtbaar && <div className="small text-warning-emphasis">Op dit apparaat verborgen</div>}</td>
         {SYSTEMEN.map(([id, naam]) => <td key={id} className={`text-center${id === systeem() ? ' table-active' : ''}`}>{speler.voor.includes(id) && <span aria-label={`Werkt op ${naam}`}>✔</span>}</td>)}
-        <td><div className="form-check form-switch d-flex justify-content-center mb-0"><input id={`extern-${speler.id}`} role="switch" className="form-check-input" type="checkbox" checked={speler.hier && speler.aan} disabled={!speler.hier} title={speler.hier ? undefined : 'Werkt niet op dit apparaat'} onChange={e => { bewaarExterneSpeler(speler.id, e.target.checked); zetSpelers(spelers.map(s => s.id === speler.id ? { ...s, aan: e.target.checked } : s)) }} /></div></td>
+        <td><div className="form-check form-switch d-flex justify-content-center mb-0"><input id={`extern-${speler.id}`} role="switch" className="form-check-input" type="checkbox" checked={speler.aan} onChange={e => zetKeuze({ ...keuze, keuzes: { ...keuze.keuzes, [speler.id]: e.target.checked } })} /></div></td>
       </tr>)}</tbody>
     </table></div>
     </Paneel></div>
@@ -468,7 +475,7 @@ function WeergaveInstellingenFormulier() {
     </div></Paneel>
     <Paneel titel="Op kaarten tonen"><fieldset className={styles.velden}>
       <legend className="visually-hidden">Op kaarten tonen</legend>
-      {([["imdb", "IMDb-cijfer"], ["reacties", "Reacties"], ["grootte", "Grootte"], ["afzender", "Afzender"], ["datum", "Datum"]] as const).map(([sleutel, label]) =>
+      {([["imdb", "IMDb-cijfer"], ["reacties", "Reacties"], ["grootte", "Grootte"], ["afzender", "Afzender"], ["datum", "Datum"], ["ster", "Ster (bewaren)"], ["nzb", "NZB-knop"], ["ddl", "DDL-knop (direct downloaden)"]] as const).map(([sleutel, label]) =>
         <label key={sleutel}><span className="form-check form-switch d-inline-block mb-0 me-2 align-middle"><input role="switch" className="form-check-input" type="checkbox" checked={waarden.kaartvelden[sleutel]} onChange={e => wijzigKaart(sleutel, e.target.checked)} /></span> {label}</label>)}
     </fieldset></Paneel>
     <button className="btn btn-sm btn-outline-primary" type="button" onClick={() => wijzig({ ...STANDAARD_WEERGAVE, hoofdcategorieen: { ...STANDAARD_WEERGAVE.hoofdcategorieen }, subcategorieen: { ...STANDAARD_WEERGAVE.subcategorieen }, kaartvelden: { ...STANDAARD_WEERGAVE.kaartvelden } })}>Standaard herstellen</button>

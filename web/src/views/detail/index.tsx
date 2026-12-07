@@ -254,7 +254,6 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
                 {f.geverifieerd && <Badge bg="success">Geverifieerd</Badge>}
                 <CompleetLabel spotId={id} />
                 {info?.genres.map((g) => <Badge key={g} bg="secondary">{g}</Badge>)}
-                <small className="text-muted w-100">{datum(f.datum)}</small>
               </Card.Footer>
             </Card>
           ),

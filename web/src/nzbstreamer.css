@@ -17,7 +17,8 @@
 .spotkaart .card-img-overlay { background: linear-gradient(transparent 45%, rgb(0 0 0 / .92)); }
 .spotkaart-titel { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .95rem; color: #fff; overflow-wrap: anywhere; }
 /* knoppen boven de link die de hele kaart openklikbaar maakt */
-.spotkaart-knoppen .btn { position: relative; z-index: 2; }
+.spotkaart-knoppen .btn, .spotkaart-knoppen .dropdown, .spotkaart-knoppen a.btn { position: relative; z-index: 2; }
+.spotkaart-knoppen .dropdown-menu { z-index: 1050; }
 @media (max-width: 600px) { .spotwand { --hoogte: 17rem !important; } }
 
 .oud-scherm { color: var(--bs-body-color); background: var(--bs-body-bg); border-radius: .75rem; padding: .5rem; min-height: 60vh; }

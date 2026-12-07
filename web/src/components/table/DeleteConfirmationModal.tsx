@@ -52,7 +52,7 @@ const DeleteConfirmationModal = ({
         <div className="alert alert-danger bg-danger border-danger text-light border-opacity-50 bg-opacity-10 mb-0">
           {getConfirmationMessage()}
           <br />
-          This action cannot be undone.
+          Dit kan niet ongedaan worden gemaakt.
         </div>
       </ModalBody>
       <ModalFooter className="border-top-0">

@@ -5,8 +5,9 @@ import type { SpotWeergaveInstellingen } from '@/schermen/posters/weergaveInstel
 import { datum, grootte, soort } from './soort'
 import type { FilmInfo, Spot } from './types'
 import { useNzbActie } from './useNzbActie'
+import { waarschuw } from './waarschuw'
 import SpotDownloadKnoppen from './SpotDownloadKnoppen'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import Sortable from 'sortablejs'
 
 // Extra kolommen die je zelf aan de lijst kunt toevoegen.
@@ -43,7 +44,6 @@ const Icoon = ({ naam, kleur }: { naam: string; kleur?: string }) => (
 const Rij = ({ spot, info, bewaard, sab, wisselBewaard, kolommen }: RijProps) => {
   const { doe, bezig, melding } = useNzbActie(spot.messageId)
   const s = soort(spot)
-  const [fout, setFout] = useState('')
   const video = ['Films', 'Series', 'Erotiek'].includes(s.naam)
   const id = encodeURIComponent(spot.messageId)
   return (
@@ -57,12 +57,11 @@ const Rij = ({ spot, info, bewaard, sab, wisselBewaard, kolommen }: RijProps) =>
           <Icoon naam={s.icoon} kleur={s.kleur} /> {s.naam}
           {(spot.versies ?? 0) > 1 && <Badge bg="secondary" className="ms-2">{spot.versies} versies</Badge>}
           {melding && <span role="status" className="ms-2">{melding}</span>}
-          {fout && <span role="alert" className="ms-2 text-danger">{fout}</span>}
         </div>
       </td>
       {kolommen.map((k) => <td key={k} className={celKlasse(k)}>{cel(k, spot, info)}</td>)}
       <td className="text-end text-nowrap">
-        <SpotDownloadKnoppen spot={spot} info={info} video={video} meld={setFout} />
+        <SpotDownloadKnoppen spot={spot} info={info} video={video} meld={(tekst) => waarschuw(spot.titel, tekst)} />
         {sab && <Button size="sm" className="me-1" variant="success" disabled={bezig} title="Naar SABnzbd" onClick={() => void doe('sab')}>SAB</Button>}
         <Button size="sm" className="me-1" variant="outline-primary" disabled={bezig} title="NZB-bestand downloaden" onClick={() => void doe('nzb')}>NZB</Button>
         <Button size="sm" variant={bewaard ? 'warning' : 'outline-secondary'} aria-pressed={bewaard} title={bewaard ? 'Niet meer bewaren' : 'Bewaren'} onClick={() => wisselBewaard(spot.messageId)}>★</Button>

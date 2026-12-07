@@ -84,7 +84,7 @@ const TablePagination = ({
             </Dropdown>
           )}
           <div className="text-muted small">
-            Showing {start} to {end} of {totalItems} {itemsName}
+            {start}–{end} van {totalItems} {itemsName}
           </div>
         </Col>
       )}
@@ -98,7 +98,7 @@ const TablePagination = ({
             </li>
             <li className="page-item">
               <button className="page-link" onClick={previousPage} disabled={!canPreviousPage}>
-                <span className="d-none d-sm-none d-md-inline-block">Prev</span>
+                <span className="d-none d-sm-none d-md-inline-block">Vorige</span>
                 <span className="d-inline-block d-sm-inline-block d-md-none">
                   <FaChevronLeft size={8} />
                 </span>
@@ -121,7 +121,7 @@ const TablePagination = ({
 
             <li className="page-item">
               <button className="page-link" onClick={nextPage} disabled={!canNextPage}>
-                <span className="d-none d-sm-none d-md-inline-block">Next</span>
+                <span className="d-none d-sm-none d-md-inline-block">Volgende</span>
                 <span className="d-inline-block d-sm-inline-block d-md-none">
                   <FaChevronRight size={8} />
                 </span>

@@ -1,5 +1,5 @@
 // DDL (zelf downloaden, zonder SABnzbd) voor elke spot in de lijst; Afspelen alleen bij video.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Dropdown, Form } from 'react-bootstrap'
@@ -9,11 +9,11 @@ import type { FilmInfo, Spot } from './types'
 const nzbId = async (messageId: string) => (await api.spotNzb(messageId)).id
 
 // Alles in één keer, één bestand, of een eigen selectie als zip.
-const BestandenMenu = ({ id, naam, lijst, melding }: { id: string; naam: string; lijst: { nr: number; naam: string }[]; melding: string | null }) => {
+const BestandenMenu = ({ id, naam, lijst, melding, knop }: { knop: string; id: string; naam: string; lijst: { nr: number; naam: string }[]; melding: string | null }) => {
   const [gekozen, setGekozen] = useState<number[]>([])
   return (
     <Dropdown className="d-inline-block me-1" autoClose="outside">
-      <Dropdown.Toggle size="sm" variant="primary" title={melding ?? undefined}>Opslaan ({lijst.length})</Dropdown.Toggle>
+      <Dropdown.Toggle size="sm" className={knop} variant="primary" title={melding ?? undefined}>Opslaan ({lijst.length})</Dropdown.Toggle>
       <Dropdown.Menu popperConfig={{ strategy: 'fixed' }} renderOnMount className="py-0 text-start" style={{ maxHeight: '22rem', overflowY: 'auto' }}>
         <div className="sticky-top bg-body border-bottom">
           <Dropdown.Item className="fw-bold" href={api.downloadZipUrl(id, naam)} download>Alles ({lijst.length} bestanden, zip)</Dropdown.Item>
@@ -35,8 +35,10 @@ const BestandenMenu = ({ id, naam, lijst, melding }: { id: string; naam: string;
   )
 }
 
-const SpotDownloadKnoppen = ({ spot, info, video, meld }: { spot: Spot; info: FilmInfo | null; video: boolean; meld: (tekst: string) => void }) => {
+const SpotDownloadKnoppen = ({ spot, info, video, meld, kaart }: { kaart?: boolean; spot: Spot; info: FilmInfo | null; video: boolean; meld: (tekst: string) => void }) => {
   const navigeer = useNavigate()
+  // Op een kaart: pilvorm en een lichte knop, want daaronder ligt de afbeelding.
+  const knop = kaart ? 'kaart-pil' : 'me-1'
   const [id, setId] = useState('')
   const [bezig, setBezig] = useState(false)
   const status = useQuery({
@@ -53,6 +55,20 @@ const SpotDownloadKnoppen = ({ spot, info, video, meld }: { spot: Spot; info: Fi
   const bestanden = useQuery({ queryKey: ['download-bestanden', id], queryFn: () => api.downloadBestanden(id), enabled: klaar, retry: false })
   const lijst = bestanden.data ?? []
 
+  // Na een klik op DDL start het opslaan vanzelf zodra de server klaar is (meer bestanden: samen als zip).
+  const opslaan = useRef(false)
+  useEffect(() => {
+    if (!opslaan.current || !klaar || bestanden.isPending) return
+    opslaan.current = false
+    const gevonden = bestanden.data ?? []
+    if (!gevonden.length && !d?.video) return
+    const link = document.createElement('a')
+    link.href = gevonden.length > 1 ? api.downloadZipUrl(id, spot.titel) : gevonden.length ? api.downloadBestandUrl(id, gevonden[0].nr) : api.downloadStreamUrl(id)
+    link.download = gevonden.length === 1 ? gevonden[0].naam : ''
+    link.click()
+  }, [klaar, bestanden.isPending, bestanden.data, d?.video, id, spot.titel])
+  useEffect(() => { if (d?.fase === 'fout') opslaan.current = false }, [d?.fase])
+
   const doe = async (werk: () => Promise<void>) => {
     setBezig(true)
     meld('')
@@ -66,6 +82,7 @@ const SpotDownloadKnoppen = ({ spot, info, video, meld }: { spot: Spot; info: Fi
   const download = () => doe(async () => {
     const nzb = await nzbId(spot.messageId)
     await api.downloadStart(nzb, undefined, true)
+    opslaan.current = true
     setId(nzb)
     if (nzb === id) await status.refetch()
   })
@@ -74,11 +91,11 @@ const SpotDownloadKnoppen = ({ spot, info, video, meld }: { spot: Spot; info: Fi
     <>
       {video && <Button size="sm" className="me-1" variant="success" disabled={bezig} title="Afspelen" onClick={() => void afspelen()}>▶ Afspelen</Button>}
       {klaar && lijst.length > 1 ? (
-        <BestandenMenu id={id} naam={spot.titel} lijst={lijst} melding={d.melding} />
+        <BestandenMenu knop={knop} id={id} naam={spot.titel} lijst={lijst} melding={d.melding} />
       ) : klaar && (lijst.length === 1 || d.video) ? (
-        <a className="btn btn-sm btn-primary me-1" href={lijst.length ? api.downloadBestandUrl(id, 0) : api.downloadStreamUrl(id)} download={lijst[0]?.naam ?? d.video ?? true} title={d.melding ?? 'Opslaan op deze computer'}>Opslaan</a>
+        <a className={`btn btn-sm btn-primary ${knop}`} href={lijst.length ? api.downloadBestandUrl(id, 0) : api.downloadStreamUrl(id)} download={lijst[0]?.naam ?? d.video ?? true} title={d.melding ?? 'Opslaan op deze computer'}>Opslaan</a>
       ) : (
-        <Button size="sm" className="me-1" variant="outline-primary" disabled={bezig || loopt} title={d?.melding ?? 'Direct downloaden (zonder SABnzbd)'} onClick={() => void download()}>
+        <Button size="sm" className={knop} variant={kaart ? 'light' : 'outline-primary'} disabled={bezig || loopt} title={d?.melding ?? 'Downloaden en op deze computer opslaan'} onClick={() => void download()}>
           {loopt ? `${d!.fase} ${d!.procent}%` : d?.fase === 'fout' ? 'DDL mislukt' : 'DDL'}
         </Button>
       )}
