@@ -19,3 +19,10 @@ Navigatie-items blijven Spots, Bibliotheek, Downloads, Overzicht, Plugins en Ins
 ## Build
 
 Vite verwerkt de Sass-bestanden; de gebruikte navigatiesprite wordt vanuit `web/public/` meegeleverd. De map `HTML-template/` wordt niet door het buildproces gekopieerd. Verificatie op 2026-12-07: `pwsh build.ps1 -Snel` — 353 NUnit-tests en 128 webtests geslaagd, lint en productiebuild geslaagd; drie bestaande Oxlint-waarschuwingen blijven staan in SpotDetail en Posters.
+
+## Schil uit de template (2026-12-07, opdracht 043 stap 1)
+- Alle stijlen van de template staan in `web/src/assets/sass`; menu, bovenbalk, voettekst, logo en indelingscontext
+  zijn uit de template gekopieerd naar `web/src/sa` en aangepast (eigen menu in `sa/layouts/data.ts`).
+- Demoschermen, grafieken, agenda en demodata zijn niet meegenomen.
+- Terug naar de versie van daarvoor: tag `backup-voor-smartadmin`.
+- Volgende stappen: lichte kleuren in onze schermen, categorieën met aantallen in het menu, zoekbalk bovenin.

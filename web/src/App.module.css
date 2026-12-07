@@ -1,8 +1,3 @@
-.header { min-width: 0; flex-wrap: nowrap; padding-inline: 1.25rem !important; }
-.brand { flex: 0 0 auto; margin: 0; padding-left: 1.5rem; font-size: 1.15rem; font-weight: 700; }
-.brand a { color: inherit; text-decoration: none; }
-.sideLogo { display: none; font-size: 1rem; font-weight: 750; color: var(--bs-body-color); text-decoration: none; }
-.pageTitle { flex: 1 1 auto; min-width: 0; color: var(--bs-secondary-color); font-size: .95rem; font-weight: 600; }
 .headerActions { display: flex; flex: 0 0 auto; align-items: center; gap: .5rem; margin-left: auto; }
 .menuKnop { display: none; flex: 0 0 auto; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border: 0; cursor: pointer; }
 .hulpKnop { display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; font-weight: 700; line-height: 1 !important; }
@@ -21,16 +16,10 @@
 :global(:focus-visible) { outline: 2px solid var(--bs-primary); outline-offset: 3px; }
 :global(.main-content) { min-width: 0; }
 :global(.main-content button) { min-height: 2.5rem; border-radius: .35rem; }
-:global(.app-wrap > .app-sidebar) { grid-row: 2 / -1; align-self: stretch; height: auto !important; min-height: 100% !important; }
-:global(.app-sidebar .nav-menu > li > a) { min-height: 44px; }
 :global(.app-header .btn-system) { line-height: 1 !important; padding: 0 !important; }
 .headerActions > .hulpKnop, .headerActions > .instellingen { align-self: center; box-sizing: border-box; height: 2.75rem; min-height: 2.75rem; width: 2.75rem; }
 @media (max-width: 991.98px) {
-  .sideLogo { display: flex; }
   .menuKnop { display: inline-flex; }
-  .header { padding-inline: .5rem !important; gap: .35rem !important; }
-  .brand { padding-left: 0; font-size: 1rem; }
-  .pageTitle { display: none; }
   .headerActions { gap: .15rem; }
   .headerActions > :global(div:nth-child(2)) { gap: .15rem; min-width: 0; }
   .headerActions > :global(div:nth-child(2)) > :global(details) { max-width: 1.1rem; overflow: hidden; font-size: 0; white-space: nowrap; }

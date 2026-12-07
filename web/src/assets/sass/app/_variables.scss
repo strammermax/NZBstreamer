@@ -1,5 +1,7 @@
 
-// Keep the app self-contained; the purchased template normally loads Public Sans remotely.
+@import url('https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,100..900;1,100..900&display=swap');
+
+//@import url('https://fonts.googleapis.com/css?family=Roboto:300,400,500,700,900');
 
 //theme colors
 //need some ideas? check out https://coolors.co/palettes/popular/5%20colors
@@ -212,7 +214,8 @@ $bs-cyan: mix($color-info, $color-success, 80%); // Dominantly blue but leans to
 	#{green($color-white)},
 	#{blue($color-white)};
 
-	--font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+	--font-family: 'Public Sans',
+	sans-serif;
 	--direction: ltr;
 	--transition: transform 470ms cubic-bezier(.34, 1.25, .3, 1);
 	--z-index-master: 999;

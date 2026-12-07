@@ -158,6 +158,7 @@
 }
 
 // custom collapse
+.accordion-header.custom-collapse .accordion-button,
 .accordion-button.custom-collapse {
 	&::after {
 		content: none;
