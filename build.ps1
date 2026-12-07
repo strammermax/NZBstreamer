@@ -33,7 +33,8 @@ Stap 'NUnit-tests' { dotnet test -c Release --nologo }
 Stap 'Webclient (lint, tests, build)' {
     Push-Location web
     try {
-        if (-not (Test-Path node_modules)) { npm ci --silent }
+        $stempel = 'node_modules/.package-lock.json'
+        if (-not (Test-Path $stempel) -or (Get-Item package-lock.json).LastWriteTime -gt (Get-Item $stempel).LastWriteTime) { npm ci --silent }
         npm run lint
         npm test
         npm run build
