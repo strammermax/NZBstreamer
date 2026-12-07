@@ -22,18 +22,25 @@ Wat er al is: losse `.srt`/`.vtt` in de NZB, en de plugin `ondertitels` (online)
   `.m3u` mee kan.
 - Beeldondertitels (DVD/VobSub) via OCR: alleen een voorstel in het verslag (wat is er nodig op de machine).
 
-## 2. Plugin `trailer` (`src/Plugins/Trailer`, naam "Trailer")
+## 2. Plugin `trailer` (`src/Plugins/Trailer`, naam "Bioscooptrailers")
 
-Terwijl een release wordt opgehaald, hersteld of uitgepakt, kan de speler een trailer tonen.
+Terwijl een release wordt opgehaald, hersteld of uitgepakt, spelen **trailers van films die nu of binnenkort in de
+Nederlandse bioscoop draaien**. Niet de trailer van de film die je klaarzet. Neem het gedrag over van onze eigen
+`movieserieswebspeler` (`api_bioscoop_trailers` in `__init__.py` en het trailerdeel van `speler.js`):
 
-- Trailers via TMDB door de kern (de plugin krijgt de sleutel niet): Nederlands, anders Engels; officiële trailer eerst.
-- Route die per NZB of spot `{ gevonden, titel, aanbieder, videoId }` geeft; niets gevonden is geen fout.
-- Instellingen: automatisch starten (aan/uit), geluid standaard uit, taalvoorkeur.
-- De webclient speelt hem af in een ingesloten YouTube-speler zonder cookies (`youtube-nocookie.com`). Meld in de
-  instellingen dat daarbij verbinding met YouTube wordt gemaakt.
-- Zonder plugin verandert er niets aan de speler.
+- TMDB `now_playing` en `upcoming` (regio NL), eerst hetzelfde genre als de film, dan populariteit; 6 uur bewaren;
+  trailer Nederlands, anders Engels; hooguit 3 per keer; al getoonde overslaan.
+- Zonder TMDB-sleutel: KinoCheck (populair en nieuw).
+- Route: `{ trailers: [{ youtube, titel, soort }] }` met `soort` "Nu in de bioscoop" of "Binnenkort in de bioscoop";
+  invoer: NZB of spot, en de al getoonde nummers. Geen resultaat of een storing is een lege lijst, geen fout.
+- TMDB loopt via de kern; de plugin krijgt de sleutel niet.
+- Een volgende trailer start alleen als hij in de geschatte wachttijd past: de downloadstatus moet die schatting
+  geven (downloaden plus uitpakken).
+- Instellingen: aan/uit. Vermeld dat er verbinding met YouTube (`youtube-nocookie.com`), TMDB of KinoCheck wordt
+  gemaakt.
+- Zonder plugin verandert er niets aan de speler. Het afspelen zelf maakt Claude in de webclient.
 
 ## Klaar wanneer
 
-Tests voor elke ondertitelbron en de keuzevolgorde, de beperkte sleutel (alleen die release), en trailer wel/niet
-gevonden met een nagebootst TMDB.
+Tests voor elke ondertitelbron en de keuzevolgorde, de beperkte sleutel (alleen die release), en bij de trailers: genrevoorkeur, al getoonde
+overslaan, zonder sleutel, en een storing geeft een lege lijst (nagebootst TMDB en KinoCheck).
