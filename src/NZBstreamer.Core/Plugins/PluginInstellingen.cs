@@ -17,6 +17,8 @@ public sealed class PluginInstellingen(string dataMap)
     private readonly Lock schrijven = new();
     private string Map => Path.Combine(dataMap, "plugin-instellingen");
 
+    public bool HeeftOpgeslagen(string id) => File.Exists(Pad(id, geheim: false)) || File.Exists(Pad(id, geheim: true));
+
     /// <summary>Voor de client: standaard + opgeslagen waarden, geheimen alleen als "ingevuld ja/nee".</summary>
     public PluginWaarden VoorClient(PluginManifest m)
     {

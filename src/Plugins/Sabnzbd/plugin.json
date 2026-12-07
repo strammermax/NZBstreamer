@@ -1,0 +1,16 @@
+{
+  "id": "sabnzbd",
+  "naam": "SABnzbd",
+  "versie": "1.0.0",
+  "programma": "sabnzbd",
+  "omschrijving": "Stuurt spots en NZB's naar SABnzbd en beheert de wachtrij.",
+  "instellingen": [
+    { "sleutel": "url", "soort": "tekst", "label": "Adres", "standaard": "" },
+    { "sleutel": "apiSleutel", "soort": "geheim", "label": "API-sleutel" },
+    { "sleutel": "categorie", "soort": "tekst", "label": "Categorie", "standaard": "" }
+  ],
+  "acties": [
+    { "id": "stuur", "label": "SABnzbd", "icoon": "zap", "bij": "spot", "rol": "gebruiker" },
+    { "id": "stuur-nzb", "label": "SABnzbd", "icoon": "zap", "bij": "nzb", "rol": "gebruiker" }
+  ]
+}

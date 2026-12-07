@@ -85,6 +85,13 @@ Start-plugin. Bazarr nog niet: dat leest ondertitelbestanden naast een eigen vid
 - Instellingen: `opensubtitlesSleutel`, `subdlSleutel`, `subsourceSleutel` (geheim), `talen` (standaard `nl,en`),
   `volgorde` (standaard `opensubtitles,subdl,subsource`). Alleen bronnen met een sleutel doen mee; een bron die faalt
   wordt overgeslagen.
+
+## Plugin "sabnzbd" (8.5)
+`src/Plugins/Sabnzbd`. De acties **SABnzbd** bij een spot en een bestaande NZB gebruiken de kern-API om de NZB op te halen
+en naar SABnzbd te sturen. De plugininstellingen bevatten het adres, de geheime API-sleutel en optioneel een SABnzbd-
+categorie. `/api/plugin/sabnzbd/wachtrij` en de pause-, resume-, delete- en test-routes zijn alleen voor beheerders.
+Bij de eerste installatie neemt de kern bestaande SABnzbd-instellingen eenmalig over als de plugin nog geen instellingen heeft.
+De oude SABnzbd-routes en Instellingen-schermen blijven beschikbaar totdat de webclient is omgezet.
 - `GET /api/plugin/ondertitels/zoek?titel=&jaar=&seizoen=&aflevering=&imdb=&tmdb=&release=&hash=` → lijst, beste eerst:
   taal van voorkeur → moviehash klopt → best passende release (gedeelde woorden, +5 voor de releasegroep) → niet voor
   slechthorenden → meest gedownload. "Alleen buitenlandse delen" valt af.

@@ -136,6 +136,7 @@ public sealed class PluginPlatformTests
             using var geweigerd = await user.PostAsJsonAsync("/api/plugins/acties/probe/beheerder", new { nzbId = "0000000000000000" });
             Assert.That(toegestaan.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(geweigerd.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That((await user.GetAsync("/api/plugin/probe/wachtrij")).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         }
         finally { await OpruimenAsync(data, admin, factory); }
     }

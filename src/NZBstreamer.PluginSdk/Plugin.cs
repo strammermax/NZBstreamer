@@ -40,6 +40,16 @@ public sealed class Kern
 
     public Task<JsonElement> GetAsync(string pad, CancellationToken ct = default) => VraagAsync(HttpMethod.Get, pad, null, ct);
     public Task<JsonElement> PostAsync(string pad, JsonElement? inhoud = null, CancellationToken ct = default) => VraagAsync(HttpMethod.Post, pad, inhoud, ct);
+    public async Task<byte[]> GetBytesAsync(string pad, CancellationToken ct = default)
+    {
+        if (!Gekoppeld) return [];
+        using var vraag = new HttpRequestMessage(HttpMethod.Get, Url!.TrimEnd('/') + "/api/kern/" + pad.TrimStart('/'));
+        vraag.Headers.Add("X-Plugin-Token", token);
+        using var antwoord = await http.SendAsync(vraag, ct).ConfigureAwait(false);
+        if (antwoord.StatusCode == HttpStatusCode.Unauthorized) throw new InvalidOperationException("De kern kent het token van deze plugin niet.");
+        antwoord.EnsureSuccessStatusCode();
+        return await antwoord.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+    }
     private async Task<JsonElement> VraagAsync(HttpMethod methode, string pad, JsonElement? inhoud, CancellationToken ct)
     {
         if (!Gekoppeld) return default;
@@ -85,13 +95,18 @@ public static class Plugin
     }
 
     public static WebApplication MapActie(this WebApplication app, string id, Func<ActieVerzoek, CancellationToken, Task<string>> handler)
+        => app.MapActie(id, async (vraag, ct) => new PluginActieResult(await handler(vraag, ct)));
+
+    public static WebApplication MapActie(this WebApplication app, string id, Func<ActieVerzoek, CancellationToken, Task<PluginActieResult>> handler)
     {
         app.MapPost("/actie/" + Uri.EscapeDataString(id), (RequestDelegate)(async ctx =>
         {
             var v = await System.Text.Json.JsonSerializer.DeserializeAsync(ctx.Request.Body, SdkJson.Default.ActieVerzoek, ctx.RequestAborted);
             if (v is null) { ctx.Response.StatusCode = 400; return; }
+            var antwoord = await handler(v, ctx.RequestAborted);
+            ctx.Response.StatusCode = antwoord.StatusCode;
             ctx.Response.ContentType = "application/json";
-            await System.Text.Json.JsonSerializer.SerializeAsync(ctx.Response.Body, new ActieAntwoord(await handler(v, ctx.RequestAborted)), SdkJson.Default.ActieAntwoord, ctx.RequestAborted);
+            await System.Text.Json.JsonSerializer.SerializeAsync(ctx.Response.Body, new ActieAntwoord(antwoord.Melding), SdkJson.Default.ActieAntwoord, ctx.RequestAborted);
         }));
         return app;
     }
@@ -100,10 +115,13 @@ public static class Plugin
 public sealed record Gebeurtenis(string Soort, int Aantal);
 public sealed record ActieVerzoek(string? MessageId, string? NzbId);
 public sealed record ActieAntwoord(string Melding);
+public sealed record PluginActieResult(string Melding, int StatusCode = 200);
 
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(Dictionary<string, JsonElement>))]
 [JsonSerializable(typeof(JsonElement))]
 [JsonSerializable(typeof(Gebeurtenis))]
 [JsonSerializable(typeof(ActieVerzoek))]
 [JsonSerializable(typeof(ActieAntwoord))]
+[JsonSerializable(typeof(PluginActieResult))]
 internal sealed partial class SdkJson : JsonSerializerContext;

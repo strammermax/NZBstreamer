@@ -314,11 +314,27 @@ app.MapGet("/api/plugins/status", (PluginBeheer beheer) => beheer.Status());
 app.MapPut("/api/plugins/{id}/status", async (string id, PluginStatusWijziging w, PluginBeheer beheer) =>
     await beheer.ZetIngeschakeldAsync(id, w.Ingeschakeld) ? Results.NoContent() : Results.NotFound());
 // Pluginbeheer (5.12): ZIP installeren / up- of downgraden (instellingen blijven), verwijderen (?gegevens=true: ook de gegevens).
-app.MapPost("/api/plugins", async (HttpContext ctx, PluginBeheer beheer) =>
+app.MapPost("/api/plugins", async (HttpContext ctx, PluginBeheer beheer, PluginInstellingen pluginInstellingen, InstellingenOpslag instellingen) =>
 {
     if (ctx.Request.ContentLength > PluginPakket.MaxZip) return Results.BadRequest(new Melding("Het pakket is groter dan 200 MB."));
     if (ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } grens) grens.MaxRequestBodySize = PluginPakket.MaxZip + 1;
-    try { return Results.Ok(await beheer.InstalleerAsync(ctx.Request.Body, app.Configuration.GetValue("PluginsStarten", true), ctx.RequestAborted)); }
+    try
+    {
+        var starten = app.Configuration.GetValue("PluginsStarten", true);
+        var installatie = await beheer.InstalleerAsync(ctx.Request.Body, starten: false, ct: ctx.RequestAborted);
+        if (installatie.Plugin.Id == "sabnzbd" && !pluginInstellingen.HeeftOpgeslagen("sabnzbd"))
+        {
+            var oud = instellingen.LeesInstellingen().SabnzbdOfStandaard;
+            var sleutel = instellingen.LeesGeheimen().SabnzbdApiSleutel;
+            if (oud.Ingesteld && !string.IsNullOrWhiteSpace(sleutel))
+            {
+                var json = JsonSerializer.SerializeToElement(new SabnzbdPluginInstellingen(oud.Url, sleutel, ""), ServerJson.Default.SabnzbdPluginInstellingen);
+                pluginInstellingen.Bewaar(installatie.Plugin, json.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone(), StringComparer.Ordinal));
+            }
+        }
+        if (starten) beheer.Start(installatie.Plugin);
+        return Results.Ok(installatie);
+    }
     catch (PluginPakketFout e) { return Results.BadRequest(new Melding(e.Message)); }
 });
 // Versleutelde export/import van alle plugininstellingen (5.12); wachtwoord alleen in de body, nooit gelogd.
@@ -1059,6 +1075,7 @@ public sealed record BlacklistDto(string Url, int Aantal, DateTimeOffset? Bijgew
 public sealed record BlacklistWijziging(string? Url);
 public sealed record SabnzbdDto(string Url, bool SleutelIngesteld);
 public sealed record SabnzbdWijziging(string? Url, string? ApiSleutel, bool SleutelWissen = false);
+public sealed record SabnzbdPluginInstellingen(string Url, string ApiSleutel, string Categorie);
 public sealed record InfoVerzoek(List<string>? Ids);
 public sealed record ArchiefInhoud(IReadOnlyList<RarNaam> Bestanden);
 public sealed record SpotExtra(NZBstreamer.Core.Metadata.Persoon[] Regie, NZBstreamer.Core.Metadata.Persoon[] Cast, List<NZBstreamer.Core.Metadata.EigenSpot> Verwant);
@@ -1120,6 +1137,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(BlacklistWijziging))]
 [JsonSerializable(typeof(SabnzbdDto))]
 [JsonSerializable(typeof(SabnzbdWijziging))]
+[JsonSerializable(typeof(SabnzbdPluginInstellingen))]
 [JsonSerializable(typeof(NZBstreamer.Core.Downloaden.SabnzbdWachtrij))]
 [JsonSerializable(typeof(NZBstreamer.Core.Downloaden.SabnzbdToevoeging))]
 [JsonSerializable(typeof(PluginWaarden))]

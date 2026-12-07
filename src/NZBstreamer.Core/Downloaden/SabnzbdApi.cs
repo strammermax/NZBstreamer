@@ -30,14 +30,16 @@ public static class SabnzbdApi
         return new(Tekst(q, "status"), Tekst(q, "speed"), Tekst(q, "size"), Tekst(q, "sizeleft"), items);
     }
 
-    public static async Task<SabnzbdToevoeging> VoegToeAsync(string url, string sleutel, string naam, byte[] inhoud, CancellationToken ct = default)
+    public static async Task<SabnzbdToevoeging> VoegToeAsync(string url, string sleutel, string naam, byte[] inhoud, CancellationToken ct = default, string? categorie = null)
     {
         using var formulier = new MultipartFormDataContent();
         using var bestand = new ByteArrayContent(inhoud);
         bestand.Headers.ContentType = new("application/x-nzb");
         naam = NzbNaam(naam);
         formulier.Add(bestand, "name", naam);
-        using var antwoord = await AanvraagAsync(() => Http.PostAsync(Endpoint(url, sleutel, [("mode", "addfile"), ("output", "json")]), formulier, ct), ct).ConfigureAwait(false);
+        var parameters = new List<(string, string)> { ("mode", "addfile"), ("output", "json") };
+        if (!string.IsNullOrWhiteSpace(categorie)) parameters.Add(("cat", categorie));
+        using var antwoord = await AanvraagAsync(() => Http.PostAsync(Endpoint(url, sleutel, parameters), formulier, ct), ct).ConfigureAwait(false);
         using var json = await JsonAsync(antwoord, ct).ConfigureAwait(false);
         var root = json.RootElement;
         if (root.TryGetProperty("status", out var status) && status.ValueKind == JsonValueKind.False)
