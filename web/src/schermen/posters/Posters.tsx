@@ -286,8 +286,10 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
           <label className={styles.keuze}>Sorteren
             <select aria-label="Sorteren" value={`${vraag.sorteer ?? 'datum'}-${vraag.oplopend ? 'asc' : 'desc'}`} onChange={e => {
               const [sorteer, richting] = e.target.value.split('-') as [NonNullable<ZoekvraagUi['sorteer']>, 'asc' | 'desc']
+              const tekst = zoek.trim()
+              zetQ(tekst)
               try { localStorage.setItem('nzbstreamer.spots.sortering', `${sorteer}:${richting}`) } catch {}
-              wijzig({ ...vraag, sorteer, oplopend: richting === 'asc' })
+              wijzig({ ...vraag, tekst, sorteer, oplopend: richting === 'asc' })
             }}>
               <option value="datum-desc">Datum · nieuwste</option><option value="datum-asc">Datum · oudste</option>
               <option value="titel-asc">Titel · A–Z</option><option value="titel-desc">Titel · Z–A</option>

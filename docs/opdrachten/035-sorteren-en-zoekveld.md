@@ -16,4 +16,4 @@
 ## Tests
 De juiste parameters gaan mee; jaar gaat niet als `q`; wijzigen zet pagina 1; sortering blijft bewaard.
 
-De zoek- en sorteerkeuzes staan in de URL en worden bij terugnavigeren hersteld. Jaarbereik gaat als `jaar`; sortering blijft lokaal bewaard. Pagina's beginnen opnieuw bij 1 na een wijziging. `pwsh build.ps1 -Snel`: 355 NUnit-tests en 132 webtests geslaagd, productiebuild geslaagd; lint met vier bestaande waarschuwingen. Lokaal committen, niet pushen.
+De zoek- en sorteerkeuzes staan in de URL en worden bij terugnavigeren hersteld. Jaarbereik gaat als `jaar`; sortering blijft lokaal bewaard. Pagina's beginnen opnieuw bij 1 na een wijziging. `pwsh build.ps1 -Snel`: 355 NUnit-tests en 132 webtests geslaagd, productiebuild geslaagd; lint met drie bestaande waarschuwingen. Lokaal committen, niet pushen.
