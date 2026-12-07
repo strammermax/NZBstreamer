@@ -82,15 +82,38 @@ public sealed partial class StreamSessies(Func<IArtikelBron> bron, TimeSpan? hou
     public async Task<IReadOnlyList<RarNaam>> InhoudAsync(NzbDocument nzb, string? wachtwoord, CancellationToken ct, string? beschrijving = null,
         IEnumerable<string>? bekend = null, int max = WachtwoordKandidaten.Maximum)
     {
-        var eerste = nzb.Bestanden.FirstOrDefault(b => IsRarVolume(b.Bestandsnaam))     // al gesorteerd (NzbDocument.Sorteer)
-            ?? throw new GeenVideo("Geen RAR-archief in deze NZB.");
-        await using var volume = await NzbStream.OpenAsync(eerste, bron(), ct: ct).ConfigureAwait(false);
-        try { return await RarArchief.NamenAsync(volume, null, ct).ConfigureAwait(false); }
-        catch (RarWachtwoordNodig)
+        var delen = nzb.Bestanden.Where(b => IsRarVolume(b.Bestandsnaam)).ToList();     // al gesorteerd (NzbDocument.Sorteer)
+        if (delen.Count == 0) throw new GeenVideo("Geen RAR-archief in deze NZB.");
+        var kandidaten = WachtwoordKandidaten.MaakTot(max, [wachtwoord, WachtwoordUit(nzb)], WachtwoordKandidaten.UitTekst(beschrijving), bekend ?? []);
+
+        // Bij meer delen staan latere bestanden (bijv. de rest van een album) alleen in de volgende delen.
+        if (delen.Count > 1)
         {
-            var kandidaten = WachtwoordKandidaten.MaakTot(max, [wachtwoord, WachtwoordUit(nzb)], WachtwoordKandidaten.UitTekst(beschrijving), bekend ?? []);
-            if (kandidaten.Count == 0) throw;
-            return (await ProbeerAsync(kandidaten, k => RarArchief.NamenAsync(volume, k, ct)).ConfigureAwait(false)).Item1;
+            var volumes = new List<Stream>(delen.Count);
+            try
+            {
+                foreach (var deel in delen) volumes.Add(await NzbStream.OpenAsync(deel, bron(), ct: ct).ConfigureAwait(false));
+                var inhoud = await MetWachtwoordAsync(kandidaten, k => RarArchief.LeesAsync(volumes, k, ct)).ConfigureAwait(false);
+                return inhoud.Items.Select(i => new RarNaam(i.Naam, i.Grootte, i.Versleuteld)).ToList();
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException or NntpFout) { }   // onvolledig: dan alleen het eerste deel
+            finally
+            {
+                foreach (var v in volumes) await v.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+
+        await using var volume = await NzbStream.OpenAsync(delen[0], bron(), ct: ct).ConfigureAwait(false);
+        return await MetWachtwoordAsync(kandidaten, k => RarArchief.NamenAsync(volume, k, ct)).ConfigureAwait(false);
+    }
+
+    /// <summary>Eerst zonder wachtwoord; zijn de headers versleuteld, dan de kandidaten.</summary>
+    private static async Task<T> MetWachtwoordAsync<T>(IReadOnlyList<string> kandidaten, Func<string?, Task<T>> lees)
+    {
+        try { return await lees(null).ConfigureAwait(false); }
+        catch (RarWachtwoordNodig) when (kandidaten.Count > 0)
+        {
+            return (await ProbeerAsync(kandidaten, k => lees(k)).ConfigureAwait(false)).Item1;
         }
     }
 

@@ -92,7 +92,7 @@ public static partial class ReleaseNaam
     };
 
     [GeneratedRegex(@"[._]+")] private static partial Regex Scheiding();
-    [GeneratedRegex(@"\bS(?<s>\d{1,2})\s?(?:E(?<e>\d{1,3}))?\b|\b(?<s>\d{1,2})x(?<e>\d{2})\b", RegexOptions.IgnoreCase)] private static partial Regex Serie();
+    [GeneratedRegex(@"\bS(?<s>\d{1,2})\s?(?:E(?<e>\d{1,3}))?\b|\b(?<s>\d{1,2})x(?<e>\d{2})\b|\b(?:seizoen|season)\s?(?<s>\d{1,2})\b(?:[\s\-,]*(?:aflevering|episode|afl|ep)\s?(?<e>\d{1,3})\b)?", RegexOptions.IgnoreCase)] private static partial Regex Serie();
     [GeneratedRegex(@"(?<=[\s(\[])(?:19[2-9]\d|20\d\d)(?=[\s)\]]|$)")] private static partial Regex Jaar();
     [GeneratedRegex(@"\b(?:\d{3,4}p|4k|uhd|bluray|blu-ray|bdrip|brrip|remux|web-?dl|webrip|web|hdtv|dvdrip|x26[45]|h\.?26[45]|hevc|hdr|nl\s?subs?|dts|ac3|aac|multi|proper|repack|complete)\b", RegexOptions.IgnoreCase)] private static partial Regex Kenmerk();
     [GeneratedRegex(@"\b(?:2160p|1080p|720p|576p|480p|4k|uhd)\b", RegexOptions.IgnoreCase)] private static partial Regex Resolutie();

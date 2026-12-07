@@ -207,6 +207,64 @@ public class StreamApiTests
         });
     }
 
+    [Test]
+    public async Task RarAlbum_InhoudEnStreamUitAlleDelen()
+    {
+        byte[] een = RarFilm(900), twee = RarFilm(1400)[300..], drie = RarFilm(800)[100..];
+        var deel1 = Rar5Volume(0, true, ("album/01.mp3", een, false, false), ("album/02.mp3", twee[..500], false, true));
+        var deel2 = Rar5Volume(1, false, ("album/02.mp3", twee[500..], true, false), ("album/03.mp3", drie, false, false));
+        using var up = await client.PostAsync("/api/nzb", new StringContent(NzbVan([("a.part1.rar", deel1), ("a.part2.rar", deel2)])));
+        var id = (await up.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
+
+        var inhoud = await client.GetFromJsonAsync<JsonElement>($"/api/nzb/{id}/inhoud");
+        var namen = inhoud.GetProperty("bestanden").EnumerateArray().Select(b => b.GetProperty("naam").GetString());
+        using var laatste = await client.GetAsync($"/api/stream/{id}?bestand={Uri.EscapeDataString("album/03.mp3")}");
+
+        Assert.That(namen, Is.EqualTo(new[] { "album/01.mp3", "album/02.mp3", "album/03.mp3" }));
+        Assert.That(await laatste.Content.ReadAsByteArrayAsync(), Is.EqualTo(drie));
+    }
+
+    /// <summary>Een klein RAR5-volume zonder compressie; per bestand het stuk dat in dit deel staat.</summary>
+    private static byte[] Rar5Volume(int nummer, bool volgt, params (string Naam, byte[] Data, bool SplitVoor, bool SplitNa)[] bestanden)
+    {
+        static byte[] Getal(long w)
+        {
+            var uit = new List<byte>();
+            do { uit.Add((byte)((w & 0x7f) | (w > 0x7f ? 0x80L : 0))); w >>= 7; } while (w > 0);
+            return [.. uit];
+        }
+        static uint Crc(byte[] data)
+        {
+            var crc = 0xFFFFFFFFu;
+            foreach (var b in data)
+            {
+                crc ^= b;
+                for (var i = 0; i < 8; i++) crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+            }
+            return ~crc;
+        }
+        var uit = new MemoryStream();
+        void Blok(byte[] kop, byte[]? data = null)
+        {
+            byte[] metLengte = [.. Getal(kop.Length), .. kop];
+            uit.Write(BitConverter.GetBytes(Crc(metLengte)));
+            uit.Write(metLengte);
+            if (data is not null) uit.Write(data);
+        }
+        uit.Write([0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00]);
+        Blok(nummer == 0 ? [1, 0, 1] : [1, 0, 3, .. Getal(nummer)]);
+        foreach (var (naam, data, voor, na) in bestanden)
+        {
+            var n = System.Text.Encoding.UTF8.GetBytes(naam);
+            var vlaggen = 2 | (voor ? 8 : 0) | (na ? 16 : 0);
+            Blok([2, .. Getal(vlaggen), .. Getal(data.Length), 0, .. Getal(Totaal(naam, data.Length)), 0, 0, 1, .. Getal(n.Length), .. n], data);
+        }
+        Blok([5, 0, (byte)(volgt ? 1 : 0)]);
+        return uit.ToArray();
+
+        static long Totaal(string naam, int hier) => naam.EndsWith("02.mp3", StringComparison.Ordinal) ? 1100 : hier;
+    }
+
     [TestCase("r5-encrypted")]        // ook headers versleuteld (-hp)
     [TestCase("r5-encrypted-data")]   // alleen data versleuteld (-p)
     public async Task RarMetWachtwoord_UitNzbOfVraag(string archief)

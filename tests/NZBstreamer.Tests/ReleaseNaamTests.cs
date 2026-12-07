@@ -30,6 +30,9 @@ public class ReleaseNaamTests
     [TestCase("The Office US S05E14 1080p WEB", "The Office US", 5, 14, "the office us|s05e14")]
     [TestCase("Doctor Who 2005 S03 Complete", "Doctor Who", 3, null, "doctor who|s03")]
     [TestCase("Friends 3x07 NL", "Friends", 3, 7, "friends|s03e07")]
+    [TestCase("De Mol - Seizoen 2 NL", "De Mol", 2, null, "de mol|s02")]
+    [TestCase("Dark Season 3 Episode 4 1080p", "Dark", 3, 4, "dark|s03e04")]
+    [TestCase("Flikken Maastricht Seizoen 12 Afl 5", "Flikken Maastricht", 12, 5, "flikken maastricht|s12e05")]
     public void Serie(string naam, string titel, int seizoen, int? aflevering, string sleutel)
     {
         var r = ReleaseNaam.Lees(naam);
