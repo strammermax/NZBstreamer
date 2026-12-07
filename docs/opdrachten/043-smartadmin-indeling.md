@@ -53,3 +53,15 @@ erbij moeten, is nog niet besloten.
 - Tabbladen onder de kop (bijvoorbeeld Over, Versies, Bestanden, Reacties).
 - Daaronder twee kolommen met kaarten: breed links de beschrijving en reacties, smal rechts de gegevens en spotter.
 - De bestaande onderdelen van `SpotDetail` behouden; alleen de indeling verandert.
+
+## Voorbeeldpagina's uit de template
+
+Basisadres: `https://getwebora.com/smartadmin/html/`. Ook lokaal in `HTML-template/` (niet in git).
+
+| Voor | Voorbeeld | Stand |
+|---|---|---|
+| Detailpagina | `profile.html` | door eigenaar gekozen |
+| Blokken op de schermen (inklapbaar, volledig scherm) | `ui-panels.html` | door eigenaar genoemd |
+| Overzicht | `dashboard-control-center.html` | voorstel |
+| Reacties bij een spot | `forum-discussion.html` | voorstel |
+| Instellingen en plugins | `forms-*.html` | voorstel |
