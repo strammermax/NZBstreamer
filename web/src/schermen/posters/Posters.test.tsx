@@ -271,6 +271,24 @@ describe('sneltoetsen posterlijst', () => {
 })
 
 describe('echte spotdetails', () => {
+  it('verbergt onbekende Spotnet-codes en houdt herkenbare subcategorieën leesbaar', async () => {
+    vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig({ subCats: ['z1', 'a9', 'b4', 'c10', 'd11'] }))
+    toon(<SpotDetail id="message-1@example.test" />)
+
+    expect(await screen.findByText('Serie')).toBeInTheDocument()
+    for (const code of ['A9', 'B4', 'C10', 'D11']) expect(screen.queryByText(code)).not.toBeInTheDocument()
+  })
+
+  it('klapt een lange beschrijving in en uit met Meer tonen', async () => {
+    vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig({ beschrijving: 'Lange tekst. '.repeat(100) }))
+    toon(<SpotDetail id="message-1@example.test" />)
+
+    const meer = await screen.findByRole('button', { name: 'Meer tonen' })
+    expect(meer).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(meer)
+    expect(screen.getByRole('button', { name: 'Minder tonen' })).toHaveAttribute('aria-expanded', 'true')
+  })
+
   it('toont een trailer als gewone externe link wanneer TMDB een trailer heeft', async () => {
     vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig())
     vi.spyOn(api, 'spotsInfo').mockResolvedValue([{ messageId: 'message-1@example.test', info: {

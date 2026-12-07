@@ -28,3 +28,5 @@ Samen met 041 (subfilters) af te stemmen.
 
 Klaar als: voor en na bekeken op 1440px en 390px met een draaiende server, en `pwsh build.ps1 -Snel` groen.
 Screenshots niet committen als er spotinhoud op staat. Alleen `web/` en `docs/`; lokaal committen, niet pushen.
+
+**Status: implementatie klaar; visuele controle open.** Spotdetail, knophoogtes, titels, codechips en lange beschrijvingen zijn aangepast; instellingen en mobiele categorieën zijn compacter gemaakt. `pwsh build.ps1 -Snel` is groen (355 NUnit-tests, 148 webtests, productiebuild). De bestaande screenshots zijn bekeken; een nieuwe controle met draaiende server moet nog plaatsvinden.

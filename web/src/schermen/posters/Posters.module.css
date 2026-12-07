@@ -68,7 +68,11 @@
 
 @media (max-width: 700px) {
   .indeling { grid-template-columns: minmax(0, 1fr); }
-  .zijbalk { position: static; }
+  .zijbalk { position: static; min-width: 0; padding: .45rem; }
+  .zijbalk .kopje { margin: .15rem .35rem .35rem; }
+  .categorieen { flex-direction: row; overflow-x: auto; overscroll-behavior-x: contain; gap: .3rem; padding-bottom: .2rem; }
+  .categorieen button { flex: 0 0 auto; min-height: 44px; white-space: nowrap; }
+  .categorieen .catNaam { flex: 0 0 auto; }
   .rechts, .zoekbalk, .subFilters { min-width: 0; }
   .zoek { flex: 1 1 100%; min-width: 0; }
   .samenvoegen { white-space: normal; }

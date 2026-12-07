@@ -20,8 +20,11 @@
 .hulp ul { margin-top: 0; color: var(--bs-secondary-color); }
 :global(:focus-visible) { outline: 2px solid var(--bs-primary); outline-offset: 3px; }
 :global(.main-content) { min-width: 0; }
+:global(.main-content button) { min-height: 2.5rem; border-radius: .35rem; }
+:global(.app-wrap > .app-sidebar) { grid-row: 2 / -1; align-self: stretch; height: auto !important; min-height: 100% !important; }
 :global(.app-sidebar .nav-menu > li > a) { min-height: 44px; }
 :global(.app-header .btn-system) { line-height: 1 !important; padding: 0 !important; }
+.headerActions > .hulpKnop, .headerActions > .instellingen { align-self: center; box-sizing: border-box; height: 2.75rem; min-height: 2.75rem; width: 2.75rem; }
 @media (max-width: 991.98px) {
   .sideLogo { display: flex; }
   .menuKnop { display: inline-flex; }

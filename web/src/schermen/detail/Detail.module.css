@@ -1,6 +1,7 @@
 .pagina { padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: 0.9rem; }
 .kop { display: flex; align-items: center; gap: 0.6rem; }
 .spotKop { min-height: 7rem; padding: 1rem; background-size: cover; background-position: center 35%; border-radius: 10px; }
+.spotKop h2 { display: -webkit-box; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .kop h2 { margin: 0; font-size: 1.3rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jaar { color: #94a3b8; font-weight: 400; }
 .metaTmdb { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem 1rem; padding: .8rem 1rem; color: #cbd5e1; background: #111827; border: 1px solid #1f2937; border-radius: 10px; }
@@ -52,12 +53,20 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .spotBeschrijving { min-width: 0; padding: 1rem; background: #111827; border: 1px solid #1f2937; border-radius: 10px; }
 .spotBeschrijving h3 { margin: 0 0 0.7rem; }
 .spotBeschrijving p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.spotBeschrijvingTekst:not(.beschrijvingOpen) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 12; overflow: hidden; }
+.spotBeschrijving > button { margin-top: .25rem; }
 .downloadKeuze { position: relative; }
 .downloadKeuze summary { cursor: pointer; list-style: none; padding: .5rem .75rem; border: 1px solid #475569; border-radius: 6px; }
 .downloadKeuze summary::-webkit-details-marker { display: none; }
 .downloadKeuze[open] > div { position: absolute; z-index: 4; left: 0; top: calc(100% + .25rem); display: grid; min-width: 13rem; padding: .35rem; background: #111827; border: 1px solid #334155; border-radius: 7px; box-shadow: 0 8px 20px #0008; }
 .downloadKeuze[open] button { text-align: left; }
-.spotActies { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+.spotActies { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0.5rem; margin-top: .25rem; }
+.spotActies > * { min-height: 44px; }
+.spotActies .afspelen { margin: 0; min-height: 44px; padding-inline: 1rem; }
+.spotActies .downloadKeuze summary { min-height: 44px; display: flex; align-items: center; box-sizing: border-box; }
+.spotActies :global(.blok), .spotActies :global(.rij) { margin: 0; }
+.spotActies :global(.blok) { padding: .2rem; background: transparent; border-color: transparent; }
+.spotActies :global(.rij) button:first-child { color: #e2e8f0; background: #1e293b; border: 1px solid #475569; font-weight: 500; }
 .spotVersies { padding: .8rem 1rem; background: #111827; border: 1px solid #1f2937; border-radius: 10px; }
 .spotVersies h3 { margin: 0 0 .6rem; }
 .spotVersies ul { list-style: none; margin: 0; padding: 0; }

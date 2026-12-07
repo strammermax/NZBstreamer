@@ -10,7 +10,12 @@ import { CATEGORIEEN } from '../posters/categorieen'
 import { CATEGORIE_SUBCODE, STANDAARD_WEERGAVE, leesWeergave, schrijfWeergave, type Hoofdcategorie, type SpotWeergaveInstellingen } from '../posters/weergaveInstellingen'
 import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur } from '../../onderdelen/voorkeuren'
 
-const later = ['Synchroniseren', 'Filters', 'Downloaden', 'Server', 'Plugins']
+const INSTELLINGEN_TABS = [
+  ['verbindingen', 'Verbindingen'], ['achtergrond', 'Achtergrond'], ['geblokkeerd', 'Geblokkeerd'], ['release', 'Releasekeuze'],
+  ['wachtwoorden', 'Wachtwoorden'], ['speler', 'Speler'], ['posters', 'Posters (TMDB)'], ['controle', 'Usenet-controle'],
+  ['bibliotheek', 'Bibliotheek'], ['weergave', 'Weergave'], ['sabnzbd', 'SABnzbd'], ['meenemen', 'Meenemen'],
+] as const
+type InstellingenTab = typeof INSTELLINGEN_TABS[number][0]
 const queryKey = ['instellingen', 'verbindingen'] as const
 const getalvelden = [
   { naam: 'poort', label: 'Poort', min: 1, max: 65535 },
@@ -46,9 +51,9 @@ function beginwaarden(bron: Verbindingen) {
 
 export function Instellingen() {
   const cache = useQueryClient()
-  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd' | 'release' | 'wachtwoorden' | 'speler' | 'posters' | 'controle' | 'bibliotheek' | 'weergave' | 'sabnzbd' | 'meenemen'>(() => {
+  const [tab, zetTab] = useState<InstellingenTab>(() => {
     const gevraagd = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('tab')
-    return gevraagd === 'bibliotheek' || gevraagd === 'sabnzbd' ? gevraagd : 'verbindingen'
+    return INSTELLINGEN_TABS.some(([id]) => id === gevraagd) ? gevraagd as InstellingenTab : 'verbindingen'
   })
   const query = useQuery({
     queryKey,
@@ -85,20 +90,13 @@ export function Instellingen() {
   return (
     <main className={styles.scherm}>
       <h2>Instellingen</h2>
+      <label className={styles.mobileTabKeuze}>Instelling
+        <select aria-label="Instelling" value={tab} onChange={event => zetTab(event.target.value as InstellingenTab)}>
+          {INSTELLINGEN_TABS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </label>
       <div className={styles.tabs} role="tablist" aria-label="Instellingen">
-        <button type="button" role="tab" id="verbindingen-tab" aria-selected={tab === 'verbindingen'} aria-controls="verbindingen-paneel" onClick={() => zetTab('verbindingen')}>Verbindingen</button>
-        <button type="button" role="tab" id="achtergrond-tab" aria-selected={tab === 'achtergrond'} aria-controls="achtergrond-paneel" onClick={() => zetTab('achtergrond')}>Achtergrond</button>
-        <button type="button" role="tab" id="geblokkeerd-tab" aria-selected={tab === 'geblokkeerd'} aria-controls="geblokkeerd-paneel" onClick={() => zetTab('geblokkeerd')}>Geblokkeerd</button>
-        <button type="button" role="tab" id="release-tab" aria-selected={tab === 'release'} aria-controls="release-paneel" onClick={() => zetTab('release')}>Releasekeuze</button>
-        <button type="button" role="tab" id="wachtwoorden-tab" aria-selected={tab === 'wachtwoorden'} aria-controls="wachtwoorden-paneel" onClick={() => zetTab('wachtwoorden')}>Wachtwoorden</button>
-        <button type="button" role="tab" id="speler-tab" aria-selected={tab === 'speler'} aria-controls="speler-paneel" onClick={() => zetTab('speler')}>Speler</button>
-        <button type="button" role="tab" id="posters-tab" aria-selected={tab === 'posters'} aria-controls="posters-paneel" onClick={() => zetTab('posters')}>Posters (TMDB)</button>
-        <button type="button" role="tab" id="controle-tab" aria-selected={tab === 'controle'} aria-controls="controle-paneel" onClick={() => zetTab('controle')}>Usenet-controle</button>
-        <button type="button" role="tab" id="bibliotheek-tab" aria-selected={tab === 'bibliotheek'} aria-controls="bibliotheek-paneel" onClick={() => zetTab('bibliotheek')}>Bibliotheek</button>
-        <button type="button" role="tab" id="weergave-tab" aria-selected={tab === 'weergave'} aria-controls="weergave-paneel" onClick={() => zetTab('weergave')}>Weergave</button>
-        <button type="button" role="tab" id="sabnzbd-tab" aria-selected={tab === 'sabnzbd'} aria-controls="sabnzbd-paneel" onClick={() => zetTab('sabnzbd')}>SABnzbd</button>
-        <button type="button" role="tab" id="meenemen-tab" aria-selected={tab === 'meenemen'} aria-controls="meenemen-paneel" onClick={() => zetTab('meenemen')}>Meenemen</button>
-        {later.map(tab => <button key={tab} type="button" role="tab" aria-selected="false" disabled title="Komt later">{tab}<small>Komt later</small></button>)}
+        {INSTELLINGEN_TABS.map(([id, label]) => <button key={id} type="button" role="tab" id={`${id}-tab`} aria-selected={tab === id} aria-controls={`${id}-paneel`} onClick={() => zetTab(id)}>{label}</button>)}
       </div>
       {tab === 'verbindingen' && <section id="verbindingen-paneel" role="tabpanel" aria-labelledby="verbindingen-tab" className={styles.paneel}>
         {query.isPending && <p role="status">Verbindingen laden…</p>}

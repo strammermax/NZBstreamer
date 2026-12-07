@@ -27,6 +27,15 @@ async function toon(antwoord = new Response(null, { status: 204 })) {
   return fetchMock
 }
 
+describe('instellingennavigatie', () => {
+  it('toont alleen beschikbare tabs en verwijdert Komt later-items', async () => {
+    await toon()
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toContain('Verbindingen')
+    expect(screen.queryByText('Komt later')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Instelling')).toBeInTheDocument()
+  })
+})
+
 async function toonAchtergrond(antwoord = Response.json(achtergrondWaarden)) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === achtergrondPad) return init?.method === 'PUT' ? antwoord.clone() : Response.json(achtergrondWaarden)
@@ -154,7 +163,7 @@ describe('Instellingen voor verbindingen', () => {
     expect(screen.getByLabelText('SSL')).toBeChecked()
     expect(screen.getByText('•••••• (ingesteld)')).toBeInTheDocument()
     expect(document.querySelector('input[type="password"]')).toBeNull()
-    expect(screen.getByRole('tab', { name: /synchroniseren/i })).toBeDisabled()
+    expect(screen.queryByRole('tab', { name: /synchroniseren/i })).not.toBeInTheDocument()
   })
 
   it('slaat op met wachtwoord null en laadt het formulier opnieuw', async () => {

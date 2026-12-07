@@ -9,7 +9,7 @@ import { ga } from '../../onderdelen/route'
 import styles from './Detail.module.css'
 
 const datum = (iso: string) => new Date(iso).toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short' })
-const subCategorie = (code: string) => ({ z0: 'Film', z1: 'Serie', z2: 'Boek', z3: 'Erotiek' })[code] ?? code
+const subCategorie = (code: string) => ({ z0: 'Film', z1: 'Serie', z2: 'Boek', z3: 'Erotiek' })[code]
 function BeschrijvingTekst({ tekst }: { tekst: string }) {
   return <>{tekst.split(/(https?:\/\/[^\s]+)/g).map((deel, i) =>
     /^https?:\/\//.test(deel) ? <a key={i} href={deel} target="_blank" rel="noopener noreferrer">{deel}</a> : deel)}</>
@@ -37,6 +37,7 @@ function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id
   const [reden, zetReden] = useState('')
   const [blokkeerFout, zetBlokkeerFout] = useState('')
   const [waarschuwing, zetWaarschuwing] = useState(routeMelding ?? '')
+  const [beschrijvingOpen, zetBeschrijvingOpen] = useState(false)
   const reacties = useQuery({ queryKey: ['spot-reacties', id], queryFn: () => api.spotReacties(id), retry: false })
   const sabInstellingen = useQuery({ queryKey: ['instellingen', 'sabnzbd'], queryFn: api.sabnzbdInstellingen, retry: false })
   const groepsVersies = useQuery({
@@ -89,7 +90,8 @@ function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id
     if (!f.website) return null
     try { const url = new URL(f.website); return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null } catch { return null }
   })()
-  const labels = f.subCats.map(subCategorie)
+  const labels = f.subCats.map(subCategorie).filter((label): label is string => Boolean(label))
+  const langeBeschrijving = (f.beschrijving?.length ?? 0) > 500
   const isVerborgenProgramma = nzb.error instanceof ApiFout && nzb.error.status === 422
   const vraagBlokkade = (doel: BlokkadeDoel) => { zetBlokkadeDoel(doel); zetReden(''); zetBlokkeerFout('') }
   const openVersie = (messageId: string) => {
@@ -157,7 +159,8 @@ function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id
       </section>
       <section className={styles.spotBeschrijving}>
         <h3>Beschrijving</h3>
-        <p><BeschrijvingTekst tekst={f.beschrijving || 'Geen beschrijving.'} /></p>
+        <p id="spot-beschrijving-tekst" className={`${styles.spotBeschrijvingTekst} ${beschrijvingOpen ? styles.beschrijvingOpen : ''}`}><BeschrijvingTekst tekst={f.beschrijving || 'Geen beschrijving.'} /></p>
+        {langeBeschrijving && <button type="button" aria-expanded={beschrijvingOpen} aria-controls="spot-beschrijving-tekst" onClick={() => zetBeschrijvingOpen(open => !open)}>{beschrijvingOpen ? 'Minder tonen' : 'Meer tonen'}</button>}
         {waarschuwing && <div className={styles.waarschuwingSpot} role="status"><p>{waarschuwing}</p><button type="button" onClick={() => { void cache.invalidateQueries({ queryKey: ['spots'] }); window.location.hash = '/' }}>Terug naar spotlijst</button></div>}
       </section>
     </div>
