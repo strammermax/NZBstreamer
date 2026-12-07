@@ -11,9 +11,10 @@ plugin echt starten.
 
 ## Plugin `src/Plugins/Muziek` (id `muziek`)
 
-Ontbreekt er iets in de kern-API, voeg dat daar toe.
+De webclient heeft al een tabblad **Muziek** op de detailpagina: losse bestanden en ongecomprimeerde RAR, per nummer
+spelen en downloaden via `/api/stream/{id}?bestand=`. Voeg toe wat daar ontbreekt. Geen iTunes of andere voorbeelden.
 
-### Originele post
+Ontbreekt er iets in de kern-API, voeg dat daar toe.
 
 - Nummerlijst van alle audiobestanden in de release (mp3, flac, m4a, aac, ogg, wav; andere formaten tonen als niet
   afspeelbaar), ook binnen mappen (`CD1`, `CD2`) en in ongecomprimeerde RAR:
@@ -25,13 +26,6 @@ Ontbreekt er iets in de kern-API, voeg dat daar toe.
 - Streamen met een beperkte sleutel, zodat het hele album als `.m3u` in een externe speler kan.
 - Streams tellen mee in het verbruik (050).
 
-### Voorbeelden (iTunes)
-
-- Uit de nummerlijst in de spottekst: per nummer titel, artiest, hoesje en een voorbeeld van 30 seconden via de
-  openbare iTunes Search API. Bewaar resultaten; houd je aan de aanvraaglimiet; niets gevonden of een storing is een
-  lege uitkomst, geen fout.
-- Werkt zonder iets te downloaden. Instelling aan/uit; vermeld dat artiest en titel naar Apple gaan.
-
 ## Later (niet nu)
 
 Afspeellijsten, favorieten, albumgegevens van MusicBrainz.
@@ -39,5 +33,4 @@ Afspeellijsten, favorieten, albumgegevens van MusicBrainz.
 ## Klaar wanneer
 
 Tests voor: album met meerdere bestanden en twee schijven, volgorde, ongecomprimeerde RAR, gecomprimeerd (eerst
-downloaden), niet-afspeelbaar formaat, beperkte sleutel (alleen die release), en iTunes met een nagebootste dienst
-(gevonden, niets, storing).
+downloaden), niet-afspeelbaar formaat, beperkte sleutel (alleen die release).
