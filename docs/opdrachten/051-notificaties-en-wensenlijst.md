@@ -19,6 +19,24 @@ Per gebruiker (zonder accounts: één gedeelde lijst).
   vervolgdelen of gelijknamige titels met een ander jaar.
 - Film: één melding bij de eerste passende release; de wens staat daarna op "gevonden". Serie: één per aflevering.
 
+### Sonarr light
+
+Het doel is een eenvoudige Sonarr/Radarr: opgeven wat je wilt, de rest gaat vanzelf. Geen profielenbos, geen indexers
+(de spots zijn de bron).
+
+- **Actie bij een treffer**, per wens: alleen melden (standaard), downloaden, of een pluginactie (SABnzbd,
+  streamerplugins). De actie draait met de rechten van de eigenaar; mislukt hij, dan een melding.
+- **Beste versie** volgens de bestaande releasevoorkeur; ingepakte of onvolledige releases overslaan. Optioneel een
+  korte wachttijd om een betere versie af te wachten.
+- **Upgraden** (optioneel): later een betere versie dan de gekozen, tot de gewenste kwaliteit is bereikt.
+- **Series**: seizoenen en afleveringen met uitzenddatum van TMDB, per aflevering status `verwacht`, `gezocht`,
+  `gevonden` of `overgeslagen`. Kiezen: alles, alleen nieuwe, of vanaf seizoen X. Seizoenspakketten herkennen.
+- `GET /api/wensen/{id}` (afleveringen met status) en `GET /api/wensen/agenda?dagen=` (wat wordt wanneer verwacht).
+- Handmatig: nu zoeken, aflevering overslaan, andere versie kiezen.
+
+Extra tests: actie wordt één keer uitgevoerd (ook na herstart), upgrade stopt bij de gewenste kwaliteit,
+seizoenspakket, en ontbrekende afleveringen.
+
 ## 2. Meldingen
 
 Opslag per gebruiker: soort, titel, tekst, link, tijd, gelezen. Na 90 dagen opruimen.
