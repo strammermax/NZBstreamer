@@ -8,7 +8,24 @@ krijgen ze bericht.
 Alleen `src/`, `tests/` en `docs/`, **niet** `web/` (belletje en schermen maakt Claude). Geen `git add -A`, `stash`,
 `clean` of `reset`; lokaal committen, niet pushen. Native AOT: alles registreren, server echt starten en routes aanroepen.
 
-## 1. Wensenlijst
+## Verdeling: kern en plugin
+
+- **Kern**: meldingen en externe kanalen (deel 2 en 3). Bouw die eerst.
+- **Plugin `wensenlijst`** (`src/Plugins/Wensenlijst`, naam "Wensenlijst"): alles van deel 1, met eigen database en
+  instellingen. Zonder de plugin is er geen wensenlijst en werkt de rest gewoon. De routes hieronder staan onder
+  `/api/plugin/wensenlijst/…` (lees `/api/wensen…` als `…/wensen…`). Ook `plugins.ps1` en de release.
+
+Het platform mist hiervoor nog dingen; voeg ze algemeen toe (ook bruikbaar voor andere plugins) en beschrijf ze in
+`docs/plugins.md`:
+
+- pluginroutes die **gewone gebruikers** mogen aanroepen (in het manifest aangegeven; standaard blijft alleen
+  beheerder), waarbij de kern de gebruiker doorgeeft en door de client meegestuurde identiteit weggooit;
+- kern-API: melding plaatsen voor een gebruiker, zoeken in spots, releasevoorkeur, TMDB opvragen (de plugin krijgt de
+  sleutel niet), eigen download starten, en een actie van een andere plugin uitvoeren namens die gebruiker, met
+  dezelfde rolcontrole;
+- bij verwijderen van een gebruiker hoort de plugin dat, zodat diens wensen verdwijnen.
+
+## 1. Wensenlijst (plugin)
 
 Per gebruiker (zonder accounts: één gedeelde lijst).
 
