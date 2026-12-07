@@ -35,7 +35,8 @@ public static class SabnzbdApi
         using var formulier = new MultipartFormDataContent();
         using var bestand = new ByteArrayContent(inhoud);
         bestand.Headers.ContentType = new("application/x-nzb");
-        formulier.Add(bestand, "name", Path.GetFileName(naam.Replace('\\', '/')));
+        naam = NzbNaam(naam);
+        formulier.Add(bestand, "name", naam);
         using var antwoord = await AanvraagAsync(() => Http.PostAsync(Endpoint(url, sleutel, [("mode", "addfile"), ("output", "json")]), formulier, ct), ct).ConfigureAwait(false);
         using var json = await JsonAsync(antwoord, ct).ConfigureAwait(false);
         var root = json.RootElement;
@@ -46,10 +47,20 @@ public static class SabnzbdApi
         return new(id, naam);
     }
 
+    /// <summary>Naam voor SABnzbd: zonder pad en archiefextensies, en altijd op .nzb (daaraan herkent SABnzbd het bestand).</summary>
+    public static string NzbNaam(string naam)
+    {
+        var kaal = Path.GetFileName(naam.Replace('\\', '/')).Trim();
+        kaal = System.Text.RegularExpressions.Regex.Replace(kaal, @"(\.part\d+)?\.(nzb|rar|r\d{2}|par2|7z|zip|mkv|mp4|avi|\d{3})$", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return (kaal.Length == 0 ? "NZBstreamer" : kaal) + ".nzb";
+    }
+
     public static Task ActieAsync(string url, string sleutel, string actie, string? id = null, CancellationToken ct = default)
     {
-        var query = new List<(string, string)> { ("mode", "queue"), ("name", actie), ("output", "json") };
-        if (id is not null) query.Add(("value", id));
+        // Hele wachtrij: mode=pause|resume. Eén taak: mode=queue&name=<actie>&value=<id>.
+        var query = id is null
+            ? new List<(string, string)> { ("mode", actie), ("output", "json") }
+            : new List<(string, string)> { ("mode", "queue"), ("name", actie), ("value", id), ("output", "json") };
         return ControleerActieAsync(url, sleutel, query, ct);
     }
 

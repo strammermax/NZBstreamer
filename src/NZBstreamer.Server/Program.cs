@@ -237,7 +237,9 @@ app.MapPut("/api/instellingen/sabnzbd", (SabnzbdWijziging w, InstellingenOpslag 
     if (w.ApiSleutel is { Length: > 1000 }) return Results.Json(new Fouten(new() { ["apiSleutel"] = "API-sleutel is te lang." }), ServerJson.Default.Fouten, statusCode: 400);
     var i = opslag.LeesInstellingen();
     var g = opslag.LeesGeheimen();
-    var sleutel = w.SleutelWissen ? null : string.IsNullOrWhiteSpace(w.ApiSleutel) ? g.SabnzbdApiSleutel : w.ApiSleutel.Trim();
+    // Ander adres: de oude sleutel niet meesturen naar een andere server.
+    var zelfdeAdres = string.Equals(url, i.SabnzbdOfStandaard.Url, StringComparison.OrdinalIgnoreCase);
+    var sleutel = w.SleutelWissen ? null : !string.IsNullOrWhiteSpace(w.ApiSleutel) ? w.ApiSleutel.Trim() : zelfdeAdres ? g.SabnzbdApiSleutel : null;
     opslag.Bewaar(i with { Sabnzbd = new SabnzbdInstellingen(url) }, g with { SabnzbdApiSleutel = sleutel });
     return Results.Json(new SabnzbdDto(url, !string.IsNullOrWhiteSpace(sleutel)), ServerJson.Default.SabnzbdDto);
 });
