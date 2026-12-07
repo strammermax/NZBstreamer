@@ -6,6 +6,21 @@ GitHub gaat openbaar zodra er een werkende versie is. Geen code van Start (Loek)
 Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `docs/opdrachten/`) ·
 **A** = Aider/Ollama (kleine klussen: extra tests, documentatie) · **E** = eigenaar (keuzes, testen, publiceren)
 
+## Stand 7 december 2026
+| Onderdeel | Stand |
+|---|---|
+| Fase 1 streamen | Gebouwd. Open: echte release van begin tot eind afspelen (1.10), RAR4 met wachtwoord |
+| Fase 2 spots | ✔ |
+| Fase 3 clients en plugins | Deels. Open: Jellyfin (3.2), Kodi (3.3), Plex (3.4), desktop (3.5) |
+| Fase 4 openbaar | Release-pijplijn ✔ (nog niet met een tag geprobeerd). Open: licentie, bijdragegids, opruimen, openbaar zetten |
+| Fase 8 must-haves | ✔ |
+| Fase 9 opmaak | ✔ |
+| Plugins (5.x) | Open: bioscooptrailers (5.3), lezer (5.10), publiceren (5.11), updater (5.13), Plex (5.14), Jellyfin (5.15). Ook ondertitels voor de volgende aflevering vooraf en VobSub-OCR (5.6) |
+
+**Eerst doen:** 1.10 (eigenaar). Dat is het doel van het project en is nog niet bevestigd.
+Nog niet echt getest: SABnzbd, online ondertitels met eigen sleutel, TMDB-trailers, centrale blacklist.
+Vóór openbaar maken: zie `docs/OVERDRACHT.md`, onderdeel 5.
+
 ## Klaar
 - [x] Opzet: .NET 10 Native AOT, NUnit, CI (Linux x64/arm64, Windows, Docker), lokale `build.ps1`
 - [x] yEnc-decoder met CRC32, NNTP-verbinding + pool (SSL, inloggen, herstel), nep-newsserver voor tests
@@ -36,9 +51,9 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 | 2.1 | ✔ (koppen, handtekening, DISPOSE; spot-XML/reacties/reports volgen bij detail) Spotnet-sync (headers/XOVER, spot-XML, RSA-handtekening controleren, categorieën, reacties, reports). Spotweb (BSD-3) als referentie: `Services_Format_Parsing/Util`, `Services_Signing`, `SpotCategories`, `Services_Retriever_*` — logica nieuw in C# schrijven, bron noemen in THIRD-PARTY.md | C | 1.4 |
 | 2.2 | ✔ SQLite + FTS5 zoeken (snel, weinig geheugen) | C | 2.1 |
 | 2.3 | ✔ API: lijst, zoeken, filters, detail, reacties | C | 2.2 |
-| 2.4 | Webclient: nepdata vervangen door echte API | X (bezig: codex 016) | 2.3 |
+| 2.4 | ✔ Webclient op de echte API (rest: oud nepdetailscherm `Detail.tsx` en `api/nep.ts` opruimen) | X | 2.3 |
 | 2.5 | ✔ Posters en filminfo via TMDB; scherm klaar (Codex 021) | C/X | 2.3 |
-| 2.6 | Blacklist + geblokkeerde afzenders, .exe verbergen (server ✔: `GET/POST /api/spots/geblokkeerd`, `DELETE …/{spotterId}`; NZB met .exe → 422 + verborgen; scherm: bezig: Codex 015) | X | 2.3 |
+| 2.6 | ✔ Blacklist + geblokkeerde afzenders, .exe verbergen (server ✔: `GET/POST /api/spots/geblokkeerd`, `DELETE …/{spotterId}`; NZB met .exe → 422 + verborgen; scherm ✔ Codex 015; centrale blacklist ✔ Codex 036) | X | 2.3 |
 | 2.7 | ✔ Documentatie API en installatie (`docs/installatie.md`, `docs/api-spots.md`) | C | 2.3 |
 | 2.8 | ✔ (server + scherm; terug-ophalen bij grotere periode ✔) Achtergrond: periode (dagen / alles = retentie), vooraf laden van afbeeldingen, beschrijvingen en reactieteksten (aan/uit), sync-interval — zoals Start "Pre-cache & Geschiedenis" | C/X | 2.1 |
 | 2.9 | ✔ Wachtwoorden uit beschrijving + reacties ("Password: x") als kandidaat bij RAR-wachtwoord (5.7); NZB onthoudt zijn spot | C | 2.3, 1.11 |
@@ -46,14 +61,14 @@ Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `doc
 ## Fase 3 — Clients en plugins
 | # | Taak | Wie | Hangt af van |
 |---|---|---|---|
-| 3.1 | Plugin-SDK + `dotnet new`-sjabloon, instellingen via schema (server ✔: schema + opslag, pluginbeheer (los proces, herstart, token), `/api/plugin/<id>/…`, SDK + voorbeeldplugin; sjabloon volgt; scherm klaar: Codex 024) | C | 1.3 |
+| 3.1 | ✔ Plugin-SDK + `dotnet new`-sjabloon, instellingen via schema (server ✔: schema + opslag, pluginbeheer (los proces, herstart, token), `/api/plugin/<id>/…`, SDK + voorbeeldplugin; sjabloon ✔ `templates/plugin`; scherm ✔ Codex 024) | C | 1.3 |
 | 3.2 | Jellyfin-plugin (praat met de server-API) | C/X | 2.3 |
 | 3.3 | Kodi-plugin | X | 2.3 |
 | 3.4 | Plex (serverkant) | C | 2.3 |
 | 3.5 | Desktop-client (optioneel ingebouwde server) | X | 2.4 |
-| 3.6 | SABnzbd-koppeling en downloaden | A/X | 2.3 |
-| 3.7 | Weergave-instellingen (categorieën, subfilters ✔ Codex 026) | X | 2.4 |
-| 3.8 | **Mooimaken (to do, pas als alles werkt):** webclient op SmartAdmin-layout (Control Center-dashboard, kaartweergave zoals usercontact). Betaalde template: `HTML-template/` nooit in git, repo blijft privé tot licentiecheck (zie 4.2) | X | 2.4, werkende schermen |
+| 3.6 | ✔ SABnzbd-koppeling en downloaden (fase 8) | X | 2.3 |
+| 3.7 | ✔ Weergave-instellingen (categorieën, subfilters ✔ Codex 026) | X | 2.4 |
+| 3.8 | ✔ (fase 9) **Mooimaken:** webclient op SmartAdmin-layout (Control Center-dashboard, kaartweergave zoals usercontact). Betaalde template: `HTML-template/` nooit in git, repo blijft privé tot licentiecheck (zie 4.2) | X | 2.4, werkende schermen |
 
 ## Fase 4 — Openbaar
 | # | Taak | Wie |
@@ -74,15 +89,15 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 
 | # | Functie (Start-plugin) | Server | Client | Wie | Fase |
 |---|---|---|---|---|---|
-| 5.1 | Streamen + releasekeuze (MovieSeriesStreamer) (server ✔: `GET/PUT /api/instellingen/release`, `GET /api/spots/beste?groep=`) | Kern: stream met Range, RAR, releasekeuze op max. resolutie, codec, grootte | Instellingen voor de voorkeuren (bezig: Codex 017) | C | 1 |
+| 5.1 | Streamen + releasekeuze (MovieSeriesStreamer) (server ✔: `GET/PUT /api/instellingen/release`, `GET /api/spots/beste?groep=`) | Kern: stream met Range, RAR, releasekeuze op max. resolutie, codec, grootte | Instellingen voor de voorkeuren ✔ (Codex 017) | C | 1 |
 | 5.2 | Webspeler (MovieSeriesWebSpeler) | Kern: FFmpeg-omzetting naar MP4 (video kopiëren, geluid AAC) als de browser het niet kan | Speler in pagina/pop-up/venster/tabblad, VLC/PotPlayer; client klaar (Codex 020) | C/X | 1 |
-| 5.3 | Bioscooptrailers tijdens voorbereiden | Kern: trailer-cache | Trailer tonen, uitfaden naar de film | C/X | 3 |
+| 5.3 | Bioscooptrailers tijdens voorbereiden | Kern: trailer-cache | Trailer tonen, uitfaden naar de film. Deel: trailerlink uit TMDB ✔ server, knop = opdracht 040 | C/X | 3 |
 | 5.4 | Streamingbibliotheek (server ✔: `.strm` in Films/Series, `/api/bibliotheek`, `/api/instellingen/bibliotheek`; automatische ronde en terugkijkperiode ✔) | Plugin "bibliotheek": automatisch toevoegen, terugkijkperiode, `.strm` voor Jellyfin/Kodi/Emby | Bibliotheekscherm, automatische opties en filter ✔ (Codex 023/025) | C/X | 3 |
-| 5.5 | Ontdubbelaar (server ✔: `/api/spots?gegroepeerd=true`, `?groep=`) | Kern (zoekindex): releases van dezelfde film groeperen (titel+jaar) | Eén poster per film, versie kiezen (resolutie, grootte, afzender; bezig: Codex 017) | C/X | 2 |
-| 5.6 | Ondertitels | Kern: losse .srt/.vtt uit de release als WebVTT ✔. Plugin "ondertitels": OpenSubtitles, Subdl en SubSource; Bazarr niet passend bij streamen; cache + "niets gevonden" 12 u, volgende aflevering vooraf, VobSub → SRT (OCR); API-sleutels alleen hier | Ondertitels uit release ✔ (Codex 028); online zoeken ✔ (Codex 029); diensten aan/uit en prioriteit volgen | X (+C contract) | 3 |
-| 5.7 | Wachtwoorden (PasswordGrabber) (server ✔: wachtwoordboek, `/api/wachtwoorden`, `/api/instellingen/wachtwoorden`) | Kern: kandidaten in volgorde NZB → spottekst → zelfde afzender+soort → zelfde afzender → eigen lijst → vaakst gezien (max. instelbaar); tabel met tellingen; streamen probeert de hele lijst | Wachtwoordvraag als niets past; tabel bekijken; instellingen (aan/uit, aantal; bezig: Codex 018) | C/X | 1 (NZB+tekst ✔), 2 (tabel) |
+| 5.5 | Ontdubbelaar (server ✔: `/api/spots?gegroepeerd=true`, `?groep=`) | Kern (zoekindex): releases van dezelfde film groeperen (titel+jaar) | Eén poster per film, versie kiezen (resolutie, grootte, afzender) ✔ (Codex 017) | C/X | 2 |
+| 5.6 | Ondertitels | Kern: losse .srt/.vtt uit de release als WebVTT ✔. Plugin "ondertitels": OpenSubtitles, Subdl en SubSource; Bazarr niet passend bij streamen; cache + "niets gevonden" 12 u, volgende aflevering vooraf, VobSub → SRT (OCR); API-sleutels alleen hier | Ondertitels uit release ✔ (Codex 028); online zoeken ✔ (Codex 029); volgorde en sleutels via de plugininstellingen ✔ | X (+C contract) | 3 |
+| 5.7 | Wachtwoorden (PasswordGrabber) (server ✔: wachtwoordboek, `/api/wachtwoorden`, `/api/instellingen/wachtwoorden`) | Kern: kandidaten in volgorde NZB → spottekst → zelfde afzender+soort → zelfde afzender → eigen lijst → vaakst gezien (max. instelbaar); tabel met tellingen; streamen probeert de hele lijst | Wachtwoordvraag als niets past; tabel bekijken; instellingen (aan/uit, aantal) ✔ (Codex 018) | C/X | 1 (NZB+tekst ✔), 2 (tabel) |
 | 5.8 | ✔ Usenet-beschikbaarheid (server ✔: STAT-steekproef, nachtelijke controle, uitslagen/API; scherm klaar: Codex 022) | Kern (taak): steekproef op compleetheid, kapotte vervangen, 's nachts | Status, handmatige controle en alternatief | C/X | 2 |
-| 5.9 | UsenetTurbo | Kern: snelle yEnc ✔; snelheidstest per aantal verbindingen | Knop "snelheidstest" bij Verbindingen | C/X (bezig: codex 010) | 2 |
+| 5.9 | UsenetTurbo | Kern: snelle yEnc ✔; snelheidstest per aantal verbindingen | Knop "snelheidstest" bij Verbindingen | C/X ✔ (Codex 010) | 2 |
 | 5.10 | Lezer PDF/CBR/CBZ (PdfCbrLezer) | Plugin "lezer": pagina's als afbeelding leveren | Lezerscherm | A/X | 3 |
 | 5.11 | Spot publiceren (SpotToevoegen) | Plugin "publiceren": RAR/7z, PAR2, posten via eigen postserver; geheimen alleen hier | Formulier (NZB of bestanden, categorie, afbeelding) | C/X | 3 |
 | 5.12 | Pluginbeheer | Kern: ZIP installeren/up-/downgraden ✔, verwijderen met behoud van instellingen ✔, versleuteld export/import ✔ | Pluginscherm status/schema, installeren, verwijderen en export/import ✔ (Codex 024/027) | C/X | 3 |
@@ -90,20 +105,20 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 | 5.14 | Plex (StartPlexStreamer) | Plugin "plex": virtuele map (FUSE/WinFsp), exacte grootte meten | Status + instellingen; Plex is de speler | C | 3 |
 | 5.15 | Jellyfin (StartJellyfinStreamer) | Plugin "jellyfin" (server-API) | Jellyfin-plugin (C#): zoeken, trailers, intro, opslaan | C | 3 |
 | 5.16 | Te weinig schijfruimte (server ✔: download → 507 met beste versie die past) | Kern: andere release van dezelfde film proberen | Melding met alternatief; client klaar (Codex 019) | C/X | 2 |
-| 5.17 | Series herkennen/samenvoegen (server ✔: SxxEyy in groep) | Kern (zoekindex) | Serieweergave (bezig: Codex 017) | C/X | 2 |
+| 5.17 | Series herkennen/samenvoegen (server ✔: SxxEyy in groep) | Kern (zoekindex) | Serieweergave ✔ (Codex 017) | C/X | 2 |
 | 5.18 | Pluginvoorbeeld + uitlegpagina's (_voorbeeld, uitleg.html) | Voorbeeldplugin + `plugin.json`-documentatie | Uitleg per instelling in de client | A | 3 |
 
 ## Nu bezig
 | Opdracht | Wie | Werk |
 |---|---|---|
-| 040 | Codex (volgende) | Nog niet gestart: trailer opdracht doornemen en uitvoeren |
+| 040 | Codex (volgende) | Trailerknop op spotdetail |
+| 041 | Codex (daarna) | Subfilters inklappen |
 
 ## Recent afgerond
 | Opdracht | Wie | Resultaat | Commit | Verificatie |
 |---|---|---|---|---|
 | 039 | Codex | Centrale watchlist, ster op spotkaart/lijst/detail, combineerbaar bewaard-filter en lege-/foutstatus | `9526d0a` | `pwsh build.ps1 -Snel`: 355 NUnit- en 140 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |
 | 037 | Codex | Instellingen exporteren/importeren met wachtwoordbevestiging, overschrijfbevestiging, foutmelding en verversen van instellingenqueries | `26b19f9` | `pwsh build.ps1 -Snel`: 355 NUnit- en 137 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |
-| 037 | Codex | Instellingen exporteren/importeren met wachtwoordbevestiging, overschrijfbevestiging, foutmelding en verversen van instellingenqueries | commit na controle | `pwsh build.ps1 -Snel`: 355 NUnit- en 137 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |
 | 036 | Codex | Centrale blacklist instellen, opslaan, handmatig bijwerken, status en server-/veld-fouten tonen | `ac148ed` | `pwsh build.ps1 -Snel`: 355 NUnit- en 134 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |
 | 035 | Codex | Zoekveldkeuze (alles/titel/spotter/jaar), sortering op datum/titel/omvang/afzender/cijfer, URL-herstel en paginaterugzetting | `0cb017f` | `pwsh build.ps1 -Snel`: 355 NUnit- en 132 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |
 | 033 | Codex | Duitse en onbekende ondertitels wijzigen de opgeslagen taalvoorkeur niet; selectie blijft actief voor de huidige weergave | `24e7c16` | Spelerstest: 27 geslaagd; `pwsh build.ps1 -Snel`: 355 NUnit- en 129 webtests groen, productiebuild groen |
