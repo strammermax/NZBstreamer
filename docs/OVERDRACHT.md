@@ -25,10 +25,10 @@ Bedoeld om op een andere pc verder te werken, ook voor een nieuwe Claude- of Cod
 
 ## 3. Stand van zaken
 
-- `main` op GitHub is bijgewerkt en gebouwd: 355 servertests en 137 webtests groen, drie lint-waarschuwingen.
+- `main` op GitHub is bijgewerkt en gebouwd: 355 servertests en 140 webtests groen, drie lint-waarschuwingen.
 - Fase 8 (must-haves) en fase 9 (SmartAdmin-opmaak) zijn af. Het actieve plan is `docs/PVA-verolg.md`
   (`docs/pva.md` is vastgelopen). Verschillen met Start: `docs/funct-verschillend.md`.
-- Opdrachten 027–038 zijn gedaan.
+- Opdrachten 027 tot en met 039 zijn gedaan.
 
 **Open, in deze volgorde** (`docs/opdrachten/`):
 1. `040-trailer.md`
