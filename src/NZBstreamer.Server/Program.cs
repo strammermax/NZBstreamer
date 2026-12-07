@@ -476,9 +476,9 @@ inst.MapPost("/test", async (VerbindingenWijziging w, InstellingenOpslag opslag,
 });
 
 // Spots (2.1–2.3): elke 5 minuten nieuwe koppen ophalen; zoeken in SQLite/FTS5.
-app.MapGet("/api/spots", (string? q, int? categorie, string? sub, string? poster, int? pagina, int? perPagina, bool? gegroepeerd, string? groep, string? veld, string? jaar, string? sorteer, bool? oplopend, SpotIndex index) =>
+app.MapGet("/api/spots", (string? q, int? categorie, string? sub, string? poster, int? pagina, int? perPagina, bool? gegroepeerd, string? groep, string? veld, string? jaar, string? sorteer, bool? oplopend, bool? bewaard, SpotIndex index) =>
     index.Zoek(new SpotZoekVraag(q, categorie, sub?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
-        poster, pagina ?? 1, perPagina ?? 50, gegroepeerd ?? false, groep, veld, jaar, sorteer, oplopend)));
+        poster, pagina ?? 1, perPagina ?? 50, gegroepeerd ?? false, groep, veld, jaar, sorteer, oplopend, bewaard ?? false)));
 app.MapGet("/api/spots/sync", (SpotSync sync) => sync.Status);
 // Blokkeren (2.6): op spotter-id; spots en reacties van geblokkeerde spotters verdwijnen uit de lijsten.
 app.MapGet("/api/spots/geblokkeerd", (SpotIndex index) => index.Blokkades());
@@ -491,6 +491,19 @@ app.MapPost("/api/spots/geblokkeerd", async (BlokkeerVerzoek v, SpotIndex index,
 });
 app.MapDelete("/api/spots/geblokkeerd/{spotterId}", async (string spotterId, SpotIndex index, CancellationToken ct) =>
     await index.DeblokkeerAsync(spotterId, ct) ? Results.NoContent() : Results.NotFound());
+// Eigen lijst (watchlist): ids opvragen, spot erop zetten of eraf halen. De lijst zelf: /api/spots?bewaard=true.
+app.MapGet("/api/spots/bewaard", (SpotIndex index) => index.Bewaard());
+app.MapPut("/api/spots/{messageId}/bewaard", async (string messageId, SpotIndex index, CancellationToken ct) =>
+{
+    if (messageId.Length > 250) return Results.BadRequest();
+    await index.ZetBewaardAsync(messageId, true, ct);
+    return Results.NoContent();
+});
+app.MapDelete("/api/spots/{messageId}/bewaard", async (string messageId, SpotIndex index, CancellationToken ct) =>
+{
+    await index.ZetBewaardAsync(messageId, false, ct);
+    return Results.NoContent();
+});
 // Detail (2.3): volledige spot van de newsserver. NZB → in de NZB-opslag (dan werken speler en downloaden meteen).
 var spot = app.MapGroup("/api/spots/{messageId}");
 spot.MapGet("", async (string messageId, Verbindingen verbindingen, SpotVoorlader voorlader, CancellationToken ct) =>

@@ -6,13 +6,13 @@ using NZBstreamer.Core.Spotnet;
 namespace NZBstreamer.Core.Instellingen;
 
 /// <summary>Inhoud van een volledige export. De plugins zitten erin als hun eigen (versleutelde) export.</summary>
-public sealed record ExportInhoud(Instellingen Instellingen, Geheimen Geheimen, byte[] Plugins, List<Blokkade> Blokkades);
+public sealed record ExportInhoud(Instellingen Instellingen, Geheimen Geheimen, byte[] Plugins, List<Blokkade> Blokkades, List<string>? Bewaard = null);
 
 /// <summary>Een exportbestand dat niet te gebruiken is; de melding is voor de gebruiker.</summary>
 public sealed class ExportFout(string melding) : Exception(melding);
 
 /// <summary>
-/// Alle serverinstellingen in één versleuteld bestand: instellingen, geheimen, plugininstellingen en eigen blokkades.
+/// Alle serverinstellingen in één versleuteld bestand: instellingen, geheimen, plugininstellingen en eigen blokkades en bewaarde spots.
 /// Weergavevoorkeuren staan in de browser en zitten hier niet in.
 /// </summary>
 public sealed class VolledigeExport(InstellingenOpslag opslag, PluginInstellingen plugins, SpotIndex index)
@@ -21,7 +21,7 @@ public sealed class VolledigeExport(InstellingenOpslag opslag, PluginInstellinge
 
     public byte[] Exporteer(string wachtwoord)
     {
-        var inhoud = new ExportInhoud(opslag.LeesInstellingen(), opslag.LeesGeheimen(), plugins.Exporteer(wachtwoord), index.Blokkades());
+        var inhoud = new ExportInhoud(opslag.LeesInstellingen(), opslag.LeesGeheimen(), plugins.Exporteer(wachtwoord), index.Blokkades(), index.Bewaard());
         var platte = JsonSerializer.SerializeToUtf8Bytes(inhoud, InstellingenJson.Default.ExportInhoud);
         try { return Kluis.Versleutel(Kop, platte, wachtwoord); }
         finally { CryptographicOperations.ZeroMemory(platte); }
@@ -39,6 +39,7 @@ public sealed class VolledigeExport(InstellingenOpslag opslag, PluginInstellinge
         if (inhoud is not { Instellingen.Verbindingen: not null, Geheimen: not null, Plugins: not null }) throw new ExportFout("De export is onvolledig.");
         plugins.Importeer(inhoud.Plugins, wachtwoord);
         foreach (var b in inhoud.Blokkades ?? []) await index.BlokkeerAsync(b.SpotterId, b.Poster, b.Reden, ct).ConfigureAwait(false);
+        foreach (var id in Enumerable.Reverse(inhoud.Bewaard ?? [])) await index.ZetBewaardAsync(id, true, ct).ConfigureAwait(false);
         opslag.Bewaar(inhoud.Instellingen, inhoud.Geheimen);
     }
 }

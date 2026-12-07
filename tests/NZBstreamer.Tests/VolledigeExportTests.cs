@@ -16,7 +16,7 @@ public class VolledigeExportTests
         var a = Directory.CreateTempSubdirectory("alles-a").FullName;
         var b = Directory.CreateTempSubdirectory("alles-b").FullName;
         new InstellingenOpslag(a).Bewaar(new Instellingen(new VerbindingInstellingen("news.example.org"), Bijnaam: "Jan"), new Geheimen("geheim-news", "geheim-tmdb"));
-        using (var index = new SpotIndex(a)) await index.BlokkeerAsync("Spam1", "spammer", "reclame");
+        using (var index = new SpotIndex(a)) { await index.BlokkeerAsync("Spam1", "spammer", "reclame"); await index.ZetBewaardAsync("x@s", true); }
 
         byte[] export;
         await using (var fabriek = new WebApplicationFactory<Program>().WithWebHostBuilder(w => w.UseSetting("Data", a)))
@@ -43,7 +43,11 @@ public class VolledigeExportTests
             Assert.That(opslag.LeesGeheimen().NewsWachtwoord, Is.EqualTo("geheim-news"));
             Assert.That(opslag.LeesGeheimen().TmdbSleutel, Is.EqualTo("geheim-tmdb"));
         });
-        using (var index = new SpotIndex(b)) Assert.That(index.Blokkades().Single().SpotterId, Is.EqualTo("Spam1"));
+        using (var index = new SpotIndex(b))
+        {
+            Assert.That(index.Blokkades().Single().SpotterId, Is.EqualTo("Spam1"));
+            Assert.That(index.Bewaard(), Is.EqualTo(new[] { "x@s" }));
+        }
         try { Directory.Delete(a, true); Directory.Delete(b, true); } catch (IOException) { }
     }
 }

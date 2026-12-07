@@ -10,7 +10,7 @@ public sealed record Reactie(string MessageId, string Poster, DateTimeOffset Dat
 
 public sealed record SpotZoekVraag(string? Tekst = null, int? Categorie = null, IReadOnlyList<string>? SubCats = null,
     string? Poster = null, int Pagina = 1, int PerPagina = 50, bool Gegroepeerd = false, string? Groep = null,
-    string? Veld = null, string? Jaar = null, string? Sorteer = null, bool? Oplopend = null);
+    string? Veld = null, string? Jaar = null, string? Sorteer = null, bool? Oplopend = null, bool Bewaard = false);
 
 public sealed record SpotLijst(int Totaal, IReadOnlyList<SpotRij> Spots);
 
@@ -52,6 +52,7 @@ public sealed class SpotIndex : IDisposable
             CREATE INDEX IF NOT EXISTS reacties_spot ON reacties(spot, datum);
             CREATE TABLE IF NOT EXISTS details (messageid TEXT PRIMARY KEY, json TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS geblokkeerd (spotterid TEXT PRIMARY KEY, poster TEXT, reden TEXT, sinds INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS bewaard (messageid TEXT PRIMARY KEY, sinds INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS verborgen (messageid TEXT PRIMARY KEY, reden TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS zwartelijst (spotterid TEXT PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS zwartelijst_info (id INTEGER PRIMARY KEY CHECK (id = 1), bron TEXT NOT NULL, bijgewerkt INTEGER NOT NULL);
@@ -443,6 +444,23 @@ public sealed class SpotIndex : IDisposable
         return (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetString(1), r.IsDBNull(2) ? null : DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(2)));
     }
 
+    /// <summary>Spot op de eigen lijst zetten of eraf halen (watchlist). Nogmaals bewaren houdt de eerste datum.</summary>
+    public async Task ZetBewaardAsync(string messageId, bool bewaard, CancellationToken ct = default) =>
+        await SchrijfAsync(bewaard ? "INSERT OR IGNORE INTO bewaard (messageid, sinds) VALUES ($a, $b)" : "DELETE FROM bewaard WHERE messageid = $a",
+            ct, bewaard ? [messageId, DateTimeOffset.UtcNow.ToUnixTimeSeconds()] : [messageId]).ConfigureAwait(false);
+
+    /// <summary>Message-ids op de eigen lijst, laatst bewaarde eerst.</summary>
+    public List<string> Bewaard()
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT messageid FROM bewaard ORDER BY sinds DESC, rowid DESC";
+        using var r = cmd.ExecuteReader();
+        var ids = new List<string>();
+        while (r.Read()) ids.Add(r.GetString(0));
+        return ids;
+    }
+
     private async Task<int> SchrijfAsync(string sql, CancellationToken ct, params object?[] waarden)
     {
         await schrijven.WaitAsync(ct).ConfigureAwait(false);
@@ -491,6 +509,7 @@ public sealed class SpotIndex : IDisposable
             waar.Add("(" + string.Join(" OR ", voorwaarden) + ")");
         }
         if (!string.IsNullOrWhiteSpace(v.Groep)) { waar.Add("s.groep = $k"); cmd.Parameters.AddWithValue("$k", v.Groep); }
+        if (v.Bewaard) waar.Add("s.messageid IN (SELECT messageid FROM bewaard)");
         waar.Add("(s.spotterid IS NULL OR s.spotterid NOT IN (SELECT spotterid FROM geblokkeerd UNION ALL SELECT spotterid FROM zwartelijst))");
         waar.Add("s.messageid NOT IN (SELECT messageid FROM verborgen)");
         var filter = "WHERE " + string.Join(" AND ", waar);

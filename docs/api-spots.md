@@ -121,3 +121,7 @@ Antwoorden:
   wist de oude lijst); `POST /api/instellingen/blacklist/bijwerken` haalt nu op (409 geen adres, 502 bron onbruikbaar).
 - Het bestand: per regel een spotter-id (`#` of `//` = commentaar), max. 5 MB. Dagelijks vernieuwd; bij een fout blijft
   de oude lijst staan. Er is geen standaardadres: de gebruiker kiest de bron.
+
+## Bewaarde spots (watchlist)
+`GET /api/spots/bewaard` → message-ids · `PUT`/`DELETE /api/spots/{messageId}/bewaard` → 204 ·
+`GET /api/spots?bewaard=true` → alleen bewaarde spots. Bewaarde spots gaan mee in de volledige export.
