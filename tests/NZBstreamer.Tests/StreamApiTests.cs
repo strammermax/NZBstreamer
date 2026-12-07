@@ -297,6 +297,8 @@ public class StreamApiTests
             Assert.That(j.EnumerateArray().First().GetProperty("verbindingen").GetInt32(), Is.EqualTo(1));
             Assert.That(j.EnumerateArray().Sum(m => m.GetProperty("segmenten").GetInt32()), Is.EqualTo(30));   // NZB is op
         });
+        var verbruik = await client.GetFromJsonAsync<JsonElement>("/api/verbruik/totalen?per=dag");
+        Assert.That(verbruik.EnumerateArray().Sum(x => x.GetProperty("gedownload").GetInt64()), Is.GreaterThan(0));
     }
 
     [Test]

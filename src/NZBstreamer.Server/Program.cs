@@ -78,7 +78,7 @@ builder.Services.AddSingleton(sp => new PluginBeheer(data, () =>
     // Adres waarop plugins de kern bereiken: altijd via loopback.
     var a = sp.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>().Features.Get<Microsoft.AspNetCore.Hosting.Server.Features.IServerAddressesFeature>()?.Addresses.FirstOrDefault() ?? "http://127.0.0.1:8100";
     return a.Replace("0.0.0.0", "127.0.0.1").Replace("[::]", "127.0.0.1").Replace("://+", "://127.0.0.1").Replace("://*", "://127.0.0.1");
-}));
+}, (tekst, fout) => sp.GetRequiredService<ILogger<PluginBeheer>>().LogError(fout, "{PluginFout}", tekst)));
 var app = builder.Build();
 
 app.Use(async (ctx, next) =>
@@ -151,11 +151,16 @@ app.Use(async (ctx, next) =>
         var delta = teller.NeemNieuweBytes();
         if (ctx.Response.StatusCode is >= 200 and < 300 && delta > 0)
         {
-            var spot = ctx.RequestServices.GetRequiredService<SpotIndex>().SpotVanNzb(id);
-            var title = spot is null ? "" : ctx.RequestServices.GetRequiredService<SpotIndex>().TitelVan(spot)?.Titel ?? "";
-            var user = (ctx.Items[GebruikersOpslag.ContextSleutel] as GebruikerSessie)?.Gebruiker.Naam ?? "";
-            var nu = DateTimeOffset.Now.ToUnixTimeMilliseconds();
-            ctx.RequestServices.GetRequiredService<VerbruikOpslag>().VoegToe(soort,id,title,user,delta,begin,nu);
+            try
+            {
+                var index = ctx.RequestServices.GetRequiredService<SpotIndex>();
+                var spot = index.SpotVanNzb(id);
+                var title = spot is null ? "" : index.TitelVan(spot)?.Titel ?? "";
+                var user = (ctx.Items[GebruikersOpslag.ContextSleutel] as GebruikerSessie)?.Gebruiker.Naam ?? "";
+                var nu = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+                ctx.RequestServices.GetRequiredService<VerbruikOpslag>().VoegToe(soort,id,title,user,delta,begin,nu);
+            }
+            catch (Exception) { }
         }
     }
     try { await next(); }
@@ -848,7 +853,7 @@ app.MapPost("/api/spots/sync",(SpotSync sync, Verbindingen verbindingen) =>
 
 // Snelheidstest (5.9): per aantal verbindingen MB/s, met segmenten van een geüploade NZB. ?stappen=1,4,8 (max 50),
 // standaard 1, 2, 4, … tot het ingestelde maximum. Elke stap ~5 s.
-inst.MapPost("/snelheidstest/{nzbId}", async (string nzbId, string? stappen, InstellingenOpslag opslag, NzbOpslag nzbs, CancellationToken ct) =>
+inst.MapPost("/snelheidstest/{nzbId}", async (string nzbId, string? stappen, InstellingenOpslag opslag, NzbOpslag nzbs, VerbruikOpslag verbruik, CancellationToken ct) =>
 {
     if (nzbs.Lees(nzbId) is not { } nzb) return Results.NotFound();
     var v = opslag.LeesInstellingen().Verbindingen;
@@ -861,7 +866,7 @@ inst.MapPost("/snelheidstest/{nzbId}", async (string nzbId, string? stappen, Ins
         lijst.Add(Math.Min(50, v.MaxVerbindingen));
     }
     var basis = Verbindingen.Maak(v, opslag.LeesGeheimen().NewsWachtwoord, 1);
-    return Results.Ok(await Snelheidstest.MeetAsync(basis, nzb, lijst.Take(8).ToList(), TimeSpan.FromSeconds(5), ct));
+    return Results.Ok(await Snelheidstest.MeetAsync(basis, nzb, lijst.Take(8).ToList(), TimeSpan.FromSeconds(5), ct, verbruik.BytesOntvangen));
 });
 
 // NZB uploaden (tot er een spotindex is) en streamen met HTTP Range.

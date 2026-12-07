@@ -23,6 +23,7 @@ public sealed class PluginBeheer : IAsyncDisposable
 {
     private readonly string pluginMap, dataMap;
     private readonly Func<string> kernUrl;
+    private readonly Action<string, Exception?>? logFout;
     private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(2) };
     private readonly ConcurrentDictionary<string, Lopend> lopend = new();
     private readonly object statusLock = new();
@@ -42,11 +43,12 @@ public sealed class PluginBeheer : IAsyncDisposable
         public Task? Taak;
     }
 
-    public PluginBeheer(string dataMap, Func<string> kernUrl)
+    public PluginBeheer(string dataMap, Func<string> kernUrl, Action<string, Exception?>? logFout = null)
     {
         this.dataMap = dataMap;
         pluginMap = Path.Combine(dataMap, "plugins");
         this.kernUrl = kernUrl;
+        this.logFout = logFout;
         try { foreach (var id in File.ReadAllLines(StatusPad)) if (PluginPakket.GeldigId(id)) uitgeschakeld.Add(id); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
@@ -94,8 +96,18 @@ public sealed class PluginBeheer : IAsyncDisposable
     public async Task MeldGebeurtenisAsync(string soort, int aantal, CancellationToken ct = default)
     {
         foreach (var (m, adres) in Draaiende().Where(x => x.Manifest.Gebeurtenissen?.Contains(soort) == true))
-            try { using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(TimeSpan.FromSeconds(5)); using var inhoud = JsonContent.Create(new PluginGebeurtenis(soort, aantal), PluginJson.Default.PluginGebeurtenis); using var antwoord = await http.PostAsync(new Uri(adres, "gebeurtenis"), inhoud, timeout.Token).ConfigureAwait(false); }
-            catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { Console.Error.WriteLine($"Plugin {m.Id} reageerde niet op gebeurtenis {soort}: {e.Message}"); }
+            try
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(TimeSpan.FromSeconds(5));
+                using var inhoud = JsonContent.Create(new PluginGebeurtenis(soort, aantal), PluginJson.Default.PluginGebeurtenis);
+                using var antwoord = await http.PostAsync(new Uri(adres, "gebeurtenis"), inhoud, timeout.Token).ConfigureAwait(false);
+                if (!antwoord.IsSuccessStatusCode)
+                {
+                    var details = await antwoord.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
+                    logFout?.Invoke($"Plugin {m.Id} weigerde gebeurtenis {soort}: HTTP {(int)antwoord.StatusCode}. {details}", null);
+                }
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { logFout?.Invoke($"Plugin {m.Id} reageerde niet op gebeurtenis {soort}.", e); }
     }
 
     /// <summary>Start alle geldige plugins (op de achtergrond; wacht niet).</summary>
@@ -169,7 +181,8 @@ public sealed class PluginBeheer : IAsyncDisposable
         {
             var begin = DateTime.UtcNow;
             try { await DraaiAsync(l).ConfigureAwait(false); }
-            catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { l.Fout = e.Message; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+            { l.Fout = e.Message; logFout?.Invoke($"Plugin {l.Manifest.Id} kon niet starten of is gestopt.", e); }
             l.Klaar = false;
             if (stop.IsCancellationRequested) return;
             if (DateTime.UtcNow - begin > TimeSpan.FromMinutes(5)) wacht = TimeSpan.FromSeconds(2);    // liep een tijd goed
@@ -203,7 +216,7 @@ public sealed class PluginBeheer : IAsyncDisposable
         await using var log = new StreamWriter(new FileStream(logPad, FileMode.Append, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
         using var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
         p.OutputDataReceived += (_, e) => { if (e.Data is not null) lock (log) log.WriteLine(e.Data); };
-        p.ErrorDataReceived += (_, e) => { if (e.Data is not null) lock (log) log.WriteLine(e.Data); };
+        p.ErrorDataReceived += (_, e) => { if (e.Data is not null) { lock (log) log.WriteLine(e.Data); logFout?.Invoke($"Plugin {m.Id}: {e.Data}", null); } };
         p.Start();
         p.BeginOutputReadLine();
         p.BeginErrorReadLine();
@@ -223,9 +236,10 @@ public sealed class PluginBeheer : IAsyncDisposable
                 catch (TaskCanceledException) when (!stop.IsCancellationRequested) { }
                 await Task.Delay(250, stop.Token).ConfigureAwait(false);
             }
-            if (!l.Klaar && !p.HasExited) { l.Fout = "Plugin antwoordt niet op /health."; p.Kill(entireProcessTree: true); }
+            if (!l.Klaar && !p.HasExited) { l.Fout = "Plugin antwoordt niet op /health."; logFout?.Invoke($"Plugin {m.Id} antwoordt niet op /health.", null); p.Kill(entireProcessTree: true); }
             await p.WaitForExitAsync(stop.Token).ConfigureAwait(false);
             if (l.Fout is null) l.Fout = $"Gestopt met code {p.ExitCode}.";
+            if (p.ExitCode != 0) logFout?.Invoke($"Plugin {m.Id} stopte met code {p.ExitCode}.", null);
         }
         catch (OperationCanceledException) { }
         finally

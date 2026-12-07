@@ -11,7 +11,7 @@ public sealed record SnelheidMeting(int Verbindingen, double MBps, int Segmenten
 /// </summary>
 public static class Snelheidstest
 {
-    public static async Task<List<SnelheidMeting>> MeetAsync(NntpInstellingen basis, NzbDocument nzb, IReadOnlyList<int> stappen, TimeSpan perStap, CancellationToken ct)
+    public static async Task<List<SnelheidMeting>> MeetAsync(NntpInstellingen basis, NzbDocument nzb, IReadOnlyList<int> stappen, TimeSpan perStap, CancellationToken ct, Action<long>? bytesOntvangen = null)
     {
         var segmenten = nzb.Bestanden.OrderByDescending(b => b.TotaleGrootte).SelectMany(b => b.Segmenten).Select(s => s.MessageId).ToList();
         var uit = new List<SnelheidMeting>();
@@ -19,7 +19,7 @@ public static class Snelheidstest
         foreach (var n in stappen)
         {
             ct.ThrowIfCancellationRequested();
-            await using var pool = new NntpPool(basis with { MaxVerbindingen = n });
+            await using var pool = new NntpPool(basis with { MaxVerbindingen = n, BytesOntvangen = bytesOntvangen });
             long bytes = 0;
             var aantal = 0;
             string? fout = null;

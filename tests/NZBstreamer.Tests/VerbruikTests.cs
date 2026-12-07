@@ -57,12 +57,34 @@ public sealed class VerbruikTests
     }
 
     [Test]
+    public void FoutdetailsEnPluginfouten_WordenOpgeslagenMaarGeheimenGemaskeerd()
+    {
+        using var v = new VerbruikOpslag(map); using var provider = new PersistentLoggerProvider(v);
+        var logger = provider.CreateLogger("NZBstreamer.Core.Plugins.PluginBeheer");
+        logger.LogError(new InvalidOperationException("plugin token=geheim42 faalde"), "Plugin crasht");
+        var tekst = v.Logs("Error", null, 10).Single().Tekst;
+        Assert.That(tekst, Does.Contain("InvalidOperationException"));
+        Assert.That(tekst, Does.Contain("Plugin crasht"));
+        Assert.That(tekst, Does.Not.Contain("geheim42"));
+        Assert.That(tekst, Does.Contain("gemaskeerd"));
+    }
+
+    [Test]
     public void ResponseTeller_NeemtAlleenSuccesvolGeschrevenBytesMee()
     {
         using var teller = new TelResponseStream(new EenKeerSchrijvendStream());
         teller.Write(new byte[7], 0, 7);
         Assert.Throws<IOException>(() => teller.Write(new byte[11], 0, 11));
         Assert.That(teller.Bytes, Is.EqualTo(7));
+    }
+
+    [Test]
+    public void FoutBijLogboekSchrijven_LaatDeLoggerNietVastlopen()
+    {
+        using var v = new VerbruikOpslag(map); using var provider = new PersistentLoggerProvider(v);
+        var db = Path.Combine(map,"verbruik.db"); File.SetAttributes(db,FileAttributes.ReadOnly);
+        try { Assert.DoesNotThrow(() => provider.CreateLogger("app").LogError("log write failure test")); }
+        finally { File.SetAttributes(db,FileAttributes.Normal); }
     }
 
     private sealed class EenKeerSchrijvendStream : Stream
