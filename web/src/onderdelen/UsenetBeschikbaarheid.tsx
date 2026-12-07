@@ -3,10 +3,11 @@ import { useState } from 'react'
 import { api } from '../api/client'
 import type { Beschikbaarheid } from '../api/typen'
 import styles from './UsenetBeschikbaarheid.module.css'
+import { leesNzbVanSpot, zetNzbVanSpot } from './nzbVanSpot'
 
 export function UsenetBeschikbaarheid({ nzbId: beginId, spotId }: { nzbId?: string; spotId?: string }) {
   const cache = useQueryClient()
-  const [nzbId, setNzbId] = useState(beginId ?? '')
+  const [nzbId, setNzbId] = useState(() => beginId ?? (spotId ? leesNzbVanSpot(spotId) : ''))
   const [alternatiefFout, setAlternatiefFout] = useState('')
   const query = useQuery({ queryKey: ['beschikbaarheid', nzbId], queryFn: () => api.beschikbaarheid(nzbId), enabled: Boolean(nzbId), retry: false })
   const controleren = useMutation({
@@ -19,6 +20,10 @@ export function UsenetBeschikbaarheid({ nzbId: beginId, spotId }: { nzbId?: stri
     onSuccess: ({ id, uitslag }: { id: string; uitslag: Beschikbaarheid }) => {
       setNzbId(id)
       cache.setQueryData(['beschikbaarheid', id], uitslag)
+      if (spotId) {
+        zetNzbVanSpot(spotId, id)
+        cache.setQueryData(['nzb-van-spot', spotId], id)
+      }
       void cache.invalidateQueries({ queryKey: ['beschikbaarheid-lijst'] })
     },
   })

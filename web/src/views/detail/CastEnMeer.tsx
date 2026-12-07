@@ -17,8 +17,9 @@ async function haalExtra(id: string): Promise<Extra> {
   return (await antwoord.json()) as Extra
 }
 
-const CastEnMeer = ({ id }: { id: string }) => {
+const CastEnMeer = ({ id, deel }: { id: string; deel: 'cast' | 'meer' }) => {
   const extra = useQuery({ queryKey: ['spot-extra', id], queryFn: () => haalExtra(id), retry: false })
+  if (deel === 'meer' && !extra.data) return null
   if (extra.isPending) return <p className="text-muted" role="status">Cast ophalen…</p>
   if (extra.isError)
     return (
@@ -29,8 +30,8 @@ const CastEnMeer = ({ id }: { id: string }) => {
   const personen = [...extra.data.regie, ...extra.data.cast]
   return (
     <>
-      {personen.length > 0 && (
-        <ComponentCard title={<h2>Cast en regie</h2>} toolbox zonderSluiten>
+      {deel === 'cast' && personen.length > 0 && (
+        <ComponentCard title={<h2>Cast en regie</h2>} toolbox zonderSluiten onthoud="nzbs_paneel_cast">
         <div className="panel-content detail-rij">
           {personen.map((p, i) => (
             <a key={`${p.naam}-${i}`} className="detail-persoon" href={p.id ? `https://www.themoviedb.org/person/${p.id}` : undefined}
@@ -43,8 +44,8 @@ const CastEnMeer = ({ id }: { id: string }) => {
         </div>
         </ComponentCard>
       )}
-      {extra.data.verwant.length > 0 && (
-        <ComponentCard title={<h2>Meer zoals dit <span className="fw-light"><i>staan ook in je spots</i></span></h2>} toolbox zonderSluiten>
+      {deel === 'meer' && extra.data.verwant.length > 0 && (
+        <ComponentCard title={<h2>Meer zoals dit <span className="fw-light"><i>staan ook in je spots</i></span></h2>} toolbox zonderSluiten onthoud="nzbs_paneel_meer">
           <div className="panel-content detail-rij">
             {extra.data.verwant.map((v) => (
               <Link key={v.messageId} to={`/detail/${encodeURIComponent(v.messageId)}`} className="detail-verwant" title={v.titel}>

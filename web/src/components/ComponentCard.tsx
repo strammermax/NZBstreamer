@@ -4,6 +4,7 @@ import { type ReactNode, useState } from 'react'
 import { useToggle } from 'usehooks-ts'
 import { Collapse, Modal, ModalBody, ModalFooter, ModalHeader, OverlayTrigger, Tooltip } from 'react-bootstrap'
 import { basePath } from '@/helpers'
+import { leesKoekje, zetKoekje } from '@/helpers/koekje'
 
 type componentCardProps = {
   panelLocked?: boolean
@@ -13,10 +14,11 @@ type componentCardProps = {
   toolbox?: boolean
   isRefreshable?: boolean
   zonderSluiten?: boolean
+  onthoud?: string // naam van het cookie waarin staat of het paneel is ingeklapt
 } & ChildrenType
 
-const ComponentCard = ({ children, panelLocked, title, containerClass, toolbar, toolbox, isRefreshable, zonderSluiten }: componentCardProps) => {
-  const [isCollapsed, setIsCollapsed] = useState(false)
+const ComponentCard = ({ children, panelLocked, title, containerClass, toolbar, toolbox, isRefreshable, zonderSluiten, onthoud }: componentCardProps) => {
+  const [isCollapsed, setIsCollapsed] = useState(() => Boolean(onthoud) && leesKoekje(onthoud!) === 'dicht')
   const [isVisible, setIsVisible] = useState(true)
   const [showModal, modalToggle] = useToggle(false)
   const [fullShow, fullToggle] = useToggle(false)
@@ -26,6 +28,7 @@ const ComponentCard = ({ children, panelLocked, title, containerClass, toolbar, 
   }
   const handleToggle = () => {
     setIsCollapsed(!isCollapsed)
+    if (onthoud) zetKoekje(onthoud, isCollapsed ? 'open' : 'dicht')
   }
 
   const handleRefresh = () => {

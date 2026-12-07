@@ -7,8 +7,9 @@ using NZBstreamer.Core.Yenc;
 
 namespace NZBstreamer.Core.Downloaden;
 
-/// <summary>Fase: wachten, downloaden, herstellen, uitpakken, klaar, fout.</summary>
-public sealed record DownloadStatus(string Fase, int Procent, string? Melding = null, bool WachtwoordNodig = false, string? Video = null, long Grootte = 0);
+/// <summary>Fase: wachten, downloaden, herstellen, uitpakken, klaar, fout. Gedaan/Totaal in bytes (downloaden en uitpakken);
+/// bij uitpakken is Totaal de grootte van het archief, dus bij benadering. Ontbrekend = kapotte of ontbrekende stukjes.</summary>
+public sealed record DownloadStatus(string Fase, int Procent, string? Melding = null, bool WachtwoordNodig = false, string? Video = null, long Grootte = 0, long Gedaan = 0, long Totaal = 0, int Ontbrekend = 0);
 
 /// <summary>
 /// "Eerst downloaden, dan afspelen" voor releases die niet te streamen zijn (gecomprimeerde RAR, 7z, ZIP).
@@ -101,14 +102,18 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
         if (vrij < nodig) return new("fout", 0, $"Te weinig schijfruimte: {vrij >> 20} MB vrij, ongeveer {nodig >> 20} MB nodig.");
 
         long binnen = 0;
-        var beschadigd = await HaalAsync(gewoon, bestanden, n => taak.Status = new("downloaden", (int)(Interlocked.Add(ref binnen, n) * 100 / totaal)), ct).ConfigureAwait(false);
+        var beschadigd = await HaalAsync(gewoon, bestanden, (n, kapot) =>
+        {
+            var nu = Math.Min(Interlocked.Add(ref binnen, n), totaal);
+            taak.Status = new("downloaden", (int)(nu * 100 / totaal), Gedaan: nu, Totaal: totaal, Ontbrekend: kapot);
+        }, ct).ConfigureAwait(false);
 
         if (beschadigd > 0)
         {
             if (par2.Count == 0) return new("fout", 0, $"{beschadigd} stukken ontbreken en er is geen PAR2 om te herstellen.");
             if (hersteller() is not { } h) return new("fout", 0, $"{beschadigd} stukken ontbreken; installeer par2 om te herstellen.");
-            taak.Status = new("herstellen", 0);
-            await HaalAsync(par2, bestanden, _ => { }, ct).ConfigureAwait(false);
+            taak.Status = new("herstellen", 0, Ontbrekend: beschadigd);
+            await HaalAsync(par2, bestanden, (_, _) => { }, ct).ConfigureAwait(false);
             var index = par2.OrderBy(b => b.TotaleGrootte).First().Bestandsnaam;
             if (!await h.HerstelAsync(Path.Combine(bestanden, Veilig(index)), ct).ConfigureAwait(false))
                 return new("fout", 0, "Herstellen met PAR2 is mislukt: te veel stukken ontbreken.");
@@ -121,12 +126,12 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
         {
             if (EersteArchief(gewoon) is not { } archief) return new("fout", 0, "Geen video of archief in deze NZB.");
             if (uitpakker() is not { } u) return new("fout", 0, "Installeer 7-Zip om deze release uit te pakken.");
-            taak.Status = new("uitpakken", 0);
+            taak.Status = new("uitpakken", 0, Totaal: totaal, Ontbrekend: beschadigd);
             var uitslag = (UitpakUitslag.Mislukt, "");
             foreach (var ww in wachtwoorden.Count == 0 ? [null] : wachtwoorden.Cast<string?>())
             {
                 if (Directory.Exists(uitgepakt)) Directory.Delete(uitgepakt, recursive: true);
-                uitslag = await u.PakUitAsync(Path.Combine(bestanden, Veilig(archief.Bestandsnaam)), uitgepakt, ww, ct).ConfigureAwait(false);
+                uitslag = await MetVoortgangAsync(u.PakUitAsync(Path.Combine(bestanden, Veilig(archief.Bestandsnaam)), uitgepakt, ww, ct), uitgepakt, totaal, beschadigd, taak).ConfigureAwait(false);
                 if (uitslag.Item1 == UitpakUitslag.WachtwoordFout) continue;
                 if (uitslag.Item1 == UitpakUitslag.Ok && ww is not null && werkte is not null
                     && await u.VersleuteldAsync(Path.Combine(bestanden, Veilig(archief.Bestandsnaam)), ct).ConfigureAwait(false) == true)
@@ -149,8 +154,22 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
         return new("klaar", 100, null, false, Path.GetFileName(pad), new FileInfo(pad).Length);
     }
 
+    /// <summary>Meet tijdens het uitpakken elke halve seconde hoeveel er al in de doelmap staat.</summary>
+    private static async Task<T> MetVoortgangAsync<T>(Task<T> uitpakken, string doel, long totaal, int ontbrekend, Taak taak)
+    {
+        while (await Task.WhenAny(uitpakken, Task.Delay(500)).ConfigureAwait(false) != uitpakken)
+        {
+            long nu;
+            try { nu = Directory.Exists(doel) ? new DirectoryInfo(doel).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length) : 0; }
+            catch (IOException) { continue; }                 // uitpakker is net met het bestand bezig
+            nu = Math.Min(nu, totaal);
+            taak.Status = new("uitpakken", (int)(nu * 100 / totaal), Gedaan: nu, Totaal: totaal, Ontbrekend: ontbrekend);
+        }
+        return await uitpakken.ConfigureAwait(false);
+    }
+
     /// <summary>Haalt alle segmenten parallel op en schrijft ze op hun plek. Geeft het aantal ontbrekende/kapotte segmenten.</summary>
-    private async Task<int> HaalAsync(IReadOnlyList<NzbBestand> lijst, string doel, Action<long> voortgang, CancellationToken ct)
+    private async Task<int> HaalAsync(IReadOnlyList<NzbBestand> lijst, string doel, Action<long, int> voortgang, CancellationToken ct)
     {
         var beschadigd = lijst.Sum(b => b.OntbrekendeSegmenten.Count);
         var handles = lijst.ToDictionary(b => b, b => File.OpenHandle(Path.Combine(doel, Veilig(b.Bestandsnaam)), FileMode.Create, FileAccess.Write, FileShare.Read, FileOptions.Asynchronous));
@@ -166,12 +185,11 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
                     var buf = new byte[artikel.Length];
                     var info = YencDecoder.Decodeer(artikel, buf, out var n);
                     await RandomAccess.WriteAsync(handles[w.b], buf.AsMemory(0, n), info.Begin - 1, c).ConfigureAwait(false);
-                    voortgang(n);
+                    voortgang(n, Volatile.Read(ref beschadigd));
                 }
                 catch (Exception e) when (e is ArtikelNietGevonden or YencFout)
                 {
-                    Interlocked.Increment(ref beschadigd);
-                    voortgang(w.s.Bytes);
+                    voortgang(w.s.Bytes, Interlocked.Increment(ref beschadigd));
                 }
             }).ConfigureAwait(false);
         }

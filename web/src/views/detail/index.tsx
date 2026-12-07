@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Badge, Button, Card, Col, Form, Modal, Nav, Row, Spinner, Table } from 'react-bootstrap'
+import { Alert, Badge, Button, Card, Form, Modal, Nav, Spinner } from 'react-bootstrap'
 import PageMeta from '@/components/PageMeta'
 import { api, ApiFout } from '@/api/client'
 import { metadataBeschikbaar, metadataNietBeschikbaar } from '@/api/metadataSessie'
@@ -12,6 +12,9 @@ import { grootte } from '@/onderdelen/opmaak'
 import { UsenetBeschikbaarheid } from '@/onderdelen/UsenetBeschikbaarheid'
 import { BibliotheekKnop } from '@/onderdelen/BibliotheekKnop'
 import CastEnMeer from './CastEnMeer'
+import Bestanden from './Bestanden'
+import CompleetLabel from './CompleetLabel'
+import Verplaatsbaar from '@/components/Verplaatsbaar'
 import ComponentCard from '@/components/ComponentCard'
 
 const datum = (iso: string) => new Date(iso).toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short' })
@@ -100,7 +103,7 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
       if (wat === 'download') window.location.href = api.nzbBestandUrl(nzb.id)
       else if (wat === 'openen') navigeer(`/nzb/${encodeURIComponent(nzb.id)}`)
       else if (wat === 'afspelen') {
-        const params = new URLSearchParams({ titel })
+        const params = new URLSearchParams({ titel, spot: id, naam: f.titel })
         if (info?.jaar) params.set('jaar', String(info.jaar))
         if (info?.tmdbId) params.set('tmdb', String(info.tmdbId))
         if (info?.imdbId) params.set('imdb', info.imdbId)
@@ -159,6 +162,7 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
         <Badge bg="primary">{soort(f)}</Badge>
         {cijfer && <Badge bg="warning" text="dark" title={info?.stemmen != null ? `${info.stemmen.toLocaleString('nl-NL')} stemmen` : undefined}><Icoon naam="star" /> {cijfer}</Badge>}
         {f.geverifieerd && <Badge bg="success">Geverifieerd</Badge>}
+        <CompleetLabel spotId={id} />
         {info?.genres.map((g) => <Badge key={g} bg="secondary" className="flex-shrink-0">{g}</Badge>)}
         <h1 className="h4 fw-bold mb-0 me-auto min-w-0">{titel}{info?.jaar ? <span className="text-muted fw-normal"> ({info.jaar})</span> : null}</h1>
         <div className="d-flex gap-2 flex-shrink-0">
@@ -200,108 +204,98 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
       {actie.isError && <Alert variant="danger">{actie.error.message || 'De NZB kon niet worden opgehaald.'}</Alert>}
       {actie.data && <Alert variant="success">{actie.data}</Alert>}
 
-      <Row className="g-3">
-        {/* links de grote poster */}
-        <Col lg={4} xxl={3}>
-          <Card className="detail-poster shadow">
-            {beeld && !geenBeeld ? (
-              <a href={origineel ?? beeld} target="_blank" rel="noopener noreferrer" title="Originele afbeelding openen">
-                <img src={intern ? api.spotAfbeeldingUrl(id) : beeld} alt={`Afbeelding: ${f.titel}`} onError={() => setGeenBeeld(true)} />
-              </a>
-            ) : (
-              <div className="detail-leeg" role="img" aria-label="Geen afbeelding">{f.titel.charAt(0).toUpperCase()}</div>
-            )}
-            {!intern && f.afbeeldingUrl && !extern && <Button variant="link" size="sm" onClick={() => { setGeenBeeld(false); setExtern(true) }}>Externe afbeelding tonen</Button>}
-          </Card>
-        </Col>
+      {/* twee kolommen; elk blok kun je naar boven, beneden of de andere kolom slepen */}
+      <Verplaatsbaar
+        opslag="nzbs_detail_volgorde"
+        kolommen={[
+          { naam: 'boven', breedte: { xs: 12 }, standaard: [], className: 'zone' },
+          { naam: 'links', breedte: { lg: 4, xxl: 3 }, standaard: ['poster'] },
+          { naam: 'rechts', breedte: { lg: 8, xxl: 9 }, standaard: ['cast', 'meer', 'inhoud', 'reacties'] },
+          { naam: 'onder', breedte: { xs: 12 }, standaard: ['balk'], className: 'zone zone-onder' },
+        ]}
+        blokken={{
+          balk: (
+                <div className="detail-balk">
+                  <span className="sleepgreep" title="Sleep om de knoppenbalk te verplaatsen" aria-hidden="true">⠿</span>
+                  <div className="d-flex gap-2">{bladerKnoppen}</div>
+                  <div className="d-flex flex-wrap align-items-center gap-2 ms-auto">
+                    <Button variant="light" size="sm" onClick={() => history.back()}>Sluiten</Button>
+                    <span className="detail-oud"><BibliotheekKnop spotId={id} /></span>
+                    <Button variant="outline-primary" size="sm" disabled={geenNzb} onClick={() => actie.mutate('download')}><Icoon naam="download" /> NZB</Button>
+                    {sab.data?.sleutelIngesteld && <Button variant="primary" size="sm" disabled={geenNzb} onClick={() => actie.mutate('sab')}><Icoon naam="zap" /> SABnzbd</Button>}
+                    <Button variant="outline-secondary" size="sm" disabled={geenNzb} onClick={() => actie.mutate('openen')}><Icoon naam="download-cloud" /> Direct</Button>
+                  </div>
+                </div>
+          ),
+          poster: (
+            <Card className="detail-poster shadow">
+              <div className="sleepgreep" title="Sleep om de poster te verplaatsen" aria-hidden="true">⠿</div>
+              {beeld && !geenBeeld ? (
+                <a href={origineel ?? beeld} target="_blank" rel="noopener noreferrer" title="Originele afbeelding openen">
+                  <img src={intern ? api.spotAfbeeldingUrl(id) : beeld} alt={`Afbeelding: ${f.titel}`} onError={() => setGeenBeeld(true)} />
+                </a>
+              ) : (
+                <div className="detail-leeg" role="img" aria-label="Geen afbeelding">{f.titel.charAt(0).toUpperCase()}</div>
+              )}
+              {!intern && f.afbeeldingUrl && !extern && <Button variant="link" size="sm" onClick={() => { setGeenBeeld(false); setExtern(true) }}>Externe afbeelding tonen</Button>}
+            </Card>
+          ),
+          cast: f.categorie === 0 && <CastEnMeer id={id} deel="cast" />,
+          meer: f.categorie === 0 && <CastEnMeer id={id} deel="meer" />,
+          inhoud: (
 
-        {/* rechts: tabbladen met Usenet-status, cast, meer zoals dit en de inhoud */}
-        <Col lg={8} xxl={9} className="min-w-0">
-          {f.categorie === 0 && <CastEnMeer id={id} />}
-
-          <div className="panel">
-            <div className="panel-container">
-              <div className="panel-content py-2">
-                <div className="d-flex flex-wrap align-items-center gap-2">
-                <Nav variant="pills" activeKey={tab} onSelect={(k) => setTab(k ?? 'over')} className="gap-2">
+            <Card className="detail-tabkaart shadow-sm">
+              <Card.Header className="d-flex flex-wrap align-items-end gap-2">
+                <Nav variant="tabs" activeKey={tab} onSelect={(k) => setTab(k ?? 'over')} className="card-header-tabs me-auto">
                   <Nav.Item><Nav.Link as="button" type="button" eventKey="over"><Icoon naam="file-text" /> Beschrijving</Nav.Link></Nav.Item>
                   <Nav.Item><Nav.Link as="button" type="button" eventKey="bestanden"><Icoon naam="folder" /> Bestanden in NZB</Nav.Link></Nav.Item>
                   <Nav.Item><Nav.Link as="button" type="button" disabled title="Nog niet gebouwd"><Icoon naam="file" /> Ruwe NFO</Nav.Link></Nav.Item>
                 </Nav>
-                <div className="detail-oud"><UsenetBeschikbaarheid spotId={id} /></div>
-                </div>
+                <div className="detail-oud"><UsenetBeschikbaarheid key={id} spotId={id} /></div>
+              </Card.Header>
+              <Card.Body className="detail-inhoud">
+                {tab === 'over' && (
+                  <>
+                    {info?.overzicht && <p>{info.overzicht}</p>}
+                    <p className="detail-tekst mb-0">
+                      {(f.beschrijving || 'Geen beschrijving.').split(/(https?:\/\/[^\s]+)/g).map((deel, i) =>
+                        /^https?:\/\//.test(deel) ? <a key={i} href={deel} target="_blank" rel="noopener noreferrer">{deel}</a> : deel)}
+                    </p>
+                  </>
+                )}
+                {tab === 'bestanden' && (
+                  <>
+                    {!f.nzb.length && <p>Deze spot heeft geen NZB.</p>}
+                    {bestanden.isLoading && <p role="status">NZB ophalen…</p>}
+                    {bestanden.isError && <Alert variant="danger">{bestanden.error.message}</Alert>}
+                    {bestanden.data && <Bestanden key={bestanden.data.id} nzb={bestanden.data} sab={Boolean(sab.data?.sleutelIngesteld)} />}
+                  </>
+                )}
+              </Card.Body>
+            </Card>
+          ),
+          reacties: (
+            <ComponentCard title={<h2>Reacties <span className="fw-light"><i>{reacties.data?.length ?? '…'}</i></span></h2>} toolbox zonderSluiten onthoud="nzbs_paneel_reacties">
+              <div className="panel-content">
+                {reacties.isError && <p role="alert">Reacties konden niet worden geladen.</p>}
+                {reacties.data?.length === 0 && <p className="mb-0">Nog geen reacties.</p>}
+                <ul className="list-group list-group-flush">
+                  {reacties.data?.map((r) => (
+                    <li key={r.messageId} className="list-group-item">
+                      <div className="d-flex gap-2 align-items-center">
+                        <strong>{r.poster}</strong><small className="text-muted">{datum(r.datum)}</small>
+                        {r.spotterId && <Button variant="link" size="sm" className="ms-auto text-danger" onClick={() => setBlokkade({ spotterId: r.spotterId!, poster: r.poster, soort: 'reactie' })}>Blokkeer</Button>}
+                      </div>
+                      <p className="detail-tekst mb-0">{r.tekst || 'Reactietekst nog niet beschikbaar.'}</p>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            </div>
-          </div>
+            </ComponentCard>
+          ),
+        }}
+      />
 
-          <ComponentCard title={<h2>{tab === 'over' ? 'Beschrijving' : 'Bestanden in NZB'}</h2>} toolbox zonderSluiten>
-            <div className="panel-content detail-inhoud">
-              {tab === 'over' && (
-                <>
-                  {info?.overzicht && <p>{info.overzicht}</p>}
-                  <p className="detail-tekst mb-0">
-                    {(f.beschrijving || 'Geen beschrijving.').split(/(https?:\/\/[^\s]+)/g).map((deel, i) =>
-                      /^https?:\/\//.test(deel) ? <a key={i} href={deel} target="_blank" rel="noopener noreferrer">{deel}</a> : deel)}
-                  </p>
-                </>
-              )}
-              {tab === 'bestanden' && (
-                <>
-                  {!f.nzb.length && <p>Deze spot heeft geen NZB.</p>}
-                  {bestanden.isLoading && <p role="status">NZB ophalen…</p>}
-                  {bestanden.isError && <Alert variant="danger">{bestanden.error.message}</Alert>}
-                  {bestanden.data && (
-                    <>
-                      <p className="fw-bold">Inhoud van deze NZB ({bestanden.data.bestanden.length} bestanden)</p>
-                      <Table hover size="sm" className="mb-0">
-                        <tbody>
-                          {bestanden.data.bestanden.map((b, i) => (
-                            <tr key={`${b.naam}-${i}`}>
-                              <td className="text-break"><Icoon naam="file" /> {b.naam}{b.ontbrekend > 0 && <Badge bg="danger" className="ms-2">{b.ontbrekend} ontbreekt</Badge>}</td>
-                              <td className="text-end text-nowrap">{grootte(b.grootte)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </Table>
-                    </>
-                  )}
-                </>
-              )}
-            </div>
-          </ComponentCard>
-          <ComponentCard title={<h2>Reacties <span className="fw-light"><i>{reacties.data?.length ?? '…'}</i></span></h2>} toolbox zonderSluiten>
-            <div className="panel-content">
-              {reacties.isError && <p role="alert">Reacties konden niet worden geladen.</p>}
-              {reacties.data?.length === 0 && <p className="mb-0">Nog geen reacties.</p>}
-              <ul className="list-group list-group-flush">
-                {reacties.data?.map((r) => (
-                  <li key={r.messageId} className="list-group-item">
-                    <div className="d-flex gap-2 align-items-center">
-                      <strong>{r.poster}</strong><small className="text-muted">{datum(r.datum)}</small>
-                      {r.spotterId && <Button variant="link" size="sm" className="ms-auto text-danger" onClick={() => setBlokkade({ spotterId: r.spotterId!, poster: r.poster, soort: 'reactie' })}>Blokkeer</Button>}
-                    </div>
-                    <p className="detail-tekst mb-0">{r.tekst || 'Reactietekst nog niet beschikbaar.'}</p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </ComponentCard>
-        </Col>
-      </Row>
-
-
-      {/* vaste onderbalk */}
-      <div className="detail-balk">
-        <div className="d-flex gap-2">{bladerKnoppen}</div>
-        <div className="mx-auto">{blokkeerKnop}</div>
-        <div className="d-flex flex-wrap align-items-center gap-2">
-          <Button variant="light" size="sm" onClick={() => history.back()}>Sluiten</Button>
-          <span className="detail-oud"><BibliotheekKnop spotId={id} /></span>
-          <Button variant="outline-primary" size="sm" disabled={geenNzb} onClick={() => actie.mutate('download')}><Icoon naam="download" /> NZB</Button>
-          {sab.data?.sleutelIngesteld && <Button variant="primary" size="sm" disabled={geenNzb} onClick={() => actie.mutate('sab')}><Icoon naam="zap" /> SABnzbd</Button>}
-          <Button variant="outline-secondary" size="sm" disabled={geenNzb} onClick={() => actie.mutate('openen')}><Icoon naam="download-cloud" /> Direct</Button>
-        </div>
-      </div>
 
       <Modal show={blokkade !== null} onHide={() => setBlokkade(null)} centered>
         <Modal.Header closeButton><Modal.Title>Spotter blokkeren</Modal.Title></Modal.Header>

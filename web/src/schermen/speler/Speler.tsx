@@ -1,19 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Dropdown } from 'react-bootstrap'
 import { api, ApiFout, DownloadGeenRuimte } from '../../api/client'
 import type { GeenRuimte, GevondenOndertitel, NzbInfo, Ondertitel, StreamMelding } from '../../api/typen'
 import type { SpelerContext } from '../../onderdelen/route'
-import { bewaarSpelerWeergave, leesSpelerWeergave, type SpelerWeergave } from './spelerWeergave'
+import { Voorbereiden } from './Voorbereiden'
 import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur, type OndertitelVoorkeur } from '../../onderdelen/voorkeuren'
 import { bouwOndertitelZoekvraag } from './onlineOndertitelZoekvraag'
-import { useDialoogFocus } from '../../onderdelen/useDialoogFocus'
 import styles from './Speler.module.css'
 import { UsenetBeschikbaarheid } from '../../onderdelen/UsenetBeschikbaarheid'
 
-const faseTekst = (fase: string) => ({ wachten: 'Wachten…', downloaden: 'Downloaden…', herstellen: 'Herstellen…', uitpakken: 'Uitpakken…' }[fase] || fase)
 const GEEN_ONDERTITELS: Ondertitel[] = []
 
-export function Speler({ releaseId, standalone = false, context, bestand }: { releaseId: string; standalone?: boolean; context?: SpelerContext; bestand?: string }) {
+export function Speler({ releaseId, standalone = false, context, bestand, poster, naam }: { releaseId: string; standalone?: boolean; poster?: string; naam?: string; context?: SpelerContext; bestand?: string }) {
   const cache = useQueryClient()
   const [laden, setLaden] = useState(true)
   const [fout, setFout] = useState('')
@@ -21,11 +20,9 @@ export function Speler({ releaseId, standalone = false, context, bestand }: { re
   const [wachtwoord, setWachtwoord] = useState('')
   const [wachtwoordBron, setWachtwoordBron] = useState<'stream' | 'download' | null>(null)
   const [nzbBevatWachtwoord, setNzbBevatWachtwoord] = useState(false)
-  const [downloadAanbieden, setDownloadAanbieden] = useState(false)
+  const [reden, setReden] = useState('')
   const [geenRuimte, setGeenRuimte] = useState<GeenRuimte | null>(null)
   const [alternatiefBezig, setAlternatiefBezig] = useState(false)
-  const [weergave, setWeergave] = useState<SpelerWeergave>(leesSpelerWeergave)
-  const [popupOpen, setPopupOpen] = useState(() => leesSpelerWeergave() === 'popup')
   const [externTip, setExternTip] = useState(false)
   const [wachtwoordIngevoerd, setWachtwoordIngevoerd] = useState(false)
   const [ondertitelVoorkeur, setOndertitelVoorkeur] = useState(leesOndertitelVoorkeur)
@@ -35,8 +32,6 @@ export function Speler({ releaseId, standalone = false, context, bestand }: { re
   const [onlineGeselecteerd, setOnlineGeselecteerd] = useState<GevondenOndertitel | null>(null)
   const [onlineActief, setOnlineActief] = useState(false)
   const [onlineFout, setOnlineFout] = useState('')
-  const popupSluitKnop = useRef<HTMLButtonElement>(null)
-  const popupDialoog = useRef<HTMLElement | null>(null)
   const laatsteOndertitel = useRef<number | null>(null)
   const [omgezet, setOmgezet] = useState(false)
   const [mp4Start, setMp4Start] = useState(0)
@@ -75,7 +70,7 @@ export function Speler({ releaseId, standalone = false, context, bestand }: { re
   })
   const starten = useMutation({
     mutationFn: (ww?: string) => api.downloadStart(releaseId, ww),
-    onSuccess: data => { cache.setQueryData(downloadKey, data); setFout(''); setGeenRuimte(null); setDownloadAanbieden(false) },
+    onSuccess: data => { cache.setQueryData(downloadKey, data); setFout(''); setGeenRuimte(null) },
     onError: e => {
       if (e instanceof DownloadGeenRuimte) { setGeenRuimte(e.ruimte); setFout('') }
       else setFout(e instanceof Error ? e.message : 'Download starten is mislukt.')
@@ -142,28 +137,20 @@ export function Speler({ releaseId, standalone = false, context, bestand }: { re
     try { await navigator.clipboard.writeText(volledig); setFout('Gekopieerd') }
     catch { setFout('Kopiëren is niet beschikbaar in deze browser.') }
   }
-  const kiesWeergave = (waarde: SpelerWeergave) => {
-    setWeergave(waarde)
-    bewaarSpelerWeergave(waarde)
-    if (waarde === 'popup') { setPopupOpen(true); return }
-    if (waarde === 'venster' || waarde === 'tabblad') {
-      const adres = new URL(`/speler/${encodeURIComponent(releaseId)}`, location.origin).toString()
-      window.open(adres, '_blank', waarde === 'venster' ? 'popup,width=1100,height=760' : undefined)
-    }
-    setPopupOpen(false)
-  }
-  const sluitPopup = useCallback(() => {
+  const openLos = (venster: boolean) => {
+    const adres = `${location.origin}${location.pathname}#/speler/${encodeURIComponent(releaseId)}${bestand ? `?bestand=${encodeURIComponent(bestand)}` : ''}`
     videoRef.current?.pause()
-    setPopupOpen(false)
-  }, [])
-  useDialoogFocus(popupDialoog, sluitPopup)
-  useEffect(() => { if (!popupOpen && weergave === 'popup') popupSluitKnop.current?.focus() }, [popupOpen, weergave])
+    window.open(adres, '_blank', venster ? 'popup,width=1100,height=760' : undefined)
+  }
+  const sluit = useCallback(() => {
+    if (standalone) window.close()
+    else history.back()
+  }, [standalone])
   useEffect(() => {
-    if (!popupOpen) return
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); sluitPopup() } }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !document.fullscreenElement) { event.preventDefault(); sluit() } }
     window.addEventListener('keydown', escape)
     return () => window.removeEventListener('keydown', escape)
-  }, [popupOpen, sluitPopup])
+  }, [sluit])
   useEffect(() => {
     const toets = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable="true"]')) return
@@ -222,7 +209,8 @@ export function Speler({ releaseId, standalone = false, context, bestand }: { re
           setFout('ffmpeg ontbreekt op de server — gebruik Open in VLC.')
         } else {
           setFout(d.melding || 'Je browser kan dit formaat niet afspelen — gebruik Open in VLC.')
-          setDownloadAanbieden(!omgezet && r.status === 409)
+          // Niet te streamen (gecomprimeerd, 7z, ZIP): meteen eerst downloaden, daarna speelt hij vanzelf.
+          if (!omgezet && r.status === 409 && !status.data) { setReden(d.melding || ''); setFout(''); starten.mutate(wachtwoord || undefined) }
         }
       }
     } catch { setFout('Je browser kan dit formaat niet afspelen — gebruik Open in VLC.') }
@@ -263,79 +251,82 @@ export function Speler({ releaseId, standalone = false, context, bestand }: { re
     setLaden(true)
   }
 
-  const spelerInhoud = <>
-      <button className={styles.terug} onClick={() => history.back()}>← Terug</button>
-      <label className={styles.keuze}>Weergave <select aria-label="Weergave speler" value={weergave} onChange={e => kiesWeergave(e.target.value as SpelerWeergave)}>
-        <option value="pagina">In de pagina</option><option value="popup">Pop-up</option><option value="venster">Nieuw venster</option><option value="tabblad">Nieuw tabblad</option>
-      </select></label>
-      <a className={styles.terug} href={`vlc://${new URL(api.streamUrl(releaseId, wachtwoord || undefined, bestand), location.origin).toString()}`} onClick={() => { setExternTip(false); window.setTimeout(() => setExternTip(true), 1500) }}>Open in VLC</a>
-      {navigator.userAgent.includes('Windows') && <a className={styles.terug} href={`potplayer://${new URL(api.streamUrl(releaseId, wachtwoord || undefined, bestand), location.origin).toString()}`} onClick={() => { setExternTip(false); window.setTimeout(() => setExternTip(true), 1500) }}>Open in PotPlayer</a>}
-      <button className={styles.terug} onClick={() => void kopieer()}>Kopieer streamadres</button>
-      {externTip && <p role="status">Werkt de knop niet? Kopieer het adres en plak het in VLC → Media → Netwerkstream openen.</p>}
-      {wachtwoordIngevoerd && <p role="status">Speel eerst kort af, dan werkt het adres ook in VLC.</p>}
-      {nzbBevatWachtwoord && <p role="status">Deze NZB bevat een wachtwoord; de server probeert dat eerst automatisch.</p>}
-      <UsenetBeschikbaarheid key={releaseId} nzbId={releaseId} />
-      {(ondertitels.length > 0 || onlinePlugin) && <section className={styles.ondertitels} aria-label="Ondertitels">
-        {ondertitels.length > 0 && <label className={styles.keuze}>Ondertitels uit release <select aria-label="Ondertitels" value={ondertitelKeuze} onChange={e => kiesOndertitel(e.target.value)}>
-          <option value="uit">Uit</option>
-          {ondertitels.map((ondertitel, index) => <option key={`${ondertitel.bestand}-${index}`} value={String(index)}>{ondertitel.label}</option>)}
-        </select></label>}
-        {onlinePlugin && <button type="button" onClick={() => { setOnlineFout(''); onlineZoeken.mutate() }} disabled={onlineZoeken.isPending}>
-          {onlineZoeken.isPending ? 'Online zoeken…' : 'Online zoeken'}
-        </button>}
-        {onlineFout && <p role="alert">{onlineFout} {onlineFout.startsWith('Ondertitelplugin') && <a href="#/plugins">Naar plugins</a>}</p>}
-        {onlineResultaten.length > 0 && <ul className={styles.onlineResultaten} aria-label="Online ondertitelresultaten">
-          {onlineResultaten.map((resultaat, index) => <li key={resultaat.id}>
-            <button type="button" aria-pressed={onlineGeselecteerd?.id === resultaat.id} onClick={() => { setOnlineGeselecteerd(resultaat); setOnlineActief(true) }}>
-              {resultaat.taal} · {resultaat.naam} · {resultaat.downloads.toLocaleString('nl-NL')} downloads
-            </button>
-            {resultaat.hashKlopt && <span>past precies</span>}{resultaat.slechthorend && <span>SDH</span>}
-            {index === 0 && <span>Beste match</span>}
-          </li>)}
-        </ul>}
-      </section>}
-      {laden && <p role="status">Laden…</p>}
-      {downloadLoopt && <div className={styles.download} role="status">
-        <span>{faseTekst(status.data?.fase ?? '')} {status.data?.procent ?? 0}%</span>
-        <progress max={100} value={status.data?.procent ?? 0} />
+  const extern = new URL(api.streamUrl(releaseId, wachtwoord || undefined, bestand), location.origin).toString()
+  const toonTip = () => { setExternTip(false); window.setTimeout(() => setExternTip(true), 1500) }
+  const gb = (bytes: number) => (bytes / 1024 ** 3).toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  const titel = naam ? naam : context?.titel ? `${context.titel}${context.jaar ? ` (${context.jaar})` : ''}` : nzbInfo?.bestanden[0]?.naam ?? 'Afspelen'
+  const bezig = Boolean(downloadLoopt) || starten.isPending
+  const klem = vraagWachtwoord || Boolean(geenRuimte) || status.data?.fase === 'fout'
+  const mislukt = status.data?.fase === 'fout' && !vraagWachtwoord
+  const voorbereiden = !gedownload && (bezig || klem || laden || Boolean(fout && fout !== 'Gekopieerd'))
+  // Tijdens downloaden of een vraag bestaat er nog niets om af te spelen.
+  const geenVideo = !gedownload && (bezig || klem || Boolean(reden && !status.data))
+
+  return <div className={styles.scherm} data-bs-theme="dark" role="dialog" aria-modal="true" aria-label="Videospeler">
+    <header className={styles.kop}>
+      <span className={styles.titel}>{titel}</span>
+      {ondertitels.length > 0 && <select className={styles.knop} aria-label="Ondertitels" value={ondertitelKeuze} onChange={e => kiesOndertitel(e.target.value)}>
+        <option value="uit">CC · Uit</option>
+        {ondertitels.map((ondertitel, index) => <option key={`${ondertitel.bestand}-${index}`} value={String(index)}>CC · {ondertitel.label}</option>)}
+      </select>}
+      {omgezet && !gedownload && <div className="btn-group btn-group-sm" aria-label="Zoekpositie" title="Omgezet voor de browser">
+        <button className="btn btn-secondary" onClick={() => verspring(-30)}>−30 s</button>
+        <button className="btn btn-secondary" onClick={() => verspring(30)}>+30 s</button>
+        <button className="btn btn-secondary" onClick={() => verspring(300)}>+5 min</button>
       </div>}
-      {fout && <p role="alert">{fout} {fout.includes('newsserver') && <a href="#/instellingen">Naar instellingen</a>}</p>}
-      {geenRuimte && <section role="alert">
-        <p>{geenRuimte.melding} Vrij: {(geenRuimte.vrij / 1024 ** 3).toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} GB; nodig: {(geenRuimte.nodig / 1024 ** 3).toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} GB.</p>
-        {geenRuimte.alternatief
-          ? <button className={styles.actie} onClick={() => void neemAlternatief()} disabled={alternatiefBezig}>{alternatiefBezig ? 'Kleinere versie ophalen…' : `Neem ${geenRuimte.alternatief.titel} (${(geenRuimte.alternatief.grootte / 1024 ** 3).toLocaleString('nl-NL', { maximumFractionDigits: 1 })} GB)`}</button>
-          : <p>Er is geen kleinere versie die past. Maak ruimte vrij of kies een andere film.</p>}
-      </section>}
-      {downloadFout && !vraagWachtwoord && <p role="alert">{downloadFout}</p>}
-      {omgezet && !gedownload && <>
-        <p role="status">Omgezet voor de browser</p>
-        <div className={styles.zoekknoppen} aria-label="Zoekpositie">
-          <button onClick={() => verspring(-30)}>−30 s</button>
-          <button onClick={() => verspring(30)}>+30 s</button>
-          <button onClick={() => verspring(300)}>+5 min</button>
-        </div>
-      </>}
-      {vraagWachtwoord && <form className={styles.wachtwoord} onSubmit={probeerWachtwoord}>
-        <label htmlFor="rar-wachtwoord">Dit archief heeft een wachtwoord. Vul het in om opnieuw te proberen.</label>
-        <input id="rar-wachtwoord" type="password" autoComplete="current-password" value={wachtwoordInvoer}
-          onChange={e => setWachtwoordInvoer(e.target.value)} autoFocus />
-        <button type="submit" disabled={!wachtwoordInvoer.trim() || starten.isPending}>Afspelen</button>
-      </form>}
-      {status.data?.fase === 'fout' && !vraagWachtwoord && <button className={styles.actie} onClick={() => starten.mutate(wachtwoord || undefined)} disabled={starten.isPending}>Opnieuw proberen</button>}
-      {downloadAanbieden && !downloadLoopt && status.data?.fase !== 'klaar' && <button className={styles.actie} onClick={() => starten.mutate(wachtwoord || undefined)} disabled={starten.isPending}>
-        ⬇ Eerst downloaden, dan afspelen
-      </button>}
-      {status.data?.fase === 'klaar' && <button className={styles.verwijderen} onClick={() => verwijderen.mutate()} disabled={verwijderen.isPending}>🗑 Download verwijderen</button>}
-      {status.data?.fase === 'fout' && <button className={styles.verwijderen} onClick={() => verwijderen.mutate()} disabled={verwijderen.isPending}>🗑 Download verwijderen</button>}
-      {(!weergave || weergave !== 'popup' || popupOpen) && <video ref={videoRef} key={url} className={styles.video} src={url} controls autoPlay onCanPlay={() => { setLaden(false); if (wachtwoordIngevoerd) setWachtwoordIngevoerd(false) }} onError={() => void videoFout()}>
+      <Dropdown align="end">
+        <Dropdown.Toggle as="button" className={styles.knop} aria-label="Meer opties">Meer</Dropdown.Toggle>
+        <Dropdown.Menu>
+          <Dropdown.Item href={`vlc://${extern}`} onClick={toonTip}>Open in VLC</Dropdown.Item>
+          {navigator.userAgent.includes('Windows') && <Dropdown.Item href={`potplayer://${extern}`} onClick={toonTip}>Open in PotPlayer</Dropdown.Item>}
+          <Dropdown.Item onClick={() => void kopieer()}>Kopieer streamadres</Dropdown.Item>
+          {!standalone && <Dropdown.Item onClick={() => openLos(true)}>Nieuw venster</Dropdown.Item>}
+          {!standalone && <Dropdown.Item onClick={() => openLos(false)}>Nieuw tabblad</Dropdown.Item>}
+          {onlinePlugin && <Dropdown.Item onClick={() => { setOnlineFout(''); onlineZoeken.mutate() }} disabled={onlineZoeken.isPending}>{onlineZoeken.isPending ? 'Online zoeken…' : 'Ondertitels online zoeken'}</Dropdown.Item>}
+          {(gedownload || status.data?.fase === 'fout' || downloadLoopt) && <Dropdown.Item className="text-danger" onClick={() => verwijderen.mutate()} disabled={verwijderen.isPending}>{downloadLoopt ? 'Download stoppen' : 'Download verwijderen'}</Dropdown.Item>}
+        </Dropdown.Menu>
+      </Dropdown>
+      <button className={styles.knop} onClick={sluit}>✕ Sluiten</button>
+    </header>
+
+    {externTip && <p className={styles.melding} role="status">Werkt de knop niet? Kopieer het adres en plak het in VLC → Media → Netwerkstream openen.</p>}
+    {fout === 'Gekopieerd' && <p className={styles.melding} role="status">Gekopieerd</p>}
+    {onlineFout && <p className={styles.melding} role="alert">{onlineFout} {onlineFout.startsWith('Ondertitelplugin') && <a href="#/plugins">Naar plugins</a>}</p>}
+    {onlineResultaten.length > 0 && <div className={`list-group ${styles.resultaten}`} aria-label="Online ondertitelresultaten">
+      {onlineResultaten.map((resultaat, index) => <button key={resultaat.id} type="button" className={`list-group-item list-group-item-action py-1 ${onlineGeselecteerd?.id === resultaat.id ? 'active' : ''}`} aria-pressed={onlineGeselecteerd?.id === resultaat.id} onClick={() => { setOnlineGeselecteerd(resultaat); setOnlineActief(true) }}>
+        {resultaat.taal} · {resultaat.naam} · {resultaat.downloads.toLocaleString('nl-NL')} downloads
+        {resultaat.hashKlopt && <span className="badge bg-success ms-2">past precies</span>}{resultaat.slechthorend && <span className="badge bg-secondary ms-2">SDH</span>}
+        {index === 0 && <span className="badge bg-primary ms-2">Beste match</span>}
+      </button>)}
+    </div>}
+
+    <main className={styles.vlak}>
+      {!geenVideo && <video ref={videoRef} key={url} className={styles.video} src={url} controls autoPlay onCanPlay={() => { setLaden(false); if (wachtwoordIngevoerd) setWachtwoordIngevoerd(false) }} onError={() => void videoFout()}>
         {ondertitels.map((ondertitel, index) => <track key={`${ondertitel.bestand}-${index}`} kind="subtitles" src={api.ondertitelUrl(releaseId, ondertitel.bestand)} srcLang={ondertitel.taal ?? undefined} label={ondertitel.label} default={ondertitelKeuze === String(index)} />)}
         {onlineGeselecteerd && <track key={`online-${onlineGeselecteerd.id}`} kind="subtitles" src={api.onlineOndertitelUrl(onlineGeselecteerd.id)} srcLang={onlineGeselecteerd.taal} label={`${onlineGeselecteerd.taal} · ${onlineGeselecteerd.naam}`} default={onlineActief} />}
       </video>}
-  </>
-  if (weergave === 'popup' && !popupOpen) return <div className={standalone ? styles.solo : styles.pagina}>
-    <button ref={popupSluitKnop} className={styles.terug} onClick={() => setPopupOpen(true)}>Pop-up opnieuw openen</button>
-    <button className={styles.terug} onClick={() => { setWeergave('pagina'); bewaarSpelerWeergave('pagina') }}>Terug naar speler in de pagina</button>
+
+      {voorbereiden && <Voorbereiden titel={titel} poster={poster} status={status.data ?? null} reden={reden} laden={laden && !geenVideo} stil={mislukt || Boolean(fout && fout !== 'Gekopieerd')}>
+        {vraagWachtwoord && <form onSubmit={probeerWachtwoord} className="mb-3">
+          <label className="form-label" htmlFor="rar-wachtwoord">Dit archief heeft een wachtwoord. Vul het in om opnieuw te proberen.</label>
+          <div className="input-group" style={{ maxWidth: '28rem' }}>
+            <input id="rar-wachtwoord" className="form-control" type="password" autoComplete="current-password" value={wachtwoordInvoer}
+              onChange={e => setWachtwoordInvoer(e.target.value)} autoFocus />
+            <button type="submit" className="btn btn-success" disabled={!wachtwoordInvoer.trim() || starten.isPending}>Afspelen</button>
+          </div>
+        </form>}
+        {fout && fout !== 'Gekopieerd' && <div className="alert alert-danger py-2" role="alert">{fout} {fout.includes('newsserver') && <a href="#/instellingen">Naar instellingen</a>}</div>}
+        {downloadFout && !vraagWachtwoord && <div className="alert alert-danger py-2" role="alert">{downloadFout}</div>}
+        {geenRuimte && <div className="alert alert-warning" role="alert">
+          <p>{geenRuimte.melding} Vrij: {gb(geenRuimte.vrij)} GB; nodig: {gb(geenRuimte.nodig)} GB.</p>
+          {geenRuimte.alternatief
+            ? <button className="btn btn-sm btn-success" onClick={() => void neemAlternatief()} disabled={alternatiefBezig}>{alternatiefBezig ? 'Kleinere versie ophalen…' : `Neem ${geenRuimte.alternatief.titel} (${gb(geenRuimte.alternatief.grootte)} GB)`}</button>
+            : <p className="mb-0">Er is geen kleinere versie die past. Maak ruimte vrij of kies een andere film.</p>}
+        </div>}
+        {status.data?.fase === 'fout' && !vraagWachtwoord && <button className="btn btn-primary mb-3" onClick={() => starten.mutate(wachtwoord || undefined)} disabled={starten.isPending}>Opnieuw proberen</button>}
+        {nzbBevatWachtwoord && <p className="small">Deze NZB bevat een wachtwoord; de server probeert dat eerst automatisch.</p>}
+        {mislukt && <UsenetBeschikbaarheid key={releaseId} nzbId={releaseId} />}
+      </Voorbereiden>}
+    </main>
   </div>
-  if (weergave === 'popup' && popupOpen) return <div className={styles.overlay} role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) sluitPopup() }}><section ref={popupDialoog} className={styles.popup} role="dialog" aria-modal="true" aria-label="Videospeler" tabIndex={-1}><button ref={popupSluitKnop} className={styles.terug} onClick={sluitPopup}>Sluiten</button>{spelerInhoud}</section></div>
-  return <div className={standalone ? styles.solo : styles.pagina}>{spelerInhoud}</div>
 }

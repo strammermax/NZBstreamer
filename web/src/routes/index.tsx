@@ -6,6 +6,7 @@ import AuthLayout from '@/layouts/AuthLayout.tsx'
 const Spots = lazy(() => import('@/views/spots'))
 const Detail = lazy(() => import('@/views/detail'))
 const OudScherm = lazy(() => import('@/views/oud'))
+const Speler = lazy(() => import('@/views/speler'))
 const NZBstreamer = lazy(() => import('@/views/nzbstreamer'))
 
 // Dashboards
@@ -70,7 +71,8 @@ const appPages: RouteObject[] = [
       { path: '/', element: <Spots /> },
       { path: '/spot-toevoegen', element: <NZBstreamer /> },
       { path: '/detail/:id', element: <Detail /> },
-      ...['/afspelen/:id', '/nzb/:id', '/instellingen', '/plugins', '/plugins/:id', '/bibliotheek', '/downloads', '/status'].map((path) => ({ path, element: <OudScherm /> })),
+      { path: '/afspelen/:id', element: <Speler /> },
+      ...['/nzb/:id', '/instellingen', '/plugins', '/plugins/:id', '/bibliotheek', '/downloads', '/status'].map((path) => ({ path, element: <OudScherm /> })),
       { path: '/dashboards/control-center', element: <DashboardControl /> },
       { path: '/dashboards/marketing', element: <DashboardMarketing /> },
       { path: '/dashboards/project-management', element: <DashboardProjectManagement /> },
@@ -94,6 +96,7 @@ const appPages: RouteObject[] = [
 ]
 
 const otherPages: RouteObject[] = [
+  { path: '/speler/:id', element: <Speler los /> },
   { path: '/error/404-2', element: <Page404Alt /> },
   { path: '/error/500', element: <Page500 /> },
   { path: '/landing', element: <LandingPage /> },
