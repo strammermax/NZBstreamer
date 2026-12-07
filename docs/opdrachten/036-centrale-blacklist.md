@@ -8,3 +8,7 @@ de veldfout bij een ongeldig adres. Geen adres vooraf invullen.
 
 Tests: opslaan en bijwerken sturen de juiste aanvragen; fouten en lege toestand zijn zichtbaar.
 `pwsh build.ps1 -Snel` groen; lokaal committen, niet pushen.
+
+**Resultaat (Codex):** Instellingen → Geblokkeerd bevat nu de centrale blacklist, zonder vooraf ingevuld adres,
+met opslaan, handmatig bijwerken, laad-/bezigstatus, foutmeldingen en aantal/bijwerktijd. API-validatiefouten
+per adres worden getoond. Tests: 32 Instellingen-tests groen; snelle projectbuild volgt.

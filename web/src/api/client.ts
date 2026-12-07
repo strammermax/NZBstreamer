@@ -1,6 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, GevondenOndertitel, MetadataInstellingen, MetadataWijziging, MovieHash, NzbInfo, Ondertitel, PluginImport, PluginInstallatie, PluginManifest, PluginStatus, PluginWaarden, ReleaseVoorkeur, SabnzbdInstellingen, SabnzbdToevoeging, SabnzbdWachtrij, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, TestUitslag, Uitslag, WachtwoordInstellingen } from './typen'
+import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blacklist, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, GevondenOndertitel, MetadataInstellingen, MetadataWijziging, MovieHash, NzbInfo, Ondertitel, PluginImport, PluginInstallatie, PluginManifest, PluginStatus, PluginWaarden, ReleaseVoorkeur, SabnzbdInstellingen, SabnzbdToevoeging, SabnzbdWachtrij, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, TestUitslag, Uitslag, WachtwoordInstellingen } from './typen'
 
 export class ApiFout extends Error {
   readonly status: number
@@ -34,8 +34,9 @@ export async function haal<T>(pad: string, init?: RequestInit): Promise<T> {
   const antwoord = await fetch(pad, { headers: { Accept: 'application/json' }, ...init })
   if (!antwoord.ok) {
     let bericht = `${pad}: ${antwoord.status} ${antwoord.statusText}`
-    try { const data = await antwoord.json(); bericht = data.melding ?? data.detail ?? data.fouten?.nzb ?? bericht } catch {}
-    throw new ApiFout(antwoord.status, bericht)
+    let fouten: Record<string, string> | undefined
+    try { const data = await antwoord.json(); bericht = data.melding ?? data.detail ?? data.fouten?.nzb ?? bericht; fouten = data.fouten } catch {}
+    throw new ApiFout(antwoord.status, bericht, fouten)
   }
   if (antwoord.status === 204) return undefined as T      // gelukt, zonder inhoud
   return (await antwoord.json()) as T
@@ -45,6 +46,9 @@ export interface Gezondheid { status: string; versie: string }
 
 export const api = {
   gezondheid: () => haal<Gezondheid>('/api/health'),
+  blacklist: () => haal<Blacklist>('/api/instellingen/blacklist'),
+  blacklistOpslaan: (url: string) => haal<Blacklist>('/api/instellingen/blacklist', { method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) }),
+  blacklistBijwerken: () => haal<Blacklist>('/api/instellingen/blacklist/bijwerken', { method: 'POST' }),
   bibliotheekInstellingen: () => haal<BibliotheekInstellingen>('/api/instellingen/bibliotheek'),
   bibliotheekInstellingenOpslaan: async (waarden: BibliotheekInstellingen) => {
     const r = await fetch('/api/instellingen/bibliotheek', { method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) })

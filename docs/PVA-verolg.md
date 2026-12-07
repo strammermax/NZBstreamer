@@ -96,12 +96,13 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 ## Nu bezig
 | Opdracht | Wie | Werk |
 |---|---|---|
-| 036 | Codex | Centrale blacklist instellen, opslaan, bijwerken en status/fouten tonen |
+| 037 | Codex (bezig) | Instellingen exporteren/importeren met wachtwoordbevestiging, waarschuwing en herladen |
 
 ## Recent afgerond
 | Opdracht | Wie | Resultaat | Commit | Verificatie |
 |---|---|---|---|---|
-| 035 | Codex | Zoekveldkeuze (alles/titel/spotter/jaar), sortering op datum/titel/omvang/afzender/cijfer, URL-herstel en paginaterugzetting | commit na controle | `pwsh build.ps1 -Snel`: 355 NUnit- en 132 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |
+| 036 | Codex | Centrale blacklist instellen, opslaan, handmatig bijwerken, status en server-/veld-fouten tonen | commit na controle | Instellingen-tests: 32 geslaagd; `pwsh build.ps1 -Snel` volgt |
+| 035 | Codex | Zoekveldkeuze (alles/titel/spotter/jaar), sortering op datum/titel/omvang/afzender/cijfer, URL-herstel en paginaterugzetting | `0cb017f` | `pwsh build.ps1 -Snel`: 355 NUnit- en 132 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |
 | 033 | Codex | Duitse en onbekende ondertitels wijzigen de opgeslagen taalvoorkeur niet; selectie blijft actief voor de huidige weergave | `24e7c16` | Spelerstest: 27 geslaagd; `pwsh build.ps1 -Snel`: 355 NUnit- en 129 webtests groen, productiebuild groen |
 | 038 | Codex | Bovenbalkacties desktop op één lijn en met linkermarge; Bibliotheek eigen sprite-icoon; mobiele statusuitslagen compact; spotdetailtitel op mobiel leesbaar afgebroken | `7a8ae85` | Start.cmd met bestaande spots; screenshots `docs/op038-desktop.png` en `docs/op038-mobiel.png`; `pwsh build.ps1 -Snel`: 355 NUnit- en 129 webtests groen, productiebuild groen; lint met drie bestaande waarschuwingen |
 | 9.3 | Codex | SmartAdmin React-shell en Seed-stijlen geïntegreerd; routes en bestaande schermfuncties behouden | `300c10e` | `pwsh build.ps1 -Snel`: 353 server- en 128 webtests groen; lint en productiebuild groen |

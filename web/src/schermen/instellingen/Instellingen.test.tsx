@@ -41,10 +41,16 @@ async function toonAchtergrond(antwoord = Response.json(achtergrondWaarden)) {
   return fetchMock
 }
 
-async function toonGeblokkeerd() {
+async function toonGeblokkeerd(blacklistUrl = '') {
   let verwijderd = false
   const blokkade = { spotterId: 'key/with space', poster: 'SpamPoster', reden: 'spam', sinds: '2026-12-01T10:00:00Z' }
+  let blacklist = { url: blacklistUrl, aantal: 0, bijgewerkt: null as string | null }
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/instellingen/blacklist') {
+      if (init?.method === 'PUT') { blacklist = { ...blacklist, ...JSON.parse(String(init.body)) }; return Response.json(blacklist) }
+      return Response.json(blacklist)
+    }
+    if (url === '/api/instellingen/blacklist/bijwerken') return Response.json({ ...blacklist, aantal: 3, bijgewerkt: '2026-12-07T10:00:00Z' })
     if (url.startsWith('/api/spots/geblokkeerd/') && init?.method === 'DELETE') { verwijderd = true; return new Response(null, { status: 204 }) }
     if (url === '/api/spots/geblokkeerd') return Response.json(verwijderd ? [] : [blokkade])
     return Response.json(opgeslagen)
@@ -439,6 +445,39 @@ describe('Achtergrondinstellingen', () => {
 })
 
 describe('Geblokkeerde spotters', () => {
+  it('toont de lege blacklist, slaat het adres op en vraagt bijwerken aan', async () => {
+    const fetchMock = await toonGeblokkeerd()
+    await screen.findByLabelText('Adres van de centrale blacklist')
+    expect(screen.getByLabelText('Adres van de centrale blacklist')).toHaveValue('')
+    expect(screen.getByText(/0 afzenders, nog niet bijgewerkt/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Adres van de centrale blacklist'), { target: { value: 'https://example.org/blacklist' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    expect(await screen.findByText('Adres opgeslagen.')).toBeInTheDocument()
+    const put = fetchMock.mock.calls.find(([url, init]) => url === '/api/instellingen/blacklist' && init?.method === 'PUT')
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ url: 'https://example.org/blacklist' })
+    fireEvent.click(screen.getByRole('button', { name: 'Nu bijwerken' }))
+    expect(await screen.findByText(/3 afzenders/)).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/instellingen/blacklist/bijwerken', expect.objectContaining({ method: 'POST' }))
+  })
+
+  it('toont serverfouten voor het adres en bijwerken', async () => {
+    const fetchMock = await toonGeblokkeerd('https://example.org/list')
+    await screen.findByLabelText('Adres van de centrale blacklist')
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/instellingen/blacklist' && init?.method === 'PUT') return Response.json({ fouten: { url: 'Gebruik een geldig https-adres.' } }, { status: 400 })
+      if (url === '/api/instellingen/blacklist/bijwerken') return Response.json({ melding: 'Bron tijdelijk onbereikbaar.' }, { status: 502 })
+      if (url === '/api/instellingen/blacklist') return Response.json({ url: 'https://example.org/list', aantal: 0, bijgewerkt: null })
+      if (url === '/api/spots/geblokkeerd') return Response.json([])
+      return Response.json(opgeslagen)
+    })
+    fireEvent.change(screen.getByLabelText('Adres van de centrale blacklist'), { target: { value: 'fout adres' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
+    expect(await screen.findByText('Gebruik een geldig https-adres.')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Adres van de centrale blacklist'), { target: { value: 'https://example.org/list' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Nu bijwerken' }))
+    expect(await screen.findByText('Bron tijdelijk onbereikbaar.')).toBeInTheDocument()
+  })
+
   it('toont blokkades en heft ze op met een ge-encode spotter-id', async () => {
     const fetchMock = await toonGeblokkeerd()
     expect(screen.getByText('key/with space')).toBeInTheDocument()
