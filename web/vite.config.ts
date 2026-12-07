@@ -7,7 +7,8 @@ import {basePath} from "./src/helpers";
 export default defineConfig({
     base: basePath,
     // /api gaat naar de NZBstreamer-server
-    server: {proxy: {'/api': 'http://127.0.0.1:8100'}},
+    server: {// changeOrigin uit: de server vergelijkt Origin met Host (controle bij aanmelden).
+    proxy: { '/api': { target: 'http://127.0.0.1:8100', changeOrigin: false } }},
     plugins: [react()],
     resolve: {
         alias: {
