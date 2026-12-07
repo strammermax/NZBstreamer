@@ -34,7 +34,8 @@ Nederlandse bioscoop draaien**. Niet de trailer van de film die je klaarzet. Nee
 - Route: `{ trailers: [{ youtube, titel, soort }] }` met `soort` "Nu in de bioscoop" of "Binnenkort in de bioscoop";
   invoer: NZB of spot, en de al getoonde nummers. Geen resultaat of een storing is een lege lijst, geen fout.
 - TMDB loopt via de kern; de plugin krijgt de sleutel niet.
-- Een volgende trailer start alleen als hij in de geschatte wachttijd past: de downloadstatus moet die schatting
+- Een volgende trailer start alleen bij nog minstens 2 minuten verwachte wachttijd; is de film eerder klaar, dan eerst
+  de trailer afmaken. Al getoonde trailers onthoudt de webclient. De downloadstatus moet een schatting van de wachttijd
   geven (downloaden plus uitpakken).
 - Instellingen: aan/uit. Vermeld dat er verbinding met YouTube (`youtube-nocookie.com`), TMDB of KinoCheck wordt
   gemaakt.
