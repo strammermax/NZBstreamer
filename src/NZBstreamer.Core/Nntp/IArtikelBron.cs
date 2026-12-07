@@ -5,12 +5,25 @@ public interface IArtikelBron
 {
     Task<byte[]> HaalBodyAsync(string messageId, CancellationToken ct = default);
 
+    async Task<byte[]> HaalBodyAsync(string messageId, int maxBytes, CancellationToken ct = default)
+    {
+        if (maxBytes < 1) throw new ArgumentOutOfRangeException(nameof(maxBytes));
+        var body = await HaalBodyAsync(messageId, ct).ConfigureAwait(false);
+        if (body.Length > maxBytes) throw new ArtikelTeGrootException(maxBytes);
+        return body;
+    }
+
     /// <summary>Bestaat het artikel nog? Standaard via BODY; de pool gebruikt het lichte STAT.</summary>
     async Task<bool> BestaatAsync(string messageId, CancellationToken ct = default)
     {
         try { await HaalBodyAsync(messageId, ct).ConfigureAwait(false); return true; }
         catch (ArtikelNietGevonden) { return false; }
     }
+}
+
+public sealed class ArtikelTeGrootException(int maxBytes) : Exception($"Het artikel is groter dan {maxBytes} bytes.")
+{
+    public int MaxBytes { get; } = maxBytes;
 }
 
 public class NntpFout(int code, string bericht) : Exception(bericht)

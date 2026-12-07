@@ -93,6 +93,20 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
   const versies = useQuery({ queryKey: ['spot-versies', groep], queryFn: () => api.spots({ groep, perPagina: 100 }), enabled: Boolean(groep), retry: false })
   // De NZB wordt pas opgehaald als je het tabblad Bestanden opent.
   const bestanden = useQuery({ queryKey: ['spot-nzb', id], queryFn: () => api.spotNzb(id), enabled: tab === 'bestanden' && f.nzb.length > 0, retry: false })
+  const nfo = useQuery({
+    queryKey: ['spot-nfo', id],
+    queryFn: async () => {
+      const antwoord = await fetch(`/api/spots/${encodeURIComponent(id)}/nfo`, { headers: { Accept: 'text/plain' } })
+      if (!antwoord.ok) {
+        let melding = `Ruwe NFO ophalen mislukt (${antwoord.status}).`
+        try { melding = (await antwoord.json()).melding ?? melding } catch {}
+        throw new ApiFout(antwoord.status, melding)
+      }
+      return antwoord.text()
+    },
+    enabled: tab === 'nfo',
+    retry: false,
+  })
 
   const titel = info?.titel ?? f.titel
   const spotAdres = (ander: string) => `/detail/${encodeURIComponent(ander)}`
@@ -133,7 +147,7 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
     }
     window.addEventListener('keydown', toets)
     return () => window.removeEventListener('keydown', toets)
-  }, [vorige, volgende, blokkade]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [vorige, volgende, blokkade])
 
   const intern = f.afbeelding.length > 0
   const beeld = intern ? api.spotAfbeeldingUrl(id, 400) : extern ? f.afbeeldingUrl : info?.poster ?? null
@@ -249,7 +263,7 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
                 <Nav variant="tabs" activeKey={tab} onSelect={(k) => setTab(k ?? 'over')} className="card-header-tabs me-auto">
                   <Nav.Item><Nav.Link as="button" type="button" eventKey="over"><Icoon naam="file-text" /> Beschrijving</Nav.Link></Nav.Item>
                   <Nav.Item><Nav.Link as="button" type="button" eventKey="bestanden"><Icoon naam="folder" /> Bestanden in NZB</Nav.Link></Nav.Item>
-                  <Nav.Item><Nav.Link as="button" type="button" disabled title="Nog niet gebouwd"><Icoon naam="file" /> Ruwe NFO</Nav.Link></Nav.Item>
+                  <Nav.Item><Nav.Link as="button" type="button" eventKey="nfo"><Icoon naam="file" /> Ruwe NFO</Nav.Link></Nav.Item>
                 </Nav>
                 <div className="detail-oud"><UsenetBeschikbaarheid key={id} spotId={id} /></div>
               </Card.Header>
@@ -270,6 +284,14 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
                     {bestanden.isError && <Alert variant="danger">{bestanden.error.message}</Alert>}
                     {bestanden.data && <Bestanden key={bestanden.data.id} nzb={bestanden.data} sab={Boolean(sab.data?.sleutelIngesteld)} />}
                   </>
+                )}
+                {tab === 'nfo' && (
+                  <section aria-labelledby="ruwe-nfo-titel">
+                    <h2 id="ruwe-nfo-titel" className="h5">Ruwe NFO</h2>
+                    {nfo.isLoading && <p role="status">Ruwe NFO ophalen…</p>}
+                    {nfo.isError && <Alert variant="danger">{nfo.error.message || 'Ruwe NFO kon niet worden geladen.'}</Alert>}
+                    {nfo.data !== undefined && <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{nfo.data}</pre>}
+                  </section>
                 )}
               </Card.Body>
             </Card>

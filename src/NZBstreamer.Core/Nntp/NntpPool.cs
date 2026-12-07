@@ -18,6 +18,9 @@ public sealed class NntpPool(NntpInstellingen instellingen) : IArtikelBron, IOve
     public Task<byte[]> HaalBodyAsync(string messageId, CancellationToken ct = default)
         => MetVerbindingAsync(v => v.BodyAsync(messageId, ct), ct);
 
+    public Task<byte[]> HaalBodyAsync(string messageId, int maxBytes, CancellationToken ct = default)
+        => MetVerbindingAsync(v => v.BodyAsync(messageId, maxBytes, ct), ct);
+
     public Task<bool> BestaatAsync(string messageId, CancellationToken ct = default)
         => MetVerbindingAsync(v => v.StatAsync(messageId, ct), ct);
 

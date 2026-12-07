@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text;
 using NZBstreamer.Core.Instellingen;
 using NZBstreamer.Core.Nntp;
 
@@ -15,6 +16,8 @@ public sealed partial class SpotJson : JsonSerializerContext;
 /// </summary>
 public sealed class SpotVoorlader(SpotIndex index, AfbeeldingCache afbeeldingen, Func<IOverzichtBron> koppen, Func<IArtikelBron> bodies, int perRonde = 500, int tegelijk = 2)
 {
+    public const int MaxRuweArtikelBytes = 512 * 1024;
+
     /// <summary>Volledige spot: uit de database als die er is, anders van de newsserver (en dan bewaren).</summary>
     public async Task<SpotVolledig?> DetailAsync(string messageId, CancellationToken ct = default)
     {
@@ -22,6 +25,24 @@ public sealed class SpotVoorlader(SpotIndex index, AfbeeldingCache afbeeldingen,
         var s = await SpotDetail.LeesAsync(koppen(), messageId, ct).ConfigureAwait(false);
         if (s is not null) await index.ZetDetailAsync(s.MessageId, JsonSerializer.Serialize(s, SpotJson.Default.SpotVolledig), ct).ConfigureAwait(false);
         return s;
+    }
+
+    public async Task<string> RuweNfoAsync(string messageId, CancellationToken ct = default)
+    {
+        var id = messageId.Trim().Trim('<', '>');
+        if (id.Length == 0 || id.AsSpan().IndexOfAny("<> \r\n") >= 0) throw new ArgumentException("Ongeldige Message-ID", nameof(messageId));
+        if (index.RuwArtikel(id) is { } cache) return cache;
+        var headers = await koppen().HaalKopAsync(id, ct).ConfigureAwait(false);
+        var body = await bodies().HaalBodyAsync(id, MaxRuweArtikelBytes, ct).ConfigureAwait(false);
+        var headerBytes = Encoding.Latin1.GetBytes(string.Join("\r\n", headers));
+        if ((long)headerBytes.Length + 4 + body.Length > MaxRuweArtikelBytes) throw new ArtikelTeGrootException(MaxRuweArtikelBytes);
+        var artikel = new byte[headerBytes.Length + 4 + body.Length];
+        headerBytes.CopyTo(artikel, 0); "\r\n\r\n"u8.CopyTo(artikel.AsSpan(headerBytes.Length)); body.CopyTo(artikel, headerBytes.Length + 4);
+        string tekst;
+        try { tekst = new UTF8Encoding(false, true).GetString(artikel); }
+        catch (DecoderFallbackException) { tekst = Encoding.Latin1.GetString(artikel); }
+        await index.ZetRuwArtikelAsync(id, tekst, ct).ConfigureAwait(false);
+        return tekst;
     }
 
     /// <summary>

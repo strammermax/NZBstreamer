@@ -46,6 +46,16 @@ Antwoorden:
 - 502: fout van de newsserver
 - 503: geen newsserver ingesteld
 
+## GET /api/spots/{messageId}/nfo
+De onbewerkte tekst van het Usenet-artikel: headers, lege scheidingsregel en inhoud (waaronder de spot-XML). De eerste aanvraag haalt HEAD en BODY op; daarna wordt het artikel in de spotdatabase gecachet. De tekst wordt als UTF-8 teruggegeven; ongeldige UTF-8 wordt veilig als Latin-1 weergegeven. Maximum: 512 KiB.
+
+Antwoorden:
+- 200: `text/plain; charset=utf-8`
+- 404: artikel niet meer aanwezig of ongeldige Message-ID
+- 413: artikel groter dan 512 KiB
+- 502: fout van de newsserver
+- 503: geen newsserver ingesteld
+
 ## POST /api/spots/{messageId}/nzb
 De NZB van de spot ophalen en opslaan; daarna werken afspelen en downloaden meteen.
 

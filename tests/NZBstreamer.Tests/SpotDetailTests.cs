@@ -1,6 +1,11 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using System.Net;
+using System.Net.Sockets;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using NZBstreamer.Core.Instellingen;
 using NZBstreamer.Core.Nntp;
 using NZBstreamer.Core.Spotnet;
 
@@ -108,6 +113,54 @@ public class SpotDetailTests
     [Test]
     public void Ontsnap_Bytes()
         => Assert.That(SpotDetail.Ontsnap("a=Ab=Bc=Cd=De=X"u8), Is.EqualTo(new byte[] { (byte)'a', 0, (byte)'b', (byte)'\r', (byte)'c', (byte)'\n', (byte)'d', (byte)'=', (byte)'e', (byte)'=', (byte)'X' }));
+}
+
+public class RuweNfoTests
+{
+    [Test]
+    public async Task NfoWordtAlsPlatteTekstOpgehaaldBegrensdEnGecachet()
+    {
+        const string id = "ruwe-nfo@spot.net";
+        var map = Directory.CreateTempSubdirectory("ruwe-nfo-").FullName;
+        await using var server = new NepNewsserver();
+        server.Koppen[id] = ["Subject: Spotnet bericht", "X-XML: <Spotnet><Posting/></Spotnet>"];
+        server.Artikelen[id] = Encoding.UTF8.GetBytes("<?xml version=\"1.0\"?><Inhoud>Regel één</Inhoud>\r\n");
+        server.Koppen["ongeldige-utf8@spot.net"] = ["Subject: ongeldige byte"];
+        server.Artikelen["ongeldige-utf8@spot.net"] = [(byte)'x', 0xFF, (byte)'y'];
+        server.Koppen["te-groot@spot.net"] = ["Subject: groot"];
+        server.Artikelen["te-groot@spot.net"] = Encoding.ASCII.GetBytes(string.Concat(Enumerable.Repeat(new string('x', 8190) + "\r\n", 65)));
+        try
+        {
+            await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => { b.UseSetting("Data", map); b.UseSetting("SpotSyncMinuten", "0"); });
+            using var client = factory.CreateClient();
+            Assert.That((await client.GetAsync("/api/spots/ruwe-nfo%40spot.net/nfo")).StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+            new InstellingenOpslag(map).Bewaar(new Instellingen(new VerbindingInstellingen("127.0.0.1", server.Poort, Ssl: false, MaxVerbindingen: 2, SyncVerbindingen: 1)), new Geheimen());
+
+            var antwoord = await client.GetAsync("/api/spots/ruwe-nfo%40spot.net/nfo");
+            Assert.That(antwoord.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(antwoord.Content.Headers.ContentType?.MediaType, Is.EqualTo("text/plain"));
+            Assert.That(antwoord.Content.Headers.ContentType?.CharSet, Is.EqualTo("utf-8"));
+            var tekst = await antwoord.Content.ReadAsStringAsync();
+            Assert.That(tekst, Does.Contain("Subject: Spotnet bericht\r\nX-XML: <Spotnet><Posting/></Spotnet>\r\n\r\n<?xml"));
+            Assert.That(tekst, Does.Contain("Regel één"));
+            Assert.That((await client.GetAsync("/api/spots/ruwe-nfo%40spot.net/nfo")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(server.Heads, Is.EqualTo(1), "tweede aanvraag komt uit de artikelcache");
+            var ongeldigeUtf8 = await client.GetStringAsync("/api/spots/ongeldige-utf8%40spot.net/nfo");
+            Assert.That(ongeldigeUtf8, Does.Contain("xÿy"), "ongeldige UTF-8 wordt verliesloos als Latin-1 getoond");
+            Assert.That((await client.GetAsync("/api/spots/ontbreekt%40spot.net/nfo")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+            Assert.That((await client.GetAsync("/api/spots/te-groot%40spot.net/nfo")).StatusCode, Is.EqualTo(HttpStatusCode.RequestEntityTooLarge));
+            using var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start(); var geslotenPoort = ((IPEndPoint)listener.LocalEndpoint).Port; listener.Stop();
+            new InstellingenOpslag(map).Bewaar(new Instellingen(new VerbindingInstellingen("127.0.0.1", geslotenPoort, Ssl: false, MaxVerbindingen: 2, SyncVerbindingen: 1)), new Geheimen());
+            await factory.Services.GetRequiredService<NZBstreamer.Core.Nntp.Verbindingen>().VernieuwAsync();
+            Assert.That((await client.GetAsync("/api/spots/faalt%40spot.net/nfo")).StatusCode, Is.EqualTo(HttpStatusCode.BadGateway));
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            try { Directory.Delete(map, recursive: true); } catch (IOException) { }
+        }
+    }
 }
 
 public class AfbeeldingCacheTests

@@ -56,6 +56,7 @@ public sealed class SpotIndex : IDisposable
               tekst TEXT, geverifieerd INTEGER, spotterid TEXT);
             CREATE INDEX IF NOT EXISTS reacties_spot ON reacties(spot, datum);
             CREATE TABLE IF NOT EXISTS details (messageid TEXT PRIMARY KEY, json TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS ruwe_artikelen (messageid TEXT PRIMARY KEY, tekst TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS geblokkeerd (spotterid TEXT PRIMARY KEY, poster TEXT, reden TEXT, sinds INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS bewaard (messageid TEXT PRIMARY KEY, sinds INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS verborgen (messageid TEXT PRIMARY KEY, reden TEXT NOT NULL);
@@ -307,6 +308,26 @@ public sealed class SpotIndex : IDisposable
             cmd.Parameters.AddWithValue("$m", messageId.Trim().Trim('<', '>'));
             cmd.Parameters.AddWithValue("$j", json);
             cmd.ExecuteNonQuery();
+        }
+        finally { schrijven.Release(); }
+    }
+
+    public string? RuwArtikel(string messageId)
+    {
+        using var c = Open(); using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT tekst FROM ruwe_artikelen WHERE messageid=$m";
+        cmd.Parameters.AddWithValue("$m", messageId.Trim().Trim('<', '>'));
+        return cmd.ExecuteScalar() as string;
+    }
+
+    public async Task ZetRuwArtikelAsync(string messageId, string tekst, CancellationToken ct = default)
+    {
+        await schrijven.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            using var c = Open(); using var cmd = c.CreateCommand();
+            cmd.CommandText = "INSERT OR REPLACE INTO ruwe_artikelen (messageid,tekst) VALUES ($m,$t)";
+            cmd.Parameters.AddWithValue("$m", messageId.Trim().Trim('<', '>')); cmd.Parameters.AddWithValue("$t", tekst); cmd.ExecuteNonQuery();
         }
         finally { schrijven.Release(); }
     }

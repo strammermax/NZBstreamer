@@ -672,6 +672,15 @@ spot.MapGet("", async (string messageId, Verbindingen verbindingen, SpotVoorlade
     catch (ArgumentException) { return Results.NotFound(); }
     catch (NntpFout e) { return Results.Json(new Melding($"Newsserver: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
 });
+spot.MapGet("/nfo", async (string messageId, Verbindingen verbindingen, SpotVoorlader voorlader, CancellationToken ct) =>
+{
+    if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
+    try { return Results.Text(await voorlader.RuweNfoAsync(messageId, ct), "text/plain; charset=utf-8"); }
+    catch (ArtikelNietGevonden) { return Results.NotFound(); }
+    catch (ArtikelTeGrootException e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 413); }
+    catch (ArgumentException) { return Results.NotFound(); }
+    catch (Exception e) when (e is NntpFout or IOException or System.Net.Sockets.SocketException or System.Security.Authentication.AuthenticationException) { return Results.Json(new Melding($"Newsserver: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
+});
 spot.MapPost("/nzb", async (string messageId, Verbindingen verbindingen, NzbOpslag opslag, SpotVoorlader voorlader, SpotIndex index, CancellationToken ct) =>
 {
     if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);

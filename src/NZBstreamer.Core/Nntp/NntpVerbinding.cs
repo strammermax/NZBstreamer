@@ -55,24 +55,32 @@ public sealed class NntpVerbinding : IAsyncDisposable
         }
     }
 
-    public async Task<byte[]> BodyAsync(string messageId, CancellationToken ct)
+    public Task<byte[]> BodyAsync(string messageId, CancellationToken ct) => BodyAsync(messageId, int.MaxValue, ct);
+
+    public async Task<byte[]> BodyAsync(string messageId, int maxBytes, CancellationToken ct)
     {
+        if (maxBytes < 1) throw new ArgumentOutOfRangeException(nameof(maxBytes));
         var id = messageId.Trim().Trim('<', '>');
         if (id.Length == 0 || id.AsSpan().IndexOfAny("\r\n <>") >= 0) throw new ArgumentException("Ongeldige Message-ID", nameof(messageId));
         var (code, tekst) = await OpdrachtAsync($"BODY <{id}>", ct).ConfigureAwait(false);
         if (code == 430) throw new ArtikelNietGevonden(id);
         if (code != 222) throw new NntpFout(code, $"BODY mislukt: {tekst}");
 
-        using var uit = new MemoryStream(800 * 1024);
+        using var uit = new MemoryStream(Math.Min(maxBytes, 800 * 1024));
+        long totaal = 0;
+        var teGroot = false;
         while (true)
         {
             var (start, lengte) = await LeesRegelAsync(ct).ConfigureAwait(false);
             var regel = buffer.AsSpan(start, lengte);
             if (regel.Length == 1 && regel[0] == '.') break;
             if (regel.Length > 0 && regel[0] == '.') regel = regel[1..];      // dot-unstuffing
+            totaal += regel.Length + 2L;
+            if (totaal > maxBytes) { teGroot = true; continue; }
             uit.Write(regel);
             uit.Write("\r\n"u8);
         }
+        if (teGroot) throw new ArtikelTeGrootException(maxBytes);
         return uit.ToArray();
     }
 
