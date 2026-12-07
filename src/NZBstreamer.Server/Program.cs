@@ -8,6 +8,7 @@ using NZBstreamer.Core.Plugins;
 using NZBstreamer.Core.Rar;
 using NZBstreamer.Core.Spotnet;
 using NZBstreamer.Core.Streamen;
+using NZBstreamer.Server;
 
 var builder = WebApplication.CreateSlimBuilder(args);
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(0, ServerJson.Default));
@@ -15,6 +16,20 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResol
 
 var data = builder.Configuration["Data"] ?? Path.Combine(AppContext.BaseDirectory, "data");
 builder.Services.AddSingleton(new InstellingenOpslag(data));
+builder.Services.AddSingleton(_ =>
+{
+    var opslag = new GebruikersOpslag(data);
+    var naam = Environment.GetEnvironmentVariable("NZBSTREAMER_HERSTEL_NAAM");
+    var wachtwoord = Environment.GetEnvironmentVariable("NZBSTREAMER_HERSTEL_WACHTWOORD");
+    if (naam is not null || wachtwoord is not null)
+    {
+        Environment.SetEnvironmentVariable("NZBSTREAMER_HERSTEL_NAAM", null);
+        Environment.SetEnvironmentVariable("NZBSTREAMER_HERSTEL_WACHTWOORD", null);
+        if (naam is null || wachtwoord is null || !opslag.HerstelWachtwoord(naam, wachtwoord))
+            throw new InvalidOperationException("Wachtwoordherstel is niet uitgevoerd; controleer de herstelnaam en een wachtwoord van minstens 10 tekens.");
+    }
+    return opslag;
+});
 builder.Services.AddSingleton<Verbindingen>();
 builder.Services.AddSingleton(new NzbOpslag(data));
 builder.Services.AddSingleton(sp => new StreamSessies(() => sp.GetRequiredService<Verbindingen>().Stream));
@@ -38,7 +53,19 @@ builder.Services.AddSingleton(sp => new SpotVoorlader(sp.GetRequiredService<Spot
 builder.Services.AddSingleton(sp => new NZBstreamer.Core.Metadata.Tmdb(data, () => sp.GetRequiredService<InstellingenOpslag>().LeesGeheimen().TmdbSleutel,
     () => sp.GetRequiredService<InstellingenOpslag>().LeesInstellingen().MetadataOfStandaard.Taal));
 builder.Services.AddSingleton(_ => new NZBstreamer.Core.Controle.Beschikbaarheid(data));
-builder.Services.AddSingleton(_ => new NZBstreamer.Core.Bibliotheek.StrmBibliotheek(data));
+builder.Services.AddSingleton(sp =>
+{
+    var bib = new NZBstreamer.Core.Bibliotheek.StrmBibliotheek(data);
+    var users = sp.GetRequiredService<GebruikersOpslag>();
+    var beheerderId = new Lazy<long>(() => users.LijstGebruikers().First(u => u.Rol == "beheerder").Id);
+    bib.StreamAdres = (basis, id) =>
+    {
+        if (!users.AccountsAan) return basis.TrimEnd('/') + "/api/stream/" + Uri.EscapeDataString(id);
+        var token = users.VervangBibliotheekSleutel(beheerderId.Value, id).Sleutel;
+        return basis.TrimEnd('/') + "/api/stream/" + Uri.EscapeDataString(id) + "?sleutel=" + Uri.EscapeDataString(token);
+    };
+    return bib;
+});
 builder.Services.AddSingleton(sp => new CentraleBlacklist(sp.GetRequiredService<SpotIndex>()));
 builder.Services.AddSingleton(_ => new PluginInstellingen(data));
 builder.Services.AddSingleton<VolledigeExport>(sp => new VolledigeExport(sp.GetRequiredService<InstellingenOpslag>(), sp.GetRequiredService<PluginInstellingen>(), sp.GetRequiredService<SpotIndex>()));
@@ -49,6 +76,113 @@ builder.Services.AddSingleton(sp => new PluginBeheer(data, () =>
     return a.Replace("0.0.0.0", "127.0.0.1").Replace("[::]", "127.0.0.1").Replace("://+", "://127.0.0.1").Replace("://*", "://127.0.0.1");
 }));
 var app = builder.Build();
+
+app.Use(async (ctx, next) =>
+{
+    var opslag = ctx.RequestServices.GetRequiredService<GebruikersOpslag>();
+    if (!ctx.Request.Path.StartsWithSegments("/api") || !opslag.AccountsAan) { await next(); return; }
+    var pad = ctx.Request.Path.Value ?? "";
+    if ((HttpMethods.IsPost(ctx.Request.Method) || HttpMethods.IsPut(ctx.Request.Method) || HttpMethods.IsDelete(ctx.Request.Method) || HttpMethods.IsPatch(ctx.Request.Method))
+        && ctx.Request.Headers.Origin.Count > 0)
+    {
+        var origin = ctx.Request.Headers.Origin.ToString();
+        var eigen = $"{ctx.Request.Scheme}://{ctx.Request.Host}";
+        if (!string.Equals(origin.TrimEnd('/'), eigen.TrimEnd('/'), StringComparison.OrdinalIgnoreCase)) { ctx.Response.StatusCode = 403; return; }
+    }
+    if (pad == "/api/aanmelden/status" && HttpMethods.IsGet(ctx.Request.Method))
+    {
+        var statusSessie = opslag.VerifieerAanvraag(ctx.Request.Cookies[GebruikersOpslag.SessieCookie], null);
+        if (statusSessie is not null) ctx.Items[GebruikersOpslag.ContextSleutel] = statusSessie;
+        try { await next(); } finally { if (statusSessie?.SessieHash is not null) System.Security.Cryptography.CryptographicOperations.ZeroMemory(statusSessie.SessieHash); }
+        return;
+    }
+    if (pad == "/api/aanmelden" && HttpMethods.IsPost(ctx.Request.Method)
+        || pad == "/api/gebruikers/eerste" && HttpMethods.IsPost(ctx.Request.Method)
+        || pad == "/api/kern/instellingen" && HttpMethods.IsGet(ctx.Request.Method)) { await next(); return; }
+    var sessie = opslag.VerifieerAanvraag(ctx.Request.Cookies[GebruikersOpslag.SessieCookie], ctx.Request.Headers.Authorization.FirstOrDefault()?.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) == true ? ctx.Request.Headers.Authorization.ToString()[7..] : ctx.Request.Query["sleutel"].FirstOrDefault());
+    if (sessie is null) { ctx.Response.StatusCode = 401; return; }
+    ctx.Items[GebruikersOpslag.ContextSleutel] = sessie;
+    try
+    {
+        var gebruikerRoute = pad.StartsWith("/api/gebruikers", StringComparison.Ordinal) || pad.StartsWith("/api/plugins", StringComparison.Ordinal)
+            || pad.StartsWith("/api/instellingen", StringComparison.Ordinal) || pad.StartsWith("/api/wachtwoorden", StringComparison.Ordinal)
+            || pad.StartsWith("/api/spots/geblokkeerd", StringComparison.Ordinal) || pad == "/api/spots/sync" && !HttpMethods.IsGet(ctx.Request.Method)
+            || pad.StartsWith("/api/plugin/", StringComparison.Ordinal);
+        gebruikerRoute |= pad == "/api/bibliotheek/herstellen";
+        var eigenRoute = pad.StartsWith("/api/ik/", StringComparison.Ordinal) || pad.StartsWith("/api/sleutels", StringComparison.Ordinal);
+        var gedeeld = pad.StartsWith("/api/spots", StringComparison.Ordinal) || pad.StartsWith("/api/nzb", StringComparison.Ordinal)
+            || pad.StartsWith("/api/stream", StringComparison.Ordinal) || pad.StartsWith("/api/download", StringComparison.Ordinal)
+            || pad.StartsWith("/api/bibliotheek", StringComparison.Ordinal) || pad.StartsWith("/api/sabnzbd", StringComparison.Ordinal)
+            || pad.StartsWith("/api/beschikbaarheid", StringComparison.Ordinal);
+        var streamId = pad.StartsWith("/api/stream/", StringComparison.Ordinal) ? Uri.UnescapeDataString(pad[12..].Split('/', StringSplitOptions.RemoveEmptyEntries)[0]) : null;
+        if (sessie.IsApiSleutel && (streamId is null || sessie.Scope is null || !string.Equals(sessie.Scope, "bibliotheek:" + streamId, StringComparison.Ordinal))) { ctx.Response.StatusCode = 403; return; }
+        if (sessie.Gebruiker.Rol != "beheerder" && (gebruikerRoute || !eigenRoute && !gedeeld)) { ctx.Response.StatusCode = 403; return; }
+        await next();
+    }
+    finally { if (sessie.SessieHash is not null) System.Security.Cryptography.CryptographicOperations.ZeroMemory(sessie.SessieHash); }
+});
+
+app.MapGet("/api/aanmelden/status", (HttpContext ctx, GebruikersOpslag opslag) =>
+{
+    var g = ctx.Items[GebruikersOpslag.ContextSleutel] as GebruikerSessie;
+    return new GebruikersStatus(opslag.AccountsAan, g is not null, g?.Gebruiker.Naam, g?.Gebruiker.Rol);
+});
+app.MapPost("/api/aanmelden", (AanmeldVerzoek v, HttpContext ctx, GebruikersOpslag opslag) =>
+{
+    var r = opslag.Aanmelden(v.Naam, v.Wachtwoord, ctx.Connection.RemoteIpAddress);
+    if (r.WachttijdSeconden is { } wachttijd) { ctx.Response.Headers.RetryAfter = wachttijd.ToString(); return Results.Json(new Melding("Te veel aanmeldpogingen."), ServerJson.Default.Melding, statusCode: 429); }
+    if (r.Gebruiker is null || r.Token is null) return Results.Json(new Melding("Naam of wachtwoord is onjuist."), ServerJson.Default.Melding, statusCode: 401);
+    ctx.Response.Cookies.Append(GebruikersOpslag.SessieCookie, r.Token, new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict, Secure = ctx.Request.IsHttps, Path = "/", MaxAge = TimeSpan.FromDays(30) });
+    return Results.Ok(new GebruikersStatus(true, true, r.Gebruiker.Naam, r.Gebruiker.Rol));
+});
+app.MapDelete("/api/aanmelden", (HttpContext ctx, GebruikersOpslag opslag) =>
+{
+    var g = ctx.Items[GebruikersOpslag.ContextSleutel] as GebruikerSessie;
+    opslag.SluitSessie(g?.SessieHash);
+    ctx.Response.Cookies.Delete(GebruikersOpslag.SessieCookie, new CookieOptions { Path = "/", SameSite = SameSiteMode.Strict, Secure = ctx.Request.IsHttps });
+    return Results.NoContent();
+});
+app.MapPost("/api/gebruikers/eerste", (EersteGebruikerVerzoek v, HttpContext ctx, GebruikersOpslag opslag, SpotIndex index, InstellingenOpslag instellingen) =>
+{
+    var r = opslag.EersteGebruiker(v.Naam ?? "", v.Wachtwoord ?? "", ctx.Connection.RemoteIpAddress, v.Instelcode, index.Bewaard(), instellingen.LeesInstellingen().ReleaseOfStandaard, v.Weergave);
+    if (r.Gebruiker is null) return Results.BadRequest(new Melding(r.Fout ?? "Account aanmaken is mislukt."));
+    return Results.Created("/api/aanmelden/status", new GebruikersStatus(true, false, null, null));
+});
+app.MapGet("/api/gebruikers", (GebruikersOpslag opslag) => opslag.LijstGebruikers());
+app.MapPost("/api/gebruikers", (GebruikerAanmaak v, GebruikersOpslag opslag) =>
+{
+    var r = opslag.VoegToe(v.Naam, v.Wachtwoord, v.Rol);
+    return r.Gebruiker is null ? Results.BadRequest(new Melding(r.Fout ?? "Gebruiker aanmaken is mislukt.")) : Results.Created($"/api/gebruikers/{r.Gebruiker.Id}", new GebruikerInfo(r.Gebruiker.Id, r.Gebruiker.Naam, r.Gebruiker.Rol));
+});
+app.MapPut("/api/gebruikers/{id:long}", (long id, GebruikerWijziging v, GebruikersOpslag opslag) =>
+{
+    var r = opslag.WijzigGebruiker(id, v);
+    return r.Gebruiker is null ? Results.BadRequest(new Melding(r.Fout ?? "Gebruiker wijzigen is mislukt.")) : Results.Ok(new GebruikerInfo(r.Gebruiker.Id, r.Gebruiker.Naam, r.Gebruiker.Rol));
+});
+app.MapDelete("/api/gebruikers/{id:long}", (long id, GebruikersOpslag opslag) => opslag.VerwijderGebruiker(id) is { } fout ? Results.Conflict(new Melding(fout)) : Results.NoContent());
+app.MapGet("/api/ik/instellingen", (HttpContext ctx, GebruikersOpslag opslag) => opslag.LeesVoorkeuren(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id));
+app.MapPut("/api/ik/instellingen", (GebruikersVoorkeurenWijziging v, HttpContext ctx, GebruikersOpslag opslag) => { opslag.BewaarVoorkeuren(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id, v); return Results.NoContent(); });
+app.MapPut("/api/ik/wachtwoord", (WachtwoordWijziging v, HttpContext ctx, GebruikersOpslag opslag) => opslag.WachtwoordWijzigen(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id, v.Oud, v.Nieuw) ? Results.NoContent() : Results.BadRequest(new Melding("Wachtwoord ongeldig of huidig wachtwoord onjuist.")));
+app.MapGet("/api/sleutels", (HttpContext ctx, GebruikersOpslag opslag) => opslag.LijstSleutels(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id));
+app.MapPost("/api/sleutels/stream/{id}", (string id, HttpContext ctx, GebruikersOpslag opslag) => Results.Ok(opslag.VervangBibliotheekSleutel(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id, id)));
+app.MapDelete("/api/sleutels/{id}", (string id, HttpContext ctx, GebruikersOpslag opslag) => opslag.TrekSleutelIn(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id, id) ? Results.NoContent() : Results.NotFound());
+app.MapPost("/api/bibliotheek/herstellen", (HttpContext ctx, GebruikersOpslag users, InstellingenOpslag settings, NZBstreamer.Core.Bibliotheek.StrmBibliotheek bib) =>
+{
+    var config = settings.LeesInstellingen().BibliotheekOfStandaard;
+    if (!config.Ingesteld) return Results.Conflict(new Melding("Stel eerst de bibliotheekmap en het serveradres in."));
+    var uid = ((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id;
+    try
+    {
+        var aantal = bib.VernieuwStreamAdressen(config.Map!, id =>
+        {
+            var sleutel = users.VervangBibliotheekSleutel(uid, id).Sleutel;
+            return config.BasisUrl!.TrimEnd('/') + "/api/stream/" + Uri.EscapeDataString(id) + "?sleutel=" + Uri.EscapeDataString(sleutel);
+        });
+        return Results.Ok(new BibliotheekHerstel(aantal));
+    }
+    catch (IOException e) { return Results.Problem("Kan de bibliotheekbestanden niet herschrijven: " + e.Message, statusCode: 500); }
+    catch (UnauthorizedAccessException e) { return Results.Problem("Geen toegang tot de bibliotheekmap: " + e.Message, statusCode: 500); }
+});
 
 // Webclient meeleveren (4.3): staat er een map wwwroot naast de server (release/Docker), dan die serveren;
 // onbekende niet-API-paden krijgen index.html (routes van de webclient). Tijdens ontwikkelen draait Vite apart.
@@ -196,15 +330,15 @@ app.MapPost("/api/plugins/import", (PluginImport v, PluginInstellingen opslag) =
     catch (PluginPakketFout e) { return Results.BadRequest(new Melding(e.Message)); }
 });
 // Alle instellingen in één versleuteld bestand; wachtwoord alleen in de body.
-app.MapPost("/api/instellingen/export", (PluginWachtwoord v, VolledigeExport export) =>
+app.MapPost("/api/instellingen/export", (PluginWachtwoord v, VolledigeExport export, GebruikersOpslag users) =>
     v.Wachtwoord is not { Length: >= 8 } ? Results.BadRequest(new Melding("Kies een wachtwoord van minstens 8 tekens."))
-    : Results.File(export.Exporteer(v.Wachtwoord), "application/octet-stream", "nzbstreamer-instellingen.nzbs"));
-app.MapPost("/api/instellingen/import", async (PluginImport v, VolledigeExport export, StreamSessies sessies, Verbindingen verbindingen, CancellationToken ct) =>
+    : Results.File(export.Exporteer(v.Wachtwoord, users.ExporteerAccounts()), "application/octet-stream", "nzbstreamer-instellingen.nzbs"));
+app.MapPost("/api/instellingen/import", async (PluginImport v, VolledigeExport export, GebruikersOpslag users, StreamSessies sessies, Verbindingen verbindingen, CancellationToken ct) =>
 {
     byte[] bestand;
     try { bestand = Convert.FromBase64String(v.Bestand ?? ""); } catch (FormatException) { return Results.BadRequest(new Melding("Het bestand is niet goed meegestuurd.")); }
-    try { await export.ImporteerAsync(bestand, v.Wachtwoord ?? "", ct); }
-    catch (Exception e) when (e is ExportFout or PluginPakketFout) { return Results.BadRequest(new Melding(e.Message)); }
+    try { users.ImporteerAccounts(await export.ImporteerAsync(bestand, v.Wachtwoord ?? "", ct)); }
+    catch (Exception e) when (e is ExportFout or PluginPakketFout or InvalidDataException or JsonException) { return Results.BadRequest(new Melding(e.Message)); }
     sessies.Leeg();
     await verbindingen.VernieuwAsync();
     return Results.NoContent();
@@ -494,9 +628,10 @@ inst.MapPost("/test", async (VerbindingenWijziging w, InstellingenOpslag opslag,
 });
 
 // Spots (2.1–2.3): elke 5 minuten nieuwe koppen ophalen; zoeken in SQLite/FTS5.
-app.MapGet("/api/spots", (string? q, int? categorie, string? sub, string? poster, int? pagina, int? perPagina, bool? gegroepeerd, string? groep, string? veld, string? jaar, string? sorteer, bool? oplopend, bool? bewaard, SpotIndex index) =>
+app.MapGet("/api/spots", (string? q, int? categorie, string? sub, string? poster, int? pagina, int? perPagina, bool? gegroepeerd, string? groep, string? veld, string? jaar, string? sorteer, bool? oplopend, bool? bewaard, HttpContext ctx, SpotIndex index, GebruikersOpslag gebruikers) =>
     index.Zoek(new SpotZoekVraag(q, categorie, sub?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
-        poster, pagina ?? 1, perPagina ?? 50, gegroepeerd ?? false, groep, veld, jaar, sorteer, oplopend, bewaard ?? false)));
+        poster, pagina ?? 1, perPagina ?? 50, gegroepeerd ?? false, groep, veld, jaar, sorteer, oplopend, false,
+        bewaard == true && ctx.Items[GebruikersOpslag.ContextSleutel] is GebruikerSessie gs && gebruikers.AccountsAan ? gebruikers.BewaardeIds(gs.Gebruiker.Id) : null)));
 app.MapGet("/api/spots/sync", (SpotSync sync) => sync.Status);
 // Menu en bovenbalk: nieuwe spots per categorie (standaard 24 uur) en actiefste spotters (standaard 72 uur).
 app.MapGet("/api/spots/aantallen", (int? uren, int? spotterUren, SpotIndex index) =>
@@ -513,16 +648,18 @@ app.MapPost("/api/spots/geblokkeerd", async (BlokkeerVerzoek v, SpotIndex index,
 app.MapDelete("/api/spots/geblokkeerd/{spotterId}", async (string spotterId, SpotIndex index, CancellationToken ct) =>
     await index.DeblokkeerAsync(spotterId, ct) ? Results.NoContent() : Results.NotFound());
 // Eigen lijst (watchlist): ids opvragen, spot erop zetten of eraf halen. De lijst zelf: /api/spots?bewaard=true.
-app.MapGet("/api/spots/bewaard", (SpotIndex index) => index.Bewaard());
-app.MapPut("/api/spots/{messageId}/bewaard", async (string messageId, SpotIndex index, CancellationToken ct) =>
+app.MapGet("/api/spots/bewaard", (HttpContext ctx, SpotIndex index, GebruikersOpslag users) => users.AccountsAan && ctx.Items[GebruikersOpslag.ContextSleutel] is GebruikerSessie gs ? users.BewaardeIds(gs.Gebruiker.Id) : index.Bewaard());
+app.MapPut("/api/spots/{messageId}/bewaard", async (string messageId, HttpContext ctx, SpotIndex index, GebruikersOpslag users, CancellationToken ct) =>
 {
     if (messageId.Length > 250) return Results.BadRequest();
-    await index.ZetBewaardAsync(messageId, true, ct);
+    if (users.AccountsAan && ctx.Items[GebruikersOpslag.ContextSleutel] is GebruikerSessie gs) users.ZetBewaard(gs.Gebruiker.Id, messageId, true);
+    else await index.ZetBewaardAsync(messageId, true, ct);
     return Results.NoContent();
 });
-app.MapDelete("/api/spots/{messageId}/bewaard", async (string messageId, SpotIndex index, CancellationToken ct) =>
+app.MapDelete("/api/spots/{messageId}/bewaard", async (string messageId, HttpContext ctx, SpotIndex index, GebruikersOpslag users, CancellationToken ct) =>
 {
-    await index.ZetBewaardAsync(messageId, false, ct);
+    if (users.AccountsAan && ctx.Items[GebruikersOpslag.ContextSleutel] is GebruikerSessie gs) users.ZetBewaard(gs.Gebruiker.Id, messageId, false);
+    else await index.ZetBewaardAsync(messageId, false, ct);
     return Results.NoContent();
 });
 // Detail (2.3): volledige spot van de newsserver. NZB → in de NZB-opslag (dan werken speler en downloaden meteen).
@@ -789,6 +926,8 @@ app.Run();
 public sealed record Gezondheid(string Status, string Versie);
 /// <summary>Foutmelding voor de client; <c>wachtwoordNodig</c> = vraag de gebruiker om een (ander) wachtwoord.</summary>
 public sealed record PluginWachtwoord(string? Wachtwoord);
+public sealed record AanmeldVerzoek(string? Naam, string? Wachtwoord);
+public sealed record EersteGebruikerVerzoek(string? Naam, string? Wachtwoord, string? Instelcode, JsonElement? Weergave = null);
 public sealed record PluginStatusWijziging(bool Ingeschakeld);
 public sealed record PluginImport(string? Wachtwoord, string? Bestand);
 public sealed record MovieHashAntwoord(string Hash, long Grootte);
@@ -810,6 +949,7 @@ public sealed record BeschikbaarheidDto(string NzbId, int Getest, int Ontbrekend
     }
 }
 public sealed record BibliotheekVerzoek(string? NzbId);
+public sealed record BibliotheekHerstel(int Bijgewerkt);
 public sealed record MetadataDto(bool Aan, string Taal, bool SleutelIngesteld);
 public sealed record MetadataWijziging(bool Aan, string? Taal, string? Sleutel);
 public sealed record BlacklistDto(string Url, int Aantal, DateTimeOffset? Bijgewerkt);
@@ -882,12 +1022,29 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(MovieHashAntwoord))]
 [JsonSerializable(typeof(List<NZBstreamer.Core.Streamen.Ondertitel>))]
 [JsonSerializable(typeof(PluginWachtwoord))]
+[JsonSerializable(typeof(AanmeldVerzoek))]
+[JsonSerializable(typeof(EersteGebruikerVerzoek))]
+[JsonSerializable(typeof(GebruikersStatus))]
+[JsonSerializable(typeof(GebruikerAanmaak))]
+[JsonSerializable(typeof(GebruikerWijziging))]
+[JsonSerializable(typeof(GebruikerInfo))]
+[JsonSerializable(typeof(List<GebruikerInfo>))]
+[JsonSerializable(typeof(WachtwoordWijziging))]
+[JsonSerializable(typeof(GebruikersVoorkeuren))]
+[JsonSerializable(typeof(GebruikersVoorkeurenWijziging))]
+[JsonSerializable(typeof(ApiSleutelAanmaak))]
+[JsonSerializable(typeof(ApiSleutelEenmalig))]
+[JsonSerializable(typeof(List<ApiSleutelInfo>))]
+[JsonSerializable(typeof(GebruikersExport))]
+[JsonSerializable(typeof(GebruikerExport))]
+[JsonSerializable(typeof(List<GebruikerExport>))]
 [JsonSerializable(typeof(PluginStatusWijziging))]
 [JsonSerializable(typeof(PluginImport))]
 [JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(IReadOnlyList<PluginStatus>))]
 [JsonSerializable(typeof(Dictionary<string, JsonElement>))]
 [JsonSerializable(typeof(BibliotheekVerzoek))]
+[JsonSerializable(typeof(BibliotheekHerstel))]
 [JsonSerializable(typeof(BibliotheekInstellingen))]
 [JsonSerializable(typeof(NZBstreamer.Core.Bibliotheek.BibliotheekItem))]
 [JsonSerializable(typeof(List<NZBstreamer.Core.Bibliotheek.BibliotheekItem>))]

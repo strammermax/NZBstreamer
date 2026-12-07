@@ -10,7 +10,8 @@ public sealed record Reactie(string MessageId, string Poster, DateTimeOffset Dat
 
 public sealed record SpotZoekVraag(string? Tekst = null, int? Categorie = null, IReadOnlyList<string>? SubCats = null,
     string? Poster = null, int Pagina = 1, int PerPagina = 50, bool Gegroepeerd = false, string? Groep = null,
-    string? Veld = null, string? Jaar = null, string? Sorteer = null, bool? Oplopend = null, bool Bewaard = false);
+    string? Veld = null, string? Jaar = null, string? Sorteer = null, bool? Oplopend = null, bool Bewaard = false,
+    IReadOnlyList<string>? BewaardeIds = null);
 
 public sealed record SpotterAantal(string Poster, int Aantal);
 /// <summary>Nieuwe spots per categorie (zelfde sleutels als de webclient) en de actiefste spotters.</summary>
@@ -538,7 +539,17 @@ public sealed class SpotIndex : IDisposable
             waar.Add("(" + string.Join(" OR ", voorwaarden) + ")");
         }
         if (!string.IsNullOrWhiteSpace(v.Groep)) { waar.Add("s.groep = $k"); cmd.Parameters.AddWithValue("$k", v.Groep); }
-        if (v.Bewaard) waar.Add("s.messageid IN (SELECT messageid FROM bewaard)");
+        if (v.BewaardeIds is { } ids)
+        {
+            if (ids.Count == 0) waar.Add("0");
+            else
+            {
+                var parameters = new List<string>(ids.Count);
+                for (var n = 0; n < ids.Count; n++) { var naam = "$b" + n; parameters.Add(naam); cmd.Parameters.AddWithValue(naam, ids[n]); }
+                waar.Add($"s.messageid IN ({string.Join(',', parameters)})");
+            }
+        }
+        else if (v.Bewaard) waar.Add("s.messageid IN (SELECT messageid FROM bewaard)");
         waar.Add("(s.spotterid IS NULL OR s.spotterid NOT IN (SELECT spotterid FROM geblokkeerd UNION ALL SELECT spotterid FROM zwartelijst))");
         waar.Add("s.messageid NOT IN (SELECT messageid FROM verborgen)");
         var filter = "WHERE " + string.Join(" AND ", waar);

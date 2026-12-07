@@ -17,6 +17,7 @@ public sealed class StrmBibliotheek
 {
     private readonly string verbinding;
     private readonly Lock schrijven = new();
+    public Func<string, string, string>? StreamAdres { get; set; }
 
     public StrmBibliotheek(string dataMap)
     {
@@ -90,7 +91,7 @@ public sealed class StrmBibliotheek
     {
         var relatief = RelatiefPad(releaseNaam, titel, jaar);
         var pad = Binnen(map, relatief);
-        var adres = basisUrl.TrimEnd('/') + "/api/stream/" + Uri.EscapeDataString(nzbId);
+        var adres = StreamAdres?.Invoke(basisUrl, nzbId) ?? basisUrl.TrimEnd('/') + "/api/stream/" + Uri.EscapeDataString(nzbId);
         lock (schrijven)
         {
             if (Item(nzbId) is { } oud && oud.Pad != relatief) VerwijderBestand(map, oud.Pad);
@@ -142,6 +143,24 @@ public sealed class StrmBibliotheek
         while (r.Read()) uit.Add(new BibliotheekItem(r.GetString(0), r.GetString(1), r.GetString(2), DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(3)),
             r.IsDBNull(4) ? null : r.GetString(4), r.GetInt32(5) == 1));
         return uit;
+    }
+
+    /// <summary>Vervangt alle streamadressen, zodat bestaande .strm-bestanden na accountactivering sleutels krijgen.</summary>
+    public int VernieuwStreamAdressen(string map, Func<string, string> maakAdres)
+    {
+        var items = Lijst();
+        lock (schrijven)
+        {
+            foreach (var item in items)
+            {
+                var pad = Binnen(map, item.Pad);
+                if (!File.Exists(pad)) continue;
+                var tijdelijk = pad + ".nieuw";
+                File.WriteAllText(tijdelijk, maakAdres(item.NzbId) + "\n");
+                File.Move(tijdelijk, pad, overwrite: true);
+            }
+        }
+        return items.Count(i => File.Exists(Binnen(map, i.Pad)));
     }
 
     /// <summary>Volledig pad, en zeker binnen <paramref name="map"/> (geen ../ ontsnapping).</summary>
