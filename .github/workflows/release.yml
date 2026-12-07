@@ -43,6 +43,9 @@ jobs:
         shell: bash
       - uses: actions/download-artifact@v4
         with: { name: web, path: out/wwwroot }
+      - name: Plugins inpakken
+        shell: pwsh
+        run: ./plugins.ps1 -Aot -Rid ${{ matrix.rid }}
       - name: Inpakken
         shell: bash
         run: |
@@ -53,7 +56,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: pakket-${{ matrix.rid }}
-          path: nzbstreamer-*
+          path: |
+            nzbstreamer-*
+            dist/plugins/*.zip
           retention-days: 1
 
   release:
@@ -65,8 +70,10 @@ jobs:
       - name: GitHub-release
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          sha256sum nzbstreamer-* > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" nzbstreamer-* SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+          shopt -s globstar
+          mv **/plugin-*.zip . 2>/dev/null || true
+          sha256sum nzbstreamer-*.* plugin-*.zip > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" nzbstreamer-*.* plugin-*.zip SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
 
   docker:
     runs-on: ubuntu-latest

@@ -19,3 +19,4 @@ HTML-template/
 
 # Ruwe aantekeningen van de PC (bevatten beschrijvingen per stuk Loek-code; alleen het eindverslag gaat in git)
 docs/functioneel/notities/
+/dist/

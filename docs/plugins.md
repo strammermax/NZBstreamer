@@ -80,3 +80,7 @@ Start-plugin. Bazarr nog niet: dat leest ondertitelbestanden naast een eigen vid
   taal van voorkeur → moviehash klopt → best passende release (gedeelde woorden, +5 voor de releasegroep) → niet voor
   slechthorenden → meest gedownload. "Alleen buitenlandse delen" valt af.
 - `GET /api/plugin/ondertitels/ondertitel/{id}` → WebVTT. Zoekresultaten 12 uur in de cache, ondertitels blijvend.
+
+## Installatie-ZIP's maken
+`pwsh plugins.ps1` zet van elke plugin een ZIP in `dist/plugins/` voor deze PC (.NET 10 nodig). Kies die bij
+Plugins → "Plugin installeren". Bij een release (tag `v*`) staan er per platform AOT-ZIP's bij de GitHub-release.

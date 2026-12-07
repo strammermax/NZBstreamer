@@ -1,0 +1,20 @@
+# Maakt installatie-ZIP's van de plugins in src/Plugins, om bij Plugins -> "Plugin installeren" te kiezen.
+#   pwsh plugins.ps1                  alle plugins (behalve het voorbeeld), voor deze PC (.NET 10 nodig)
+#   pwsh plugins.ps1 -Aot -Rid linux-x64   los draaiende AOT-versie (C++-buildtools of Linux nodig)
+param([string]$Rid, [switch]$Aot, [string]$Uit = (Join-Path $PSScriptRoot 'dist/plugins'))
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+if (-not $Rid) { $Rid = if ($IsWindows) { 'win-x64' } elseif ((uname -m) -eq 'aarch64') { 'linux-arm64' } else { 'linux-x64' } }
+New-Item -ItemType Directory -Force $Uit | Out-Null
+foreach ($map in Get-ChildItem (Join-Path $PSScriptRoot 'src/Plugins') -Directory | Where-Object Name -ne 'Voorbeeld') {
+    $manifest = Get-Content (Join-Path $map.FullName 'plugin.json') -Raw | ConvertFrom-Json
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) "nzbs-plugin-$($manifest.id)-$([guid]::NewGuid().ToString('N'))"
+    $opties = if ($Aot) { @() } else { @('-p:PublishAot=false', '--self-contained', 'false') }
+    dotnet publish $map.FullName -c Release -r $Rid -o $tmp @opties | Out-Null
+    Get-ChildItem $tmp -Include *.pdb, *.dbg -Recurse | Remove-Item
+    $zip = Join-Path $Uit "plugin-$($manifest.id)-$($manifest.versie)-$Rid.zip"
+    if (Test-Path $zip) { Remove-Item $zip }
+    Compress-Archive -Path (Join-Path $tmp '*') -DestinationPath $zip
+    Remove-Item $tmp -Recurse -Force
+    Write-Host "Gemaakt: $zip"
+}
