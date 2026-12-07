@@ -93,6 +93,7 @@ export interface FilmInfo {
   jaar: number | null
   overzicht: string | null
   poster: string | null       // volledig adres op image.tmdb.org (w342)
+  trailer?: string | null     // volledig YouTube-adres, of null
   achtergrond: string | null  // w1280
   imdbId: string | null
   waardering: number | null

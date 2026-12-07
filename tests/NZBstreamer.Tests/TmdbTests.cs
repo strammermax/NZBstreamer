@@ -28,7 +28,9 @@ public class TmdbTests
     private const string Film = """
         {"id":634649,"title":"Spider-Man: No Way Home","release_date":"2021-12-15","overview":"Peter...","poster_path":"/p.jpg",
          "backdrop_path":"/a.jpg","vote_average":7.94,"vote_count":20000,"genres":[{"name":"Actie"},{"name":"Avontuur"}],
-         "external_ids":{"imdb_id":"tt10872600"}}
+         "external_ids":{"imdb_id":"tt10872600"},
+         "videos":{"results":[{"site":"YouTube","type":"Teaser","key":"teaser1","official":true},{"site":"Vimeo","type":"Trailer","key":"vimeo"},
+          {"site":"YouTube","type":"Trailer","key":"fan","official":false},{"site":"YouTube","type":"Trailer","key":"echt-1_A","official":true}]}}
         """;
 
     private static (HttpStatusCode, string) Standaard(HttpRequestMessage r)
@@ -52,6 +54,7 @@ public class TmdbTests
             Assert.That(info!.Titel, Is.EqualTo("Spider-Man: No Way Home"));
             Assert.That(info.Jaar, Is.EqualTo(2021));
             Assert.That(info.ImdbId, Is.EqualTo("tt10872600"));
+            Assert.That(info.Trailer, Is.EqualTo("https://www.youtube.com/watch?v=echt-1_A"));
             Assert.That(info.Poster, Is.EqualTo("https://image.tmdb.org/t/p/w342/p.jpg"));
             Assert.That(info.Achtergrond, Is.EqualTo("https://image.tmdb.org/t/p/w1280/a.jpg"));
             Assert.That(info.Waardering, Is.EqualTo(7.9));
@@ -62,7 +65,7 @@ public class TmdbTests
         var weer = await new Tmdb(map, () => "abc123", () => "nl-NL", nep).ZoekAsync("Spider Man No Way Home 2021 1080p");
         Assert.That(nep.Verzoeken, Has.Count.EqualTo(tel), "tweede keer uit de cache");
         Assert.That(weer, Is.EqualTo(info).Using<FilmInfo>((a, b) => a.Titel == b.Titel && a.Poster == b.Poster && a.ImdbId == b.ImdbId
-            && a.Jaar == b.Jaar && a.Waardering == b.Waardering && a.Genres.SequenceEqual(b.Genres) && a.Achtergrond == b.Achtergrond));
+            && a.Jaar == b.Jaar && a.Waardering == b.Waardering && a.Genres.SequenceEqual(b.Genres) && a.Achtergrond == b.Achtergrond && a.Trailer == b.Trailer));
     }
 
     [Test]

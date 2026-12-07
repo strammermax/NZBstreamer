@@ -9,7 +9,7 @@ namespace NZBstreamer.Core.Metadata;
 
 /// <summary>Filminfo van TMDB (2.5). Afbeeldingen zijn volledige adressen op image.tmdb.org.</summary>
 public sealed record FilmInfo(long TmdbId, string Soort, string Titel, int? Jaar, string? Overzicht, string? Poster, string? Achtergrond,
-    string? ImdbId, double? Waardering, int? Stemmen, string[] Genres);
+    string? ImdbId, double? Waardering, int? Stemmen, string[] Genres, string? Trailer = null);
 
 /// <summary>TMDB gaf een fout (401 = sleutel ongeldig).</summary>
 public sealed class TmdbFout(HttpStatusCode status, string melding) : Exception(melding)
@@ -61,7 +61,7 @@ public sealed class Tmdb
 
     /// <summary>Cachesleutel: film = titel+jaar, serie = alleen de titel (info per serie, niet per aflevering).</summary>
     internal static string Sleutel(ReleaseInfo r, string taal) =>
-        (r.IsSerie ? "serie|" + ReleaseNaam.Normaal(r.Titel) : "film|" + ReleaseNaam.Normaal(r.Titel) + "|" + r.Jaar) + "|" + taal;
+        (r.IsSerie ? "serie|" + ReleaseNaam.Normaal(r.Titel) : "film|" + ReleaseNaam.Normaal(r.Titel) + "|" + r.Jaar) + "|" + taal + "|2";      // "|2": opnieuw ophalen sinds de trailer erbij zit
 
     /// <summary>Info voor een release- of spottitel; null = niet gevonden. Gooit <see cref="TmdbFout"/> of HttpRequestException.</summary>
     public async Task<FilmInfo?> ZoekAsync(string titel, CancellationToken ct = default)
@@ -91,7 +91,7 @@ public sealed class Tmdb
             if (res.GetArrayLength() == 0) return null;
             id = res[0].GetProperty("id").GetInt64();
         }
-        using var d = await HaalAsync($"{soort}/{id}", [("language", t), ("append_to_response", "external_ids")], ct);
+        using var d = await HaalAsync($"{soort}/{id}", [("language", t), ("append_to_response", "external_ids,videos"), ("include_video_language", t.Split('-')[0] + ",en,null")], ct);
         return Lees(d.RootElement, soort == "tv" ? "serie" : "film");
     }
 
@@ -107,7 +107,21 @@ public sealed class Tmdb
         int? stemmen = e.TryGetProperty("vote_count", out var vc) && vc.TryGetInt32(out var iv) && iv > 0 ? iv : null;
         return new FilmInfo(e.GetProperty("id").GetInt64(), soort, S(soort == "serie" ? "name" : "title") ?? "", jaar, S("overview"),
             S("poster_path") is { } p ? Beeld + "w342" + p : null, S("backdrop_path") is { } a ? Beeld + "w1280" + a : null,
-            string.IsNullOrEmpty(imdb) ? null : imdb, cijfer, stemmen, genres);
+            string.IsNullOrEmpty(imdb) ? null : imdb, cijfer, stemmen, genres, S("trailer") ?? Trailer(e));
+    }
+
+    /// <summary>Beste YouTube-trailer uit "videos": officiële trailer eerst, anders een andere trailer of teaser.</summary>
+    private static string? Trailer(JsonElement e)
+    {
+        if (!e.TryGetProperty("videos", out var v) || !v.TryGetProperty("results", out var res) || res.ValueKind != JsonValueKind.Array) return null;
+        static string T(JsonElement x, string naam) => x.TryGetProperty(naam, out var w) && w.ValueKind == JsonValueKind.String ? w.GetString()! : "";
+        var sleutel = res.EnumerateArray()
+            .Where(x => T(x, "site") == "YouTube" && T(x, "type") is "Trailer" or "Teaser")
+            .OrderBy(x => T(x, "type") == "Trailer" ? 0 : 1)
+            .ThenBy(x => x.TryGetProperty("official", out var o) && o.ValueKind == JsonValueKind.True ? 0 : 1)
+            .Select(x => T(x, "key"))
+            .FirstOrDefault(k => k.Length is > 0 and <= 20 && k.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'));
+        return sleutel is null ? null : "https://www.youtube.com/watch?v=" + sleutel;
     }
 
     private async Task<JsonDocument> HaalAsync(string pad, List<(string Naam, string Waarde)> vraag, CancellationToken ct)
@@ -165,6 +179,7 @@ public sealed class Tmdb
                 if (info.ImdbId is { } i) w.WriteString("imdb_id", i);
                 if (info.Waardering is { } v) w.WriteNumber("vote_average", v);
                 if (info.Stemmen is { } s) w.WriteNumber("vote_count", s);
+                if (info.Trailer is { } tr) w.WriteString("trailer", tr);
                 w.WriteStartArray("genres");
                 foreach (var g in info.Genres) { w.WriteStartObject(); w.WriteString("name", g); w.WriteEndObject(); }
                 w.WriteEndArray();
