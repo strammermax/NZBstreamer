@@ -125,3 +125,7 @@ Antwoorden:
 ## Bewaarde spots (watchlist)
 `GET /api/spots/bewaard` → message-ids · `PUT`/`DELETE /api/spots/{messageId}/bewaard` → 204 ·
 `GET /api/spots?bewaard=true` → alleen bewaarde spots. Bewaarde spots gaan mee in de volledige export.
+
+## Aantallen
+`GET /api/spots/aantallen?uren=24&spotterUren=72` → `{beeld, series, boeken, erotiek, muziek, spellen, applicaties, spotters:[{poster, aantal}]}`
+(geblokkeerde en verborgen spots tellen niet mee; `uren` 1 tot 744).

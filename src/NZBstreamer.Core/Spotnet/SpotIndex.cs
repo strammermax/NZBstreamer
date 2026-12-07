@@ -12,6 +12,10 @@ public sealed record SpotZoekVraag(string? Tekst = null, int? Categorie = null, 
     string? Poster = null, int Pagina = 1, int PerPagina = 50, bool Gegroepeerd = false, string? Groep = null,
     string? Veld = null, string? Jaar = null, string? Sorteer = null, bool? Oplopend = null, bool Bewaard = false);
 
+public sealed record SpotterAantal(string Poster, int Aantal);
+/// <summary>Nieuwe spots per categorie (zelfde sleutels als de webclient) en de actiefste spotters.</summary>
+public sealed record SpotAantallen(int Beeld, int Series, int Boeken, int Erotiek, int Muziek, int Spellen, int Applicaties, IReadOnlyList<SpotterAantal> Spotters);
+
 public sealed record SpotLijst(int Totaal, IReadOnlyList<SpotRij> Spots);
 
 /// <summary>Geblokkeerde spotter (op spotter-id: de naam kan iedereen gebruiken, de sleutel niet).</summary>
@@ -481,6 +485,31 @@ public sealed class SpotIndex : IDisposable
         using var cmd = c.CreateCommand();
         cmd.CommandText = "SELECT COUNT(*) FROM spots";
         return Convert.ToInt32(cmd.ExecuteScalar());
+    }
+
+    /// <summary>Tellingen voor het menu en de bovenbalk; geblokkeerde en verborgen spots tellen niet mee.</summary>
+    public SpotAantallen Aantallen(DateTimeOffset sinds, DateTimeOffset spottersSinds, int topSpotters = 3)
+    {
+        const string zichtbaar = "(spotterid IS NULL OR spotterid NOT IN (SELECT spotterid FROM geblokkeerd UNION ALL SELECT spotterid FROM zwartelijst)) AND messageid NOT IN (SELECT messageid FROM verborgen)";
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = $"""
+            SELECT COALESCE(SUM(categorie = 0 AND subcats LIKE '%|z0|%'), 0), COALESCE(SUM(categorie = 0 AND subcats LIKE '%|z1|%'), 0),
+                   COALESCE(SUM(categorie = 0 AND subcats LIKE '%|z2|%'), 0), COALESCE(SUM(categorie = 0 AND subcats LIKE '%|z3|%'), 0),
+                   COALESCE(SUM(categorie = 1), 0), COALESCE(SUM(categorie = 2), 0), COALESCE(SUM(categorie = 3), 0)
+            FROM spots WHERE datum >= $a AND {zichtbaar};
+            SELECT poster, COUNT(*) FROM spots WHERE datum >= $b AND {zichtbaar} GROUP BY poster ORDER BY COUNT(*) DESC, poster LIMIT $n;
+            """;
+        cmd.Parameters.AddWithValue("$a", sinds.ToUnixTimeSeconds());
+        cmd.Parameters.AddWithValue("$b", spottersSinds.ToUnixTimeSeconds());
+        cmd.Parameters.AddWithValue("$n", Math.Clamp(topSpotters, 0, 20));
+        using var r = cmd.ExecuteReader();
+        r.Read();
+        var n = Enumerable.Range(0, 7).Select(r.GetInt32).ToArray();
+        r.NextResult();
+        var spotters = new List<SpotterAantal>();
+        while (r.Read()) spotters.Add(new SpotterAantal(r.GetString(0), r.GetInt32(1)));
+        return new SpotAantallen(n[0], n[1], n[2], n[3], n[4], n[5], n[6], spotters);
     }
 
     /// <summary>Zoeken: tekst via FTS5 (woorden, prefix met *), filters op categorie/subcategorie/afzender; nieuwste eerst.</summary>

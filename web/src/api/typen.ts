@@ -169,3 +169,9 @@ export interface Blacklist { url: string; aantal: number; bijgewerkt: string | n
 
 // Alle instellingen. POST /api/instellingen/export { wachtwoord } (min. 8) → bestand nzbstreamer-instellingen.nzbs;
 // POST /api/instellingen/import { wachtwoord, bestand: base64 } → 204; 400 → { melding }. Zelfde body als PluginImport.
+
+// Menu en bovenbalk. GET /api/spots/aantallen?uren=24&spotterUren=72
+export interface SpotAantallen {
+  beeld: number; series: number; boeken: number; erotiek: number; muziek: number; spellen: number; applicaties: number
+  spotters: { poster: string; aantal: number }[]   // actiefste eerst, hoogstens 3
+}

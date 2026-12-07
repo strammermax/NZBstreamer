@@ -480,6 +480,9 @@ app.MapGet("/api/spots", (string? q, int? categorie, string? sub, string? poster
     index.Zoek(new SpotZoekVraag(q, categorie, sub?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
         poster, pagina ?? 1, perPagina ?? 50, gegroepeerd ?? false, groep, veld, jaar, sorteer, oplopend, bewaard ?? false)));
 app.MapGet("/api/spots/sync", (SpotSync sync) => sync.Status);
+// Menu en bovenbalk: nieuwe spots per categorie (standaard 24 uur) en actiefste spotters (standaard 72 uur).
+app.MapGet("/api/spots/aantallen", (int? uren, int? spotterUren, SpotIndex index) =>
+    index.Aantallen(DateTimeOffset.UtcNow.AddHours(-Math.Clamp(uren ?? 24, 1, 24 * 31)), DateTimeOffset.UtcNow.AddHours(-Math.Clamp(spotterUren ?? 72, 1, 24 * 31))));
 // Blokkeren (2.6): op spotter-id; spots en reacties van geblokkeerde spotters verdwijnen uit de lijsten.
 app.MapGet("/api/spots/geblokkeerd", (SpotIndex index) => index.Blokkades());
 app.MapPost("/api/spots/geblokkeerd", async (BlokkeerVerzoek v, SpotIndex index, CancellationToken ct) =>
@@ -834,6 +837,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(Melding))]
 [JsonSerializable(typeof(DownloadStatus))]
 [JsonSerializable(typeof(SpotLijst))]
+[JsonSerializable(typeof(SpotAantallen))]
 [JsonSerializable(typeof(SyncStatus))]
 [JsonSerializable(typeof(SpotVolledig))]
 [JsonSerializable(typeof(AchtergrondInstellingen))]
