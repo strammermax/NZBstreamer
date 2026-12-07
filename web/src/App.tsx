@@ -37,7 +37,7 @@ export default function App() {
   const [nieuweVersie, setNieuweVersie] = useState(false)
   const versieVernieuwd = useRef(false)
   useEffect(() => {
-    const media = window.matchMedia?.('(max-width: 760px)')
+    const media = window.matchMedia?.('(max-width: 991.98px)')
     if (!media) return
     const wijzig = () => { setCompact(media.matches); if (!media.matches) setMenuOpen(false) }
     wijzig()
@@ -79,51 +79,55 @@ export default function App() {
     window.addEventListener('dragover', over); window.addEventListener('drop', drop)
     return () => { window.removeEventListener('dragover', over); window.removeEventListener('drop', drop) }
   }, [])
-  if (route.scherm === 'speler' && route.los) return <main className={styles.app}><Speler releaseId={route.releaseId} standalone bestand={route.bestand} /></main>
+  if (route.scherm === 'speler' && route.los) return <main className={styles.standalone}><Speler releaseId={route.releaseId} standalone bestand={route.bestand} /></main>
   const pagina = ({ posters: 'Spots', detail: 'Spots', nzb: 'NZB', speler: 'Speler', bibliotheek: 'Bibliotheek', downloads: 'Downloads', status: 'Overzicht', plugins: 'Plugins', instellingen: 'Instellingen' } as Record<string, string>)[route.scherm]
   return (
-    <div className={`${styles.app} ${compact ? styles.compact : ''} ${menuOpen ? styles.menuOpen : ''}`}>
-      <header className={styles.kop}>
-        {compact && <button type="button" className={styles.menuKnop} aria-label={menuOpen ? 'Navigatiemenu sluiten' : 'Navigatiemenu openen'} aria-expanded={menuOpen} aria-controls="hoofdnavigatie" onClick={() => setMenuOpen(open => !open)}>{menuOpen ? '×' : '☰'}</button>}
-        <h1><a href="#/" aria-label="NZBstreamer, naar Spots">NZBstreamer</a></h1>
-        <div className={styles.kopActies}>
-          <span className={styles.paginatitel}>{pagina}</span>
+    <div className={`app-wrap ${menuOpen ? 'app-mobile-menu-open' : ''}`}>
+      <header className={`app-header ${styles.header}`}>
+        {compact && <button type="button" className={`mobile-menu-icon ${styles.menuKnop}`} aria-label={menuOpen ? 'Navigatiemenu sluiten' : 'Navigatiemenu openen'} aria-expanded={menuOpen} aria-controls="hoofdnavigatie" onClick={() => setMenuOpen(open => !open)}>
+          <svg className="sa-icon" aria-hidden="true"><use href="/icons/sprite.svg#menu" /></svg>
+        </button>}
+        <h1 className={styles.brand}><a href="#/" aria-label="NZBstreamer, naar Spots">NZBstreamer</a></h1>
+        <div className={styles.pageTitle}>{pagina}</div>
+        <div className={styles.headerActions}>
           <NzbKnop />
           <ServerStatus />
-          <div className={styles.hulpmiddelen}>
-            <button type="button" className={styles.hulpKnop} aria-label="Sneltoetshulp openen" title="Sneltoetsen (?)" onClick={() => setHulpOpen(true)}>?</button>
-            <a className={styles.instellingen} href="#/instellingen" aria-label="Instellingen" aria-current={route.scherm === 'instellingen' ? 'page' : undefined} title="Instellingen">
-              <span aria-hidden="true">&#9881;</span>
-            </a>
-          </div>
+          <button type="button" className={`btn btn-system ${styles.hulpKnop}`} aria-label="Sneltoetshulp openen" title="Sneltoetsen (?)" onClick={() => setHulpOpen(true)}>?</button>
+          <a className={`btn btn-system ${styles.instellingen}`} href="#/instellingen" aria-label="Instellingen" aria-current={route.scherm === 'instellingen' ? 'page' : undefined} title="Instellingen">
+            <svg className="sa-icon" aria-hidden="true"><use href="/icons/sprite.svg#settings" /></svg>
+          </a>
         </div>
       </header>
-      {(!compact || menuOpen) && <aside id="hoofdnavigatie" className={styles.zijbalk} aria-label="Navigatie">
-        <div className={styles.navLabel}>WERKRUIMTE</div>
-        <nav className={styles.navigatie} aria-label="Hoofdnavigatie">
-          <a className={styles.navlink} href="#/" onClick={() => setMenuOpen(false)} aria-current={['posters', 'detail'].includes(route.scherm) ? 'page' : undefined}><span aria-hidden="true">▦</span> Spots</a>
-          <a className={styles.navlink} href="#/bibliotheek" onClick={() => setMenuOpen(false)} aria-current={route.scherm === 'bibliotheek' ? 'page' : undefined}><span aria-hidden="true">▤</span> Bibliotheek</a>
-          <a className={styles.navlink} href="#/downloads" onClick={() => setMenuOpen(false)} aria-current={route.scherm === 'downloads' ? 'page' : undefined}><span aria-hidden="true">⇩</span> Downloads</a>
-          <a className={styles.navlink} href="#/status" onClick={() => setMenuOpen(false)} aria-current={route.scherm === 'status' ? 'page' : undefined}><span aria-hidden="true">◫</span> Overzicht</a>
+      {(!compact || menuOpen) && <aside id="hoofdnavigatie" className="app-sidebar d-flex flex-column" aria-label="Navigatie">
+        <a className={`app-logo ${styles.sideLogo}`} href="#/" aria-label="NZBstreamer, naar Spots">NZBstreamer</a>
+        <nav className="primary-nav flex-grow-1" aria-label="Hoofdnavigatie">
+          <ul className="nav-menu">
+            <li className="nav-title"><span>Werkruimte</span></li>
+            <li className={['posters', 'detail'].includes(route.scherm) ? 'active' : ''}><a href="#/" onClick={() => setMenuOpen(false)} aria-current={['posters', 'detail'].includes(route.scherm) ? 'page' : undefined}><svg className="sa-icon" aria-hidden="true"><use href="/icons/sprite.svg#film" /></svg><span className="nav-link-text">Spots</span></a></li>
+            <li className={route.scherm === 'bibliotheek' ? 'active' : ''}><a href="#/bibliotheek" onClick={() => setMenuOpen(false)} aria-current={route.scherm === 'bibliotheek' ? 'page' : undefined}><svg className="sa-icon" aria-hidden="true"><use href="/icons/sprite.svg#film" /></svg><span className="nav-link-text">Bibliotheek</span></a></li>
+            <li className={route.scherm === 'downloads' ? 'active' : ''}><a href="#/downloads" onClick={() => setMenuOpen(false)} aria-current={route.scherm === 'downloads' ? 'page' : undefined}><svg className="sa-icon" aria-hidden="true"><use href="/icons/sprite.svg#download" /></svg><span className="nav-link-text">Downloads</span></a></li>
+            <li className={route.scherm === 'status' ? 'active' : ''}><a href="#/status" onClick={() => setMenuOpen(false)} aria-current={route.scherm === 'status' ? 'page' : undefined}><svg className="sa-icon" aria-hidden="true"><use href="/icons/sprite.svg#activity" /></svg><span className="nav-link-text">Overzicht</span></a></li>
+            <li className="nav-title"><span>Beheer</span></li>
+            <li className={route.scherm === 'plugins' ? 'active' : ''}><a href="#/plugins" onClick={() => setMenuOpen(false)} aria-current={route.scherm === 'plugins' ? 'page' : undefined}><svg className="sa-icon" aria-hidden="true"><use href="/icons/sprite.svg#package" /></svg><span className="nav-link-text">Plugins</span></a></li>
+            <li className={route.scherm === 'instellingen' ? 'active' : ''}><a href="#/instellingen" onClick={() => setMenuOpen(false)} aria-current={route.scherm === 'instellingen' ? 'page' : undefined}><svg className="sa-icon" aria-hidden="true"><use href="/icons/sprite.svg#settings" /></svg><span className="nav-link-text">Instellingen</span></a></li>
+          </ul>
         </nav>
-        <div className={styles.navLabel}>BEHEER</div>
-        <nav className={styles.navigatie} aria-label="Beheer">
-          <a className={styles.navlink} href="#/plugins" onClick={() => setMenuOpen(false)} aria-current={route.scherm === 'plugins' ? 'page' : undefined}><span aria-hidden="true">⌘</span> Plugins</a>
-          <a className={styles.navlink} href="#/instellingen" onClick={() => setMenuOpen(false)} aria-current={route.scherm === 'instellingen' ? 'page' : undefined}><span aria-hidden="true">⚙</span> Instellingen</a>
-        </nav>
-        <div className={styles.zijbalkVoet}><span className={styles.punt} /> NZBstreamer</div>
+        <div className="nav-footer"><span>NZBstreamer</span></div>
       </aside>}
-      <div className={styles.inhoud}>
-        {route.scherm === 'instellingen' && <Instellingen />}
-        {route.scherm === 'plugins' && <Plugins />}
-        {route.scherm === 'bibliotheek' && <Bibliotheek />}
-        {route.scherm === 'downloads' && <Downloads />}
-        {route.scherm === 'status' && <StatusOverzicht />}
-        {route.scherm === 'posters' && <Posters poster={route.poster} />}
-        {route.scherm === 'detail' && <SpotDetail id={route.id} groep={route.groep} versies={route.versies} melding={route.melding} />}
-        {route.scherm === 'speler' && <Speler releaseId={route.releaseId} context={route.context} bestand={route.bestand} />}
-        {route.scherm === 'nzb' && <NzbDetail id={route.id} />}
-      </div>
+      <main className="app-body">
+        <div className="app-content"><div className={`content-wrapper ${styles.content}`}><div className="main-content">
+          {route.scherm === 'instellingen' && <Instellingen />}
+          {route.scherm === 'plugins' && <Plugins />}
+          {route.scherm === 'bibliotheek' && <Bibliotheek />}
+          {route.scherm === 'downloads' && <Downloads />}
+          {route.scherm === 'status' && <StatusOverzicht />}
+          {route.scherm === 'posters' && <Posters poster={route.poster} />}
+          {route.scherm === 'detail' && <SpotDetail id={route.id} groep={route.groep} versies={route.versies} melding={route.melding} />}
+          {route.scherm === 'speler' && <Speler releaseId={route.releaseId} context={route.context} bestand={route.bestand} />}
+          {route.scherm === 'nzb' && <NzbDetail id={route.id} />}
+        </div></div></div>
+      </main>
+      <div className={`backdrop sidenav-backdrop ${styles.backdrop}`} aria-hidden="true" data-toggleclass="app-mobile-menu-open" onClick={() => setMenuOpen(false)} />
       {nieuweVersie && <div className={styles.pwaBanner} role="status"><span>Nieuwe versie beschikbaar</span><button type="button" onClick={() => { versieVernieuwd.current = true; navigator.serviceWorker.controller?.postMessage({ type: 'SKIP_WAITING' }) }}>Nieuwe versie — vernieuwen</button></div>}
       {hulpOpen && <SneltoetsHulp sluiten={() => setHulpOpen(false)} />}
     </div>

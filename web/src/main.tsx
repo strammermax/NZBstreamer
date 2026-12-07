@@ -2,7 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
-import './basis.css'
+import './assets/sass/smartapp.scss'
+import './smartadmin.css'
 
 const client = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000 } } })
 

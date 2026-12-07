@@ -10,7 +10,7 @@ describe('PWA shell', () => {
     expect(manifest.name).toBe('NZBstreamer')
     expect(manifest.short_name).toBe('NZBstreamer')
     expect(manifest.display).toBe('standalone')
-    expect(manifest.theme_color).toBe('#0b1120')
+    expect(manifest.theme_color).toBe('#212529')
     expect(manifest.icons.map((icon: { sizes: string }) => icon.sizes)).toEqual(['192x192', '512x512'])
   })
 

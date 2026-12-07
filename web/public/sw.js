@@ -10,7 +10,7 @@ self.addEventListener('install', function (event) {
     var bestanden = Array.from(html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g), function (match) { return match[1] })
     var cache = await caches.open(CACHE_NAME)
     await cache.put('/', antwoord)
-    await cache.addAll(['/manifest.webmanifest', '/cachebeleid.js', '/icons/icon-192.svg', '/icons/icon-512.svg'].concat(bestanden))
+    await cache.addAll(['/manifest.webmanifest', '/cachebeleid.js', '/icons/icon-192.svg', '/icons/icon-512.svg', '/icons/sprite.svg'].concat(bestanden))
   })())
 })
 
