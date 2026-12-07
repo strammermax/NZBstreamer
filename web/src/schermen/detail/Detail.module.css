@@ -95,3 +95,4 @@ a.label { text-decoration: none; }
 .meerKaart { display: flex; flex-direction: column; gap: 0.3rem; width: 120px; flex: none; padding: 0.3rem; font-size: 0.8rem; }
 .meerKaart img { width: 100%; border-radius: 6px; }
 @media (max-width: 800px) { .spotInhoud { grid-template-columns: 1fr; } .spotAfbeelding { width: 100%; max-width: 400px; } }
+@media (max-width: 650px) { .spotKop { flex-wrap: wrap; } .spotKop h2 { flex: 1 1 100%; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; } }

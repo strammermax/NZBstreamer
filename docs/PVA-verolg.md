@@ -96,11 +96,12 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 ## Nu bezig
 | Opdracht | Wie | Werk |
 |---|---|---|
-| 9.4 | Codex | Visuele en interactiecontrole van alle routes op desktop en smal scherm |
+| 035 | Codex | Zoek-/sorteerbediening en querystringstate in posterscherm |
 
 ## Recent afgerond
 | Opdracht | Wie | Resultaat | Commit | Verificatie |
 |---|---|---|---|---|
+| 038 | Codex | Bovenbalkacties desktop op één lijn en met linkermarge; Bibliotheek eigen sprite-icoon; mobiele statusuitslagen compact; spotdetailtitel op mobiel leesbaar afgebroken | commit na controle | Start.cmd met bestaande spots; screenshots `docs/op038-desktop.png` en `docs/op038-mobiel.png`; `pwsh build.ps1 -Snel`: 355 NUnit- en 129 webtests groen, productiebuild groen; lint met drie bestaande waarschuwingen |
 | 9.3 | Codex | SmartAdmin React-shell en Seed-stijlen geïntegreerd; routes en bestaande schermfuncties behouden | `300c10e` | `pwsh build.ps1 -Snel`: 353 server- en 128 webtests groen; lint en productiebuild groen |
 | 9.1 | Codex | Start-knop-/navigatiemapping en positionering van zoekfilters en spotdetailacties | `8f790b8` | `pwsh build.ps1 -Snel`: 351 server- en 128 webtests groen; lint en productiebuild groen |
 | 032 | Codex | Installeerbare PWA, service worker en mobiele navigatie | `ecb2e25` | `pwsh build.ps1 -Snel`: 351 server- en 128 webtests groen; lint en productiebuild groen |
