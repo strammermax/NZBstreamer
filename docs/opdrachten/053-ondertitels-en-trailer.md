@@ -22,6 +22,21 @@ Wat er al is: losse `.srt`/`.vtt` in de NZB, en de plugin `ondertitels` (online)
   `.m3u` mee kan.
 - Beeldondertitels (DVD/VobSub) via OCR: alleen een voorstel in het verslag (wat is er nodig op de machine).
 
+### Online zoeken zoals onze plugin `ondertitels`
+
+De plugin kan nu alleen drie sleutels, een volgorde en talen. Neem uit onze Start-plugin over:
+
+- Per dienst aan/uit en prioriteit. Per taal (eerst Nederlands, dan Engels) de diensten op volgorde; de eerste met een
+  resultaat wint (spaart het dagquotum). Binnen een dienst wint de best passende releasenaam; OpenSubtitles ook op
+  moviehash.
+- OpenSubtitles.com met API-sleutel **en** gebruikersnaam en wachtwoord (geheim): downloaden vraagt een login.
+- Dienst Bazarr: adres, API-sleutel (geheim) en padvertaling naar de gedeelde mediamap.
+- Alleen online zoeken als de release zelf geen Nederlandse ondertitel heeft.
+- Gevonden ondertitels bewaren; "niets gevonden" 12 uur onthouden, maar niet als een dienst een storing gaf. Eén
+  zoektocht tegelijk per film of aflevering.
+- Bij een aflevering op de achtergrond de volgende alvast zoeken (aan/uit, standaard aan).
+- Optioneel (standaard uit): zoeken vóór het uitpakken, en bij nieuwe spots (hooguit 20 per dag, geen erotiek).
+
 ## 2. Plugin `trailer` (`src/Plugins/Trailer`, naam "Bioscooptrailers")
 
 Terwijl een release wordt opgehaald, hersteld of uitgepakt, spelen **trailers van films die nu of binnenkort in de
@@ -40,6 +55,13 @@ Nederlandse bioscoop draaien**. Niet de trailer van de film die je klaarzet. Nee
 - Instellingen: aan/uit. Vermeld dat er verbinding met YouTube (`youtube-nocookie.com`), TMDB of KinoCheck wordt
   gemaakt.
 - Zonder plugin verandert er niets aan de speler. Het afspelen zelf maakt Claude in de webclient.
+
+## 3. Wachtstatus
+
+Het wachtscherm van onze webspeler toont de stappen Downloaden, Repareren, Uitpakken, Afspelen. Controleer of de
+downloadstatus daarvoor alles geeft en vul aan: fase, bytes binnen en totaal, snelheid, resterende tijd, ontbrekende
+stukjes, PAR2-stap en procent, uitpakken (archief x van y, bytes, snelheid, resterende tijd). Noem in het verslag de
+veldnamen; het scherm maakt Claude.
 
 ## Klaar wanneer
 

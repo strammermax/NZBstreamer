@@ -39,7 +39,8 @@ Sleutels en wachtwoorden nooit in een antwoord, log, foutmelding of URL in een f
 
 1. Gedeelde streamer + `jellystreamer`. Bestaande bibliotheek (map, adres, items) eenmalig overnemen.
 2. `embystreamer` en `kodistreamer`.
-3. `plexstreamer`: alleen Linux (FUSE), duidelijke melding op andere systemen. Eerst een kort voorstel in het verslag
+3. `plexstreamer`: Linux (FUSE) **en** Windows (WinFsp), net als onze eigen Start-plugin `startplexstreamer`; duidelijke
+   melding als het onderdeel ontbreekt. Posters en ondertitels uit de map gaan mee. Eerst een kort voorstel in het verslag
    (aanpak in .NET met Native AOT, wat er op de machine nodig is) en wachten op akkoord. Uitgangspunt is onze eigen
    werkende proef: virtuele map, bestandsgrootte vooraf opvragen, ingepakte en dode releases overslaan.
 
