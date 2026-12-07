@@ -4,6 +4,7 @@ import type { BibliotheekInstellingen, BibliotheekItem, PluginStatus, SpotSyncSt
 import styles from './ServerStatus.module.css'
 import instellingenStijl from '../instellingen/Instellingen.module.css'
 import ComponentCard from '@/components/ComponentCard'
+import { Logboek, Verbruik } from './VerbruikEnLogboek'
 import { Alert, Badge, Button, Table } from 'react-bootstrap'
 
 /** Toont of de server bereikbaar is; ververst elke 30 s. */
@@ -62,7 +63,7 @@ export function StatusOverzicht() {
     <ComponentCard title={<h2>Server status <span className="fw-300"><i>Hoe draait alles</i></span></h2>} toolbox zonderSluiten>
       <div className="panel-content">
         <div className={`alert alert-success border-0 border-start border-4 border-success bg-success bg-opacity-10 text-body ${instellingenStijl.intro}`}>
-          <p className="mb-1">Hier zie je of de server, het ophalen van spots, de plugins, de bibliotheek en de Usenet-controles goed werken. De gegevens verversen elke 30 seconden.</p>
+          <p className="mb-1">Hier zie je of de server, het ophalen van spots, de plugins, de bibliotheek en de Usenet-controles goed werken, hoeveel er is gedownload en verstuurd, en wat de server meldt. De gegevens verversen elke 30 seconden.</p>
           <p className="mb-0"><strong>Waarom:</strong> als iets niet werkt, zie je hier snel welk onderdeel het is.</p>
         </div>
         <div className={instellingenStijl.kolommen}>
@@ -108,6 +109,8 @@ export function StatusOverzicht() {
             </Table>}
           </Paneel>
         </div>
+        <Verbruik />
+        <Logboek />
       </div>
     </ComponentCard>
   </main>

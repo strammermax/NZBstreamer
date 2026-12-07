@@ -13,7 +13,12 @@ import { UsenetBeschikbaarheid } from '@/onderdelen/UsenetBeschikbaarheid'
 import { BibliotheekKnop } from '@/onderdelen/BibliotheekKnop'
 import CastEnMeer from './CastEnMeer'
 import Bestanden from './Bestanden'
+import Muziek from './Muziek'
+import Afleveringen from './Afleveringen'
+import Seizoenen from './Seizoenen'
 import CompleetLabel from './CompleetLabel'
+import SpotDownloadKnoppen from '@/views/spots/SpotDownloadKnoppen'
+import { waarschuw } from '@/views/spots/waarschuw'
 import Verplaatsbaar from '@/components/Verplaatsbaar'
 import ComponentCard from '@/components/ComponentCard'
 
@@ -67,7 +72,9 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
   const cache = useQueryClient()
   const [adres] = useSearchParams()
   const groep = adres.get('groep') ?? undefined
-  const [tab, setTab] = useState('over')
+  // Bij muziek en series staat de lijst met nummers of afleveringen vooraan en meteen open.
+  const isSerie = soort(f) === 'Series'
+  const [tab, setTab] = useState(f.categorie === 1 ? 'muziek' : isSerie ? 'afleveringen' : 'over')
   const [blokkade, setBlokkade] = useState<Blokkade | null>(null)
   const [reden, setReden] = useState('')
   const [geenBeeld, setGeenBeeld] = useState(false)
@@ -92,7 +99,7 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
   const sab = useQuery({ queryKey: ['instellingen', 'sabnzbd'], queryFn: api.sabnzbdInstellingen, retry: false })
   const versies = useQuery({ queryKey: ['spot-versies', groep], queryFn: () => api.spots({ groep, perPagina: 100 }), enabled: Boolean(groep), retry: false })
   // De NZB wordt pas opgehaald als je het tabblad Bestanden opent.
-  const bestanden = useQuery({ queryKey: ['spot-nzb', id], queryFn: () => api.spotNzb(id), enabled: tab === 'bestanden' && f.nzb.length > 0, retry: false })
+  const bestanden = useQuery({ queryKey: ['spot-nzb', id], queryFn: () => api.spotNzb(id), enabled: (tab === 'bestanden' || tab === 'muziek' || tab === 'afleveringen') && f.nzb.length > 0, retry: false })
   const nfo = useQuery({
     queryKey: ['spot-nfo', id],
     queryFn: async () => {
@@ -112,10 +119,9 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
   const spotAdres = (ander: string) => `/detail/${encodeURIComponent(ander)}`
 
   const actie = useMutation({
-    mutationFn: async (wat: 'afspelen' | 'openen' | 'download' | 'sab') => {
+    mutationFn: async (wat: 'afspelen' | 'download' | 'sab') => {
       const nzb = await api.spotNzb(id)
       if (wat === 'download') window.location.href = api.nzbBestandUrl(nzb.id)
-      else if (wat === 'openen') navigeer(`/nzb/${encodeURIComponent(nzb.id)}`)
       else if (wat === 'afspelen') {
         const params = new URLSearchParams({ titel, spot: id, naam: f.titel })
         if (info?.jaar) params.set('jaar', String(info.jaar))
@@ -153,6 +159,8 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
   const beeld = intern ? api.spotAfbeeldingUrl(id, 400) : extern ? f.afbeeldingUrl : info?.poster ?? null
   const origineel = intern ? api.spotAfbeeldingUrl(id) : f.afbeeldingUrl
   const website = f.website && /^https?:\/\//i.test(f.website) ? f.website : null
+  // Afspelen en de bibliotheek alleen bij video, net als in de lijst; boeken, muziek en apps alleen downloaden.
+  const isVideo = ['Films', 'Series', 'Erotiek'].includes(soort(f))
   const geenNzb = !f.nzb.length || actie.isPending
   const andere = versies.data?.spots.filter((v) => v.messageId !== id) ?? []
   const cijfer = info?.waardering != null ? info.waardering.toLocaleString('nl-NL', { maximumFractionDigits: 1 }) : null
@@ -192,7 +200,7 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
         </div>
       )}
 
-      {/* gegevensbalk — rechts afspelen en trailer */}
+      {/* gegevensbalk — rechts afspelen, bibliotheek, downloaden en trailer */}
       <Card className="mb-3 shadow-sm">
         <Card.Body className="d-flex flex-wrap align-items-center gap-3 py-2">
           <span><Icoon naam="user" /> <span className="text-muted">Spotter</span>{' '}
@@ -203,8 +211,12 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
           {website && <a href={website} target="_blank" rel="noopener noreferrer">Website</a>}
           {info?.imdbId && <a href={`https://www.imdb.com/title/${encodeURIComponent(info.imdbId)}/`} target="_blank" rel="noreferrer">IMDb</a>}
           {blokkeerKnop}
-          <div className="d-flex gap-2 ms-auto">
-            <Button variant="success" size="sm" disabled={geenNzb} onClick={() => actie.mutate('afspelen')}><Icoon naam="play" /> Afspelen</Button>
+          <div className="d-flex flex-wrap align-items-center gap-2 ms-auto">
+            {isVideo && <Button variant="success" size="sm" disabled={geenNzb} onClick={() => actie.mutate('afspelen')}><Icoon naam="play" /> Afspelen</Button>}
+            {isVideo && <span className="detail-oud"><BibliotheekKnop spotId={id} /></span>}
+            <Button variant="outline-primary" size="sm" disabled={geenNzb} onClick={() => actie.mutate('download')}><Icoon naam="download" /> NZB</Button>
+            {sab.data?.sleutelIngesteld && <Button variant="primary" size="sm" disabled={geenNzb} onClick={() => actie.mutate('sab')}><Icoon naam="zap" /> SABnzbd</Button>}
+            {f.nzb.length > 0 && <SpotDownloadKnoppen spot={{ messageId: id, titel: f.titel }} info={info ?? null} video={false} meld={(tekst) => waarschuw(f.titel, tekst)} />}
             {info?.trailer && <Button variant="outline-danger" size="sm" href={info.trailer} target="_blank" rel="noopener noreferrer"><Icoon naam="video" /> Trailer</Button>}
           </div>
         </Card.Body>
@@ -220,23 +232,10 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
         kolommen={[
           { naam: 'boven', breedte: { xs: 12 }, standaard: [], className: 'zone' },
           { naam: 'links', breedte: { lg: 4, xxl: 3 }, standaard: ['poster'] },
-          { naam: 'rechts', breedte: { lg: 8, xxl: 9 }, standaard: ['cast', 'meer', 'inhoud', 'reacties'] },
-          { naam: 'onder', breedte: { xs: 12 }, standaard: ['balk'], className: 'zone zone-onder' },
+          { naam: 'rechts', breedte: { lg: 8, xxl: 9 }, standaard: ['seizoenen', 'cast', 'meer', 'inhoud', 'reacties'] },
+          { naam: 'onder', breedte: { xs: 12 }, standaard: [], className: 'zone zone-onder' },
         ]}
         blokken={{
-          balk: (
-                <div className="detail-balk">
-                  <span className="sleepgreep" title="Sleep om de knoppenbalk te verplaatsen" aria-hidden="true">⠿</span>
-                  <div className="d-flex gap-2">{bladerKnoppen}</div>
-                  <div className="d-flex flex-wrap align-items-center gap-2 ms-auto">
-                    <Button variant="light" size="sm" onClick={() => history.back()}>Sluiten</Button>
-                    <span className="detail-oud"><BibliotheekKnop spotId={id} /></span>
-                    <Button variant="outline-primary" size="sm" disabled={geenNzb} onClick={() => actie.mutate('download')}><Icoon naam="download" /> NZB</Button>
-                    {sab.data?.sleutelIngesteld && <Button variant="primary" size="sm" disabled={geenNzb} onClick={() => actie.mutate('sab')}><Icoon naam="zap" /> SABnzbd</Button>}
-                    <Button variant="outline-secondary" size="sm" disabled={geenNzb} onClick={() => actie.mutate('openen')}><Icoon naam="download-cloud" /> Direct</Button>
-                  </div>
-                </div>
-          ),
           poster: (
             <Card className="detail-poster shadow-sm">
               <Card.Body className="p-0">
@@ -257,14 +256,17 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
               </Card.Footer>
             </Card>
           ),
+          seizoenen: isSerie && <Seizoenen id={id} titel={f.titel} />,
           cast: f.categorie === 0 && <CastEnMeer id={id} deel="cast" />,
           meer: f.categorie === 0 && <CastEnMeer id={id} deel="meer" />,
           inhoud: (
 
-            <ComponentCard title={<h2>Inhoud <span className="fw-300"><i>{tab === 'bestanden' ? 'Bestanden in NZB' : tab === 'nfo' ? 'Ruwe NFO' : 'Beschrijving'}</i></span></h2>} toolbox zonderSluiten onthoud="nzbs_paneel_inhoud">
+            <ComponentCard title={<h2>Inhoud <span className="fw-300"><i>{tab === 'bestanden' ? 'Bestanden in NZB' : tab === 'muziek' ? 'Muziek' : tab === 'afleveringen' ? 'Afleveringen' : tab === 'nfo' ? 'Ruwe NFO' : 'Beschrijving'}</i></span></h2>} toolbox zonderSluiten onthoud="nzbs_paneel_inhoud">
               <div className="panel-content detail-tabkaart">
               <div className="d-flex flex-wrap align-items-end border-bottom">
                 <Nav variant="tabs" activeKey={tab} onSelect={(k) => setTab(k ?? 'over')} className="me-auto">
+                  {f.categorie === 1 && <Nav.Item><Nav.Link as="button" type="button" eventKey="muziek"><Icoon naam="music" /> Muziek</Nav.Link></Nav.Item>}
+                  {isSerie && <Nav.Item><Nav.Link as="button" type="button" eventKey="afleveringen"><Icoon naam="tv" /> Afleveringen</Nav.Link></Nav.Item>}
                   <Nav.Item><Nav.Link as="button" type="button" eventKey="over"><Icoon naam="file-text" /> Beschrijving</Nav.Link></Nav.Item>
                   <Nav.Item><Nav.Link as="button" type="button" eventKey="bestanden"><Icoon naam="folder" /> Bestanden in NZB</Nav.Link></Nav.Item>
                   <Nav.Item><Nav.Link as="button" type="button" eventKey="nfo"><Icoon naam="file" /> Ruwe NFO</Nav.Link></Nav.Item>
@@ -281,6 +283,8 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
                     </p>
                   </>
                 )}
+                {tab === 'muziek' && <Muziek nzb={bestanden.data} hoes={api.spotAfbeeldingUrl(id)} laden={bestanden.isLoading} mislukt={bestanden.isError} />}
+                {tab === 'afleveringen' && <Afleveringen nzb={bestanden.data} titel={info?.titel ?? f.titel} laden={bestanden.isLoading} mislukt={bestanden.isError} />}
                 {tab === 'bestanden' && (
                   <>
                     {!f.nzb.length && <p>Deze spot heeft geen NZB.</p>}

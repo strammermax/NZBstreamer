@@ -85,12 +85,26 @@ const MenuItemWithChildren = ({
 
 const MenuItem = ({ item }: { item: MenuItemType }) => {
   const { pathname, search } = useLocation()
-  // Adressen met ?... en de categorieën moeten precies kloppen.
-  const isActive = item.url && (item.url.includes('?') || item.url === '/' ? pathname + search === item.url : pathname.endsWith(item.url))
+  const huidig = new URLSearchParams(search)
+  let naar = item.url ?? '/'
+  let isActive: boolean | '' | undefined
+  if (item.teller) {
+    // Categorie: het zoekwoord gaat mee, en alleen de categorie bepaalt welke regel aan staat.
+    const doel = new URLSearchParams(naar.split('?')[1])
+    isActive = pathname === '/' && huidig.get('categorie') === doel.get('categorie')
+    for (const naam of ['q', 'veld', 'jaar']) {
+      const waarde = pathname === '/' ? huidig.get(naam) : null
+      if (waarde) doel.set(naam, waarde)
+    }
+    naar = doel.size ? `/?${doel}` : '/'
+  } else {
+    // Adressen met ?... moeten precies kloppen.
+    isActive = item.url && (item.url.includes('?') || item.url === '/' ? pathname + search === item.url : pathname.endsWith(item.url))
+  }
 
   return (
     <li className={`${isActive ? 'active' : ''}`}>
-      <Link target={item.target} to={item.url ?? '/'} className={` ${isActive ? 'active' : ''}`}>
+      <Link target={item.target} to={naar} className={` ${isActive ? 'active' : ''}`}>
         {item.icon && (
           <svg className={`sa-icon ${item.kleur ? 'menu-icoon' : ''}`} style={{ '--kleur': item.kleur } as CSSProperties} aria-hidden="true">
             <use href={basePath + item.icon}></use>

@@ -8,7 +8,6 @@ import { leesNzbVanSpot, zetNzbVanSpot } from './nzbVanSpot'
 export function UsenetBeschikbaarheid({ nzbId: beginId, spotId }: { nzbId?: string; spotId?: string }) {
   const cache = useQueryClient()
   const [nzbId, setNzbId] = useState(() => beginId ?? (spotId ? leesNzbVanSpot(spotId) : ''))
-  const [alternatiefFout, setAlternatiefFout] = useState('')
   const query = useQuery({ queryKey: ['beschikbaarheid', nzbId], queryFn: () => api.beschikbaarheid(nzbId), enabled: Boolean(nzbId), retry: false })
   const controleren = useMutation({
     mutationFn: async () => {
@@ -54,10 +53,9 @@ export function UsenetBeschikbaarheid({ nzbId: beginId, spotId }: { nzbId?: stri
     {melding && <p role="alert">{melding}</p>}
     {uitslag && !uitslag.compleet && <>
       <p className={styles.waarschuwing}>Er ontbreken stukken (PAR2 kan een deel herstellen)</p>
-      {alternatief && <button type="button" className={styles.alternatief} onClick={() => { setAlternatiefFout(''); void api.spotNzb(alternatief.messageId).then(nzb => { window.location.hash = `/nzb/${encodeURIComponent(nzb.id)}` }).catch(error => setAlternatiefFout(error instanceof Error ? error.message : 'De alternatieve NZB ophalen is mislukt.')) }}>
+      {alternatief && <button type="button" className={styles.alternatief} onClick={() => { window.location.hash = `/detail/${encodeURIComponent(alternatief.messageId)}` }}>
         Neem {alternatief.titel}
       </button>}
-      {alternatiefFout && <p role="alert">{alternatiefFout}</p>}
     </>}
   </section>
 }

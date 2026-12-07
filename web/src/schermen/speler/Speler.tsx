@@ -8,6 +8,7 @@ import { api, ApiFout, DownloadGeenRuimte } from '../../api/client'
 import type { GeenRuimte, GevondenOndertitel, NzbInfo, Ondertitel, StreamMelding } from '../../api/typen'
 import type { SpelerContext } from '../../onderdelen/route'
 import { Voorbereiden } from './Voorbereiden'
+import { verschuifOndertitels } from './verschuifOndertitels'
 import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur, type OndertitelVoorkeur } from '../../onderdelen/voorkeuren'
 import { bouwOndertitelZoekvraag } from './onlineOndertitelZoekvraag'
 import styles from './Speler.module.css'
@@ -250,6 +251,7 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
     setLaden(true)
   }
 
+  const verschuiving = omgezet && !gedownload ? mp4Start : 0
   const extern = new URL(api.streamUrl(releaseId, wachtwoord || undefined, bestand), location.origin).toString()
   const toonTip = () => { setExternTip(false); window.setTimeout(() => setExternTip(true), 1500) }
   // VLC en andere spelers hebben je aanmelding niet; met accounts aan krijgt het adres een sleutel voor alleen deze video.
@@ -334,8 +336,8 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
 
     <main className={styles.vlak}>
       {!geenVideo && <video ref={videoRef} key={url} className={styles.video} src={url} controls autoPlay onCanPlay={() => { setLaden(false); if (wachtwoordIngevoerd) setWachtwoordIngevoerd(false) }} onError={() => void videoFout()}>
-        {ondertitels.map((ondertitel, index) => <track key={`${ondertitel.bestand}-${index}`} kind="subtitles" src={api.ondertitelUrl(releaseId, ondertitel.bestand)} srcLang={ondertitel.taal ?? undefined} label={ondertitel.label} default={ondertitelKeuze === String(index)} />)}
-        {onlineGeselecteerd && <track key={`online-${onlineGeselecteerd.id}`} kind="subtitles" src={api.onlineOndertitelUrl(onlineGeselecteerd.id)} srcLang={onlineGeselecteerd.taal} label={`${onlineGeselecteerd.taal} · ${onlineGeselecteerd.naam}`} default={onlineActief} />}
+        {ondertitels.map((ondertitel, index) => <track ref={verschuifOndertitels(verschuiving)} key={`${ondertitel.bestand}-${index}`} kind="subtitles" src={api.ondertitelUrl(releaseId, ondertitel.bestand)} srcLang={ondertitel.taal ?? undefined} label={ondertitel.label} default={ondertitelKeuze === String(index)} />)}
+        {onlineGeselecteerd && <track ref={verschuifOndertitels(verschuiving)} key={`online-${onlineGeselecteerd.id}`} kind="subtitles" src={api.onlineOndertitelUrl(onlineGeselecteerd.id)} srcLang={onlineGeselecteerd.taal} label={`${onlineGeselecteerd.taal} · ${onlineGeselecteerd.naam}`} default={onlineActief} />}
       </video>}
 
       {voorbereiden && <Voorbereiden titel={titel} poster={poster} status={status.data ?? null} reden={reden} laden={laden && !geenVideo} stil={mislukt || Boolean(fout && fout !== 'Gekopieerd')}>

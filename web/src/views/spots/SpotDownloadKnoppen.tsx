@@ -35,7 +35,7 @@ const BestandenMenu = ({ id, naam, lijst, melding, knop }: { knop: string; id: s
   )
 }
 
-const SpotDownloadKnoppen = ({ spot, info, video, meld, kaart }: { kaart?: boolean; spot: Spot; info: FilmInfo | null; video: boolean; meld: (tekst: string) => void }) => {
+const SpotDownloadKnoppen = ({ spot, info, video, meld, kaart }: { kaart?: boolean; spot: Pick<Spot, 'messageId' | 'titel'>; info: FilmInfo | null; video: boolean; meld: (tekst: string) => void }) => {
   const navigeer = useNavigate()
   // Op een kaart: pilvorm en een lichte knop, want daaronder ligt de afbeelding.
   const knop = kaart ? 'kaart-pil' : 'me-1'
@@ -96,6 +96,7 @@ const SpotDownloadKnoppen = ({ spot, info, video, meld, kaart }: { kaart?: boole
         <a className={`btn btn-sm btn-primary ${knop}`} href={lijst.length ? api.downloadBestandUrl(id, 0) : api.downloadStreamUrl(id)} download={lijst[0]?.naam ?? d.video ?? true} title={d.melding ?? 'Opslaan op deze computer'}>Opslaan</a>
       ) : (
         <Button size="sm" className={knop} variant={kaart ? 'light' : 'outline-primary'} disabled={bezig || loopt} title={d?.melding ?? 'Downloaden en op deze computer opslaan'} onClick={() => void download()}>
+          {kaart && !loopt && <svg className="sa-icon kaart-icoon" aria-hidden="true"><use href="/icons/sprite.svg#download"></use></svg>}{kaart && !loopt && ' '}
           {loopt ? `${d!.fase} ${d!.procent}%` : d?.fase === 'fout' ? 'DDL mislukt' : 'DDL'}
         </Button>
       )}

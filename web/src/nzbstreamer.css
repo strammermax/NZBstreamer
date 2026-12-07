@@ -75,7 +75,6 @@ html .app-sidebar { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing
 .detail .detail-poster { flex: none; overflow: hidden; margin: 0; }
 .detail .detail-poster img { max-height: none; width: 100%; border-radius: 0; box-shadow: none; }
 .detail-inhoud { min-height: 14rem; max-height: 32rem; overflow-y: auto; }
-.detail-balk { position: sticky; bottom: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1rem; padding: .75rem 1rem; background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: .75rem; box-shadow: 0 -.35rem 1rem rgb(0 0 0 / .08); }
 .detail .detail-oud button { padding: .25rem .75rem; }
 
 /* cast en "meer zoals dit": rijen die opzij schuiven */
@@ -95,7 +94,6 @@ html:not([data-bs-theme="dark"]) .app-body,
 html:not([data-bs-theme="dark"]) .app-content,
 html:not([data-bs-theme="dark"]) .content-wrapper,
 html:not([data-bs-theme="dark"]) .app-footer,
-html:not([data-bs-theme="dark"]) .detail-balk { background: #fff !important; }
 a.detail-persoon { text-decoration: none; color: var(--bs-body-color); }
 a.detail-persoon[href]:hover strong { color: var(--bs-primary); }
 a.detail-persoon[href]:hover img, a.detail-persoon[href]:hover .detail-letter { transform: translateY(-3px); }
@@ -122,8 +120,6 @@ a.detail-persoon[target]:not(.btn) { text-decoration: none !important; font-weig
 /* stroken over de volle breedte boven en onder de twee kolommen; onderaan blijft in beeld */
 .verplaatsbaar > .zone > .verplaats-kolom { min-height: .5rem; height: auto; }
 .verplaatsbaar > .zone-onder { position: sticky; bottom: 0; z-index: 10; }
-.detail .detail-balk { position: static; margin-top: 0; }
-.detail-balk > .sleepgreep { font-size: 1.25rem; }
 /* in de smalle linkerkolom lopen cast en posters door op de volgende regel */
 [data-kolom="links"] .detail-rij { flex-wrap: wrap; justify-content: center; }
 .detail .detail-tabkaart .nav-tabs { margin-bottom: -1px; border-bottom: 0; }
