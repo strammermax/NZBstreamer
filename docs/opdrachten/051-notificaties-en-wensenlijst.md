@@ -36,6 +36,15 @@ Per gebruiker (zonder accounts: één gedeelde lijst).
   vervolgdelen of gelijknamige titels met een ander jaar.
 - Film: één melding bij de eerste passende release; de wens staat daarna op "gevonden". Serie: één per aflevering.
 
+### Vanuit het zoekveld
+
+De webclient toont onder de spotresultaten (en vooral bij "Geen spots gevonden") de treffers van TMDB voor dezelfde
+zoektekst; een klik geeft de details met de knop "Op wensenlijst". Daarvoor moet `wensen/zoeken`:
+
+- ook per soort kunnen zoeken (film of serie, passend bij de gekozen categorie);
+- per treffer omschrijving en releasedatum geven, en of hij al op de wensenlijst staat;
+- aangeven welke treffers al als spot bestaan, zodat de client daarnaar kan linken.
+
 ### Sonarr light
 
 Het doel is een eenvoudige Sonarr/Radarr: opgeven wat je wilt, de rest gaat vanzelf. Geen profielenbos, geen indexers
