@@ -182,6 +182,14 @@ public sealed class PluginPlatformTests
             Assert.That(oudGoed.StatusCode, Is.Not.EqualTo(HttpStatusCode.Unauthorized));
             Assert.That(nieuwGoed.StatusCode, Is.Not.EqualTo(HttpStatusCode.Unauthorized));
             Assert.That(verkeerd.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            using var revoke = new HttpRequestMessage(HttpMethod.Delete, $"/api/kern/nzb/{eerste}/streamadres");
+            revoke.Headers.Add("X-Plugin-Token", pluginToken);
+            using var revoked = await client.SendAsync(revoke);
+            Assert.That(revoked.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            using var nieuwIngetrokken = await zonderCookies.GetAsync($"/api/stream/{eerste}?sleutel={Uri.EscapeDataString(nieuwe)}");
+            using var oudBlijftWerken = await zonderCookies.GetAsync($"/api/stream/{eerste}?sleutel={Uri.EscapeDataString(oud.Sleutel)}");
+            Assert.That(nieuwIngetrokken.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(oudBlijftWerken.StatusCode, Is.Not.EqualTo(HttpStatusCode.Unauthorized));
         }
         finally { await OpruimenAsync(data, client, factory); }
     }

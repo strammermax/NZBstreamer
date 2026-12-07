@@ -1,0 +1,18 @@
+{
+  "id": "jellystreamer",
+  "naam": "JellyStreamer",
+  "versie": "1.0.0",
+  "programma": "jellystreamer",
+  "omschrijving": "Voegt NZBstreamer-releases toe aan Jellyfin via streambestanden.",
+  "gebeurtenissen": ["spots-nieuw"],
+  "instellingen": [
+    { "sleutel": "map", "soort": "tekst", "label": "Bibliotheekmap", "standaard": "" },
+    { "sleutel": "serverAdres", "soort": "tekst", "label": "Serveradres", "standaard": "" },
+    { "sleutel": "jellyfinAdres", "soort": "tekst", "label": "Jellyfin-adres", "standaard": "" },
+    { "sleutel": "apiSleutel", "soort": "geheim", "label": "Jellyfin API-sleutel" }
+  ],
+  "acties": [
+    { "id": "toevoeg", "label": "Jellyfin", "icoon": "plus", "bij": "spot", "rol": "gebruiker" },
+    { "id": "toevoeg-nzb", "label": "Jellyfin", "icoon": "plus", "bij": "nzb", "rol": "gebruiker" }
+  ]
+}

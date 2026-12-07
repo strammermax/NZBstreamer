@@ -423,6 +423,21 @@ public sealed class GebruikersOpslag
         cmd.Parameters.AddWithValue("$n", Nu()); cmd.Parameters.AddWithValue("$u", gebruikerId); cmd.Parameters.AddWithValue("$s", "bibliotheek:" + nzbId); cmd.ExecuteNonQuery();
     }
 
+    public void TrekPluginBibliotheekSleutelIn(long gebruikerId, string nzbId, string pluginId)
+    {
+        using var c = Open(); using var cmd = c.CreateCommand();
+        cmd.CommandText = "UPDATE api_sleutels SET ingetrokken=$n WHERE gebruiker_id=$u AND scope=$s AND ingetrokken IS NULL";
+        cmd.Parameters.AddWithValue("$n", Nu()); cmd.Parameters.AddWithValue("$u", gebruikerId);
+        cmd.Parameters.AddWithValue("$s", $"bibliotheek:{nzbId}:plugin:{pluginId}"); cmd.ExecuteNonQuery();
+    }
+
+    public void TrekPluginBibliotheekSleutelsIn(string pluginId)
+    {
+        using var c = Open(); using var cmd = c.CreateCommand();
+        cmd.CommandText = "UPDATE api_sleutels SET ingetrokken=$n WHERE scope LIKE $s AND ingetrokken IS NULL";
+        cmd.Parameters.AddWithValue("$n", Nu()); cmd.Parameters.AddWithValue("$s", "%:plugin:" + pluginId); cmd.ExecuteNonQuery();
+    }
+
     public List<ApiSleutelInfo> LijstSleutels(long gebruikerId)
     {
         using var c = Open(); using var cmd = c.CreateCommand();

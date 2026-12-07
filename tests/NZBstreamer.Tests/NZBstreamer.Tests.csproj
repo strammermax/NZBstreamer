@@ -29,6 +29,8 @@
     <ProjectReference Include="..\..\src\Plugins\Sabnzbd\Sabnzbd.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\PluginHarness\PluginHarness.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\src\Plugins\Ondertitels\Ondertitels.csproj" Aliases="ondertitels" />
+    <ProjectReference Include="..\..\src\NZBstreamer.Streamer\NZBstreamer.Streamer.csproj" />
+    <ProjectReference Include="..\..\src\Plugins\JellyStreamer\JellyStreamer.csproj" Aliases="jelly" />
   </ItemGroup>
 
 </Project>

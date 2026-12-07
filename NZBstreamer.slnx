@@ -2,11 +2,13 @@
   <Folder Name="/src/">
     <Project Path="src/NZBstreamer.Core/NZBstreamer.Core.csproj" />
     <Project Path="src/NZBstreamer.PluginSdk/NZBstreamer.PluginSdk.csproj" />
+    <Project Path="src/NZBstreamer.Streamer/NZBstreamer.Streamer.csproj" />
     <Project Path="src/NZBstreamer.Server/NZBstreamer.Server.csproj" />
   </Folder>
   <Folder Name="/src/Plugins/">
     <Project Path="src/Plugins/Voorbeeld/Voorbeeld.csproj" />
     <Project Path="src/Plugins/Ondertitels/Ondertitels.csproj" />
+    <Project Path="src/Plugins/JellyStreamer/JellyStreamer.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/NZBstreamer.Tests/NZBstreamer.Tests.csproj" />

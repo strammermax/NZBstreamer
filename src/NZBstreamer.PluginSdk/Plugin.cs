@@ -40,6 +40,17 @@ public sealed class Kern
 
     public Task<JsonElement> GetAsync(string pad, CancellationToken ct = default) => VraagAsync(HttpMethod.Get, pad, null, ct);
     public Task<JsonElement> PostAsync(string pad, JsonElement? inhoud = null, CancellationToken ct = default) => VraagAsync(HttpMethod.Post, pad, inhoud, ct);
+    public async Task<JsonElement> DeleteAsync(string pad, CancellationToken ct = default)
+    {
+        if (!Gekoppeld) return default;
+        using var vraag = new HttpRequestMessage(HttpMethod.Delete, Url!.TrimEnd('/') + "/api/kern/" + pad.TrimStart('/'));
+        vraag.Headers.Add("X-Plugin-Token", token);
+        using var antwoord = await http.SendAsync(vraag, ct).ConfigureAwait(false);
+        if (antwoord.StatusCode == HttpStatusCode.Unauthorized) throw new InvalidOperationException("De kern kent het token van deze plugin niet.");
+        antwoord.EnsureSuccessStatusCode();
+        if (antwoord.StatusCode == HttpStatusCode.NoContent || antwoord.Content.Headers.ContentLength == 0) return default;
+        return await antwoord.Content.ReadFromJsonAsync(SdkJson.Default.JsonElement, ct).ConfigureAwait(false);
+    }
     public async Task<byte[]> GetBytesAsync(string pad, CancellationToken ct = default)
     {
         if (!Gekoppeld) return [];
