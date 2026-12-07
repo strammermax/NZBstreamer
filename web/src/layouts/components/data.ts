@@ -25,7 +25,7 @@ export const menuItems: MenuItemType[] = [
   { key: 'downloads', label: 'Downloaded', icon: icoon('download'), kleur: '#64748b', url: '/downloads' },
   { key: 'werkruimte', label: 'Werkruimte', isTitle: true },
   { key: 'bibliotheek', label: 'Bibliotheek', icon: '/icons/sprite.svg#archive', url: '/bibliotheek' },
-  { key: 'status', label: 'Overzicht', icon: '/icons/sprite.svg#activity', url: '/status' },
+  { key: 'status', label: 'Server status', icon: '/icons/sprite.svg#activity', url: '/status' },
   { key: 'beheer', label: 'Beheer', isTitle: true },
   { key: 'gebruikers', label: 'Gebruikers', icon: '/icons/sprite.svg#users', url: '/gebruikers' },
   { key: 'plugins', label: 'Plugins', icon: '/icons/sprite.svg#package', children: [{ key: 'plugins-beheer', label: 'Overzicht en beheer', url: '/plugins' }] },
