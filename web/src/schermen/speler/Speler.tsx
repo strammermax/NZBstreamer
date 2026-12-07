@@ -4,7 +4,7 @@ import { api, ApiFout, DownloadGeenRuimte } from '../../api/client'
 import type { GeenRuimte, GevondenOndertitel, NzbInfo, Ondertitel, StreamMelding } from '../../api/typen'
 import type { SpelerContext } from '../../onderdelen/route'
 import { bewaarSpelerWeergave, leesSpelerWeergave, type SpelerWeergave } from './spelerWeergave'
-import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur } from '../../onderdelen/voorkeuren'
+import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur, type OndertitelVoorkeur } from '../../onderdelen/voorkeuren'
 import { bouwOndertitelZoekvraag } from './onlineOndertitelZoekvraag'
 import { useDialoogFocus } from '../../onderdelen/useDialoogFocus'
 import styles from './Speler.module.css'
@@ -123,11 +123,18 @@ export function Speler({ releaseId, standalone = false, context, bestand }: { re
     setOnlineActief(false)
     const index = keuze === 'uit' ? -1 : Number(keuze)
     if (index >= 0) laatsteOndertitel.current = index
-    const voorkeur = index < 0
-      ? { aan: false, taal: 'uit' as const }
-      : { aan: true, taal: ondertitels[index]?.taal === 'nl' ? 'nl' as const : 'en' as const }
-    setOndertitelVoorkeur(voorkeur)
-    bewaarOndertitelVoorkeur(voorkeur)
+    if (index < 0) {
+      const voorkeur = { aan: false, taal: 'uit' as const }
+      setOndertitelVoorkeur(voorkeur)
+      bewaarOndertitelVoorkeur(voorkeur)
+      return
+    }
+    const taal = ondertitels[index]?.taal
+    if (taal === 'nl' || taal === 'en') {
+      const voorkeur: OndertitelVoorkeur = { aan: true, taal }
+      setOndertitelVoorkeur(voorkeur)
+      bewaarOndertitelVoorkeur(voorkeur)
+    }
   }, [ondertitels])
 
   const kopieer = async () => {

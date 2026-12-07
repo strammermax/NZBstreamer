@@ -314,6 +314,20 @@ describe('ondertitels in de speler', () => {
     expect(JSON.parse(localStorage.getItem('nzbstreamer.speler.ondertitels')!)).toEqual({ aan: false, taal: 'uit' })
   })
 
+  it('bewaart Duits of onbekend niet als Engelse taalvoorkeur', async () => {
+    const lijst = [...ondertitels, { bestand: 'Film.de.srt', taal: 'de', label: 'Deutsch' }, { bestand: 'Film.xx.srt', taal: 'xx', label: 'Onbekend' }]
+    localStorage.setItem('nzbstreamer.speler.ondertitels', JSON.stringify({ aan: true, taal: 'nl' }))
+    vi.stubGlobal('fetch', playerFetch(lijst))
+    const { container } = renderPlayer()
+    const video = container.querySelector('video')!
+    Object.defineProperty(video, 'textTracks', { configurable: true, value: lijst.map(() => ({ mode: 'disabled' as TextTrackMode })) })
+    const keuze = await screen.findByRole('combobox', { name: 'Ondertitels' })
+    fireEvent.change(keuze, { target: { value: '2' } })
+    expect(JSON.parse(localStorage.getItem('nzbstreamer.speler.ondertitels')!)).toEqual({ aan: true, taal: 'nl' })
+    fireEvent.change(keuze, { target: { value: '3' } })
+    expect(JSON.parse(localStorage.getItem('nzbstreamer.speler.ondertitels')!)).toEqual({ aan: true, taal: 'nl' })
+  })
+
   it('verbergt het menu bij een lege ondertitellijst of een API-fout', async () => {
     vi.stubGlobal('fetch', playerFetch([]))
     renderPlayer()
