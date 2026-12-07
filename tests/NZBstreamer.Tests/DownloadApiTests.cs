@@ -79,6 +79,69 @@ public class DownloadApiTests
     private static byte[] RarFilm(int lengte) => Enumerable.Range(0, lengte).Select(i => (byte)((i * 17 + (i >> 8)) % 251)).ToArray();
 
     [Test]
+    public async Task Alles_BoekZonderArchief_IsOpTeSlaan_ZonderExe()
+    {
+        var boek = new byte[20_000];
+        new Random(5).NextBytes(boek);
+        var id = await UploadAsync([("boek.pdf", boek), ("virus.exe", new byte[500])]);
+        var klaar = await DownloadAsync(id, "?alles=true");
+        Assert.That(klaar.GetProperty("fase").GetString(), Is.EqualTo("klaar"), klaar.ToString());
+        Assert.That(klaar.GetProperty("melding").GetString(), Does.Contain("overgeslagen"));
+        var lijst = await client.GetFromJsonAsync<JsonElement>($"/api/download/{id}/bestanden");
+        Assert.That(lijst.EnumerateArray().Select(b => b.GetProperty("naam").GetString()), Is.EqualTo(new[] { "boek.pdf" }));
+        using var r = await client.GetAsync($"/api/download/{id}/bestanden/0");
+        Assert.That(r.Content.Headers.ContentType!.MediaType, Is.EqualTo("application/octet-stream"));
+        Assert.That(r.Content.Headers.ContentDisposition!.DispositionType, Is.EqualTo("attachment"));
+        Assert.That(await r.Content.ReadAsByteArrayAsync(), Is.EqualTo(boek));
+        using var weg = await client.GetAsync($"/api/download/{id}/bestanden/1");
+        Assert.That(weg.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    public async Task Zip_AllesOfSelectie()
+    {
+        var id = await UploadAsync([("a.mp3", new byte[1_000]), ("b.mp3", new byte[2_000]), ("c.mp3", new byte[3_000])]);
+        await DownloadAsync(id, "?alles=true");
+        async Task<string[]> Namen(string vraag)
+        {
+            using var r = await client.GetAsync($"/api/download/{id}/zip{vraag}");
+            Assert.That(r.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(r.Content.Headers.ContentDisposition!.DispositionType, Is.EqualTo("attachment"));
+            using var zip = new ZipArchive(new MemoryStream(await r.Content.ReadAsByteArrayAsync()));
+            return zip.Entries.Select(e => e.Name).ToArray();
+        }
+        Assert.That(await Namen(""), Is.EqualTo(new[] { "a.mp3", "b.mp3", "c.mp3" }));
+        Assert.That(await Namen("?nr=2&nr=0&nr=99&naam=..%2F..%2Fx"), Is.EqualTo(new[] { "c.mp3", "a.mp3" }));
+        using var niets = await client.GetAsync($"/api/download/{id}/zip?nr=99");
+        Assert.That(niets.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    public async Task ZonderAlles_BoekGeeftNogSteedsFout()
+    {
+        var id = await UploadAsync([("boek.pdf", new byte[2_000])]);
+        var s = await DownloadAsync(id);
+        Assert.That(s.GetProperty("fase").GetString(), Is.EqualTo("fout"));
+    }
+
+    [Test]
+    public async Task Alles_ArchiefZonderVideo_GeeftDeInhoud()
+    {
+        Vereist7Zip();
+        using var zip = new MemoryStream();
+        using (var a = new ZipArchive(zip, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using (var s = a.CreateEntry("album/een.mp3").Open()) s.Write(new byte[3_000]);
+            using (var s = a.CreateEntry("album/setup.exe").Open()) s.Write(new byte[100]);
+        }
+        var id = await UploadAsync([("album.zip", zip.ToArray())]);
+        var klaar = await DownloadAsync(id, "?alles=true");
+        Assert.That(klaar.GetProperty("fase").GetString(), Is.EqualTo("klaar"), klaar.ToString());
+        var lijst = await client.GetFromJsonAsync<JsonElement>($"/api/download/{id}/bestanden");
+        Assert.That(lijst.EnumerateArray().Select(b => b.GetProperty("naam").GetString()), Is.EqualTo(new[] { "een.mp3" }));
+    }
+
+    [Test]
     public async Task Zip_WordtUitgepakt_ZonderExe_EnAfgespeeld()
     {
         Vereist7Zip();

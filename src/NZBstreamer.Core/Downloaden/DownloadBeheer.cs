@@ -11,6 +11,9 @@ namespace NZBstreamer.Core.Downloaden;
 /// bij uitpakken is Totaal de grootte van het archief, dus bij benadering. Ontbrekend = kapotte of ontbrekende stukjes.</summary>
 public sealed record DownloadStatus(string Fase, int Procent, string? Melding = null, bool WachtwoordNodig = false, string? Video = null, long Grootte = 0, long Gedaan = 0, long Totaal = 0, int Ontbrekend = 0);
 
+/// <summary>Eén bestand van een klare download; <c>Nr</c> is het volgnummer waarmee het opgehaald wordt.</summary>
+public sealed record DownloadBestand(int Nr, string Naam, long Grootte);
+
 /// <summary>
 /// "Eerst downloaden, dan afspelen" voor releases die niet te streamen zijn (gecomprimeerde RAR, 7z, ZIP).
 /// Stappen: bestanden ophalen (zonder PAR2) → alleen bij beschadigde/ontbrekende stukken PAR2 ophalen en herstellen
@@ -40,14 +43,15 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
     private string Map(string id) => Path.Combine(map, "download", id);
 
     /// <summary>Start (of hergebruikt) de download. Een mislukte download start opnieuw.</summary>
-    public DownloadStatus Start(string id, NzbDocument nzb, IReadOnlyList<string> wachtwoorden)
+    /// <param name="alles">Ook zonder video geslaagd (boeken, muziek, …); uitvoerbare bestanden blijven geweerd.</param>
+    public DownloadStatus Start(string id, NzbDocument nzb, IReadOnlyList<string> wachtwoorden, bool alles = false)
     {
         if (Status(id) is { Fase: not "fout" } bestaand) return bestaand;
         var taak = new Taak();
         taken[id] = taak;
         _ = Task.Run(async () =>
         {
-            try { taak.Status = await VoerUitAsync(id, nzb, wachtwoorden, taak).ConfigureAwait(false); }
+            try { taak.Status = await VoerUitAsync(id, nzb, wachtwoorden, taak, alles).ConfigureAwait(false); }
             catch (OperationCanceledException) { taak.Status = new("fout", 0, "Gestopt."); }
             catch (Exception e) when (e is IOException or NntpFout or InvalidDataException or UnauthorizedAccessException)
             { taak.Status = new("fout", 0, e.Message); }
@@ -59,7 +63,11 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
     {
         if (taken.TryGetValue(id, out var t)) return t.Status;
         var vlag = Path.Combine(Map(id), "video.txt");
-        if (!File.Exists(vlag)) return null;
+        if (!File.Exists(vlag))
+        {
+            var lijst = Bestanden(id);
+            return lijst.Count == 0 ? null : new("klaar", 100, Grootte: lijst.Sum(b => b.Grootte));
+        }
         var pad = Path.Combine(Map(id), File.ReadAllText(vlag).Trim());
         return File.Exists(pad) ? new("klaar", 100, null, false, Path.GetFileName(pad), new FileInfo(pad).Length) : null;
     }
@@ -73,6 +81,26 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
         return pad.StartsWith(Path.GetFullPath(Map(id)) + Path.DirectorySeparatorChar, StringComparison.Ordinal) && File.Exists(pad) ? pad : null;
     }
 
+    /// <summary>De bestanden van een klare download die met <c>alles</c> is gestart.</summary>
+    public List<DownloadBestand> Bestanden(string id)
+        => Paden(id).Select((pad, nr) => new DownloadBestand(nr, Path.GetFileName(pad), new FileInfo(pad).Length)).ToList();
+
+    /// <summary>Pad van bestand <paramref name="nr"/>, of null.</summary>
+    public string? BestandPad(string id, int nr) => Paden(id) is var p && nr >= 0 && nr < p.Count ? p[nr] : null;
+
+    private List<string> Paden(string id)
+    {
+        var lijst = Path.Combine(Map(id), "bestanden.txt");
+        if (!File.Exists(lijst)) return [];
+        var basis = Path.GetFullPath(Map(id)) + Path.DirectorySeparatorChar;
+        return File.ReadAllLines(lijst)
+            .Select(regel => Path.GetFullPath(Path.Combine(Map(id), regel)))
+            .Where(p => p.StartsWith(basis, StringComparison.Ordinal) && File.Exists(p) && new FileInfo(p).LinkTarget is null)
+            .ToList();
+    }
+
+    private static bool IsUitvoerbaar(string naam) => ZevenZip.Uitgesloten.Any(u => naam.EndsWith(u[1..], StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Stopt de download en wist alles (opruimen na kijken).</summary>
     public void Verwijder(string id)
     {
@@ -84,7 +112,7 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
         }
     }
 
-    private async Task<DownloadStatus> VoerUitAsync(string id, NzbDocument nzb, IReadOnlyList<string> wachtwoorden, Taak taak)
+    private async Task<DownloadStatus> VoerUitAsync(string id, NzbDocument nzb, IReadOnlyList<string> wachtwoorden, Taak taak, bool alles)
     {
         var ct = taak.Stop.Token;
         var basis = Map(id);
@@ -119,10 +147,11 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
                 return new("fout", 0, "Herstellen met PAR2 is mislukt: te veel stukken ontbreken.");
         }
 
-        string video;
+        string? video = null;
+        var resultaat = bestanden;
         if (NzbOpslag.KiesVideo(nzb) is { } los)
             video = Path.Combine("bestanden", Veilig(los.Bestandsnaam));
-        else
+        else if (EersteArchief(gewoon) is not null || !alles)
         {
             if (EersteArchief(gewoon) is not { } archief) return new("fout", 0, "Geen video of archief in deze NZB.");
             if (uitpakker() is not { } u) return new("fout", 0, "Installeer 7-Zip om deze release uit te pakken.");
@@ -144,14 +173,32 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
             var gevonden = Directory.Exists(uitgepakt)
                 ? Directory.EnumerateFiles(uitgepakt, "*", SearchOption.AllDirectories).Where(NzbOpslag.IsVideo).MaxBy(f => new FileInfo(f).Length)
                 : null;
-            if (gevonden is null) return new("fout", 0, "Geen videobestand in het archief.");
+            if (gevonden is null && !alles) return new("fout", 0, "Geen videobestand in het archief.");
             Directory.Delete(bestanden, recursive: true);              // archief niet meer nodig
-            video = Path.GetRelativePath(basis, gevonden);
+            video = gevonden is null ? null : Path.GetRelativePath(basis, gevonden);
+            resultaat = uitgepakt;
         }
 
+        string? melding = null;
+        if (alles)
+        {
+            // Koppelingen nooit volgen: een archief mag niet naar bestanden buiten de downloadmap wijzen.
+            var gevonden = Directory.Exists(resultaat)
+                ? Directory.EnumerateFiles(resultaat, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }).Order(StringComparer.OrdinalIgnoreCase).ToList()
+                : [];
+            var geweerd = gevonden.Where(f => IsUitvoerbaar(f) || IsPar2(f)).ToList();
+            var overgeslagen = geweerd.Count(IsUitvoerbaar);
+            foreach (var f in geweerd) File.Delete(f);
+            var over = gevonden.Except(geweerd).Select(f => Path.GetRelativePath(basis, f)).ToList();
+            if (overgeslagen > 0) melding = $"{overgeslagen} uitvoerbare bestanden overgeslagen.";
+            if (over.Count == 0) return new("fout", 0, melding ?? "Er zijn geen bestanden om op te slaan.");
+            await File.WriteAllLinesAsync(Path.Combine(basis, "bestanden.txt"), over, ct).ConfigureAwait(false);
+        }
+
+        if (video is null) return new("klaar", 100, melding, Grootte: Bestanden(id).Sum(b => b.Grootte));
         await File.WriteAllTextAsync(Path.Combine(basis, "video.txt"), video, ct).ConfigureAwait(false);
         var pad = Path.Combine(basis, video);
-        return new("klaar", 100, null, false, Path.GetFileName(pad), new FileInfo(pad).Length);
+        return new("klaar", 100, melding, false, Path.GetFileName(pad), new FileInfo(pad).Length);
     }
 
     /// <summary>Meet tijdens het uitpakken elke halve seconde hoeveel er al in de doelmap staat.</summary>

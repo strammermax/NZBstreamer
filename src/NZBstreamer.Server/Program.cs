@@ -963,7 +963,7 @@ static string? LoopbackAdres(HttpContext ctx)
 
 // Eerst downloaden, dan afspelen (gecomprimeerde releases). Wachtwoord zoals bij /api/stream.
 var dl = app.MapGroup("/api/download/{id}");
-dl.MapPost("", (string id, string? wachtwoord, HttpRequest req, NzbOpslag opslag, Verbindingen verbindingen, DownloadBeheer beheer, SpotVoorlader spots, SpotIndex index, InstellingenOpslag instellingen, BekendeWachtwoorden bekend) =>
+dl.MapPost("", (string id, string? wachtwoord, bool? alles, HttpRequest req, NzbOpslag opslag, Verbindingen verbindingen, DownloadBeheer beheer, SpotVoorlader spots, SpotIndex index, InstellingenOpslag instellingen, BekendeWachtwoorden bekend) =>
 {
     if (opslag.Lees(id) is not { } nzb) return Results.NotFound();
     if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
@@ -972,7 +972,7 @@ dl.MapPost("", (string id, string? wachtwoord, HttpRequest req, NzbOpslag opslag
     if (beheer.Status(id) is null or { Fase: "fout" } && DownloadBeheer.Nodig(nzb) is var nodig && beheer.VrijeRuimte() is var vrij && vrij < nodig)
         return Results.Json(new GeenRuimte($"Te weinig schijfruimte: {vrij >> 20} MB vrij, ongeveer {nodig >> 20} MB nodig.", nodig, vrij,
             ReleaseKeuze.Alternatief(index, id, instellingen.LeesInstellingen().ReleaseOfStandaard, vrij, DownloadBeheer.Factor)), ServerJson.Default.GeenRuimte, statusCode: 507);
-    var status = beheer.Start(id, nzb, WachtwoordKandidaten.MaakTot(bekend.Max, [ww, StreamSessies.WachtwoordUit(nzb)], WachtwoordKandidaten.UitTekst(spots.WachtwoordTekst(id)), bekend.Voor(id)));
+    var status = beheer.Start(id, nzb, WachtwoordKandidaten.MaakTot(bekend.Max, [ww, StreamSessies.WachtwoordUit(nzb)], WachtwoordKandidaten.UitTekst(spots.WachtwoordTekst(id)), bekend.Voor(id)), alles == true);
     return Results.Json(status, ServerJson.Default.DownloadStatus, statusCode: 202);
 });
 dl.MapGet("", (string id, DownloadBeheer beheer) =>
@@ -981,6 +981,37 @@ dl.MapGet("/stream", (string id, DownloadBeheer beheer) =>
     NzbOpslag.GeldigId(id) && beheer.VideoPad(id) is { } pad
         ? Results.File(pad, NzbOpslag.ContentType(pad), enableRangeProcessing: true)
         : Results.NotFound());
+dl.MapGet("/bestanden", (string id, DownloadBeheer beheer) => beheer.Bestanden(id));
+// Alleen op volgnummer, en altijd als download: de browser mag de inhoud nooit zelf uitvoeren.
+dl.MapGet("/bestanden/{nr:int}", (string id, int nr, HttpContext ctx, DownloadBeheer beheer) =>
+{
+    if (beheer.BestandPad(id, nr) is not { } pad) return Results.NotFound();
+    ctx.Response.Headers.XContentTypeOptions = "nosniff";
+    return Results.File(pad, "application/octet-stream", Path.GetFileName(pad), enableRangeProcessing: true);
+});
+// Alles of een selectie (?nr=0&nr=3) als één zip, zonder comprimeren en zonder tijdelijk bestand.
+dl.MapGet("/zip", (string id, int[] nr, string? naam, HttpContext ctx, DownloadBeheer beheer) =>
+{
+    var gekozen = nr.Length == 0 ? beheer.Bestanden(id).Select(b => b.Nr) : nr.Distinct();
+    var paden = gekozen.Select(n => beheer.BestandPad(id, n)).OfType<string>().ToList();
+    if (paden.Count == 0) return Results.NotFound();
+    var bestandsnaam = string.Concat((naam ?? "download").Split(Path.GetInvalidFileNameChars())).Trim() is { Length: > 0 } schoon ? schoon : "download";
+    ctx.Response.Headers.XContentTypeOptions = "nosniff";
+    if (ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpBodyControlFeature>() is { } body) body.AllowSynchronousIO = true;   // zip sluit synchroon af
+    return Results.Stream(async uit =>
+    {
+        using var zip = new System.IO.Compression.ZipArchive(uit, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true);
+        var namen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pad in paden)
+        {
+            var entry = Path.GetFileName(pad);
+            for (var i = 2; !namen.Add(entry); i++) entry = $"{Path.GetFileNameWithoutExtension(pad)} ({i}){Path.GetExtension(pad)}";
+            await using var van = File.OpenRead(pad);
+            await using var naar = zip.CreateEntry(entry, System.IO.Compression.CompressionLevel.NoCompression).Open();
+            await van.CopyToAsync(naar, ctx.RequestAborted);
+        }
+    }, "application/zip", bestandsnaam + ".zip");
+});
 dl.MapDelete("", (string id, DownloadBeheer beheer) =>
 {
     if (!NzbOpslag.GeldigId(id)) return Results.NotFound();
@@ -1068,6 +1099,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(NzbInfo))]
 [JsonSerializable(typeof(Melding))]
 [JsonSerializable(typeof(DownloadStatus))]
+[JsonSerializable(typeof(List<DownloadBestand>))]
 [JsonSerializable(typeof(SpotLijst))]
 [JsonSerializable(typeof(SpotAantallen))]
 [JsonSerializable(typeof(SyncStatus))]
@@ -1115,6 +1147,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(KernNzb))]
 [JsonSerializable(typeof(KernStreamAdres))]
 [JsonSerializable(typeof(PluginActieClient))]
+[JsonSerializable(typeof(List<PluginActieClient>))]
 [JsonSerializable(typeof(ActieVerzoek))]
 [JsonSerializable(typeof(ActieAntwoord))]
 [JsonSerializable(typeof(PluginImport))]
