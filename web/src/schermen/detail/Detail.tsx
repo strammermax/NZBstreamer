@@ -6,6 +6,7 @@ import { grootte } from '../../onderdelen/opmaak'
 import { ga } from '../../onderdelen/route'
 import { buren } from '../../onderdelen/lijst'
 import { useLijst, wissel } from '../../onderdelen/voorkeuren'
+import { BewaardeSter } from '../../onderdelen/BewaardeSter'
 import { Reacties } from './Reacties'
 import { MeerZoalsDit, Muziek, Spel, Trailer } from './Extra'
 import styles from './Detail.module.css'
@@ -69,7 +70,6 @@ export function Detail({ id }: { id: string }) {
   const [versieVan, zetVersieVan] = useState({ id, i: 0 })
   const versie = versieVan.id === id ? versieVan.i : 0
   const { vorige, volgende } = buren(id)
-  const watchlist = useLijst('watchlist')
   const favorieten = useLijst('favorieten')
   const [, zetBlokVersie] = useState(0)
   const naar = (x?: string) => { if (x) ga(`/film/${encodeURIComponent(x)}`) }
@@ -93,7 +93,6 @@ export function Detail({ id }: { id: string }) {
   if (isPending) return <p className={styles.pagina}>Laden…</p>
   if (isError) return <p className={styles.pagina} role="alert">Deze spot is niet gevonden.</p>
   const release = f.releases[Math.min(versie, f.releases.length - 1)]
-  const opWatchlist = watchlist.includes(f.id)
   const favoriet = favorieten.includes(f.afzender)
   const geblokkeerd = api.isGeblokkeerd(f.afzender)
   const blokkeer = () => api.blokkeer(f.afzender, !geblokkeerd).then(() => zetBlokVersie(v => v + 1))
@@ -107,7 +106,7 @@ export function Detail({ id }: { id: string }) {
         {f.naarSab && <span className={`${styles.label} ${styles.ok}`}>✓ Naar SAB verzonden</span>}
         <h2>{f.titel} {f.jaar && <span className={styles.jaar}>({f.jaar})</span>}</h2>
         <nav className={styles.bladeren}>
-          <button aria-label={opWatchlist ? 'Van watchlist verwijderen' : 'Aan watchlist toevoegen'} aria-pressed={opWatchlist} title="Watchlist" onClick={() => wissel('watchlist', f.id)}>{opWatchlist ? '⭐' : '☆'}</button>
+          <BewaardeSter messageId={f.id} />
           <button disabled={!vorige} onClick={() => naar(vorige)}>◀ Vorige</button>
           <button disabled={!volgende} onClick={() => naar(volgende)}>Volgende ▶</button>
           <button aria-label="Sluiten" title="Sluiten (Esc)" onClick={() => ga('/')}>✕</button>

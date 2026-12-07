@@ -2,7 +2,7 @@ import type { Categorie } from '../../api/typen'
 import { CATEGORIEEN } from './categorieen'
 import styles from './Posters.module.css'
 
-export type ZoekvraagUi = { tekst?: string; veld?: 'alles' | 'titel' | 'spotter' | 'jaar'; categorie?: Categorie | 'nieuw' | 'laatste24'; subfilters?: string[]; sorteer?: 'datum' | 'titel' | 'grootte' | 'afzender' | 'score'; oplopend?: boolean }
+export type ZoekvraagUi = { tekst?: string; veld?: 'alles' | 'titel' | 'spotter' | 'jaar'; categorie?: Categorie | 'nieuw' | 'laatste24'; subfilters?: string[]; bewaard?: boolean; sorteer?: 'datum' | 'titel' | 'grootte' | 'afzender' | 'score'; oplopend?: boolean }
 interface Props { vraag: ZoekvraagUi; wijzig: (v: ZoekvraagUi) => void; categorieen?: typeof CATEGORIEEN }
 
 export function Zijbalk({ vraag, wijzig, categorieen = CATEGORIEEN }: Props) {

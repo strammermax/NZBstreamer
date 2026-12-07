@@ -7,6 +7,7 @@ import { grootte } from '../../onderdelen/opmaak'
 import { ga } from '../../onderdelen/route'
 import { Zijbalk, type ZoekvraagUi } from './Zijbalk'
 import { onthoudLijst } from '../../onderdelen/lijst'
+import { BewaardeSter } from '../../onderdelen/BewaardeSter'
 import styles from './Posters.module.css'
 import { CATEGORIEEN } from './categorieen'
 import { filteringActief, leesWeergave, zichtbareCategorie, toonSpot, schrijfWeergave, WEERGAVE_EVENT, type SpotWeergaveInstellingen } from './weergaveInstellingen'
@@ -32,6 +33,7 @@ const leesZoekvraagRoute = (): ZoekvraagUi => {
     ...(veld === 'titel' || veld === 'spotter' || veld === 'jaar' ? { veld } : params.has('jaar') ? { veld: 'jaar' } : { veld: 'alles' }),
     ...(categorie && CATEGORIEEN.some(item => item.id === categorie) ? { categorie } : {}),
     ...(params.has('subfilters') ? { subfilters: params.get('subfilters')!.split(',').filter(Boolean) } : {}),
+    ...(params.get('bewaard') === 'true' ? { bewaard: true } : {}),
     ...routeSorteer,
   }
 }
@@ -129,6 +131,7 @@ function Kaart({ spot, info, instellingen }: { spot: Spot; info: FilmInfo | null
       </button>
       : <button className={`${styles.beeld} ${styles.plaatshouder}`} onClick={() => void openSpot(spot)} aria-label={spot.titel}>{spot.titel.trim().charAt(0).toUpperCase() || '?'}</button>}
     {!afbeeldingFout && <a className={styles.origineel} href={poster ?? api.spotAfbeeldingUrl(spot.messageId)} target="_blank" rel="noopener noreferrer" title="Originele afbeelding openen" aria-label="Originele afbeelding openen">↗</a>}
+    <BewaardeSter messageId={spot.messageId} className={styles.bewaarSter} />
     {instellingen.kaartvelden.grootte && <span className={styles.grootte}>{grootte(spot.grootte)}</span>}
     {(spot.versies ?? 0) > 1 && <span className={styles.versiesBadge}>{spot.versies} versies</span>}
     <div className={styles.onder}>
@@ -148,6 +151,7 @@ function Kaart({ spot, info, instellingen }: { spot: Spot; info: FilmInfo | null
 
 function SpotRij({ spot, info, instellingen }: { spot: Spot; info: FilmInfo | null; instellingen: SpotWeergaveInstellingen }) {
   return <li className={styles.spotRij}>
+    <BewaardeSter messageId={spot.messageId} />
     <button className={styles.titel} onClick={() => void openSpot(spot)}>{spot.titel}</button>
     {instellingen.kaartvelden.imdb && (info?.waardering ?? spot.waardering) != null && <span>IMDb ★ {(info?.waardering ?? spot.waardering)!.toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>}
     {instellingen.kaartvelden.reacties && spot.reacties !== undefined && <span>💬 {spot.reacties}</span>}
@@ -195,6 +199,7 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
     if (v.veld === 'jaar' && v.tekst) { params.delete('q'); params.set('jaar', v.tekst) }
     if (v.categorie) params.set('categorie', v.categorie)
     if (v.subfilters?.length) params.set('subfilters', v.subfilters.join(','))
+    if (v.bewaard) params.set('bewaard', 'true')
     if (v.sorteer) params.set('sorteer', v.sorteer)
     if (v.oplopend) params.set('oplopend', 'true')
     const volgendeHash = `/${params.size ? `?${params}` : ''}`
@@ -225,6 +230,7 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
     ...(categorie ? { categorie: categorie.categorie } : {}),
     ...(alleSubCodes.length ? { sub: alleSubCodes.join(',') } : {}),
     ...(afzender ? { poster: afzender } : {}),
+    ...(vraag.bewaard ? { bewaard: true } : {}),
     ...(weergave.gegroepeerd ? { gegroepeerd: true } : {}),
     ...(vraag.sorteer ? { sorteer: vraag.sorteer, oplopend: vraag.oplopend ?? false } : {}),
   }
@@ -299,6 +305,7 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
             </select>
           </label>
           <label className={styles.samenvoegen}><input type="checkbox" checked={weergave.gegroepeerd} onChange={e => schrijfWeergave({ ...weergave, gegroepeerd: e.target.checked })} /> Versies samenvoegen</label>
+          <button type="button" aria-pressed={vraag.bewaard ?? false} className={vraag.bewaard ? styles.filterActief : undefined} onClick={() => { const tekst = zoek.trim(); zetQ(tekst); wijzig({ ...vraag, tekst, bewaard: !vraag.bewaard }) }}>★ Bewaard</button>
         </div>
         <div className={styles.subFilters} aria-label="Subfilters; Ctrl of Command selecteert meerdere">
           <strong>Subfilters</strong>
@@ -315,7 +322,7 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
         {totaal > 0 && <p className={styles.totaal}>{ongeveer ? 'ongeveer ' : ''}{totaal.toLocaleString('nl-NL')} spots</p>}
         {lijst.isPending && <p>Laden…</p>}
         {lijst.isError && <p role="alert">De spots konden niet geladen worden.</p>}
-        {!lijst.isPending && !lijst.isError && totaal === 0 && <p>{afzender ? `Geen spots van ${afzender} gevonden.` : q || gekozenCategorie ? 'Niets gevonden.' : 'Nog geen spots — eerste keer ophalen duurt enkele minuten'}</p>}
+        {!lijst.isPending && !lijst.isError && totaal === 0 && <p>{vraag.bewaard ? 'Nog niets bewaard. Klik op ☆ bij een spot.' : afzender ? `Geen spots van ${afzender} gevonden.` : q || gekozenCategorie ? 'Niets gevonden.' : 'Nog geen spots — eerste keer ophalen duurt enkele minuten'}</p>}
         {!lijst.isPending && !lijst.isError && totaal > 0 && spots.length === 0 && <p>Geen zichtbare spots in deze resultaten.</p>}
       <ul aria-label="Spots" className={weergave.indeling === 'lijst' ? styles.lijstWeergave : styles.raster} onKeyDown={event => {
         if (event.key === 'Enter' && (event.target as HTMLElement).closest('li')) { event.preventDefault(); (event.target as HTMLElement).click(); return }

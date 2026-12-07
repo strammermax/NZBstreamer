@@ -179,6 +179,8 @@ export const api = {
     for (const [key, value] of Object.entries(vraag)) if (value !== undefined && value !== '') params.set(key, String(value))
     return haal<SpotLijst>(`/api/spots${params.size ? `?${params}` : ''}`)
   },
+  spotsBewaard: () => haal<string[]>('/api/spots/bewaard'),
+  spotBewaren: (messageId: string, bewaren: boolean) => haal<void>(`/api/spots/${encodeURIComponent(messageId)}/bewaard`, { method: bewaren ? 'PUT' : 'DELETE' }),
   spotBeste: (groep: string) => haal<Spot>(`/api/spots/beste?groep=${encodeURIComponent(groep)}`),
   spotsSyncStatus: () => haal<SpotSyncStatus>('/api/spots/sync'),
   spotsSyncStart: () => haal<SpotSyncStatus>('/api/spots/sync', { method: 'POST' }),

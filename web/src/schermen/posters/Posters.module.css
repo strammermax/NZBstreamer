@@ -5,6 +5,7 @@
 .samenvoegen { display: flex; align-items: center; gap: .4rem; color: #cbd5e1; white-space: nowrap; }
 .versiesBadge { position: absolute; z-index: 1; top: 2rem; left: .5rem; background: #1e293bcc; color: #e2e8f0; font-size: .75rem; padding: .2rem .45rem; border-radius: 6px; }
 .origineel { position: absolute; z-index: 2; top: .5rem; left: .5rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 5px; background: #000c; color: #e2e8f0; text-decoration: none; }
+.bewaarSter { position: absolute; z-index: 2; top: .5rem; right: .5rem; display: grid; place-items: center; width: 2rem; height: 2rem; border: 0; border-radius: 6px; background: #000c; color: #fbbf24; font-size: 1.35rem; cursor: pointer; }
 .sync { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.6rem 1.25rem; color: #cbd5e1; border-bottom: 1px solid #1e293b; }
 .syncInfo { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .8rem; min-width: 0; }
 .syncInfo small { color: #94a3b8; font-size: .75rem; }
