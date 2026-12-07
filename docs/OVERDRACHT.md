@@ -19,7 +19,8 @@ Bedoeld om op een andere pc verder te werken, ook voor een nieuwe Claude- of Cod
 | Weergavevoorkeuren | in de browser | Opnieuw instellen |
 | SmartAdmin-template | `HTML-template/` | Map kopiëren; **nooit in git** |
 | Externe programma's (ffmpeg e.d.) | `tools/windows/` | Kopiëren of opnieuw downloaden |
-| Verslag van de functievergelijking door de lokale pc | `docs/functioneel/` | Kopiëren als je het wilt houden (bewust niet in git) |
+| Twee screenshots met expliciete beelden | `docs/038-desktop.png`, `docs/fase9-038-desktop.png` | Bewust niet in git; niet nodig |
+| Ruwe aantekeningen van de functievergelijking | `docs/functioneel/notities/` | Niet nodig; het verslag zelf staat in git |
 | Geheugennotities van Claude | `%USERPROFILE%\.claude\projects\d--Project-Start-plugin\memory\` | Niet nodig: de afspraken staan hieronder |
 
 ## 3. Stand van zaken
@@ -30,13 +31,10 @@ Bedoeld om op een andere pc verder te werken, ook voor een nieuwe Claude- of Cod
 - Opdrachten 027–038 zijn gedaan.
 
 **Open, in deze volgorde** (`docs/opdrachten/`):
-1. `039-watchlist.md` — Codex was hiermee bezig. Het half-affe werk staat op de tak `wip/039-watchlist`
-   (niet getest). Verder gaan op de nieuwe pc, op `main`:
-   `git fetch && git cherry-pick --no-commit origin/wip/039-watchlist`
-2. `040-trailer.md`
-3. `041-subfilters-inklappen.md`
+1. `040-trailer.md`
+2. `041-subfilters-inklappen.md`
 
-Is 039 op de oude pc intussen gecommit en gepusht, dan is de tak niet meer nodig.
+De tak `wip/039-watchlist` was een tussenstand en mag weg: 039 staat af op `main`.
 
 **Nog niet in een opdracht:** documentlezer, plugin-updater, Plex-plugin, zoeken op acteur, RAR4-wachtwoord,
 spot plaatsen, persoonlijke filterprofielen.
