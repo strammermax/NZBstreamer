@@ -19,7 +19,6 @@ Bedoeld om op een andere pc verder te werken, ook voor een nieuwe Claude- of Cod
 | Weergavevoorkeuren | in de browser | Opnieuw instellen |
 | SmartAdmin-template | `HTML-template/` | Map kopiëren; **nooit in git** |
 | Externe programma's (ffmpeg e.d.) | `tools/windows/` | Kopiëren of opnieuw downloaden |
-| Twee screenshots met expliciete beelden | `docs/038-desktop.png`, `docs/fase9-038-desktop.png` | Bewust niet in git; niet nodig |
 | Ruwe aantekeningen van de functievergelijking | `docs/functioneel/notities/` | Niet nodig; het verslag zelf staat in git |
 | Geheugennotities van Claude | `%USERPROFILE%\.claude\projects\d--Project-Start-plugin\memory\` | Niet nodig: de afspraken staan hieronder |
 
@@ -59,7 +58,8 @@ release-workflow met plugin-ZIP's (draait pas bij een tag `v*`).
 ## 5. Vóór de repo openbaar wordt
 
 - Aankoopvoorwaarden van SmartAdmin nalopen.
-- Screenshots met echte spotlijsten (`docs/op038-*.png`) verwijderen, ook uit de geschiedenis.
+- Screenshots met echte spotlijsten (`docs/*038*.png`) verwijderen, ook uit de geschiedenis. Let op: `038-desktop.png` en
+  `fase9-038-desktop.png` bevatten expliciete beelden.
 - Interne netwerkadressen uit `docs/` halen, ook uit de geschiedenis.
 - De overgenomen lijst met providervoorinstellingen zelf opnieuw samenstellen.
 - De verwijzing van pull request 1 op GitHub bevat nog een oud e-mailadres: opruimen.
