@@ -108,6 +108,7 @@ function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id
       {info.overzicht && <p>{info.overzicht}</p>}
       {info.genres.length > 0 && <p>Genres: {info.genres.join(', ')}</p>}
       {info.waardering != null && <span>★ {info.waardering.toLocaleString('nl-NL', { maximumFractionDigits: 1 })}{info.stemmen != null ? ` · ${info.stemmen.toLocaleString('nl-NL')} stemmen` : ''}</span>}
+      {info.trailer && <a href={info.trailer} target="_blank" rel="noopener noreferrer">▶ Trailer</a>}
       {info.imdbId && <a href={`https://www.imdb.com/title/${encodeURIComponent(info.imdbId)}/`} target="_blank" rel="noreferrer">IMDb ↗</a>}
     </section>}
     <section className={styles.spotMeta} aria-label="Spotgegevens">

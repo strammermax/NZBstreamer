@@ -7,3 +7,5 @@ gewone link: `target="_blank" rel="noopener noreferrer"`. Niet insluiten (geen i
 als de gebruiker klikt.
 
 Klaar als: Vitest-test met en zonder trailer, en `pwsh build.ps1 -Snel` groen. Lokaal committen, niet pushen.
+
+**Status: afgerond 2026-12-07.** Trailerlink staat bij de TMDB-filminformatie en opent veilig in een nieuw tabblad. Tests met en zonder trailer; snelle build groen (355 NUnit-tests, 142 webtests, productiebuild).

@@ -111,12 +111,12 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 ## Nu bezig
 | Opdracht | Wie | Werk |
 |---|---|---|
-| 040 | Codex (volgende) | Trailerknop op spotdetail |
 | 041 | Codex (daarna) | Subfilters inklappen |
 
 ## Recent afgerond
 | Opdracht | Wie | Resultaat | Commit | Verificatie |
 |---|---|---|---|---|
+| 040 | Codex | Trailerknop op spotdetail opent de YouTube-link in een nieuw tabblad; tests met en zonder trailer | lokaal | `pwsh build.ps1 -Snel`: 355 NUnit- en 142 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |
 | 039 | Codex | Centrale watchlist, ster op spotkaart/lijst/detail, combineerbaar bewaard-filter en lege-/foutstatus | `9526d0a` | `pwsh build.ps1 -Snel`: 355 NUnit- en 140 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |
 | 037 | Codex | Instellingen exporteren/importeren met wachtwoordbevestiging, overschrijfbevestiging, foutmelding en verversen van instellingenqueries | `26b19f9` | `pwsh build.ps1 -Snel`: 355 NUnit- en 137 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |
 | 036 | Codex | Centrale blacklist instellen, opslaan, handmatig bijwerken, status en server-/veld-fouten tonen | `ac148ed` | `pwsh build.ps1 -Snel`: 355 NUnit- en 134 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |

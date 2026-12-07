@@ -231,6 +231,31 @@ describe('sneltoetsen posterlijst', () => {
 })
 
 describe('echte spotdetails', () => {
+  it('toont een trailer als gewone externe link wanneer TMDB een trailer heeft', async () => {
+    vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig())
+    vi.spyOn(api, 'spotsInfo').mockResolvedValue([{ messageId: 'message-1@example.test', info: {
+      tmdbId: 42, soort: 'film', titel: 'Film', jaar: 2022, overzicht: null, poster: null, trailer: 'https://www.youtube.com/watch?v=abc123', achtergrond: null, imdbId: null, waardering: null, stemmen: null, genres: [],
+    } }])
+    toon(<SpotDetail id="message-1@example.test" />)
+
+    const trailer = await screen.findByRole('link', { name: '▶ Trailer' })
+    expect(trailer).toHaveAttribute('href', 'https://www.youtube.com/watch?v=abc123')
+    expect(trailer).toHaveAttribute('target', '_blank')
+    expect(trailer).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(document.querySelector('iframe')).toBeNull()
+  })
+
+  it('toont geen trailerlink als TMDB geen trailer heeft', async () => {
+    vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig())
+    vi.spyOn(api, 'spotsInfo').mockResolvedValue([{ messageId: 'message-1@example.test', info: {
+      tmdbId: 42, soort: 'film', titel: 'Film', jaar: 2022, overzicht: null, poster: null, trailer: null, achtergrond: null, imdbId: null, waardering: null, stemmen: null, genres: [],
+    } }])
+    toon(<SpotDetail id="message-1@example.test" />)
+
+    await screen.findByRole('region', { name: 'Filminformatie' })
+    expect(screen.queryByRole('link', { name: '▶ Trailer' })).not.toBeInTheDocument()
+  })
+
   it('toont TMDB-informatie en alleen met imdbId een IMDb-link', async () => {
     vi.spyOn(api, 'spot').mockResolvedValue(spotVolledig())
     vi.spyOn(api, 'spotsInfo').mockResolvedValue([{ messageId: 'message-1@example.test', info: {
