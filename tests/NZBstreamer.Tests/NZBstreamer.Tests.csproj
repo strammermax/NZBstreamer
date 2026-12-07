@@ -31,6 +31,8 @@
     <ProjectReference Include="..\..\src\Plugins\Ondertitels\Ondertitels.csproj" Aliases="ondertitels" />
     <ProjectReference Include="..\..\src\NZBstreamer.Streamer\NZBstreamer.Streamer.csproj" />
     <ProjectReference Include="..\..\src\Plugins\JellyStreamer\JellyStreamer.csproj" Aliases="jelly" />
+    <ProjectReference Include="..\..\src\Plugins\EmbyStreamer\EmbyStreamer.csproj" Aliases="emby" />
+    <ProjectReference Include="..\..\src\Plugins\KodiStreamer\KodiStreamer.csproj" Aliases="kodi" />
   </ItemGroup>
 
 </Project>

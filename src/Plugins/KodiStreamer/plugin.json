@@ -1,0 +1,19 @@
+{
+  "id": "kodistreamer",
+  "naam": "KodiStreamer",
+  "versie": "1.0.0",
+  "programma": "kodistreamer",
+  "omschrijving": "Voegt NZBstreamer-releases toe aan Kodi via VideoLibrary.Scan.",
+  "gebeurtenissen": ["spots-nieuw"],
+  "instellingen": [
+    { "sleutel": "map", "soort": "tekst", "label": "Bibliotheekmap", "standaard": "" },
+    { "sleutel": "serverAdres", "soort": "tekst", "label": "Serveradres", "standaard": "" },
+    { "sleutel": "kodiAdres", "soort": "tekst", "label": "Kodi-adres", "standaard": "" },
+    { "sleutel": "gebruikersnaam", "soort": "tekst", "label": "Gebruikersnaam", "standaard": "" },
+    { "sleutel": "wachtwoord", "soort": "geheim", "label": "Wachtwoord" }
+  ],
+  "acties": [
+    { "id": "toevoeg", "label": "Kodi", "icoon": "plus", "bij": "spot", "rol": "gebruiker" },
+    { "id": "toevoeg-nzb", "label": "Kodi", "icoon": "plus", "bij": "nzb", "rol": "gebruiker" }
+  ]
+}
