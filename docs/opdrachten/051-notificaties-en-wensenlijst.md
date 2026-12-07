@@ -81,6 +81,14 @@ versie vandaan komt (de repo is privé); niets inbouwen dat een token nodig heef
 Routes: lijst (met aantal ongelezen), gelezen markeren (één of alles), verwijderen, testmelding, en een stroom
 (`text/event-stream`) zodat de webclient direct een belletje en browsermelding kan tonen.
 
+### Voor de pagina Meldingen
+
+De webclient krijgt een volledige pagina met alle meldingen en de voorkeuren. De routes moeten daarom kunnen:
+bladeren; filteren op soort, gelezen/ongelezen en periode; zoeken in titel en tekst; meerdere tegelijk gelezen of
+ongelezen maken en verwijderen; alle gelezen meldingen wissen; per soort het aantal ongelezen geven. Per melding
+ook de ernst (info, gelukt, waarschuwing, fout) en eventueel een poster. Voorkeuren per soort en per kanaal
+(belletje, browsermelding, Telegram, e-mail, webhook) lezen en opslaan.
+
 ## 3. Extern
 
 Per gebruiker per soort aan of uit, per kanaal:
