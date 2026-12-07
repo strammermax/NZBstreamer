@@ -13,3 +13,7 @@ Maak in `web/`:
 4. Mislukt opslaan: toon de fout en zet de ster terug.
 
 Klaar als: Vitest-tests voor aan/uit, filter en fout, en `pwsh build.ps1 -Snel` groen. Lokaal committen, niet pushen.
+
+**Resultaat (Codex):** Watchlist staat centraal op de server; ster op kaart, lijstregel en detail heeft een
+duidelijk label en optimistische terugdraaiing met foutmelding. Het filter `bewaard=true` combineert met zoeken,
+categorie en routeherstel; de lege toestand geeft uitleg. Posters/Detail-tests: 42 geslaagd.

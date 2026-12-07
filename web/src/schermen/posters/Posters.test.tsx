@@ -13,6 +13,8 @@ beforeEach(() => {
   window.location.hash = '#/'
   vi.restoreAllMocks()
   vi.spyOn(api, 'spotsSyncStatus').mockResolvedValue({ bezig: false, laatste: 1, hoogste: 1, spots: 1, nieuwLaatsteRonde: 0, laatsteRonde: null, fout: null })
+  vi.spyOn(api, 'spotsBewaard').mockResolvedValue([])
+  vi.spyOn(api, 'spotBewaren').mockResolvedValue()
   vi.spyOn(api, 'spotReacties').mockResolvedValue([])
   vi.spyOn(api, 'spotsInfo').mockResolvedValue([])
 })
@@ -29,6 +31,32 @@ const toon = (ui: React.ReactNode) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>)
 
 describe('posters → detail → speler', () => {
+  it('filtert op bewaarde spots in combinatie met zoeken en bewaart de filter in de route', async () => {
+    const ophalen = vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 0, spots: [] })
+    toon(<Posters />)
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Zoekterm' }), { target: { value: 'Dune' } })
+    fireEvent.click(screen.getByRole('button', { name: '★ Bewaard' }))
+    await waitFor(() => expect(ophalen.mock.calls.at(-1)?.[0]).toMatchObject({ q: 'Dune', bewaard: true }))
+    expect(window.location.hash).toContain('bewaard=true')
+  })
+
+  it('toont uitleg voor een lege watchlist', async () => {
+    window.location.hash = '#/?bewaard=true'
+    vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 0, spots: [] })
+    toon(<Posters />)
+    expect(await screen.findByText('Nog niets bewaard. Klik op ☆ bij een spot.')).toBeInTheDocument()
+  })
+
+  it('zet een mislukte watchlistwijziging terug en toont de API-fout', async () => {
+    vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 1, spots: [spot('msg/a', 'Watchspot')] })
+    vi.spyOn(api, 'spotBewaren').mockRejectedValue(new ApiFout(500, 'Opslaan mislukt.'))
+    toon(<Posters />)
+    const knop = await screen.findByRole('button', { name: 'Aan watchlist toevoegen' })
+    fireEvent.click(knop)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Opslaan mislukt.')
+    expect(await screen.findByRole('button', { name: 'Aan watchlist toevoegen' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
   it('zoekt op spotter en sorteert met routeparameters', async () => {
     const ophalen = vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 0, spots: [] })
     toon(<Posters />)
@@ -332,7 +360,7 @@ describe('echte spotdetails', () => {
     toon(<Posters />)
     expect(await screen.findByRole('button', { name: 'Geen waardering' })).toBeInTheDocument()
     expect(screen.getByText('💬 3')).toBeInTheDocument()
-    expect(screen.queryByText(/★/)).toBeNull()
+    expect(screen.queryByText(/IMDb ★/)).toBeNull()
   })
 
   it('groepeert standaard, toont versieaantal en onthoudt de schakelaar', async () => {
@@ -408,10 +436,14 @@ describe('detail extra', () => {
     expect(await screen.findByRole('button', { name: /Toon volledige reactie/ })).toBeInTheDocument()
   })
   it('watchlist-ster wisselt', async () => {
+    let ids: string[] = []
+    vi.spyOn(api, 'spotsBewaard').mockImplementation(async () => ids)
+    vi.spyOn(api, 'spotBewaren').mockImplementation(async (id, bewaren) => { ids = bewaren ? [id, ...ids] : ids.filter(item => item !== id) })
     toon(<Detail id="f1" />)
     const ster = await screen.findByRole('button', { name: 'Aan watchlist toevoegen' })
+    await waitFor(() => expect(ster).toBeEnabled())
     fireEvent.click(ster)
-    expect(screen.getByRole('button', { name: 'Van watchlist verwijderen' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByRole('button', { name: 'Van watchlist verwijderen' })).toHaveAttribute('aria-pressed', 'true')
   })
 })
 
