@@ -1,7 +1,7 @@
 # Opdracht 050 — Logboek en verbruik voor de pagina Server status (Codex, na 047)
 
-De beheerder wil op **Server status** zien wat er is geserveerd, hoeveel GB per dag, week en maand, en het logboek
-van de server. De server houdt geen van beide bij.
+De beheerder wil op **Server status** zien hoeveel de server heeft **gedownload** (van Usenet) en **geserveerd**
+(naar clients) per dag, week en maand, wat er is geserveerd, en het logboek. De server houdt dit niet bij.
 
 ## Werkwijze
 
@@ -11,20 +11,28 @@ de server na de wijziging echt starten en de routes aanroepen.
 
 ## 1. Verbruik
 
+### Gedownload (Usenet → server)
+
+Alle bytes die van de newsservers binnenkomen, geteld in de NNTP-verbinding zodat niets wordt gemist: streamen,
+eigen downloads, spots en afbeeldingen ophalen, controles en snelheidstests. Per dag opgeteld; geen regel per
+artikel, en het tellen mag de downloadsnelheid niet merkbaar vertragen. Niet per gebruiker.
+
+### Geserveerd (server → client)
+
 Tel de bytes die **werkelijk naar een client zijn verzonden**, ook bij afgebroken verzoeken en Range-verzoeken:
 
 - `stream` — `/api/stream/{id}` en `/api/stream/{id}/mp4`
 - `download` — eigen downloads: los bestand en zip
 - `nzb` — het NZB-bestand
 
-Niet tellen: webclient, afbeeldingen, JSON. Wat de server van Usenet haalt telt niet mee.
+Niet tellen: webclient, afbeeldingen, JSON.
 
 Opslag in `data/verbruik.db` (SQLite). De vele Range-verzoeken van één kijkbeurt worden **één regel**: zelfde
 gebruiker, zelfde release, zelfde soort, minder dan 30 minuten ertussen. Velden: begin, eind, soort, NZB-id, titel,
 gebruikersnaam (leeg zonder accounts), bytes. Tussentijds wegschrijven, zodat een lopende stream al zichtbaar is.
 Regels ouder dan 13 maanden opruimen.
 
-- `GET /api/verbruik/totalen?per=dag|week|maand` — `[{ periode, bytes, stream, download, nzb }]`, nieuwste eerst;
+- `GET /api/verbruik/totalen?per=dag|week|maand` — `[{ periode, gedownload, geserveerd, stream, download, nzb }]` (`geserveerd` = de drie soorten samen), nieuwste eerst;
   30 dagen, 12 weken (maandag t/m zondag) of 12 maanden, in de tijdzone van de server, ook lege perioden.
 - `GET /api/verbruik?pagina=&perPagina=` — `{ totaal, items: [...] }`, nieuwste eerst.
 
@@ -49,5 +57,5 @@ spelerssleutels.
 
 ## Klaar wanneer
 
-Tests voor: Range en afgebroken verzoek tellen alleen wat verzonden is, samenvoegen tot één regel, grenzen van dag,
+Tests voor: gedownloade bytes tellen mee en blijven bewaard na herstart, Range en afgebroken verzoek tellen alleen wat verzonden is, samenvoegen tot één regel, grenzen van dag,
 week en maand, 403 voor een gewone gebruiker, en een sleutel die niet in het logboek terugkomt.
