@@ -122,6 +122,8 @@ public class SpotIndexTests
             await Task.Delay(50);
         }
         var lijst = await client.GetFromJsonAsync<JsonElement>("/api/spots?q=film");
+        var sinds = await client.GetFromJsonAsync<JsonElement>("/api/spots?sinds=2023-11-14T22%3A13%3A19%2B00%3A00");
+        var teNieuw = await client.GetFromJsonAsync<JsonElement>("/api/spots?sinds=2023-11-14T22%3A13%3A21%2B00%3A00");
         Assert.Multiple(() =>
         {
             Assert.That(status.GetProperty("spots").GetInt32(), Is.EqualTo(1), status.ToString());
@@ -131,6 +133,8 @@ public class SpotIndexTests
             Assert.That(s.GetProperty("titel").GetString(), Is.EqualTo("Een Film 2024 1080p"));
             Assert.That(s.GetProperty("spotterId").GetString(), Is.Not.Null.And.Not.Empty);
             Assert.That(s.GetProperty("subCats").GetArrayLength(), Is.EqualTo(4));
+            Assert.That(sinds.GetProperty("totaal").GetInt32(), Is.EqualTo(1));
+            Assert.That(teNieuw.GetProperty("totaal").GetInt32(), Is.Zero);
         });
     }
 }
