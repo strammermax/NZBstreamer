@@ -96,7 +96,8 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 ## Nu bezig
 | Opdracht | Wie | Werk |
 |---|---|---|
-| 032 | Codex (bezig) | PWA-manifest, serviceworker en mobiele lijst-/posterweergave |
+| 034 | Codex (eerst) | Bouw weer groen: 6 webtests na fase 8 |
+| 032 | wacht (lage prioriteit) | PWA en mobiel: eigenaar 2026-12-07: mobiel is nog niet belangrijk |
 
 ## Recent afgerond
 | Opdracht | Wie | Resultaat | Commit | Verificatie |
@@ -152,6 +153,8 @@ De 14 Moscow-M-functies uit `docs/funct-verschillend.md`, op volgorde van de tab
 ## Fase 9 — Site-opmaak, Start-knopposities en SmartAdmin-onderzoek
 
 Doel: eerst de bestaande NZBstreamer-knoppen en navigatie plaatsen waar gebruikers ze op Start verwachten; daarna een onderbouwd voorstel maken voor SmartAdmin. Dit is een aparte presentatielaagtaak: bestaande functies en API-gedrag blijven behouden. De SmartAdmin-template is door de eigenaar gekocht; controleer de meegeleverde licentievoorwaarden voor projectgebruik en distributie van build-assets.
+
+**Eigenaar 2026-12-07:** mobiel is nog niet belangrijk; desktop gaat voor. De mobiele eisen in 9.1, 9.3 en 9.4 wachten.
 
 | # | Taak | Wie | Afhankelijkheden | Uitvoering, bronnen en acceptatie |
 |---|---|---|---|---|
