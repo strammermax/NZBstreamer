@@ -41,6 +41,7 @@ builder.Services.AddSingleton(_ => new NZBstreamer.Core.Controle.Beschikbaarheid
 builder.Services.AddSingleton(_ => new NZBstreamer.Core.Bibliotheek.StrmBibliotheek(data));
 builder.Services.AddSingleton(sp => new CentraleBlacklist(sp.GetRequiredService<SpotIndex>()));
 builder.Services.AddSingleton(_ => new PluginInstellingen(data));
+builder.Services.AddSingleton<VolledigeExport>(sp => new VolledigeExport(sp.GetRequiredService<InstellingenOpslag>(), sp.GetRequiredService<PluginInstellingen>(), sp.GetRequiredService<SpotIndex>()));
 builder.Services.AddSingleton(sp => new PluginBeheer(data, () =>
 {
     // Adres waarop plugins de kern bereiken: altijd via loopback.
@@ -193,6 +194,20 @@ app.MapPost("/api/plugins/import", (PluginImport v, PluginInstellingen opslag) =
     try { bestand = Convert.FromBase64String(v.Bestand ?? ""); } catch (FormatException) { return Results.BadRequest(new Melding("Het bestand is niet goed meegestuurd.")); }
     try { return Results.Ok(opslag.Importeer(bestand, v.Wachtwoord ?? "")); }
     catch (PluginPakketFout e) { return Results.BadRequest(new Melding(e.Message)); }
+});
+// Alle instellingen in één versleuteld bestand; wachtwoord alleen in de body.
+app.MapPost("/api/instellingen/export", (PluginWachtwoord v, VolledigeExport export) =>
+    v.Wachtwoord is not { Length: >= 8 } ? Results.BadRequest(new Melding("Kies een wachtwoord van minstens 8 tekens."))
+    : Results.File(export.Exporteer(v.Wachtwoord), "application/octet-stream", "nzbstreamer-instellingen.nzbs"));
+app.MapPost("/api/instellingen/import", async (PluginImport v, VolledigeExport export, StreamSessies sessies, Verbindingen verbindingen, CancellationToken ct) =>
+{
+    byte[] bestand;
+    try { bestand = Convert.FromBase64String(v.Bestand ?? ""); } catch (FormatException) { return Results.BadRequest(new Melding("Het bestand is niet goed meegestuurd.")); }
+    try { await export.ImporteerAsync(bestand, v.Wachtwoord ?? "", ct); }
+    catch (Exception e) when (e is ExportFout or PluginPakketFout) { return Results.BadRequest(new Melding(e.Message)); }
+    sessies.Leeg();
+    await verbindingen.VernieuwAsync();
+    return Results.NoContent();
 });
 app.MapDelete("/api/plugins/{id}", async (string id, bool? gegevens, PluginBeheer beheer, PluginInstellingen opslag) =>
 {

@@ -69,3 +69,9 @@ Daarna haalt de server de spots vanzelf op. De eerste keer duurt dat enkele minu
   Sluit eerst dat venster als je opnieuw wilt starten.
 - **ffmpeg ontbreekt**: afspelen van video's die de browser niet direct kan tonen lukt dan niet.
   Zet `ffmpeg` en `ffprobe` in `tools/` (of installeer ze, op Linux met apt).
+
+## Alle instellingen meenemen
+`POST /api/instellingen/export` met `{ wachtwoord }` (min. 8 tekens) geeft één versleuteld bestand met alle
+serverinstellingen, wachtwoorden en API-sleutels, plugininstellingen en eigen blokkades.
+`POST /api/instellingen/import` met `{ wachtwoord, bestand }` (base64) zet ze terug. Weergavevoorkeuren staan in de
+browser en zitten er niet in. Plugins zelf (de programma's) installeer je apart.

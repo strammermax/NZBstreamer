@@ -87,8 +87,6 @@ public sealed class PluginInstellingen(string dataMap)
     }
 
     private static ReadOnlySpan<byte> Kop => "NZBSPI1"u8;
-    private const int Rondes = 600_000;
-
     /// <summary>
     /// Alle plugininstellingen, geheimen inbegrepen, versleuteld met een wachtwoord (5.12): AES-GCM met een sleutel uit
     /// PBKDF2-SHA256 (600 000 rondes). Opbouw: "NZBSPI1" + zout(16) + nonce(12) + tag(16) + versleutelde JSON.
@@ -106,14 +104,7 @@ public sealed class PluginInstellingen(string dataMap)
                     if (PluginPakket.GeldigId(id)) (geheim ? inhoud.Geheimen : inhoud.Waarden)[id] = Lees(id, geheim);
                 }
         var platte = JsonSerializer.SerializeToUtf8Bytes(inhoud, PluginJson.Default.PluginExport);
-        var zout = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
-        var nonce = System.Security.Cryptography.RandomNumberGenerator.GetBytes(12);
-        var uit = new byte[Kop.Length + 16 + 12 + 16 + platte.Length];
-        Kop.CopyTo(uit);
-        zout.CopyTo(uit, Kop.Length);
-        nonce.CopyTo(uit, Kop.Length + 16);
-        using var aes = new System.Security.Cryptography.AesGcm(Sleutel(wachtwoord, zout), 16);
-        aes.Encrypt(nonce, platte, uit.AsSpan(Kop.Length + 44), uit.AsSpan(Kop.Length + 28, 16));
+        var uit = Kluis.Versleutel(Kop, platte, wachtwoord);
         System.Security.Cryptography.CryptographicOperations.ZeroMemory(platte);
         return uit;
     }
@@ -121,15 +112,8 @@ public sealed class PluginInstellingen(string dataMap)
     /// <summary>Zet een export terug (overschrijft per plugin). Geeft de ids terug. Gooit <see cref="PluginPakketFout"/> bij een fout wachtwoord of bestand.</summary>
     public List<string> Importeer(byte[] bestand, string wachtwoord)
     {
-        if (bestand.Length < Kop.Length + 44 || !bestand.AsSpan(0, Kop.Length).SequenceEqual(Kop)) throw new PluginPakketFout("Dit is geen export van NZBstreamer-plugins.");
-        var zout = bestand.AsSpan(Kop.Length, 16);
-        var platte = new byte[bestand.Length - Kop.Length - 44];
-        try
-        {
-            using var aes = new System.Security.Cryptography.AesGcm(Sleutel(wachtwoord, zout.ToArray()), 16);
-            aes.Decrypt(bestand.AsSpan(Kop.Length + 16, 12), bestand.AsSpan(Kop.Length + 44), bestand.AsSpan(Kop.Length + 28, 16), platte);
-        }
-        catch (System.Security.Cryptography.CryptographicException) { throw new PluginPakketFout("Verkeerd wachtwoord, of het bestand is beschadigd."); }
+        if (!Kluis.Herkent(Kop, bestand)) throw new PluginPakketFout("Dit is geen export van NZBstreamer-plugins.");
+        var platte = Kluis.Ontsleutel(Kop, bestand, wachtwoord) ?? throw new PluginPakketFout("Verkeerd wachtwoord, of het bestand is beschadigd.");
         PluginExport inhoud;
         try { inhoud = JsonSerializer.Deserialize(platte, PluginJson.Default.PluginExport) ?? throw new JsonException(); }
         catch (JsonException) { throw new PluginPakketFout("De export is onleesbaar."); }
@@ -141,9 +125,6 @@ public sealed class PluginInstellingen(string dataMap)
                     if (PluginPakket.GeldigId(id)) { Schrijf(id, geheim, w); ids.Add(id); }
         return [.. ids];
     }
-
-    private static byte[] Sleutel(string wachtwoord, byte[] zout) =>
-        System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(wachtwoord, zout, Rondes, System.Security.Cryptography.HashAlgorithmName.SHA256, 32);
 
     internal static string? Fout(PluginInstelling i, JsonElement v) => i.Soort switch
     {

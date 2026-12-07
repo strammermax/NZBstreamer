@@ -165,3 +165,6 @@ export interface MovieHash { hash: string; grootte: number }
 // Centrale blacklist. GET/PUT /api/instellingen/blacklist (PUT { url }, leeg = uit) → Blacklist; POST .../bijwerken → Blacklist;
 // 400 → Fouten (url), 409 = geen adres, 502 → { melding }.
 export interface Blacklist { url: string; aantal: number; bijgewerkt: string | null }
+
+// Alle instellingen. POST /api/instellingen/export { wachtwoord } (min. 8) → bestand nzbstreamer-instellingen.nzbs;
+// POST /api/instellingen/import { wachtwoord, bestand: base64 } → 204; 400 → { melding }. Zelfde body als PluginImport.

@@ -76,6 +76,7 @@ public sealed record Geheimen(string? NewsWachtwoord = null, string? TmdbSleutel
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, WriteIndented = true)]
 [JsonSerializable(typeof(Instellingen))]
 [JsonSerializable(typeof(Geheimen))]
+[JsonSerializable(typeof(ExportInhoud))]
 internal sealed partial class InstellingenJson : JsonSerializerContext;
 
 /// <summary>Leest en schrijft settings.json en secrets.json in de datamap. Schrijven is atomair (tijdelijk bestand + verplaatsen).</summary>
