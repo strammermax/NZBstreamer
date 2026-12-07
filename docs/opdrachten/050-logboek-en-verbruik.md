@@ -1,0 +1,53 @@
+# Opdracht 050 — Logboek en verbruik voor de pagina Server status (Codex, na 047)
+
+De beheerder wil op **Server status** zien wat er is geserveerd, hoeveel GB per dag, week en maand, en het logboek
+van de server. De server houdt geen van beide bij.
+
+## Werkwijze
+
+Alleen `src/`, `tests/` en `docs/`, **niet** `web/` (de schermen maakt Claude). Geen `git add -A`, `stash`, `clean` of
+`reset`; lokaal committen, niet pushen. Native AOT: elke DTO en elk teruggegeven type (ook `List<T>`) registreren, en
+de server na de wijziging echt starten en de routes aanroepen.
+
+## 1. Verbruik
+
+Tel de bytes die **werkelijk naar een client zijn verzonden**, ook bij afgebroken verzoeken en Range-verzoeken:
+
+- `stream` — `/api/stream/{id}` en `/api/stream/{id}/mp4`
+- `download` — eigen downloads: los bestand en zip
+- `nzb` — het NZB-bestand
+
+Niet tellen: webclient, afbeeldingen, JSON. Wat de server van Usenet haalt telt niet mee.
+
+Opslag in `data/verbruik.db` (SQLite). De vele Range-verzoeken van één kijkbeurt worden **één regel**: zelfde
+gebruiker, zelfde release, zelfde soort, minder dan 30 minuten ertussen. Velden: begin, eind, soort, NZB-id, titel,
+gebruikersnaam (leeg zonder accounts), bytes. Tussentijds wegschrijven, zodat een lopende stream al zichtbaar is.
+Regels ouder dan 13 maanden opruimen.
+
+- `GET /api/verbruik/totalen?per=dag|week|maand` — `[{ periode, bytes, stream, download, nzb }]`, nieuwste eerst;
+  30 dagen, 12 weken (maandag t/m zondag) of 12 maanden, in de tijdzone van de server, ook lege perioden.
+- `GET /api/verbruik?pagina=&perPagina=` — `{ totaal, items: [...] }`, nieuwste eerst.
+
+## 2. Logboek
+
+Een eigen `ILoggerProvider` die de laatste meldingen vanaf `Information` bewaart (ook na een herstart, begrensd in
+grootte). Verzoeken per stuk niet loggen.
+
+- `GET /api/logboek?niveau=&zoek=&aantal=` — `[{ tijd, niveau, bron, tekst }]`, nieuwste eerst.
+- `GET /api/logboek/bestand` — hetzelfde als tekstbestand.
+
+Wachtwoorden, API-sleutels, tokens en querystrings met sleutels worden gemaskeerd **voordat** ze worden opgeslagen.
+
+## 3. Usenet-check met titel
+
+`GET /api/beschikbaarheid` geeft per uitslag ook `titel` (leeg als onbekend).
+
+## Rechten
+
+`/api/verbruik*` en `/api/logboek*` alleen voor beheerders als accounts aan staan; niet voor plugin- of
+spelerssleutels.
+
+## Klaar wanneer
+
+Tests voor: Range en afgebroken verzoek tellen alleen wat verzonden is, samenvoegen tot één regel, grenzen van dag,
+week en maand, 403 voor een gewone gebruiker, en een sleutel die niet in het logboek terugkomt.
