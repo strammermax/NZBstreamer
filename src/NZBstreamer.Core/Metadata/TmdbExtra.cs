@@ -5,7 +5,7 @@ using NZBstreamer.Core.Spotnet;
 namespace NZBstreamer.Core.Metadata;
 
 /// <summary>Regisseur (bij series: bedenker) of acteur; de foto is een volledig adres op image.tmdb.org.</summary>
-public sealed record Persoon(string Naam, string? Rol, string? Foto);
+public sealed record Persoon(string Naam, string? Rol, string? Foto, long? Id = null);
 
 /// <summary>Verwante titel volgens TMDB.</summary>
 public sealed record Verwant(long TmdbId, string Titel, string? OrigineleTitel, int? Jaar, string? Poster, double? Waardering);
@@ -26,7 +26,7 @@ public sealed partial class Tmdb
     {
         var t = taal();
         var soort = info.Soort == "serie" ? "tv" : "movie";
-        var k = $"extra|{soort}|{info.TmdbId}|{t}";
+        var k = $"extra2|{soort}|{info.TmdbId}|{t}";
         if (Ruw(k) is { } bewaard && JsonSerializer.Deserialize(bewaard, TmdbJson.Default.FilmExtra) is { } uit) return uit;
 
         using var d = await HaalAsync($"{soort}/{info.TmdbId}", [("language", t), ("append_to_response", "credits,recommendations,similar")], ct);
@@ -40,7 +40,8 @@ public sealed partial class Tmdb
         static string? S(JsonElement x, string naam) => x.TryGetProperty(naam, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } s ? s : null;
         static IEnumerable<JsonElement> Lijst(JsonElement x, string deel, string naam) =>
             x.TryGetProperty(deel, out var d) && d.TryGetProperty(naam, out var l) && l.ValueKind == JsonValueKind.Array ? l.EnumerateArray() : [];
-        static Persoon P(JsonElement x, string? rol) => new(S(x, "name") ?? "", rol, S(x, "profile_path") is { } f ? Beeld + "w185" + f : null);
+        static Persoon P(JsonElement x, string? rol) => new(S(x, "name") ?? "", rol, S(x, "profile_path") is { } f ? Beeld + "w185" + f : null,
+            x.TryGetProperty("id", out var nr) && nr.TryGetInt64(out var id) ? id : null);
 
         var regie = e.TryGetProperty("created_by", out var c) && c.ValueKind == JsonValueKind.Array && c.GetArrayLength() > 0
             ? c.EnumerateArray().Select(x => P(x, "Bedenker"))

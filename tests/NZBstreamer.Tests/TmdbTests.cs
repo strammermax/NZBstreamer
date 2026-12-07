@@ -73,7 +73,7 @@ public class TmdbTests
     {
         var nep = new NepTmdb(_ => (HttpStatusCode.OK, """
             {"credits":{"crew":[{"job":"Producer","name":"P"},{"job":"Director","name":"Regisseur","profile_path":"/r.jpg"}],
-              "cast":[{"name":"Acteur","character":"Held"}]},
+              "cast":[{"id":1911934,"name":"Acteur","character":"Held"}]},
              "recommendations":{"results":[{"id":5,"title":"Vervolg","original_title":"Sequel","release_date":"2023-01-01","poster_path":"/v.jpg"},{"id":1,"title":"Zelf"}]},
              "similar":{"results":[{"id":5,"title":"Vervolg"}]}}
             """));
@@ -85,7 +85,7 @@ public class TmdbTests
         {
             Assert.That(nep.Verzoeken, Has.Count.EqualTo(1), "tweede keer uit de cache");
             Assert.That(extra.Regie.Single(), Is.EqualTo(new Persoon("Regisseur", "Regie", "https://image.tmdb.org/t/p/w185/r.jpg")));
-            Assert.That(extra.Cast.Single(), Is.EqualTo(new Persoon("Acteur", "Held", null)));
+            Assert.That(extra.Cast.Single(), Is.EqualTo(new Persoon("Acteur", "Held", null, 1911934)));
             Assert.That(extra.Verwant.Single().OrigineleTitel, Is.EqualTo("Sequel"));
             Assert.That(extra.Verwant.Single().Jaar, Is.EqualTo(2023));
         });

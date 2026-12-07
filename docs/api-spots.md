@@ -132,6 +132,6 @@ Antwoorden:
 
 ## Cast en "meer zoals dit"
 
-`GET /api/spots/{messageId}/extra` → `{ regie: [{ naam, rol, foto }], cast: [{ naam, rol, foto }], verwant: [{ messageId, titel, jaar, poster, waardering }] }`
+`GET /api/spots/{messageId}/extra` → `{ regie: [{ naam, rol, foto, id }], cast: [{ naam, rol, foto, id }], verwant: [{ messageId, titel, jaar, poster, waardering }] }`
 
 Alleen voor beeld (categorie 0); verwante titels van TMDB staan er alleen in als er ook een eigen spot van is. Zonder TMDB-sleutel of met posters uit: 503; TMDB onbereikbaar: 502.
