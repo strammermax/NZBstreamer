@@ -37,6 +37,7 @@ export async function haal<T>(pad: string, init?: RequestInit): Promise<T> {
     try { const data = await antwoord.json(); bericht = data.melding ?? data.detail ?? data.fouten?.nzb ?? bericht } catch {}
     throw new ApiFout(antwoord.status, bericht)
   }
+  if (antwoord.status === 204) return undefined as T      // gelukt, zonder inhoud
   return (await antwoord.json()) as T
 }
 
@@ -122,7 +123,10 @@ export const api = {
     }
   },
   achtergrondInstellingen: () => haal<AchtergrondInstellingen>('/api/instellingen/achtergrond'),
-  achtergrondInstellingenOpslaan: (waarden: AchtergrondInstellingen) => haal<AchtergrondInstellingen>('/api/instellingen/achtergrond', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) }),
+  achtergrondInstellingenOpslaan: async (waarden: AchtergrondInstellingen) => {
+    await haal<void>('/api/instellingen/achtergrond', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) })
+    return waarden
+  },
   sabnzbdInstellingen: () => haal<SabnzbdInstellingen>('/api/instellingen/sabnzbd'),
   sabnzbdInstellingenOpslaan: (waarden: { url: string; apiSleutel?: string; sleutelWissen?: boolean }) => haal<SabnzbdInstellingen>('/api/instellingen/sabnzbd', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) }),
   sabnzbdTest: () => haal<TestUitslag>('/api/instellingen/sabnzbd/test', { method: 'POST' }),
