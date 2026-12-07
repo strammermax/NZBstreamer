@@ -54,7 +54,8 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
             try { taak.Status = await VoerUitAsync(id, nzb, wachtwoorden, taak, alles).ConfigureAwait(false); }
             catch (OperationCanceledException) { taak.Status = new("fout", 0, "Gestopt."); }
             catch (Exception e) when (e is IOException or NntpFout or InvalidDataException or UnauthorizedAccessException)
-            { taak.Status = new("fout", 0, e.Message); }
+            // Geen paden van de server naar de gebruiker.
+            { taak.Status = new("fout", 0, e.Message.Contains(Path.GetFullPath(map), StringComparison.OrdinalIgnoreCase) ? "Een bestand op de server kon niet worden geschreven of gelezen." : e.Message); }
         });
         return taak.Status;
     }
@@ -129,8 +130,10 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
         var vrij = VrijeRuimte();
         if (vrij < nodig) return new("fout", 0, $"Te weinig schijfruimte: {vrij >> 20} MB vrij, ongeveer {nodig >> 20} MB nodig.");
 
+        var namen = UniekeNamen(nzb.Bestanden);
+        var echteNamen = new ConcurrentDictionary<NzbBestand, string>(ReferenceEqualityComparer.Instance);
         long binnen = 0;
-        var beschadigd = await HaalAsync(gewoon, bestanden, (n, kapot) =>
+        var beschadigd = await HaalAsync(gewoon, bestanden, namen, echteNamen, (n, kapot) =>
         {
             var nu = Math.Min(Interlocked.Add(ref binnen, n), totaal);
             taak.Status = new("downloaden", (int)(nu * 100 / totaal), Gedaan: nu, Totaal: totaal, Ontbrekend: kapot);
@@ -141,16 +144,16 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
             if (par2.Count == 0) return new("fout", 0, $"{beschadigd} stukken ontbreken en er is geen PAR2 om te herstellen.");
             if (hersteller() is not { } h) return new("fout", 0, $"{beschadigd} stukken ontbreken; installeer par2 om te herstellen.");
             taak.Status = new("herstellen", 0, Ontbrekend: beschadigd);
-            await HaalAsync(par2, bestanden, (_, _) => { }, ct).ConfigureAwait(false);
-            var index = par2.OrderBy(b => b.TotaleGrootte).First().Bestandsnaam;
-            if (!await h.HerstelAsync(Path.Combine(bestanden, Veilig(index)), ct).ConfigureAwait(false))
+            await HaalAsync(par2, bestanden, namen, echteNamen, (_, _) => { }, ct).ConfigureAwait(false);
+            var index = namen[par2.OrderBy(b => b.TotaleGrootte).First()];
+            if (!await h.HerstelAsync(Path.Combine(bestanden, index), ct).ConfigureAwait(false))
                 return new("fout", 0, "Herstellen met PAR2 is mislukt: te veel stukken ontbreken.");
         }
 
         string? video = null;
         var resultaat = bestanden;
         if (NzbOpslag.KiesVideo(nzb) is { } los)
-            video = Path.Combine("bestanden", Veilig(los.Bestandsnaam));
+            video = Path.Combine("bestanden", namen[los]);
         else if (EersteArchief(gewoon) is not null || !alles)
         {
             if (EersteArchief(gewoon) is not { } archief) return new("fout", 0, "Geen video of archief in deze NZB.");
@@ -160,10 +163,10 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
             foreach (var ww in wachtwoorden.Count == 0 ? [null] : wachtwoorden.Cast<string?>())
             {
                 if (Directory.Exists(uitgepakt)) Directory.Delete(uitgepakt, recursive: true);
-                uitslag = await MetVoortgangAsync(u.PakUitAsync(Path.Combine(bestanden, Veilig(archief.Bestandsnaam)), uitgepakt, ww, ct), uitgepakt, totaal, beschadigd, taak).ConfigureAwait(false);
+                uitslag = await MetVoortgangAsync(u.PakUitAsync(Path.Combine(bestanden, namen[archief]), uitgepakt, ww, ct), uitgepakt, totaal, beschadigd, taak).ConfigureAwait(false);
                 if (uitslag.Item1 == UitpakUitslag.WachtwoordFout) continue;
                 if (uitslag.Item1 == UitpakUitslag.Ok && ww is not null && werkte is not null
-                    && await u.VersleuteldAsync(Path.Combine(bestanden, Veilig(archief.Bestandsnaam)), ct).ConfigureAwait(false) == true)
+                    && await u.VersleuteldAsync(Path.Combine(bestanden, namen[archief]), ct).ConfigureAwait(false) == true)
                     werkte(id, ww);         // alleen als het archief echt een wachtwoord had
                 break;
             }
@@ -178,6 +181,18 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
             video = gevonden is null ? null : Path.GetRelativePath(basis, gevonden);
             resultaat = uitgepakt;
         }
+
+        // Zonder aanhalingstekens in het onderwerp is de naam uit de NZB vaak maar het laatste woord; de yEnc-kop heeft de hele.
+        if (resultaat == bestanden)
+            foreach (var b in gewoon)
+            {
+                if (b.Onderwerp.Contains('"') || !echteNamen.TryGetValue(b, out var echt) || echt.Length == 0) continue;
+                var van = Path.Combine(bestanden, namen[b]);
+                var naar = Path.Combine(bestanden, Veilig(echt));
+                if (!File.Exists(van) || File.Exists(naar)) continue;
+                File.Move(van, naar);
+                if (video == Path.Combine("bestanden", namen[b])) video = Path.Combine("bestanden", Veilig(echt));
+            }
 
         string? melding = null;
         if (alles)
@@ -216,10 +231,11 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
     }
 
     /// <summary>Haalt alle segmenten parallel op en schrijft ze op hun plek. Geeft het aantal ontbrekende/kapotte segmenten.</summary>
-    private async Task<int> HaalAsync(IReadOnlyList<NzbBestand> lijst, string doel, Action<long, int> voortgang, CancellationToken ct)
+    private async Task<int> HaalAsync(IReadOnlyList<NzbBestand> lijst, string doel, IReadOnlyDictionary<NzbBestand, string> namen,
+        ConcurrentDictionary<NzbBestand, string> echteNamen, Action<long, int> voortgang, CancellationToken ct)
     {
         var beschadigd = lijst.Sum(b => b.OntbrekendeSegmenten.Count);
-        var handles = lijst.ToDictionary(b => b, b => File.OpenHandle(Path.Combine(doel, Veilig(b.Bestandsnaam)), FileMode.Create, FileAccess.Write, FileShare.Read, FileOptions.Asynchronous));
+        var handles = lijst.ToDictionary(b => b, b => File.OpenHandle(Path.Combine(doel, namen[b]), FileMode.Create, FileAccess.Write, FileShare.Read, FileOptions.Asynchronous));
         try
         {
             var werk = lijst.SelectMany(b => b.Segmenten.Select(s => (b, s)));
@@ -231,6 +247,7 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
                     var artikel = await b0.HaalBodyAsync(w.s.MessageId, c).ConfigureAwait(false);
                     var buf = new byte[artikel.Length];
                     var info = YencDecoder.Decodeer(artikel, buf, out var n);
+                    echteNamen.TryAdd(w.b, info.Naam);
                     await RandomAccess.WriteAsync(handles[w.b], buf.AsMemory(0, n), info.Begin - 1, c).ConfigureAwait(false);
                     voortgang(n, Volatile.Read(ref beschadigd));
                 }
@@ -242,6 +259,21 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
         }
         finally { foreach (var h in handles.Values) h.Dispose(); }
         return beschadigd;
+    }
+
+    /// <summary>Per bestand een eigen veilige naam: dubbele namen in een NZB krijgen een volgnummer.</summary>
+    private static Dictionary<NzbBestand, string> UniekeNamen(IReadOnlyList<NzbBestand> lijst)
+    {
+        var namen = new Dictionary<NzbBestand, string>(ReferenceEqualityComparer.Instance);
+        var bezet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var b in lijst)
+        {
+            var naam = Veilig(b.Bestandsnaam);
+            for (var nr = 2; !bezet.Add(naam); nr++)
+                naam = $"{Path.GetFileNameWithoutExtension(Veilig(b.Bestandsnaam))} ({nr}){Path.GetExtension(Veilig(b.Bestandsnaam))}";
+            namen[b] = naam;
+        }
+        return namen;
     }
 
     /// <summary>Het archief waar 7-Zip mee moet beginnen: .part1.rar, .rar, .7z(.001) of .zip.</summary>

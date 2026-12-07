@@ -98,6 +98,27 @@ public class DownloadApiTests
     }
 
     [Test]
+    public async Task Alles_OnderwerpZonderAanhalingstekens_DubbeleNamenBotsenNiet()
+    {
+        var sb = new StringBuilder("""<?xml version="1.0"?><nzb xmlns="http://www.newzbin.com/DTD/2003/nzb">""");
+        var nummer = 0;
+        foreach (var echt in new[] { "Een (Radio Mix).mp3", "Twee (Club Mix).mp3" })
+        {
+            var data = new byte[1_000 + ++nummer];
+            server.Artikelen[$"m{nummer}@t"] = YencDecoderTests.Encodeer(data, echt, 1, 1, data.Length);
+            sb.Append($"""<file poster="p" date="1700000000" subject="Post - {echt} (1/1)"><groups><group>a.b.test</group></groups><segments><segment bytes="{data.Length}" number="1">m{nummer}@t</segment></segments></file>""");
+        }
+        using var r = await client.PostAsync("/api/nzb", new StringContent(sb.Append("</nzb>").ToString()));
+        var id = (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+
+        var klaar = await DownloadAsync(id, "?alles=true");
+
+        Assert.That(klaar.GetProperty("fase").GetString(), Is.EqualTo("klaar"), klaar.ToString());
+        var lijst = await client.GetFromJsonAsync<JsonElement>($"/api/download/{id}/bestanden");
+        Assert.That(lijst.EnumerateArray().Select(b => b.GetProperty("naam").GetString()), Is.EquivalentTo(new[] { "Een (Radio Mix).mp3", "Twee (Club Mix).mp3" }));
+    }
+
+    [Test]
     public async Task Zip_AllesOfSelectie()
     {
         var id = await UploadAsync([("a.mp3", new byte[1_000]), ("b.mp3", new byte[2_000]), ("c.mp3", new byte[3_000])]);
