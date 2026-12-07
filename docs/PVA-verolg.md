@@ -163,5 +163,11 @@ Doel: eerst de bestaande NZBstreamer-knoppen en navigatie plaatsen waar gebruike
 | 9.3 | Nieuwe visuele shell bouwen na goedkeuring van 9.2 | Codex (web), Claude review | 9.1 en 9.2 afgerond; licentiegebruik bevestigd | Pas goedgekeurde shell toe op `web/src/App.tsx`, `App.module.css` en gedeelde layoutcomponenten; behoud alle schermroutes, query/state, pluginformulieren, spelerbediening, toegankelijkheid en huidige tests. Als templatecode niet verspreid mag worden, implementeer eigen componenten op basis van toegestane patronen en houd template buiten de repo. Acceptatie: consistente desktop/mobiele header/sidebar/detailindeling; Start-achtige knoplocaties; bestaande gebruikersflows werken ongewijzigd. |
 | 9.4 | Visuele en interactiecontrole van alle routes | Codex + Claude review | 9.3 | Loop Posters, detail, NZB, speler, Bibliotheek, Overzicht, Instellingen en Plugins na op desktop en smal scherm. Controleer focus, toetsenbord, dialogs, overflow, zichtbare status, fout/leeg/laden en knopplaatsing. Werk screenshots/routechecklist en PVA-resultaat bij; corrigeer afwijkingen vóór afronding. |
 
-Regel: de eigenaar heeft SmartAdmin gekocht. Volg de bijgeleverde licentie voor projectgebruik, broncode en distributie; publiceer geen templatebestanden als de licentie dat verbiedt. Fase 9.2 stelt vast welke delen als build-assets gebruikt mogen worden. De bestaande regel 3.8 uit `docs/pva.md` blijft context; fase 9 is de concrete opvolging voor de lokale React-template.
+**Besluit eigenaar 2026-12-07:** de licentie is gekocht; de SmartAdmin-code mag direct gebruikt worden. Neem de onderdelen
+die nodig zijn uit `HTML-template/React/React/TS/` over naar `web/` (9.3, alleen desktop). Dit gaat boven de eerdere
+licentievoorbehouden in 9.2 en 9.3. De map `HTML-template/` zelf blijft buiten git (staat in `.gitignore`) en de repo blijft
+privé. Vóór openbaar maken (4.4) de aankoopvoorwaarden nog nakijken: in het pakket zit alleen een licentie voor de
+lettertypen en pictogrammen, niet voor de template zelf.
+
+De regel 3.8 uit `docs/pva.md` blijft context; fase 9 is de concrete opvolging voor de lokale React-template.
 
