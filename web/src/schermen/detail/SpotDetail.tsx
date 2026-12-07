@@ -119,6 +119,23 @@ function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id
       {website && <a href={website} target="_blank" rel="noopener noreferrer">Website ↗</a>}
       {f.spotterId && <button type="button" onClick={() => vraagBlokkade({ spotterId: f.spotterId!, poster: f.poster, soort: 'spot' })}>Blokkeer spotter</button>}
     </section>
+    <section className={styles.spotActies} aria-label="Spotacties">
+      <button className={styles.afspelen} onClick={() => nzb.mutate('afspelen')} disabled={!f.nzb.length || nzb.isPending}>{nzb.isPending ? 'NZB ophalen…' : '▶ Afspelen'}</button>
+      <details className={styles.downloadKeuze}>
+        <summary>Downloadmethode</summary>
+        <div role="group" aria-label="Downloadmethode">
+          <button type="button" onClick={() => nzb.mutate('nzb')} disabled={!f.nzb.length || nzb.isPending}>NZB-bestanden openen</button>
+          <button type="button" onClick={() => nzbDownload.mutate()} disabled={!f.nzb.length || nzbDownload.isPending}>{nzbDownload.isPending ? 'NZB ophalen…' : 'NZB-bestand downloaden'}</button>
+          {sabInstellingen.data?.sleutelIngesteld && <button type="button" onClick={() => naarSab.mutate()} disabled={!f.nzb.length || naarSab.isPending}>{naarSab.isPending ? 'NZB naar SABnzbd sturen…' : 'Naar SABnzbd sturen'}</button>}
+        </div>
+      </details>
+      <UsenetBeschikbaarheid key={id} spotId={id} />
+      <BibliotheekKnop key={`bibliotheek-${id}`} spotId={id} />
+    </section>
+    {nzb.isError && !isVerborgenProgramma && <p role="alert">{nzb.error.message || 'De NZB kon niet worden opgehaald.'}</p>}
+    {naarSab.isError && <p role="alert">{naarSab.error instanceof Error ? naarSab.error.message : 'Versturen naar SABnzbd is mislukt.'}</p>}
+    {naarSab.isSuccess && <p role="status">Verzonden naar SABnzbd: {naarSab.data.naam} · <a href="#/downloads">Wachtrij bekijken</a></p>}
+    {nzbDownload.isError && <p role="alert">{nzbDownload.error instanceof Error ? nzbDownload.error.message : 'NZB downloaden is mislukt.'}</p>}
     {blokkadeDoel && <section className={styles.blok} aria-label="Bevestig blokkeren">
       <p>Alle spots en reacties van {blokkadeDoel.poster} ({blokkadeDoel.spotterId}) verbergen?</p>
       <label htmlFor="blokkeer-reden">Reden (optioneel)</label>
@@ -140,24 +157,7 @@ function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id
       <section className={styles.spotBeschrijving}>
         <h3>Beschrijving</h3>
         <p><BeschrijvingTekst tekst={f.beschrijving || 'Geen beschrijving.'} /></p>
-        {nzb.isError && !isVerborgenProgramma && <p role="alert">{nzb.error.message || 'De NZB kon niet worden opgehaald.'}</p>}
         {waarschuwing && <div className={styles.waarschuwingSpot} role="status"><p>{waarschuwing}</p><button type="button" onClick={() => { void cache.invalidateQueries({ queryKey: ['spots'] }); window.location.hash = '/' }}>Terug naar spotlijst</button></div>}
-        <div className={styles.spotActies}>
-          <button className={styles.afspelen} onClick={() => nzb.mutate('afspelen')} disabled={!f.nzb.length || nzb.isPending}>{nzb.isPending ? 'NZB ophalen…' : '▶ Afspelen'}</button>
-          <details className={styles.downloadKeuze}>
-            <summary>Downloadmethode</summary>
-            <div role="group" aria-label="Downloadmethode">
-              <button type="button" onClick={() => nzb.mutate('nzb')} disabled={!f.nzb.length || nzb.isPending}>NZB-bestanden openen</button>
-              <button type="button" onClick={() => nzbDownload.mutate()} disabled={!f.nzb.length || nzbDownload.isPending}>{nzbDownload.isPending ? 'NZB ophalen…' : 'NZB-bestand downloaden'}</button>
-              {sabInstellingen.data?.sleutelIngesteld && <button type="button" onClick={() => naarSab.mutate()} disabled={!f.nzb.length || naarSab.isPending}>{naarSab.isPending ? 'NZB naar SABnzbd sturen…' : 'Naar SABnzbd sturen'}</button>}
-            </div>
-          </details>
-        </div>
-        {naarSab.isError && <p role="alert">{naarSab.error instanceof Error ? naarSab.error.message : 'Versturen naar SABnzbd is mislukt.'}</p>}
-        {naarSab.isSuccess && <p role="status">Verzonden naar SABnzbd: {naarSab.data.naam} · <a href="#/downloads">Wachtrij bekijken</a></p>}
-        {nzbDownload.isError && <p role="alert">{nzbDownload.error instanceof Error ? nzbDownload.error.message : 'NZB downloaden is mislukt.'}</p>}
-        <UsenetBeschikbaarheid key={id} spotId={id} />
-        <BibliotheekKnop key={`bibliotheek-${id}`} spotId={id} />
       </section>
     </div>
     {groep && (versies ?? 0) > 1 && <section className={styles.spotVersies} aria-label="Andere versies">

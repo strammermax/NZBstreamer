@@ -204,10 +204,6 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
   const wisAfzender = () => { zetAfzender(''); window.location.hash = '/' }
 
   return <>
-    <div className={styles.zoekbalk}>
-      <input ref={zoekveld} className={styles.zoek} type="search" placeholder="Zoek op titel…" aria-label="Zoekterm" value={zoek} onChange={e => zetZoek(e.target.value)} />
-      <label className={styles.samenvoegen}><input type="checkbox" checked={weergave.gegroepeerd} onChange={e => schrijfWeergave({ ...weergave, gegroepeerd: e.target.checked })} /> Versies samenvoegen</label>
-    </div>
     <div className={styles.sync}>
       <div className={styles.syncInfo} role="status" aria-live="polite">
         {sync.data?.bezig ? <><span>Bezig met ophalen… {sync.data.nieuwLaatsteRonde.toLocaleString('nl-NL')} nieuwe spots gevonden</span><small>Artikel {sync.data.laatste.toLocaleString('nl-NL')} van {sync.data.hoogste.toLocaleString('nl-NL')}</small><progress aria-label="Spotsynchronisatie loopt" /></>
@@ -219,21 +215,25 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
       <button onClick={() => startSync.mutate()} disabled={sync.data?.bezig || startSync.isPending}>{startSync.isPending ? 'Starten…' : sync.data?.bezig ? 'Bezig…' : '↻ Nu ophalen'}</button>
     </div>
     {afzender && <div className={styles.afzenderFilter}><span>Afzender: {afzender}</span><button type="button" aria-label="Afzenderfilter wissen" onClick={wisAfzender}>✕</button></div>}
-    <div className={styles.subFilters} aria-label="Subfilters; Ctrl of Command selecteert meerdere">
-      <strong>Subfilters</strong>
-      {subfilters.map(filter => <button key={filter.id} type="button" aria-pressed={geselecteerdeSubfilters.includes(filter.id)} className={geselecteerdeSubfilters.includes(filter.id) ? styles.filterActief : undefined}
-        onClick={event => {
-          const actief = geselecteerdeSubfilters.includes(filter.id)
-          const volgende = event.ctrlKey || event.metaKey
-            ? actief ? geselecteerdeSubfilters.filter(id => id !== filter.id) : [...geselecteerdeSubfilters, filter.id]
-            : actief && geselecteerdeSubfilters.length === 1 ? [] : [filter.id]
-          wijzig({ ...vraag, subfilters: volgende })
-        }}>{filter.label}</button>)}
-      {geselecteerdeSubfilters.length > 0 && <button type="button" onClick={() => wijzig({ ...vraag, subfilters: [] })}>Filters wissen</button>}
-    </div>
     <div className={styles.indeling}>
       <Zijbalk vraag={gekozenCategorie === vraag.categorie ? vraag : { ...vraag, categorie: undefined }} wijzig={wijzig} categorieen={categorieen} />
       <section className={styles.rechts}>
+        <div className={styles.zoekbalk}>
+          <input ref={zoekveld} className={styles.zoek} type="search" placeholder="Zoek op titel…" aria-label="Zoekterm" value={zoek} onChange={e => zetZoek(e.target.value)} />
+          <label className={styles.samenvoegen}><input type="checkbox" checked={weergave.gegroepeerd} onChange={e => schrijfWeergave({ ...weergave, gegroepeerd: e.target.checked })} /> Versies samenvoegen</label>
+        </div>
+        <div className={styles.subFilters} aria-label="Subfilters; Ctrl of Command selecteert meerdere">
+          <strong>Subfilters</strong>
+          {subfilters.map(filter => <button key={filter.id} type="button" aria-pressed={geselecteerdeSubfilters.includes(filter.id)} className={geselecteerdeSubfilters.includes(filter.id) ? styles.filterActief : undefined}
+            onClick={event => {
+              const actief = geselecteerdeSubfilters.includes(filter.id)
+              const volgende = event.ctrlKey || event.metaKey
+                ? actief ? geselecteerdeSubfilters.filter(id => id !== filter.id) : [...geselecteerdeSubfilters, filter.id]
+                : actief && geselecteerdeSubfilters.length === 1 ? [] : [filter.id]
+              wijzig({ ...vraag, subfilters: volgende })
+            }}>{filter.label}</button>)}
+          {geselecteerdeSubfilters.length > 0 && <button type="button" onClick={() => wijzig({ ...vraag, subfilters: [] })}>Filters wissen</button>}
+        </div>
         {totaal > 0 && <p className={styles.totaal}>{ongeveer ? 'ongeveer ' : ''}{totaal.toLocaleString('nl-NL')} spots</p>}
         {lijst.isPending && <p>Laden…</p>}
         {lijst.isError && <p role="alert">De spots konden niet geladen worden.</p>}
