@@ -97,7 +97,7 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 | Opdracht | Wie | Werk |
 |---|---|---|
 | 034 | Codex (eerst) | Bouw weer groen: 6 webtests na fase 8 |
-| 032 | wacht (lage prioriteit) | PWA en mobiel: eigenaar 2026-12-07: mobiel is nog niet belangrijk |
+| 032 | klaar (`ecb2e25`) | PWA en mobiele weergave |
 
 ## Recent afgerond
 | Opdracht | Wie | Resultaat | Commit | Verificatie |
@@ -154,7 +154,7 @@ De 14 Moscow-M-functies uit `docs/funct-verschillend.md`, op volgorde van de tab
 
 Doel: eerst de bestaande NZBstreamer-knoppen en navigatie plaatsen waar gebruikers ze op Start verwachten; daarna een onderbouwd voorstel maken voor SmartAdmin. Dit is een aparte presentatielaagtaak: bestaande functies en API-gedrag blijven behouden. De SmartAdmin-template is door de eigenaar gekocht; controleer de meegeleverde licentievoorwaarden voor projectgebruik en distributie van build-assets.
 
-**Eigenaar 2026-12-07:** mobiel is nog niet belangrijk; desktop gaat voor. De mobiele eisen in 9.1, 9.3 en 9.4 wachten.
+**Eigenaar 2026-12-07:** fase 9 geldt voor desktop én mobiel; de mobiele eisen in 9.1, 9.3 en 9.4 doen gewoon mee.
 
 | # | Taak | Wie | Afhankelijkheden | Uitvoering, bronnen en acceptatie |
 |---|---|---|---|---|
@@ -164,7 +164,7 @@ Doel: eerst de bestaande NZBstreamer-knoppen en navigatie plaatsen waar gebruike
 | 9.4 | Visuele en interactiecontrole van alle routes | Codex + Claude review | 9.3 | Loop Posters, detail, NZB, speler, Bibliotheek, Overzicht, Instellingen en Plugins na op desktop en smal scherm. Controleer focus, toetsenbord, dialogs, overflow, zichtbare status, fout/leeg/laden en knopplaatsing. Werk screenshots/routechecklist en PVA-resultaat bij; corrigeer afwijkingen vóór afronding. |
 
 **Besluit eigenaar 2026-12-07:** de licentie is gekocht; de SmartAdmin-code mag direct gebruikt worden. Neem de onderdelen
-die nodig zijn uit `HTML-template/React/React/TS/` over naar `web/` (9.3, alleen desktop). Dit gaat boven de eerdere
+die nodig zijn uit `HTML-template/React/React/TS/` over naar `web/` (9.3, desktop en mobiel). Dit gaat boven de eerdere
 licentievoorbehouden in 9.2 en 9.3. De map `HTML-template/` zelf blijft buiten git (staat in `.gitignore`) en de repo blijft
 privé. Vóór openbaar maken (4.4) de aankoopvoorwaarden nog nakijken: in het pakket zit alleen een licentie voor de
 lettertypen en pictogrammen, niet voor de template zelf.
