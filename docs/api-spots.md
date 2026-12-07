@@ -135,3 +135,7 @@ Antwoorden:
 `GET /api/spots/{messageId}/extra` → `{ regie: [{ naam, rol, foto, id }], cast: [{ naam, rol, foto, id }], verwant: [{ messageId, titel, jaar, poster, waardering }] }`
 
 Alleen voor beeld (categorie 0); verwante titels van TMDB staan er alleen in als er ook een eigen spot van is. Zonder TMDB-sleutel of met posters uit: 503; TMDB onbereikbaar: 502.
+
+## Echte inhoud van een archief
+
+`GET /api/nzb/{id}/inhoud` → `{ bestanden: [{ naam, grootte, versleuteld }] }`, gelezen uit het eerste RAR-volume. Wachtwoord nodig: 409 met `wachtwoordNodig`; geen RAR: 409.

@@ -78,6 +78,22 @@ public sealed partial class StreamSessies(Func<IArtikelBron> bron, TimeSpan? hou
         return new Sessie(new(Path.GetFileName(item.Naam), item.Grootte, true, wachtwoord), () => Task.FromResult(RarStream.Open(item, volumes, wachtwoord)));
     }
 
+    /// <summary>Wat zit er in het RAR-archief? Wachtwoorden in dezelfde volgorde als bij afspelen.</summary>
+    public async Task<IReadOnlyList<RarNaam>> InhoudAsync(NzbDocument nzb, string? wachtwoord, CancellationToken ct, string? beschrijving = null,
+        IEnumerable<string>? bekend = null, int max = WachtwoordKandidaten.Maximum)
+    {
+        var eerste = nzb.Bestanden.FirstOrDefault(b => IsRarVolume(b.Bestandsnaam))     // al gesorteerd (NzbDocument.Sorteer)
+            ?? throw new GeenVideo("Geen RAR-archief in deze NZB.");
+        await using var volume = await NzbStream.OpenAsync(eerste, bron(), ct: ct).ConfigureAwait(false);
+        try { return await RarArchief.NamenAsync(volume, null, ct).ConfigureAwait(false); }
+        catch (RarWachtwoordNodig)
+        {
+            var kandidaten = WachtwoordKandidaten.MaakTot(max, [wachtwoord, WachtwoordUit(nzb)], WachtwoordKandidaten.UitTekst(beschrijving), bekend ?? []);
+            if (kandidaten.Count == 0) throw;
+            return (await ProbeerAsync(kandidaten, k => RarArchief.NamenAsync(volume, k, ct)).ConfigureAwait(false)).Item1;
+        }
+    }
+
     /// <summary>Probeert de kandidaten; de eerste zonder <see cref="RarWachtwoordFout"/> wint. Anders: wachtwoord klopt niet.</summary>
     private static async Task<(T, string)> ProbeerAsync<T>(IReadOnlyList<string> kandidaten, Func<string, Task<T>> poging)
     {

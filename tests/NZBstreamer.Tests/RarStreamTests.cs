@@ -9,6 +9,17 @@ namespace NZBstreamer.Tests;
 
 public sealed class RarStreamTests
 {
+    [TestCase("r4-single", "beelden/kort.mkv", 1024)]
+    [TestCase("r5-single", "beelden/kort.mkv", 1024)]
+    [TestCase("r4-multi", "beelden/film-\u03a9.mkv", 61000)]
+    [TestCase("r5-multi", "beelden/film-\u03a9.mkv", 61000)]
+    public async Task NamenUitAlleenHetEersteVolume(string archief, string naam, int lengte)
+    {
+        using var volumes = OpenVolumes(archief);
+        var namen = await RarArchief.NamenAsync(volumes.Streams[0], null);
+        Assert.That(namen, Is.EqualTo(new[] { new RarNaam(naam, lengte, false) }));
+    }
+
     [TestCase("r4-single", "beelden/kort.mkv", 1024, 1)]
     [TestCase("r5-single", "beelden/kort.mkv", 1024, 1)]
     [TestCase("r4-multi", "beelden/film-\u03a9.mkv", 61000, 3)]

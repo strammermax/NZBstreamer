@@ -835,6 +835,21 @@ app.MapGet("/api/nzb/{id}/ondertitel", async (string id, string bestand, NzbOpsl
     }
     catch (Exception e) when (e is NntpFout or IOException) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
 });
+// Echte inhoud van een RAR-archief (namen uit het eerste volume). Het wachtwoord gaat nooit mee terug.
+app.MapGet("/api/nzb/{id}/inhoud", async (string id, HttpRequest req, NzbOpslag opslag, Verbindingen verbindingen, StreamSessies sessies, SpotVoorlader spots, BekendeWachtwoorden bekend, CancellationToken ct) =>
+{
+    if (opslag.Lees(id) is not { } nzb) return Results.NotFound();
+    if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
+    try
+    {
+        var namen = await sessies.InhoudAsync(nzb, req.Headers["X-Wachtwoord"].FirstOrDefault(), ct, spots.WachtwoordTekst(id), bekend.Voor(id), bekend.Max);
+        return Results.Ok(new ArchiefInhoud(namen));
+    }
+    catch (RarWachtwoordNodig e) { return Results.Json(new Melding(e.Message, WachtwoordNodig: true), ServerJson.Default.Melding, statusCode: 409); }
+    catch (Exception e) when (e is GeenVideo or NotSupportedException) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 409); }
+    catch (Exception e) when (e is NntpFout or IOException or InvalidDataException) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
+});
+
 // wachtwoord: ?wachtwoord= (of header X-Wachtwoord, blijft uit logs/geschiedenis); anders uit de NZB-metadata.
 app.MapGet("/api/stream/{id}", async (string id, string? bestand, string? wachtwoord, HttpRequest req, NzbOpslag opslag, Verbindingen verbindingen, StreamSessies sessies, SpotVoorlader spots, BekendeWachtwoorden bekend, CancellationToken ct) =>
 {
@@ -957,6 +972,7 @@ public sealed record BlacklistWijziging(string? Url);
 public sealed record SabnzbdDto(string Url, bool SleutelIngesteld);
 public sealed record SabnzbdWijziging(string? Url, string? ApiSleutel, bool SleutelWissen = false);
 public sealed record InfoVerzoek(List<string>? Ids);
+public sealed record ArchiefInhoud(IReadOnlyList<RarNaam> Bestanden);
 public sealed record SpotExtra(NZBstreamer.Core.Metadata.Persoon[] Regie, NZBstreamer.Core.Metadata.Persoon[] Cast, List<NZBstreamer.Core.Metadata.EigenSpot> Verwant);
 public sealed record SpotInfo(string MessageId, NZBstreamer.Core.Metadata.FilmInfo? Info);
 public sealed record WachtwoordVerzoek(string? Wachtwoord);
@@ -1053,6 +1069,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(ControleInstellingen))]
 [JsonSerializable(typeof(MetadataWijziging))]
 [JsonSerializable(typeof(InfoVerzoek))]
+[JsonSerializable(typeof(ArchiefInhoud))]
 [JsonSerializable(typeof(SpotExtra))]
 [JsonSerializable(typeof(List<SpotInfo>))]
 internal sealed partial class ServerJson : JsonSerializerContext;
