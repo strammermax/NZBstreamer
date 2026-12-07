@@ -13,8 +13,10 @@ public class PluginBeheerTests
         // tests/NZBstreamer.Tests/bin/<Config>/net10.0 → src/Plugins/Voorbeeld/bin/<Config>/net10.0
         var hier = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
         var config = hier.Parent!.Name;
-        var root = hier.Parent.Parent!.Parent!.Parent!.Parent!.FullName;
-        return Path.Combine(root, "src", "Plugins", "Voorbeeld", "bin", config, hier.Name);
+        var root = hier;
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "NZBstreamer.slnx"))) root = root.Parent!;
+        var baseOutput = hier.Parent.Parent!.Name == "bin" ? "" : hier.Parent.Parent.Name;
+        return Path.Combine(root!.FullName, "src", "Plugins", "Voorbeeld", "bin", baseOutput, config, hier.Name);
     }
 
     [Test]

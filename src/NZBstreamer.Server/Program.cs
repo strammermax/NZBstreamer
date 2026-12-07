@@ -359,14 +359,13 @@ PluginManifest? KernPlugin(HttpRequest req, PluginBeheer beheer) => beheer.VanTo
 app.MapGet("/api/kern/spots", (HttpRequest req, PluginBeheer beheer, SpotIndex index, string? categorie, string? groep, string? sinds, int? pagina, int? perPagina) =>
 {
     if (KernPlugin(req, beheer) is null) return Results.Unauthorized();
-    var lijst = index.Zoek(new SpotZoekVraag(Categorie: int.TryParse(categorie, out var c) ? c : null, Groep: groep, Pagina: pagina ?? 1, PerPagina: perPagina ?? 50, Gegroepeerd: groep is not null));
-    if (DateTimeOffset.TryParse(sinds, out var vanaf)) return Results.Ok(lijst with { Spots = lijst.Spots.Where(s => s.Datum > vanaf).ToList(), Totaal = lijst.Spots.Count(s => s.Datum > vanaf) });
-    return Results.Ok(lijst);
+    DateTimeOffset? vanaf = DateTimeOffset.TryParse(sinds, out var datum) ? datum : null;
+    return Results.Ok(index.Zoek(new SpotZoekVraag(Categorie: int.TryParse(categorie, out var c) ? c : null, Groep: groep, Pagina: pagina ?? 1, PerPagina: perPagina ?? 50, Gegroepeerd: groep is not null, Sinds: vanaf)));
 });
 app.MapGet("/api/kern/spots/beste", (HttpRequest req, PluginBeheer beheer, SpotIndex index, string? groep, InstellingenOpslag instellingen) =>
     KernPlugin(req, beheer) is null ? Results.Unauthorized() : string.IsNullOrEmpty(groep) ? Results.BadRequest() : ReleaseKeuze.Kies(index.Zoek(new SpotZoekVraag(Groep: groep, PerPagina: 200)).Spots, instellingen.LeesInstellingen().ReleaseOfStandaard) is { } beste ? Results.Ok(beste) : Results.NotFound());
-app.MapGet("/api/kern/spots/{messageId}", async (string messageId, HttpRequest req, PluginBeheer beheer, SpotVoorlader voorlader, CancellationToken ct) =>
-    KernPlugin(req, beheer) is null ? Results.Unauthorized() : await voorlader.DetailAsync(messageId, ct) is { } detail ? Results.Ok(detail) : Results.NotFound());
+app.MapGet("/api/kern/spots/{messageId}", async (string messageId, HttpRequest req, PluginBeheer beheer, Verbindingen verbindingen, SpotVoorlader voorlader, CancellationToken ct) =>
+    KernPlugin(req, beheer) is null ? Results.Unauthorized() : !verbindingen.Ingesteld ? Results.StatusCode(503) : await voorlader.DetailAsync(messageId, ct) is { } detail ? Results.Ok(detail) : Results.NotFound());
 app.MapPost("/api/kern/spots/{messageId}/nzb", async (string messageId, HttpRequest req, PluginBeheer beheer, Verbindingen verbindingen, NzbOpslag nzbs, SpotVoorlader voorlader, SpotIndex index, CancellationToken ct) =>
 {
     if (KernPlugin(req, beheer) is null) return Results.Unauthorized();
@@ -380,7 +379,7 @@ app.MapPost("/api/kern/nzb/{id}/streamadres", (string id, HttpRequest req, Plugi
     if (KernPlugin(req, beheer) is null) return Results.Unauthorized();
     if (nzbs.Lees(id) is null) return Results.NotFound();
     var beheerder = users.LijstGebruikers().FirstOrDefault(u => u.Rol == "beheerder");
-    var sleutel = users.AccountsAan && beheerder is not null ? users.VervangBibliotheekSleutel(beheerder.Id, id).Sleutel : null;
+    var sleutel = users.AccountsAan && beheerder is not null ? users.NieuweApiSleutel(beheerder.Id, "Plugin-streamadres", "bibliotheek:" + id).Sleutel : null;
     var root = settings.LeesInstellingen().BibliotheekOfStandaard.BasisUrl?.TrimEnd('/') ?? $"{req.Scheme}://{req.Host}";
     var basis = root + $"/api/stream/{Uri.EscapeDataString(id)}";
     return Results.Ok(new KernStreamAdres(sleutel is null ? basis : basis + "?sleutel=" + Uri.EscapeDataString(sleutel)));

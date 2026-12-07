@@ -54,6 +54,25 @@ public class SpotIndexTests
     }
 
     [Test]
+    public async Task Sinds_FiltertVoorTellingEnPaginering()
+    {
+        using var index = new SpotIndex(map);
+        var nu = DateTimeOffset.UtcNow;
+        await index.BewaarAsync("g", 1, [
+            Kop("nieuw1@s", "Nieuw 1") with { Datum = nu.AddMinutes(-2) },
+            Kop("nieuw2@s", "Nieuw 2") with { Datum = nu.AddMinutes(-1) },
+            Kop("oud@s", "Oud") with { Datum = nu.AddDays(-2) }
+        ], []);
+        var resultaat = index.Zoek(new SpotZoekVraag(Pagina: 1, PerPagina: 1, Sinds: nu.AddHours(-1)));
+        Assert.Multiple(() =>
+        {
+            Assert.That(resultaat.Totaal, Is.EqualTo(2));
+            Assert.That(resultaat.Spots, Has.Count.EqualTo(1));
+            Assert.That(resultaat.Spots[0].MessageId, Is.EqualTo("nieuw2@s"));
+        });
+    }
+
+    [Test]
     public async Task Dispose_VerwijdertAlleenEigenSpot()
     {
         using var index = new SpotIndex(map);

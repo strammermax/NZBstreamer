@@ -11,7 +11,7 @@ public sealed record Reactie(string MessageId, string Poster, DateTimeOffset Dat
 public sealed record SpotZoekVraag(string? Tekst = null, int? Categorie = null, IReadOnlyList<string>? SubCats = null,
     string? Poster = null, int Pagina = 1, int PerPagina = 50, bool Gegroepeerd = false, string? Groep = null,
     string? Veld = null, string? Jaar = null, string? Sorteer = null, bool? Oplopend = null, bool Bewaard = false,
-    IReadOnlyList<string>? BewaardeIds = null);
+    IReadOnlyList<string>? BewaardeIds = null, DateTimeOffset? Sinds = null);
 
 public sealed record SpotterAantal(string Poster, int Aantal);
 /// <summary>Nieuwe spots per categorie (zelfde sleutels als de webclient) en de actiefste spotters.</summary>
@@ -543,6 +543,7 @@ public sealed class SpotIndex : IDisposable
         var fts = ZoekUitdrukking(v.Tekst, v.Veld, v.Jaar);
         if (fts is not null) { waar.Add("s.id IN (SELECT rowid FROM spots_fts WHERE spots_fts MATCH $q)"); cmd.Parameters.AddWithValue("$q", fts); }
         if (v.Categorie is { } cat) { waar.Add("s.categorie = $c"); cmd.Parameters.AddWithValue("$c", cat); }
+        if (v.Sinds is { } sinds) { waar.Add("s.datum >= $sinds"); cmd.Parameters.AddWithValue("$sinds", sinds.ToUnixTimeSeconds()); }
         if (!string.IsNullOrWhiteSpace(v.Poster)) { waar.Add("s.poster = $p"); cmd.Parameters.AddWithValue("$p", v.Poster); }
         var i = 0;
         foreach (var groep in v.SubCats ?? [])
