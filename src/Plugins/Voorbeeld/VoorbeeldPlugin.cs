@@ -9,6 +9,8 @@ public static class VoorbeeldPlugin
     public static void Main(string[] args)
     {
         var app = Plugin.Bouwer(args).Build().MetHealth();
+        app.MapGebeurtenis((soort, aantal, _) => { Console.WriteLine($"Gebeurtenis {soort}: {aantal}"); return Task.CompletedTask; });
+        app.MapActie("groet", (verzoek, _) => Task.FromResult($"Spot ontvangen: {verzoek.MessageId}"));
         app.MapGet("/hallo", async (Kern kern, CancellationToken ct) =>
         {
             var inst = await kern.InstellingenAsync(ct);

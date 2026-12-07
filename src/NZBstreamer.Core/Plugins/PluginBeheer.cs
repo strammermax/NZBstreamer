@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
+using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 
@@ -86,6 +87,16 @@ public sealed class PluginBeheer : IAsyncDisposable
 
     /// <summary>Adres van een draaiende plugin, of null.</summary>
     public Uri? Adres(string id) => lopend.TryGetValue(id, out var l) && l.Klaar && l.Proces is { HasExited: false } ? new Uri($"http://127.0.0.1:{l.Poort}/") : null;
+
+    public IReadOnlyList<(PluginManifest Manifest, Uri Adres)> Draaiende() => lopend.Values
+        .Where(l => l.Klaar && l.Proces is { HasExited: false }).Select(l => (l.Manifest, new Uri($"http://127.0.0.1:{l.Poort}/"))).ToList();
+
+    public async Task MeldGebeurtenisAsync(string soort, int aantal, CancellationToken ct = default)
+    {
+        foreach (var (m, adres) in Draaiende().Where(x => x.Manifest.Gebeurtenissen?.Contains(soort) == true))
+            try { using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(TimeSpan.FromSeconds(5)); using var inhoud = JsonContent.Create(new PluginGebeurtenis(soort, aantal), PluginJson.Default.PluginGebeurtenis); using var antwoord = await http.PostAsync(new Uri(adres, "gebeurtenis"), inhoud, timeout.Token).ConfigureAwait(false); }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { Console.Error.WriteLine($"Plugin {m.Id} reageerde niet op gebeurtenis {soort}: {e.Message}"); }
+    }
 
     /// <summary>Start alle geldige plugins (op de achtergrond; wacht niet).</summary>
     public void StartAlles()

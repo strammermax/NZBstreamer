@@ -4,7 +4,9 @@
   "naam": "Voorbeeld",
   "versie": "1.0.0",
   "programma": "voorbeeld",
+  "gebeurtenissen": ["spots-nieuw"],
   "omschrijving": "Laat zien hoe een plugin werkt: groet met de ingestelde naam.",
+  "acties": [ { "id": "groet", "label": "Groet vanuit plugin", "icoon": "zap", "bij": "spot", "categorieen": [0], "rol": "gebruiker" } ],
   "instellingen": [
     { "sleutel": "naam", "soort": "tekst", "label": "Naam", "standaard": "wereld", "uitleg": "Wie er gegroet wordt." },
     { "sleutel": "uitroepen", "soort": "getal", "label": "Uitroeptekens", "standaard": 1, "min": 0, "max": 5 }

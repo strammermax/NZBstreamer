@@ -52,6 +52,15 @@ De plugin moet `GET /health` beantwoorden met 200; de server wacht daar maximaal
   Draait de plugin niet: 503.
 - **Plugin → kern:** `GET /api/kern/instellingen` met `X-Plugin-Token` geeft de instellingen, ook geheimen.
   Zonder geldig token: 401.
+- Alle `/api/kern/`-routes vereisen het eigen `X-Plugin-Token`, ook als accounts aan staan: `GET /api/kern/spots`
+  (filters `categorie`, `groep`, `sinds`, `pagina`, `perPagina`), `/spots/beste?groep=`, `/spots/{messageId}`,
+  `POST /spots/{messageId}/nzb`, `GET /nzb/{id}/bestand` en `POST /nzb/{id}/streamadres` (`{ url }`).
+- Optioneel `gebeurtenissen: ["spots-nieuw"]` in het manifest meldt na een ophaalronde met nieuwe spots
+  `POST /gebeurtenis` met `{ soort, aantal }`. De kern wacht maximaal vijf seconden en logt fouten.
+- `acties` bevat `{ id, label, icoon, bij, categorieen?, rol? }`; `bij` is `spot` of `nzb`, `rol` is `gebruiker`
+  of `beheerder` (standaard). De plugin implementeert `POST /actie/{id}`. De client haalt toegestane acties op via
+  `GET /api/plugins/acties` en voert ze uit via `POST /api/plugins/acties/{plugin}/{actie}` met `{ messageId }` of
+  `{ nzbId }`; het antwoord is `{ melding }`. Acties zijn alleen zichtbaar als de plugin draait.
 
 ## Beheer-API (voor de webclient)
 - `GET /api/plugins`: geïnstalleerde plugins met hun schema.

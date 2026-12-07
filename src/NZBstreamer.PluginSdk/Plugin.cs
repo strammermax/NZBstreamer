@@ -38,6 +38,19 @@ public sealed class Kern
         return await r.Content.ReadFromJsonAsync(SdkJson.Default.DictionaryStringJsonElement, ct).ConfigureAwait(false) ?? [];
     }
 
+    public Task<JsonElement> GetAsync(string pad, CancellationToken ct = default) => VraagAsync(HttpMethod.Get, pad, null, ct);
+    public Task<JsonElement> PostAsync(string pad, JsonElement? inhoud = null, CancellationToken ct = default) => VraagAsync(HttpMethod.Post, pad, inhoud, ct);
+    private async Task<JsonElement> VraagAsync(HttpMethod methode, string pad, JsonElement? inhoud, CancellationToken ct)
+    {
+        if (!Gekoppeld) return default;
+        using var vraag = new HttpRequestMessage(methode, Url!.TrimEnd('/') + "/api/kern/" + pad.TrimStart('/'));
+        vraag.Headers.Add("X-Plugin-Token", token);
+        if (inhoud is { } json) vraag.Content = JsonContent.Create(json, SdkJson.Default.JsonElement);
+        using var antwoord = await http.SendAsync(vraag, ct).ConfigureAwait(false);
+        antwoord.EnsureSuccessStatusCode();
+        return await antwoord.Content.ReadFromJsonAsync(SdkJson.Default.JsonElement, ct).ConfigureAwait(false);
+    }
+
     private static string? Env(string naam) => Environment.GetEnvironmentVariable(naam) is { Length: > 0 } w ? w : null;
 }
 
@@ -59,7 +72,38 @@ public static class Plugin
         app.MapGet("/health", (RequestDelegate)(c => c.Response.WriteAsync("ok")));
         return app;
     }
+
+    public static WebApplication MapGebeurtenis(this WebApplication app, Func<string, int, CancellationToken, Task> handler)
+    {
+        app.MapPost("/gebeurtenis", (RequestDelegate)(async ctx =>
+        {
+            var e = await System.Text.Json.JsonSerializer.DeserializeAsync(ctx.Request.Body, SdkJson.Default.Gebeurtenis, ctx.RequestAborted);
+            if (e is null) { ctx.Response.StatusCode = 400; return; }
+            await handler(e.Soort, e.Aantal, ctx.RequestAborted); ctx.Response.StatusCode = 204;
+        }));
+        return app;
+    }
+
+    public static WebApplication MapActie(this WebApplication app, string id, Func<ActieVerzoek, CancellationToken, Task<string>> handler)
+    {
+        app.MapPost("/actie/" + Uri.EscapeDataString(id), (RequestDelegate)(async ctx =>
+        {
+            var v = await System.Text.Json.JsonSerializer.DeserializeAsync(ctx.Request.Body, SdkJson.Default.ActieVerzoek, ctx.RequestAborted);
+            if (v is null) { ctx.Response.StatusCode = 400; return; }
+            ctx.Response.ContentType = "application/json";
+            await System.Text.Json.JsonSerializer.SerializeAsync(ctx.Response.Body, new ActieAntwoord(await handler(v, ctx.RequestAborted)), SdkJson.Default.ActieAntwoord, ctx.RequestAborted);
+        }));
+        return app;
+    }
 }
 
+public sealed record Gebeurtenis(string Soort, int Aantal);
+public sealed record ActieVerzoek(string? MessageId, string? NzbId);
+public sealed record ActieAntwoord(string Melding);
+
 [JsonSerializable(typeof(Dictionary<string, JsonElement>))]
+[JsonSerializable(typeof(JsonElement))]
+[JsonSerializable(typeof(Gebeurtenis))]
+[JsonSerializable(typeof(ActieVerzoek))]
+[JsonSerializable(typeof(ActieAntwoord))]
 internal sealed partial class SdkJson : JsonSerializerContext;

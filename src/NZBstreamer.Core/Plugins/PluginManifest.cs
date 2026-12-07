@@ -14,7 +14,11 @@ public sealed record PluginManifest(
     string Programma,
     IReadOnlyList<string>? Gebeurtenissen = null,
     string? Omschrijving = null,
-    IReadOnlyList<PluginInstelling>? Instellingen = null);
+    IReadOnlyList<PluginInstelling>? Instellingen = null,
+    IReadOnlyList<PluginActie>? Acties = null);
+
+public sealed record PluginActie(string Id, string Label, string Icoon, string Bij, IReadOnlyList<int>? Categorieen = null, string Rol = "beheerder");
+public sealed record PluginGebeurtenis(string Soort, int Aantal);
 
 /// <summary>
 /// Eén instelling uit het schema in plugin.json (3.1). De client bouwt er het formulier mee; de kern bewaart de waarden.
@@ -33,6 +37,7 @@ public sealed record PluginInstelling(
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, ReadCommentHandling = JsonCommentHandling.Skip)]
 [JsonSerializable(typeof(PluginManifest))]
+[JsonSerializable(typeof(PluginGebeurtenis))]
 [JsonSerializable(typeof(List<PluginManifest>))]
 [JsonSerializable(typeof(Dictionary<string, JsonElement>))]
 [JsonSerializable(typeof(PluginExport))]
@@ -85,6 +90,14 @@ public static class PluginCatalogus
             if (!Soorten.Contains(i.Soort)) return $"instelling '{i.Sleutel}' heeft onbekende soort '{i.Soort}'";
             if (i.Soort == "keuze" && i.Keuzes is not { Count: > 0 }) return $"instelling '{i.Sleutel}' (keuze) heeft geen keuzes";
             if (i.Soort == "geheim" && i.Standaard is not null) return $"instelling '{i.Sleutel}' (geheim) mag geen standaard hebben";
+        }
+        gezien.Clear();
+        foreach (var a in m.Acties ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(a.Id) || !gezien.Add(a.Id)) return $"actie '{a.Id}' ontbreekt of komt dubbel voor";
+            if (a.Bij is not ("spot" or "nzb")) return $"actie '{a.Id}' heeft onbekende bij '{a.Bij}'";
+            if (a.Rol is not ("gebruiker" or "beheerder")) return $"actie '{a.Id}' heeft onbekende rol '{a.Rol}'";
+            if (string.IsNullOrWhiteSpace(a.Label) || string.IsNullOrWhiteSpace(a.Icoon)) return $"actie '{a.Id}' mist label of icoon";
         }
         return null;
     }

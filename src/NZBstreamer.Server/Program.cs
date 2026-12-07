@@ -98,13 +98,14 @@ app.Use(async (ctx, next) =>
     }
     if (pad == "/api/aanmelden" && HttpMethods.IsPost(ctx.Request.Method)
         || pad == "/api/gebruikers/eerste" && HttpMethods.IsPost(ctx.Request.Method)
-        || pad == "/api/kern/instellingen" && HttpMethods.IsGet(ctx.Request.Method)) { await next(); return; }
+        || pad.StartsWith("/api/kern/", StringComparison.Ordinal)) { await next(); return; }
     var sessie = opslag.VerifieerAanvraag(ctx.Request.Cookies[GebruikersOpslag.SessieCookie], ctx.Request.Headers.Authorization.FirstOrDefault()?.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) == true ? ctx.Request.Headers.Authorization.ToString()[7..] : ctx.Request.Query["sleutel"].FirstOrDefault());
     if (sessie is null) { ctx.Response.StatusCode = 401; return; }
     ctx.Items[GebruikersOpslag.ContextSleutel] = sessie;
     try
     {
-        var gebruikerRoute = pad.StartsWith("/api/gebruikers", StringComparison.Ordinal) || pad.StartsWith("/api/plugins", StringComparison.Ordinal)
+        var actiesRoute = pad == "/api/plugins/acties" || pad.StartsWith("/api/plugins/acties/", StringComparison.Ordinal);
+        var gebruikerRoute = pad.StartsWith("/api/gebruikers", StringComparison.Ordinal) || pad.StartsWith("/api/plugins", StringComparison.Ordinal) && !actiesRoute
             || pad.StartsWith("/api/instellingen", StringComparison.Ordinal) || pad.StartsWith("/api/wachtwoorden", StringComparison.Ordinal)
             || pad.StartsWith("/api/spots/geblokkeerd", StringComparison.Ordinal) || pad == "/api/spots/sync" && !HttpMethods.IsGet(ctx.Request.Method)
             || pad.StartsWith("/api/plugin/", StringComparison.Ordinal);
@@ -114,6 +115,7 @@ app.Use(async (ctx, next) =>
             || pad.StartsWith("/api/stream", StringComparison.Ordinal) || pad.StartsWith("/api/download", StringComparison.Ordinal)
             || pad.StartsWith("/api/bibliotheek", StringComparison.Ordinal) || pad.StartsWith("/api/sabnzbd", StringComparison.Ordinal)
             || pad.StartsWith("/api/beschikbaarheid", StringComparison.Ordinal);
+        gedeeld |= actiesRoute;
         var streamId = pad.StartsWith("/api/stream/", StringComparison.Ordinal) ? Uri.UnescapeDataString(pad[12..].Split('/', StringSplitOptions.RemoveEmptyEntries)[0]) : null;
         if (sessie.IsApiSleutel && (streamId is null || sessie.Scope is null || !string.Equals(sessie.Scope, "bibliotheek:" + streamId, StringComparison.Ordinal))) { ctx.Response.StatusCode = 403; return; }
         if (sessie.Gebruiker.Rol != "beheerder" && (gebruikerRoute || !eigenRoute && !gedeeld)) { ctx.Response.StatusCode = 403; return; }
@@ -220,7 +222,8 @@ if (builder.Configuration.GetValue("SpotSyncMinuten", 1) > 0)
                 if (verbindingen.Ingesteld && a.SyncMinuten > 0)
                 {
                     var voor = index.MaxId();
-                    await sync.RondeAsync(stop);
+                    var nieuw = await sync.RondeAsync(stop);
+                    if (nieuw > 0) _ = app.Services.GetRequiredService<PluginBeheer>().MeldGebeurtenisAsync("spots-nieuw", nieuw, stop);
                     try { await voorlader.RondeAsync(a, voor, stop); }
                     catch (Exception e) when (e is NntpFout or IOException) { }   // volgende ronde opnieuw
                     // Automatische bibliotheek (5.4): nieuwe films/afleveringen toevoegen, oude automatische weghalen.
@@ -352,6 +355,36 @@ app.MapDelete("/api/plugins/{id}", async (string id, bool? gegevens, PluginBehee
 // Kern-API voor plugins: alleen met het eigen token van de plugin (kop X-Plugin-Token).
 app.MapGet("/api/kern/instellingen", (HttpRequest req, PluginBeheer beheer, PluginInstellingen opslag) =>
     beheer.VanToken(req.Headers["X-Plugin-Token"].FirstOrDefault()) is { } m ? Results.Ok(opslag.VoorPlugin(m)) : Results.Unauthorized());
+PluginManifest? KernPlugin(HttpRequest req, PluginBeheer beheer) => beheer.VanToken(req.Headers["X-Plugin-Token"].FirstOrDefault());
+app.MapGet("/api/kern/spots", (HttpRequest req, PluginBeheer beheer, SpotIndex index, string? categorie, string? groep, string? sinds, int? pagina, int? perPagina) =>
+{
+    if (KernPlugin(req, beheer) is null) return Results.Unauthorized();
+    var lijst = index.Zoek(new SpotZoekVraag(Categorie: int.TryParse(categorie, out var c) ? c : null, Groep: groep, Pagina: pagina ?? 1, PerPagina: perPagina ?? 50, Gegroepeerd: groep is not null));
+    if (DateTimeOffset.TryParse(sinds, out var vanaf)) return Results.Ok(lijst with { Spots = lijst.Spots.Where(s => s.Datum > vanaf).ToList(), Totaal = lijst.Spots.Count(s => s.Datum > vanaf) });
+    return Results.Ok(lijst);
+});
+app.MapGet("/api/kern/spots/beste", (HttpRequest req, PluginBeheer beheer, SpotIndex index, string groep, InstellingenOpslag instellingen) =>
+    KernPlugin(req, beheer) is null ? Results.Unauthorized() : ReleaseKeuze.Kies(index.Zoek(new SpotZoekVraag(Groep: groep, PerPagina: 200)).Spots, instellingen.LeesInstellingen().ReleaseOfStandaard) is { } beste ? Results.Ok(beste) : Results.NotFound());
+app.MapGet("/api/kern/spots/{messageId}", async (string messageId, HttpRequest req, PluginBeheer beheer, SpotVoorlader voorlader, CancellationToken ct) =>
+    KernPlugin(req, beheer) is null ? Results.Unauthorized() : await voorlader.DetailAsync(messageId, ct) is { } detail ? Results.Ok(detail) : Results.NotFound());
+app.MapPost("/api/kern/spots/{messageId}/nzb", async (string messageId, HttpRequest req, PluginBeheer beheer, Verbindingen verbindingen, NzbOpslag nzbs, SpotVoorlader voorlader, SpotIndex index, CancellationToken ct) =>
+{
+    if (KernPlugin(req, beheer) is null) return Results.Unauthorized();
+    if (!verbindingen.Ingesteld) return Results.StatusCode(503);
+    try { var (u, id, n) = await SpotNzb.HaalAsync(voorlader, verbindingen.Sync, nzbs, index, messageId, ct); return u == SpotNzbUitslag.Ok ? Results.Ok(new KernNzb(id!, NzbOpslag.KiesVideo(n!)?.Bestandsnaam ?? n!.Bestanden.First().Bestandsnaam)) : Results.NotFound(); }
+    catch (Exception e) when (e is NntpFout or ArtikelNietGevonden or InvalidDataException or NzbFout) { return Results.NotFound(); }
+});
+app.MapGet("/api/kern/nzb/{id}/bestand", (string id, HttpRequest req, PluginBeheer beheer, NzbOpslag nzbs) => KernPlugin(req, beheer) is null ? Results.Unauthorized() : nzbs.LeesBytes(id) is { } bytes ? Results.File(bytes, "application/x-nzb", id + ".nzb") : Results.NotFound());
+app.MapPost("/api/kern/nzb/{id}/streamadres", (string id, HttpRequest req, PluginBeheer beheer, NzbOpslag nzbs, GebruikersOpslag users, InstellingenOpslag settings) =>
+{
+    if (KernPlugin(req, beheer) is null) return Results.Unauthorized();
+    if (nzbs.Lees(id) is null) return Results.NotFound();
+    var beheerder = users.LijstGebruikers().FirstOrDefault(u => u.Rol == "beheerder");
+    var sleutel = users.AccountsAan && beheerder is not null ? users.VervangBibliotheekSleutel(beheerder.Id, id).Sleutel : null;
+    var root = settings.LeesInstellingen().BibliotheekOfStandaard.BasisUrl?.TrimEnd('/') ?? $"{req.Scheme}://{req.Host}";
+    var basis = root + $"/api/stream/{Uri.EscapeDataString(id)}";
+    return Results.Ok(new KernStreamAdres(sleutel is null ? basis : basis + "?sleutel=" + Uri.EscapeDataString(sleutel)));
+});
 // Doorsturen naar de plugin: /api/plugin/<id>/<pad> → http://127.0.0.1:<poort>/<pad>. Alleen het nodige meesturen.
 var pluginHttp = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = TimeSpan.FromMinutes(10) };
 app.Map("/api/plugin/{id}/{**pad}", async (string id, string? pad, HttpContext ctx, PluginBeheer beheer) =>
@@ -373,6 +406,17 @@ app.Map("/api/plugin/{id}/{**pad}", async (string id, string? pad, HttpContext c
 });
 // Plugininstellingen (3.1): formulier volgens het schema in plugin.json; geheimen nooit terug naar de client.
 PluginManifest? Plugin(string id) => PluginCatalogus.Lees(Path.Combine(data, "plugins")).Plugins.FirstOrDefault(p => p.Id == id);
+app.MapGet("/api/plugins/acties", (PluginBeheer beheer, HttpContext ctx, GebruikersOpslag users) => beheer.Draaiende().SelectMany(x => (x.Manifest.Acties ?? []).Where(a => !users.AccountsAan || a.Rol == "gebruiker" || ((GebruikerSessie?)ctx.Items[GebruikersOpslag.ContextSleutel])?.Gebruiker.Rol == "beheerder").Select(a => new PluginActieClient(x.Manifest.Id, a.Id, a.Label, a.Icoon, a.Bij, a.Categorieen, a.Rol))).ToList());
+app.MapPost("/api/plugins/acties/{plugin}/{actie}", async (string plugin, string actie, ActieVerzoek v, HttpContext ctx, PluginBeheer beheer, GebruikersOpslag users, CancellationToken ct) =>
+{
+    var m = Plugin(plugin);
+    var spec = m?.Acties?.FirstOrDefault(a => a.Id == actie);
+    if (spec is null || beheer.Adres(plugin) is not { } adres) return Results.NotFound();
+    if (users.AccountsAan && spec.Rol == "beheerder" && ((GebruikerSessie?)ctx.Items[GebruikersOpslag.ContextSleutel])?.Gebruiker.Rol != "beheerder") return Results.StatusCode(403);
+    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(TimeSpan.FromSeconds(5));
+    try { using var antwoord = await pluginHttp.PostAsJsonAsync(new Uri(adres, "actie/" + Uri.EscapeDataString(actie)), v, ServerJson.Default.ActieVerzoek, timeout.Token); var body = await antwoord.Content.ReadFromJsonAsync(ServerJson.Default.ActieAntwoord, ct); return Results.Json(body ?? new ActieAntwoord("Plugin gaf geen antwoord."), ServerJson.Default.ActieAntwoord, statusCode: (int)antwoord.StatusCode); }
+    catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { return Results.Json(new ActieAntwoord("Plugin is niet bereikbaar."), ServerJson.Default.ActieAntwoord, statusCode: 502); }
+});
 app.MapGet("/api/plugins/{id}/instellingen", (string id, PluginInstellingen opslag) =>
     Plugin(id) is { } m ? Results.Ok(opslag.VoorClient(m)) : Results.NotFound());
 app.MapPut("/api/plugins/{id}/instellingen", (string id, Dictionary<string, JsonElement> invoer, PluginInstellingen opslag) =>
@@ -953,6 +997,11 @@ public sealed record PluginWachtwoord(string? Wachtwoord);
 public sealed record AanmeldVerzoek(string? Naam, string? Wachtwoord);
 public sealed record EersteGebruikerVerzoek(string? Naam, string? Wachtwoord, string? Instelcode, JsonElement? Weergave = null);
 public sealed record PluginStatusWijziging(bool Ingeschakeld);
+public sealed record KernNzb(string Id, string Naam);
+public sealed record KernStreamAdres(string Url);
+public sealed record PluginActieClient(string Plugin, string Id, string Label, string Icoon, string Bij, IReadOnlyList<int>? Categorieen, string Rol);
+public sealed record ActieVerzoek(string? MessageId, string? NzbId);
+public sealed record ActieAntwoord(string Melding);
 public sealed record PluginImport(string? Wachtwoord, string? Bestand);
 public sealed record MovieHashAntwoord(string Hash, long Grootte);
 public sealed record Melding(string melding, bool WachtwoordNodig = false);
@@ -1064,6 +1113,11 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(GebruikerExport))]
 [JsonSerializable(typeof(List<GebruikerExport>))]
 [JsonSerializable(typeof(PluginStatusWijziging))]
+[JsonSerializable(typeof(KernNzb))]
+[JsonSerializable(typeof(KernStreamAdres))]
+[JsonSerializable(typeof(PluginActieClient))]
+[JsonSerializable(typeof(ActieVerzoek))]
+[JsonSerializable(typeof(ActieAntwoord))]
 [JsonSerializable(typeof(PluginImport))]
 [JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(IReadOnlyList<PluginStatus>))]
