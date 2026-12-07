@@ -82,7 +82,8 @@ describe('posters → detail → speler', () => {
     expect(await screen.findByRole('button', { name: 'Zichtbare film' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Verborgen erotiek' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Verborgen muziek' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Muziek/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Muziek' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Genre · Muziek' })).toBeInTheDocument()
     expect(screen.getByText('ongeveer 3 spots')).toBeInTheDocument()
   })
 

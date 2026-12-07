@@ -131,7 +131,7 @@ export function Speler({ releaseId, standalone = false, context, bestand }: { re
   }, [ondertitels])
 
   const kopieer = async () => {
-    const volledig = new URL(api.streamUrl(releaseId, wachtwoord || undefined, bestand), location.origin).toString()
+    const volledig = new URL(api.streamUrl(releaseId, undefined, bestand), location.origin).toString()
     try { await navigator.clipboard.writeText(volledig); setFout('Gekopieerd') }
     catch { setFout('Kopiëren is niet beschikbaar in deze browser.') }
   }

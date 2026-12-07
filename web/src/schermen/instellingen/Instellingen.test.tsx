@@ -159,7 +159,7 @@ describe('Instellingen voor verbindingen', () => {
     expect(fetchMock).toHaveBeenNthCalledWith(2, pad, expect.objectContaining({ method: 'PUT' }))
     expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({
       host: 'news.example.org', poort: 563, ssl: true, gebruiker: 'gebruiker',
-      wachtwoord: null, maxVerbindingen: 12, syncVerbindingen: 3, retentieJaren: null,
+      wachtwoord: null, maxVerbindingen: 12, syncVerbindingen: 3, retentieJaren: null, bijnaam: 'Anoniem',
     })
   })
 

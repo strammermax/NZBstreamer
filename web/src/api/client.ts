@@ -24,6 +24,12 @@ async function foutMelding(antwoord: Response, standaard: string) {
   try { const data = await antwoord.json(); return data.melding ?? standaard } catch { return standaard }
 }
 
+function queryString(waarden: Record<string, string | undefined>) {
+  const delen = Object.entries(waarden).filter(([, waarde]) => waarde !== undefined)
+    .map(([naam, waarde]) => `${encodeURIComponent(naam)}=${encodeURIComponent(waarde!)}`)
+  return delen.length ? `?${delen.join('&')}` : ''
+}
+
 export async function haal<T>(pad: string, init?: RequestInit): Promise<T> {
   const antwoord = await fetch(pad, { headers: { Accept: 'application/json' }, ...init })
   if (!antwoord.ok) {
@@ -185,8 +191,8 @@ export const api = {
   blokkeer: nep.blokkeer,
   isGeblokkeerd: nep.isGeblokkeerd,
   nzbUrl: (id: string, bestand?: string) => `/api/nzb/${encodeURIComponent(id)}${bestand ? `?bestand=${encodeURIComponent(bestand)}` : ''}`,
-  streamUrl: (releaseId: string, wachtwoord?: string, bestand?: string) => `/api/stream/${encodeURIComponent(releaseId)}?${new URLSearchParams({ ...(wachtwoord ? { wachtwoord } : {}), ...(bestand ? { bestand } : {}) })}`,
-  mp4Url: (id: string, wachtwoord?: string, start = 0, bestand?: string) => `/api/stream/${encodeURIComponent(id)}/mp4?${new URLSearchParams({ ...(wachtwoord ? { wachtwoord } : {}), ...(bestand ? { bestand } : {}), start: String(start) })}`,
+  streamUrl: (releaseId: string, wachtwoord?: string, bestand?: string) => `/api/stream/${encodeURIComponent(releaseId)}${queryString({ wachtwoord, bestand })}`,
+  mp4Url: (id: string, wachtwoord?: string, start = 0, bestand?: string) => `/api/stream/${encodeURIComponent(id)}/mp4${queryString({ wachtwoord, bestand, start: String(start) })}`,
   downloadStatus: async (id: string, signal?: AbortSignal): Promise<DownloadStatus | null> => {
     const r = await fetch(`/api/download/${encodeURIComponent(id)}`, { headers: { Accept: 'application/json' }, signal })
     if (r.status === 404) return null

@@ -20,7 +20,7 @@ function mockPluginApi(overrides: Record<string, () => Response | Promise<Respon
     const key = `${init?.method ?? 'GET'} ${url}`
     if (overrides[key]) return overrides[key]()
     if (url === '/api/health') return Response.json({ status: 'ok', versie: '1.0' })
-    if (url === '/api/plugins/status') return Response.json([{ id: 'boeken', draait: true, poort: 5050, herstarts: 0, fout: null }])
+    if (url === '/api/plugins/status') return Response.json([{ id: 'boeken', ingeschakeld: true, draait: true, poort: 5050, herstarts: 0, fout: null }])
     if (url === '/api/plugins') return Response.json([pluginManifest])
     return new Response(null, { status: 204 })
   })
@@ -73,7 +73,7 @@ describe('Plugins-scherm', () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === '/api/health') return antwoord(true, { status: 'ok', versie: '1.0' })
       if (url === '/api/plugins') return antwoord(true, [manifest])
-      if (url === '/api/plugins/status') return antwoord(true, [{ id: 'boeken', draait: true, poort: 5050, herstarts: 2, fout: null }])
+      if (url === '/api/plugins/status') return antwoord(true, [{ id: 'boeken', ingeschakeld: true, draait: true, poort: 5050, herstarts: 2, fout: null }])
       if (url.endsWith('/instellingen') && init?.method === 'PUT') { put(url, init); return antwoord(true, {}) }
       if (url.endsWith('/instellingen')) return antwoord(true, { waarden: { url: 'http://oud', threads: 4, aan: true, kwaliteit: 'hoog' }, geheimen: { token: true } })
       return antwoord(true, {})
@@ -109,7 +109,7 @@ describe('Plugins-scherm', () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === '/api/health') return antwoord(true, { status: 'ok', versie: '1.0' })
       if (url === '/api/plugins') return antwoord(true, [manifest])
-      if (url === '/api/plugins/status') return antwoord(true, [{ id: 'boeken', draait: false, poort: null, herstarts: 1, fout: 'gestopt' }])
+      if (url === '/api/plugins/status') return antwoord(true, [{ id: 'boeken', ingeschakeld: true, draait: false, poort: null, herstarts: 1, fout: 'gestopt' }])
       if (url.endsWith('/instellingen') && init?.method === 'PUT') return antwoord(false, { fouten: { naam: 'Naam is verplicht.' } }, 400)
       if (url.endsWith('/instellingen')) return antwoord(true, { waarden: { naam: 'oud' }, geheimen: { token: true } })
       return antwoord(true, {})
