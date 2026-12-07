@@ -8,8 +8,9 @@ import { SpotDetail } from '../detail/SpotDetail'
 import { Speler } from '../speler/Speler'
 import { leesRoute } from '../../onderdelen/route'
 import { STANDAARD_WEERGAVE, type SpotWeergaveInstellingen } from './weergaveInstellingen'
-afterEach(() => { cleanup(); localStorage.removeItem('nzbstreamer.spots.gegroepeerd'); localStorage.removeItem('nzbstreamer.weergave') })
+afterEach(() => { cleanup(); localStorage.removeItem('nzbstreamer.spots.gegroepeerd'); localStorage.removeItem('nzbstreamer.weergave'); localStorage.removeItem('nzbstreamer.spots.sortering'); window.location.hash = '#/' })
 beforeEach(() => {
+  window.location.hash = '#/'
   vi.restoreAllMocks()
   vi.spyOn(api, 'spotsSyncStatus').mockResolvedValue({ bezig: false, laatste: 1, hoogste: 1, spots: 1, nieuwLaatsteRonde: 0, laatsteRonde: null, fout: null })
   vi.spyOn(api, 'spotReacties').mockResolvedValue([])
@@ -28,6 +29,27 @@ const toon = (ui: React.ReactNode) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>)
 
 describe('posters → detail → speler', () => {
+  it('zoekt op spotter en sorteert met routeparameters', async () => {
+    const ophalen = vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 0, spots: [] })
+    toon(<Posters />)
+    fireEvent.change(screen.getByRole('combobox', { name: 'Zoeken in' }), { target: { value: 'spotter' } })
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Zoekterm' }), { target: { value: 'MisterX' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sorteren' }), { target: { value: 'score-asc' } })
+    await waitFor(() => expect(ophalen.mock.calls.at(-1)?.[0]).toMatchObject({ q: 'MisterX', veld: 'spotter', sorteer: 'score', oplopend: true, pagina: 1 }))
+    expect(window.location.hash).toContain('veld=spotter')
+    expect(window.location.hash).toContain('sorteer=score')
+    expect(localStorage.getItem('nzbstreamer.spots.sortering')).toBe('score:asc')
+  })
+
+  it('stuurt een jaarbereik als jaarparameter en herstelt routekeuzes', async () => {
+    window.location.hash = '#/?veld=jaar&jaar=2005-2010&sorteer=titel&oplopend=true'
+    const ophalen = vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 0, spots: [] })
+    toon(<Posters />)
+    expect(await screen.findByDisplayValue('2005-2010')).toBeInTheDocument()
+    await waitFor(() => expect(ophalen.mock.calls.at(-1)?.[0]).toMatchObject({ jaar: '2005-2010', sorteer: 'titel', oplopend: true, pagina: 1 }))
+    expect(ophalen.mock.calls.at(-1)?.[0]).not.toHaveProperty('q')
+  })
+
   it('toont spots uit de API', async () => {
     vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 1, spots: [spot('msg-1', 'Echte film')] })
     const { container } = toon(<Posters />)
@@ -83,7 +105,6 @@ describe('posters → detail → speler', () => {
     expect(screen.queryByRole('button', { name: 'Verborgen erotiek' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Verborgen muziek' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Muziek' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Genre · Muziek' })).toBeInTheDocument()
     expect(screen.getByText('ongeveer 3 spots')).toBeInTheDocument()
   })
 

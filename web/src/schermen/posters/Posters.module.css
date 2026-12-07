@@ -1,6 +1,7 @@
 /* Sober: donker, één accentkleur (amber), geen gloed of badges. */
 .zoekbalk { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0 0 .75rem; border-bottom: 1px solid #1e293b; }
 .zoek { flex: 1; background: #111827; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; padding: 0.55rem 0.8rem; font-size: 1rem; }
+.keuze { display: flex; align-items: center; gap: .35rem; color: #94a3b8; font-size: .82rem; white-space: nowrap; }
 .samenvoegen { display: flex; align-items: center; gap: .4rem; color: #cbd5e1; white-space: nowrap; }
 .versiesBadge { position: absolute; z-index: 1; top: 2rem; left: .5rem; background: #1e293bcc; color: #e2e8f0; font-size: .75rem; padding: .2rem .45rem; border-radius: 6px; }
 .origineel { position: absolute; z-index: 2; top: .5rem; left: .5rem; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 5px; background: #000c; color: #e2e8f0; text-decoration: none; }
@@ -14,7 +15,7 @@
 .afzenderFilter button { padding: .1rem .4rem; }
 .totaal { color: #94a3b8; font-size: 0.85rem; margin: 0 0 0.75rem; }
 .meer { display: block; margin: 1rem auto; }
-.zoekbalk select { background: #111827; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; padding: 0 0.5rem; }
+.zoekbalk select { min-width: 0; background: #111827; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; padding: .45rem .5rem; }
 .recent { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.5rem 1.25rem; border-bottom: 1px solid #1e293b; font-size: 0.85rem; color: #cbd5e1; }
 .recent button { background: #111827; border: 1px solid #1f2937; color: #e2e8f0; border-radius: 999px; padding: 0.2rem 0.6rem; cursor: pointer; }
 .recent button:hover { border-color: #475569; }
@@ -59,4 +60,11 @@
 .stream { background: #f59e0b; color: #111; border: 0; border-radius: 6px; width: 1.9rem; height: 1.6rem; font-weight: 700; cursor: pointer; }
 .stream:disabled { background: #475569; cursor: not-allowed; }
 
-@media (max-width: 700px) { .indeling { grid-template-columns: 1fr; } .zijbalk { position: static; } }
+@media (max-width: 700px) {
+  .indeling { grid-template-columns: minmax(0, 1fr); }
+  .zijbalk { position: static; }
+  .rechts, .zoekbalk, .subFilters { min-width: 0; }
+  .zoek { flex: 1 1 100%; min-width: 0; }
+  .samenvoegen { white-space: normal; }
+  .raster { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+}

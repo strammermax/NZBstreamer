@@ -1,5 +1,7 @@
 # Opdracht 035: sorteren en zoeken op titel, spotter en jaar
 
+**Status: afgerond 2026-12-07.**
+
 **Voor:** Codex (alleen `web/`). **Past in 9.1:** zoeken, sorteren en filteren bij elkaar, zoals in Start.
 **Server:** klaar, zie `docs/api-spots.md`; `SpotVraag` in `typen.ts` heeft `veld`, `jaar`, `sorteer`, `oplopend`.
 
@@ -14,4 +16,4 @@
 ## Tests
 De juiste parameters gaan mee; jaar gaat niet als `q`; wijzigen zet pagina 1; sortering blijft bewaard.
 
-`pwsh build.ps1 -Snel` groen; lokaal committen, niet pushen.
+De zoek- en sorteerkeuzes staan in de URL en worden bij terugnavigeren hersteld. Jaarbereik gaat als `jaar`; sortering blijft lokaal bewaard. Pagina's beginnen opnieuw bij 1 na een wijziging. `pwsh build.ps1 -Snel`: 355 NUnit-tests en 132 webtests geslaagd, productiebuild geslaagd; lint met vier bestaande waarschuwingen. Lokaal committen, niet pushen.

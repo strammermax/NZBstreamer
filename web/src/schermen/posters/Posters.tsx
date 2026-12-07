@@ -1,17 +1,40 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiFout } from '../../api/client'
-import type { Categorie, FilmInfo, Spot, SpotVraag, Zoekvraag } from '../../api/typen'
+import type { Categorie, FilmInfo, Spot, SpotVraag } from '../../api/typen'
 import { metadataBeschikbaar, metadataNietBeschikbaar } from '../../api/metadataSessie'
 import { grootte } from '../../onderdelen/opmaak'
 import { ga } from '../../onderdelen/route'
-import { Zijbalk } from './Zijbalk'
+import { Zijbalk, type ZoekvraagUi } from './Zijbalk'
 import { onthoudLijst } from '../../onderdelen/lijst'
 import styles from './Posters.module.css'
 import { CATEGORIEEN } from './categorieen'
 import { filteringActief, leesWeergave, zichtbareCategorie, toonSpot, schrijfWeergave, WEERGAVE_EVENT, type SpotWeergaveInstellingen } from './weergaveInstellingen'
 
-let bewaard: Zoekvraag = {}
+const sorteervelden = ['datum', 'titel', 'grootte', 'afzender', 'score'] as const
+const leesSorteerRoute = (): Pick<ZoekvraagUi, 'sorteer' | 'oplopend'> => {
+  try {
+    const params = new URLSearchParams(window.location.hash.split('?')[1] ?? '')
+    const sorteer = params.get('sorteer')
+    if (sorteer && sorteervelden.includes(sorteer as typeof sorteervelden[number])) return { sorteer: sorteer as ZoekvraagUi['sorteer'], oplopend: params.get('oplopend') === 'true' }
+    const [bewaard, richting] = (localStorage.getItem('nzbstreamer.spots.sortering') ?? '').split(':')
+    if (sorteervelden.includes(bewaard as typeof sorteervelden[number])) return { sorteer: bewaard as ZoekvraagUi['sorteer'], oplopend: richting === 'asc' }
+  } catch {}
+  return { sorteer: 'datum', oplopend: false }
+}
+const leesZoekvraagRoute = (): ZoekvraagUi => {
+  const params = new URLSearchParams(window.location.hash.split('?')[1] ?? '')
+  const veld = params.get('veld')
+  const routeSorteer = leesSorteerRoute()
+  const categorie = params.get('categorie') as ZoekvraagUi['categorie']
+  return {
+    ...(params.has('q') ? { tekst: params.get('q')! } : params.has('jaar') ? { tekst: params.get('jaar')! } : {}),
+    ...(veld === 'titel' || veld === 'spotter' || veld === 'jaar' ? { veld } : params.has('jaar') ? { veld: 'jaar' } : { veld: 'alles' }),
+    ...(categorie && CATEGORIEEN.some(item => item.id === categorie) ? { categorie } : {}),
+    ...(params.has('subfilters') ? { subfilters: params.get('subfilters')!.split(',').filter(Boolean) } : {}),
+    ...routeSorteer,
+  }
+}
 const mapping: Record<Categorie, { categorie: number; sub?: string }> = {
   beeld: { categorie: 0, sub: 'z0' }, series: { categorie: 0, sub: 'z1' }, boeken: { categorie: 0, sub: 'z2' },
   erotiek: { categorie: 0, sub: 'z3' }, muziek: { categorie: 1 }, spellen: { categorie: 2 }, applicaties: { categorie: 3 },
@@ -135,16 +158,16 @@ function SpotRij({ spot, info, instellingen }: { spot: Spot; info: FilmInfo | nu
 }
 
 export function Posters({ poster: routePoster }: { poster?: string }) {
-  const [vraag, zetVraag] = useState<Zoekvraag>(bewaard)
+  const [vraag, zetVraag] = useState<ZoekvraagUi>(leesZoekvraagRoute)
   const [zoek, zetZoek] = useState(vraag.tekst ?? '')
   const [q, zetQ] = useState(zoek)
   const zoekveld = useRef<HTMLInputElement>(null)
+  const zoekTimer = useRef<number | null>(null)
   const [weergave, zetWeergave] = useState<SpotWeergaveInstellingen>(leesWeergave)
   const [afzenderState, zetAfzenderState] = useState(() => ({ route: routePoster, value: routePoster ?? '' }))
   const afzender = afzenderState.route === routePoster ? afzenderState.value : routePoster ?? ''
   const zetAfzender = (value: string) => zetAfzenderState({ route: routePoster, value })
   const queryClient = useQueryClient()
-  useEffect(() => { const timer = window.setTimeout(() => zetQ(zoek.trim()), 300); return () => window.clearTimeout(timer) }, [zoek])
   useEffect(() => {
     const wijzig = (event: Event) => zetWeergave((event as CustomEvent<SpotWeergaveInstellingen>).detail ?? leesWeergave())
     window.addEventListener(WEERGAVE_EVENT, wijzig)
@@ -163,7 +186,23 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
     window.addEventListener('keydown', toets)
     return () => window.removeEventListener('keydown', toets)
   }, [zoek])
-  const wijzig = (v: Zoekvraag) => { bewaard = v; zetVraag(v) }
+  const wijzig = useCallback((v: ZoekvraagUi) => {
+    zetVraag(v)
+    const params = new URLSearchParams()
+    if (routePoster) params.set('poster', routePoster)
+    if (v.tekst) params.set('q', v.tekst)
+    if (v.veld && v.veld !== 'alles') params.set('veld', v.veld)
+    if (v.veld === 'jaar' && v.tekst) { params.delete('q'); params.set('jaar', v.tekst) }
+    if (v.categorie) params.set('categorie', v.categorie)
+    if (v.subfilters?.length) params.set('subfilters', v.subfilters.join(','))
+    if (v.sorteer) params.set('sorteer', v.sorteer)
+    if (v.oplopend) params.set('oplopend', 'true')
+    const volgendeHash = `/${params.size ? `?${params}` : ''}`
+    if (window.location.hash.replace(/^#/, '') !== volgendeHash) window.location.hash = volgendeHash
+  }, [routePoster])
+  useEffect(() => {
+    return () => { if (zoekTimer.current !== null) window.clearTimeout(zoekTimer.current) }
+  }, [])
   const categorieen = CATEGORIEEN.filter(c => zichtbareCategorie(c.id, weergave))
   const gekozenCategorie = categorieen.some(c => c.id === vraag.categorie) ? vraag.categorie : undefined
   const gekozenHoofdcategorie = gekozenCategorie && gekozenCategorie !== 'nieuw' && gekozenCategorie !== 'laatste24' ? gekozenCategorie : undefined
@@ -178,7 +217,17 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
   }
   const subCodes = [...subCodesPerGroep.values()].map(codes => codes.join('|'))
   const alleSubCodes = [...(categorie?.sub ? [categorie.sub] : []), ...subCodes]
-  const basis: Omit<SpotVraag, 'pagina'> = { ...(q ? { q } : {}), ...(categorie ? { categorie: categorie.categorie } : {}), ...(alleSubCodes.length ? { sub: alleSubCodes.join(',') } : {}), ...(afzender ? { poster: afzender } : {}), ...(weergave.gegroepeerd ? { gegroepeerd: true } : {}) }
+  const zoekmodus = vraag.veld ?? 'alles'
+  const basis: Omit<SpotVraag, 'pagina'> = {
+    ...(q && zoekmodus !== 'jaar' ? { q } : {}),
+    ...(zoekmodus === 'titel' || zoekmodus === 'spotter' ? { veld: zoekmodus } : {}),
+    ...(q && zoekmodus === 'jaar' ? { jaar: q } : {}),
+    ...(categorie ? { categorie: categorie.categorie } : {}),
+    ...(alleSubCodes.length ? { sub: alleSubCodes.join(',') } : {}),
+    ...(afzender ? { poster: afzender } : {}),
+    ...(weergave.gegroepeerd ? { gegroepeerd: true } : {}),
+    ...(vraag.sorteer ? { sorteer: vraag.sorteer, oplopend: vraag.oplopend ?? false } : {}),
+  }
   const lijst = useInfiniteQuery({ queryKey: ['spots', basis, weergave.perPagina], initialPageParam: 1, queryFn: ({ pageParam }) => api.spots({ ...basis, pagina: pageParam, perPagina: weergave.perPagina }), getNextPageParam: (last, pages) => pages.flatMap(p => p.spots).length < last.totaal ? pages.length + 1 : undefined, placeholderData: keepPreviousData })
   const sync = useQuery({ queryKey: ['spots-sync'], queryFn: api.spotsSyncStatus, refetchInterval: 5000 })
   const startSync = useMutation({ mutationFn: api.spotsSyncStart, onSuccess: status => { queryClient.setQueryData(['spots-sync'], status); void queryClient.invalidateQueries({ queryKey: ['spots-sync'] }) } })
@@ -219,7 +268,34 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
       <Zijbalk vraag={gekozenCategorie === vraag.categorie ? vraag : { ...vraag, categorie: undefined }} wijzig={wijzig} categorieen={categorieen} />
       <section className={styles.rechts}>
         <div className={styles.zoekbalk}>
-          <input ref={zoekveld} className={styles.zoek} type="search" placeholder="Zoek op titel…" aria-label="Zoekterm" value={zoek} onChange={e => zetZoek(e.target.value)} />
+          <label className={styles.keuze}>Zoeken in
+            <select aria-label="Zoeken in" value={vraag.veld ?? 'alles'} onChange={e => { const tekst = zoek.trim(); zetQ(tekst); wijzig({ ...vraag, veld: e.target.value as NonNullable<ZoekvraagUi['veld']>, tekst }) }}>
+              <option value="alles">Alles</option><option value="titel">Titel</option><option value="spotter">Spotter</option><option value="jaar">Jaar</option>
+            </select>
+          </label>
+          <input ref={zoekveld} className={styles.zoek} type="search" inputMode={vraag.veld === 'jaar' ? 'text' : undefined} placeholder={vraag.veld === 'jaar' ? '2010 of 2005-2010…' : 'Zoeken…'} aria-label={vraag.veld === 'jaar' ? 'Jaar of jaarbereik' : 'Zoekterm'} value={zoek} onChange={e => {
+            const waarde = e.target.value
+            zetZoek(waarde)
+            if (zoekTimer.current !== null) window.clearTimeout(zoekTimer.current)
+            zoekTimer.current = window.setTimeout(() => {
+              const tekst = waarde.trim()
+              zetQ(tekst)
+              if (tekst !== vraag.tekst) wijzig({ ...vraag, tekst })
+            }, 300)
+          }} />
+          <label className={styles.keuze}>Sorteren
+            <select aria-label="Sorteren" value={`${vraag.sorteer ?? 'datum'}-${vraag.oplopend ? 'asc' : 'desc'}`} onChange={e => {
+              const [sorteer, richting] = e.target.value.split('-') as [NonNullable<ZoekvraagUi['sorteer']>, 'asc' | 'desc']
+              try { localStorage.setItem('nzbstreamer.spots.sortering', `${sorteer}:${richting}`) } catch {}
+              wijzig({ ...vraag, sorteer, oplopend: richting === 'asc' })
+            }}>
+              <option value="datum-desc">Datum · nieuwste</option><option value="datum-asc">Datum · oudste</option>
+              <option value="titel-asc">Titel · A–Z</option><option value="titel-desc">Titel · Z–A</option>
+              <option value="grootte-desc">Omvang · grootste</option><option value="grootte-asc">Omvang · kleinste</option>
+              <option value="afzender-asc">Afzender · A–Z</option><option value="afzender-desc">Afzender · Z–A</option>
+              <option value="score-desc">Cijfer · hoog</option><option value="score-asc">Cijfer · laag</option>
+            </select>
+          </label>
           <label className={styles.samenvoegen}><input type="checkbox" checked={weergave.gegroepeerd} onChange={e => schrijfWeergave({ ...weergave, gegroepeerd: e.target.checked })} /> Versies samenvoegen</label>
         </div>
         <div className={styles.subFilters} aria-label="Subfilters; Ctrl of Command selecteert meerdere">
