@@ -44,6 +44,7 @@ public sealed record NntpInstellingen(
     int MaxVerbindingen = 8)
 {
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(30);
+    public Action<long>? BytesOntvangen { get; init; }
     public override string ToString() => $"{Host}:{Poort} (ssl={Ssl}, max={MaxVerbindingen})";   // nooit het wachtwoord
 }
 

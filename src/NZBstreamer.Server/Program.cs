@@ -31,6 +31,10 @@ builder.Services.AddSingleton(_ =>
     return opslag;
 });
 builder.Services.AddSingleton<Verbindingen>();
+builder.Services.AddSingleton(sp => new VerbruikOpslag(data));
+builder.Services.AddSingleton<NZBstreamer.Core.Nntp.IUsenetVerbruik>(sp => sp.GetRequiredService<VerbruikOpslag>());
+builder.Services.AddHostedService<VerbruikFlusher>();
+builder.Logging.Services.AddSingleton<ILoggerProvider>(sp => new PersistentLoggerProvider(sp.GetRequiredService<VerbruikOpslag>()));
 builder.Services.AddSingleton(new NzbOpslag(data));
 builder.Services.AddSingleton(sp => new StreamSessies(() => sp.GetRequiredService<Verbindingen>().Stream));
 // Downloaden gebruikt de stream-pool (spots houden de sync-pool). Hulpprogramma's één keer zoeken.
@@ -107,6 +111,7 @@ app.Use(async (ctx, next) =>
         var actiesRoute = pad == "/api/plugins/acties" || pad.StartsWith("/api/plugins/acties/", StringComparison.Ordinal);
         var gebruikerRoute = pad.StartsWith("/api/gebruikers", StringComparison.Ordinal) || pad.StartsWith("/api/plugins", StringComparison.Ordinal) && !actiesRoute
             || pad.StartsWith("/api/instellingen", StringComparison.Ordinal) || pad.StartsWith("/api/wachtwoorden", StringComparison.Ordinal)
+            || pad.StartsWith("/api/verbruik", StringComparison.Ordinal) || pad.StartsWith("/api/logboek", StringComparison.Ordinal)
             || pad.StartsWith("/api/spots/geblokkeerd", StringComparison.Ordinal) || pad == "/api/spots/sync" && !HttpMethods.IsGet(ctx.Request.Method)
             || pad.StartsWith("/api/plugin/", StringComparison.Ordinal);
         gebruikerRoute |= pad == "/api/bibliotheek/herstellen";
@@ -123,6 +128,49 @@ app.Use(async (ctx, next) =>
     }
     finally { if (sessie.SessieHash is not null) System.Security.Cryptography.CryptographicOperations.ZeroMemory(sessie.SessieHash); }
 });
+
+app.Use(async (ctx, next) =>
+{
+    var path = ctx.Request.Path.Value ?? "";
+    var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+    string? soort = null; string? id = null;
+    if (parts.Length >= 3 && parts[0] == "api" && parts[1] == "stream") { soort = "stream"; id = parts[2]; }
+    else if (parts.Length >= 4 && parts[0] == "api" && parts[1] == "download" && (parts[3] is "stream" or "zip" || parts[3] == "bestanden" && parts.Length == 5)) { soort = "download"; id = parts[2]; }
+    else if (parts.Length == 4 && parts[0] == "api" && parts[1] == "nzb" && parts[3] == "bestand") { soort = "nzb"; id = parts[2]; }
+    if (soort is null || id is null) { await next(); return; }
+    var body = ctx.Response.Body; var teller = new TelResponseStream(body); ctx.Response.Body = teller;
+    var begin = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+    using var flushStop = new CancellationTokenSource();
+    var flush = Task.Run(async () =>
+    {
+        try { while (true) { await Task.Delay(TimeSpan.FromSeconds(2), flushStop.Token); Bewaar(); } }
+        catch (OperationCanceledException) { }
+    });
+    void Bewaar()
+    {
+        var delta = teller.NeemNieuweBytes();
+        if (ctx.Response.StatusCode is >= 200 and < 300 && delta > 0)
+        {
+            var spot = ctx.RequestServices.GetRequiredService<SpotIndex>().SpotVanNzb(id);
+            var title = spot is null ? "" : ctx.RequestServices.GetRequiredService<SpotIndex>().TitelVan(spot)?.Titel ?? "";
+            var user = (ctx.Items[GebruikersOpslag.ContextSleutel] as GebruikerSessie)?.Gebruiker.Naam ?? "";
+            var nu = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+            ctx.RequestServices.GetRequiredService<VerbruikOpslag>().VoegToe(soort,id,title,user,delta,begin,nu);
+        }
+    }
+    try { await next(); }
+    finally
+    {
+        flushStop.Cancel(); await flush;
+        ctx.Response.Body = body;
+        Bewaar();
+    }
+});
+
+app.MapGet("/api/verbruik/totalen", (string? per, VerbruikOpslag v) => Results.Ok(v.Totalen(per is "week" or "maand" ? per : "dag")));
+app.MapGet("/api/verbruik", (int? pagina, int? perPagina, VerbruikOpslag v) => Results.Ok(v.Pagina(Math.Clamp(pagina ?? 1,1,100000),Math.Clamp(perPagina ?? 50,1,200))));
+app.MapGet("/api/logboek", (string? niveau,string? zoek,int? aantal,VerbruikOpslag v) => Results.Ok(v.Logs(niveau,zoek,Math.Clamp(aantal ?? 200,1,1000))));
+app.MapGet("/api/logboek/bestand", (string? niveau,string? zoek,int? aantal,VerbruikOpslag v) => Results.Text(string.Join(Environment.NewLine,v.Logs(niveau,zoek,Math.Clamp(aantal ?? 1000,1,1000)).Select(x=>$"{DateTimeOffset.FromUnixTimeMilliseconds(x.Tijd):O} [{x.Niveau}] {x.Bron}: {x.Tekst}")),"text/plain; charset=utf-8"));
 
 app.MapGet("/api/aanmelden/status", (HttpContext ctx, GebruikersOpslag opslag) =>
 {
@@ -1055,7 +1103,7 @@ public sealed record NzbBestandInfo(string Naam, long Grootte, int Segmenten, in
 /// <summary><c>Wachtwoord</c> = de NZB bevat een wachtwoord (de waarde zelf wordt niet teruggestuurd).</summary>
 /// <summary>507: download past niet; <c>Alternatief</c> = beste andere versie die wel past (of null).</summary>
 public sealed record GeenRuimte(string Melding, long Nodig, long Vrij, SpotRij? Alternatief);
-public sealed record BeschikbaarheidDto(string NzbId, int Getest, int Ontbrekend, double Percentage, bool Compleet, DateTimeOffset Wanneer, SpotRij? Alternatief)
+public sealed record BeschikbaarheidDto(string NzbId, int Getest, int Ontbrekend, double Percentage, bool Compleet, DateTimeOffset Wanneer, SpotRij? Alternatief, string Titel)
 {
     /// <summary>Alternatief alleen bij gaten: de beste andere versie uit dezelfde groep volgens de releasevoorkeur.</summary>
     public static BeschikbaarheidDto Van(NZBstreamer.Core.Controle.Uitslag u, SpotIndex index, InstellingenOpslag opslag)
@@ -1064,7 +1112,8 @@ public sealed record BeschikbaarheidDto(string NzbId, int Getest, int Ontbrekend
         if (!u.Compleet && index.SpotVanNzb(u.NzbId) is { } spot && index.GroepVan(spot) is { } groep)
             alt = ReleaseKeuze.Kies(index.Zoek(new SpotZoekVraag(Groep: groep, PerPagina: 200)).Spots.Where(s => s.MessageId != spot),
                 opslag.LeesInstellingen().ReleaseOfStandaard);
-        return new(u.NzbId, u.Getest, u.Ontbrekend, u.Percentage, u.Compleet, u.Wanneer, alt);
+        var titel = index.SpotVanNzb(u.NzbId) is { } s ? index.TitelVan(s)?.Titel ?? "" : "";
+        return new(u.NzbId, u.Getest, u.Ontbrekend, u.Percentage, u.Compleet, u.Wanneer, alt, titel);
     }
 }
 public sealed record BibliotheekVerzoek(string? NzbId);
@@ -1089,6 +1138,22 @@ public sealed record NzbInfo(string Id, IReadOnlyList<NzbBestandInfo> Bestanden,
         NzbOpslag.KiesVideo(nzb)?.Bestandsnaam, StreamSessies.WachtwoordUit(nzb) is not null);
 }
 public sealed record Fouten(Dictionary<string, string> fouten);
+
+internal sealed class TelResponseStream(Stream inner) : Stream
+{
+    private long bytes;
+    public long Bytes => Interlocked.Read(ref bytes);
+    public long NeemNieuweBytes() => Interlocked.Exchange(ref bytes, 0);
+    public override bool CanRead => inner.CanRead; public override bool CanSeek => inner.CanSeek; public override bool CanWrite => inner.CanWrite;
+    public override long Length => inner.Length; public override long Position { get => inner.Position; set => inner.Position=value; }
+    public override void Flush()=>inner.Flush(); public override Task FlushAsync(CancellationToken ct)=>inner.FlushAsync(ct);
+    public override void Write(byte[] b,int o,int c){inner.Write(b,o,c);Interlocked.Add(ref bytes,c);}
+    public override void Write(ReadOnlySpan<byte> b){inner.Write(b);Interlocked.Add(ref bytes,b.Length);}
+    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> b,CancellationToken ct=default){await inner.WriteAsync(b,ct);Interlocked.Add(ref bytes,b.Length);}
+    public override async Task WriteAsync(byte[] b,int o,int c,CancellationToken ct){await inner.WriteAsync(b.AsMemory(o,c),ct);Interlocked.Add(ref bytes,c);}
+    public override int Read(byte[] b,int o,int c)=>inner.Read(b,o,c); public override int Read(Span<byte>b)=>inner.Read(b);
+    public override long Seek(long o,SeekOrigin s)=>inner.Seek(o,s); public override void SetLength(long v)=>inner.SetLength(v);
+}
 
 public sealed record VerbindingenDto(string Host, int Poort, bool Ssl, string? Gebruiker, bool WachtwoordIngesteld,
     string Bijnaam,
@@ -1178,6 +1243,12 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(NZBstreamer.Core.Bibliotheek.BibliotheekItem))]
 [JsonSerializable(typeof(List<NZBstreamer.Core.Bibliotheek.BibliotheekItem>))]
 [JsonSerializable(typeof(BeschikbaarheidDto))]
+[JsonSerializable(typeof(List<VerbruikTotaal>))]
+[JsonSerializable(typeof(IReadOnlyList<VerbruikTotaal>))]
+[JsonSerializable(typeof(VerbruikPagina))]
+[JsonSerializable(typeof(List<VerbruikRegel>))]
+[JsonSerializable(typeof(List<LogRegel>))]
+[JsonSerializable(typeof(IReadOnlyList<LogRegel>))]
 [JsonSerializable(typeof(List<NZBstreamer.Core.Controle.Uitslag>))]
 [JsonSerializable(typeof(ControleInstellingen))]
 [JsonSerializable(typeof(MetadataWijziging))]

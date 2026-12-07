@@ -34,6 +34,8 @@ public sealed class GebruikersOpslagTests
             using var userClient = factory.CreateClient();
             Assert.That((await userClient.PostAsJsonAsync("/api/aanmelden", new { naam = "kijker", wachtwoord = "nog-een-lang-wachtwoord" })).StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That((await userClient.GetAsync("/api/gebruikers")).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That((await userClient.GetAsync("/api/verbruik")).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            Assert.That((await userClient.GetAsync("/api/logboek")).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
             Assert.That((await userClient.GetAsync("/api/spots")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
         }
         finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); try { Directory.Delete(map, recursive: true); } catch (IOException) { } }

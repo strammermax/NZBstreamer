@@ -10,4 +10,7 @@
     <PackageReference Include="Microsoft.DotNet.ILCompiler" Version="10.0.15" />
     <ProjectReference Include="..\NZBstreamer.Core\NZBstreamer.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NZBstreamer.Tests" />
+  </ItemGroup>
 </Project>

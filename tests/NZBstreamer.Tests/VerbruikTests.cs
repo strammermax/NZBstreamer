@@ -1,0 +1,80 @@
+using NZBstreamer.Server;
+using Microsoft.Extensions.Logging;
+
+namespace NZBstreamer.Tests;
+
+public sealed class VerbruikTests
+{
+    private string map = "";
+    [SetUp] public void Start() => map = Path.Combine(Path.GetTempPath(), "verbruik-" + Guid.NewGuid().ToString("N"));
+    [TearDown] public void Stop() { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); if (Directory.Exists(map)) Directory.Delete(map, true); }
+
+    [Test]
+    public void UsenetBytes_WordenPeriodiekOpgeteldEnBlijvenNaHerstart()
+    {
+        using (var v = new VerbruikOpslag(map)) { v.BytesOntvangen(1234); v.Flush(); }
+        using var opnieuw = new VerbruikOpslag(map);
+        Assert.That(opnieuw.Totalen("dag").Sum(x => x.Gedownload), Is.EqualTo(1234));
+    }
+
+    [Test]
+    public void ZelfdeGebruikerReleaseEnSoort_BinnenDertigMinutenWordtSamengevoegd()
+    {
+        using var v = new VerbruikOpslag(map); var now = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+        v.VoegToe("stream", "release", "Film", "ana", 100, now, now);
+        v.VoegToe("stream", "release", "Film", "ana", 55, now + 1000, now + 1000);
+        Assert.That(v.Pagina(1, 10).Items, Has.Count.EqualTo(1));
+        Assert.That(v.Pagina(1, 10).Items[0].Bytes, Is.EqualTo(155));
+    }
+
+    [Test]
+    public void Totalen_DagWeekEnMaand_LeverenLegePeriodesEnGroeperenOverGrenzen()
+    {
+        using var v = new VerbruikOpslag(Path.Combine(map,"week"));
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+        var monthStart = new DateOnly(today.Year,today.Month,1);
+        v.BytesOntvangen(10,monday); v.BytesOntvangen(20,monday.AddDays(6));
+        v.Flush();
+        Assert.That(v.Totalen("dag"), Has.Count.EqualTo(30));
+        Assert.That(v.Totalen("week"), Has.Count.EqualTo(12));
+        Assert.That(v.Totalen("week")[0].Gedownload, Is.EqualTo(30));
+        using var maand = new VerbruikOpslag(Path.Combine(map,"maand"));
+        maand.BytesOntvangen(30,monthStart); maand.BytesOntvangen(40,monthStart.AddMonths(1).AddDays(-1)); maand.Flush();
+        Assert.That(maand.Totalen("maand"), Has.Count.EqualTo(12));
+        Assert.That(maand.Totalen("maand")[0].Gedownload, Is.EqualTo(70));
+    }
+
+    [Test]
+    public void GeheimenEnQuerystrings_WordenVoorOpslagGemaskeerd()
+    {
+        using var v = new VerbruikOpslag(map); using var logger = new PersistentLoggerProvider(v);
+        logger.CreateLogger("test").LogInformation("request https://host/api?token=zeer-geheim voltooid");
+        var tekst = v.Logs(null, null, 10).Single().Tekst;
+        Assert.That(tekst, Does.Not.Contain("zeer-geheim"));
+        Assert.That(tekst, Does.Contain("gemaskeerd"));
+        Assert.That(logger.CreateLogger("Microsoft.AspNetCore.Http.Result.OkObjectResult").IsEnabled(Microsoft.Extensions.Logging.LogLevel.Information), Is.False);
+    }
+
+    [Test]
+    public void ResponseTeller_NeemtAlleenSuccesvolGeschrevenBytesMee()
+    {
+        using var teller = new TelResponseStream(new EenKeerSchrijvendStream());
+        teller.Write(new byte[7], 0, 7);
+        Assert.Throws<IOException>(() => teller.Write(new byte[11], 0, 11));
+        Assert.That(teller.Bytes, Is.EqualTo(7));
+    }
+
+    private sealed class EenKeerSchrijvendStream : Stream
+    {
+        private int writes;
+        public override bool CanRead => false; public override bool CanSeek => false; public override bool CanWrite => true;
+        public override long Length => throw new NotSupportedException(); public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override void Write(byte[] buffer,int offset,int count) { if (writes++ > 0) throw new IOException("afgebroken"); }
+        public override void Write(ReadOnlySpan<byte> buffer) { if (writes++ > 0) throw new IOException("afgebroken"); }
+        public override int Read(byte[] buffer,int offset,int count) => throw new NotSupportedException();
+        public override long Seek(long offset,SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+    }
+}

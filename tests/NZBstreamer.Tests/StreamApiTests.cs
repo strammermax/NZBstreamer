@@ -116,6 +116,13 @@ public class StreamApiTests
             Assert.That(r.Content.Headers.ContentRange?.ToString(), Is.EqualTo($"bytes 149990-150009/{film.Length}"));
             Assert.That(bytes, Is.EqualTo(film[149_990..150_010]));
         });
+        using var opnieuw = new HttpRequestMessage(HttpMethod.Get, $"/api/stream/{id}");
+        opnieuw.Headers.Range = new RangeHeaderValue(149_990, 150_009);
+        using var tweede = await client.SendAsync(opnieuw);
+        _ = await tweede.Content.ReadAsByteArrayAsync();
+        var verbruik = await client.GetFromJsonAsync<JsonElement>("/api/verbruik");
+        Assert.That(verbruik.GetProperty("items").GetArrayLength(), Is.EqualTo(1));
+        Assert.That(verbruik.GetProperty("items")[0].GetProperty("bytes").GetInt64(), Is.EqualTo(40));
     }
 
     [TestCase("bytes=-1000", 299_000, 299_999)]          // laatste 1000 bytes
