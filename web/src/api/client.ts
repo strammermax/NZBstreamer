@@ -46,6 +46,12 @@ export interface Gezondheid { status: string; versie: string }
 
 export const api = {
   gezondheid: () => haal<Gezondheid>('/api/health'),
+  instellingenExporteren: async (wachtwoord: string) => {
+    const r = await fetch('/api/instellingen/export', { method: 'POST', headers: { Accept: 'application/octet-stream', 'Content-Type': 'application/json' }, body: JSON.stringify({ wachtwoord }) })
+    if (!r.ok) throw new ApiFout(r.status, await foutMelding(r, `Instellingen exporteren mislukt (${r.status}).`))
+    return await r.blob()
+  },
+  instellingenImporteren: (invoer: PluginImport) => haal<void>('/api/instellingen/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(invoer) }),
   blacklist: () => haal<Blacklist>('/api/instellingen/blacklist'),
   blacklistOpslaan: (url: string) => haal<Blacklist>('/api/instellingen/blacklist', { method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) }),
   blacklistBijwerken: () => haal<Blacklist>('/api/instellingen/blacklist/bijwerken', { method: 'POST' }),

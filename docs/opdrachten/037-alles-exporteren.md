@@ -9,3 +9,7 @@ de plugin-export (027) waar dat kan.
 
 Tests: juiste aanvragen, bevestiging nodig, foutmelding zichtbaar, niets in localStorage.
 `pwsh build.ps1 -Snel` groen; lokaal committen, niet pushen.
+
+**Resultaat (Codex):** Tabblad Instellingen → Meenemen exporteert een versleuteld instellingenbestand na
+wachtwoordbevestiging, importeert na expliciete overschrijfbevestiging en ververst de instellingenqueries.
+Wachtwoorden blijven alleen in formulierstate; serverfouten zijn zichtbaar. Instellingentests: 35 geslaagd.

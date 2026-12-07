@@ -488,6 +488,63 @@ describe('Geblokkeerde spotters', () => {
   })
 })
 
+describe('Instellingen meenemen', () => {
+  async function toonMeenemen() {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/instellingen/export') return new Response(new Blob(['exportbestand']))
+      if (url === '/api/instellingen/import') return new Response(null, { status: 204 })
+      return Response.json(opgeslagen)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Instellingen /></QueryClientProvider>)
+    await screen.findByDisplayValue(opgeslagen.host)
+    fireEvent.click(screen.getByRole('tab', { name: 'Meenemen' }))
+    await screen.findByLabelText('Wachtwoord (minimaal 8 tekens)')
+    return fetchMock
+  }
+
+  it('exporteert alleen met herhaald wachtwoord van minimaal acht tekens', async () => {
+    const fetchMock = await toonMeenemen()
+    fireEvent.change(screen.getByLabelText('Wachtwoord (minimaal 8 tekens)'), { target: { value: 'geheim123' } })
+    fireEvent.change(screen.getByLabelText('Herhaal wachtwoord'), { target: { value: 'anders123' } })
+    expect(screen.getByRole('button', { name: 'Instellingen exporteren' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Herhaal wachtwoord'), { target: { value: 'geheim123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Instellingen exporteren' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Instellingen geëxporteerd.')
+    expect(fetchMock).toHaveBeenCalledWith('/api/instellingen/export', expect.objectContaining({ method: 'POST', body: JSON.stringify({ wachtwoord: 'geheim123' }) }))
+    expect(screen.getByLabelText('Wachtwoord (minimaal 8 tekens)')).toHaveValue('')
+  })
+
+  it('vraagt bevestiging, stuurt bestand als base64 en toont importfouten', async () => {
+    const fetchMock = await toonMeenemen()
+    const bevestig = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    const file = new File(['bestand-data'], 'instellingen.nzbs', { type: 'application/octet-stream' })
+    fireEvent.change(screen.getByLabelText('Exportbestand'), { target: { files: [file] } })
+    fireEvent.change(screen.getByLabelText('Wachtwoord', { selector: 'input' }), { target: { value: 'importgeheim' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Instellingen importeren' }))
+    await waitFor(() => expect(bevestig).toHaveBeenCalledTimes(1))
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/instellingen/import', expect.anything())
+    fireEvent.click(screen.getByRole('button', { name: 'Instellingen importeren' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/instellingen/import', expect.objectContaining({ method: 'POST', body: JSON.stringify({ wachtwoord: 'importgeheim', bestand: 'YmVzdGFuZC1kYXRh' }) })))
+    expect(await screen.findByRole('status')).toHaveTextContent('Instellingen geïmporteerd')
+    bevestig.mockRestore()
+  })
+
+  it('toont een API-foutmelding en bewaart wachtwoorden niet in localStorage', async () => {
+    const fetchMock = await toonMeenemen()
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === '/api/instellingen/export') return Response.json({ melding: 'Wachtwoord onjuist.' }, { status: 400 })
+      return Response.json(opgeslagen)
+    })
+    const opgeslagenWaarden = window.localStorage.length
+    fireEvent.change(screen.getByLabelText('Wachtwoord (minimaal 8 tekens)'), { target: { value: 'geheim123' } })
+    fireEvent.change(screen.getByLabelText('Herhaal wachtwoord'), { target: { value: 'geheim123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Instellingen exporteren' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wachtwoord onjuist.')
+    expect(window.localStorage.length).toBe(opgeslagenWaarden)
+  })
+})
+
 describe('Releasekeuze', () => {
   it('slaat Geen voorkeur op als codec null', async () => {
     const fetchMock = await toonRelease()

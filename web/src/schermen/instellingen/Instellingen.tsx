@@ -46,7 +46,7 @@ function beginwaarden(bron: Verbindingen) {
 
 export function Instellingen() {
   const cache = useQueryClient()
-  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd' | 'release' | 'wachtwoorden' | 'speler' | 'posters' | 'controle' | 'bibliotheek' | 'weergave' | 'sabnzbd'>(() => {
+  const [tab, zetTab] = useState<'verbindingen' | 'achtergrond' | 'geblokkeerd' | 'release' | 'wachtwoorden' | 'speler' | 'posters' | 'controle' | 'bibliotheek' | 'weergave' | 'sabnzbd' | 'meenemen'>(() => {
     const gevraagd = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('tab')
     return gevraagd === 'bibliotheek' || gevraagd === 'sabnzbd' ? gevraagd : 'verbindingen'
   })
@@ -97,6 +97,7 @@ export function Instellingen() {
         <button type="button" role="tab" id="bibliotheek-tab" aria-selected={tab === 'bibliotheek'} aria-controls="bibliotheek-paneel" onClick={() => zetTab('bibliotheek')}>Bibliotheek</button>
         <button type="button" role="tab" id="weergave-tab" aria-selected={tab === 'weergave'} aria-controls="weergave-paneel" onClick={() => zetTab('weergave')}>Weergave</button>
         <button type="button" role="tab" id="sabnzbd-tab" aria-selected={tab === 'sabnzbd'} aria-controls="sabnzbd-paneel" onClick={() => zetTab('sabnzbd')}>SABnzbd</button>
+        <button type="button" role="tab" id="meenemen-tab" aria-selected={tab === 'meenemen'} aria-controls="meenemen-paneel" onClick={() => zetTab('meenemen')}>Meenemen</button>
         {later.map(tab => <button key={tab} type="button" role="tab" aria-selected="false" disabled title="Komt later">{tab}<small>Komt later</small></button>)}
       </div>
       {tab === 'verbindingen' && <section id="verbindingen-paneel" role="tabpanel" aria-labelledby="verbindingen-tab" className={styles.paneel}>
@@ -147,8 +148,69 @@ export function Instellingen() {
         {sabnzbd.data && <SabnzbdFormulier bron={sabnzbd.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'sabnzbd'], waarden)} />}
       </section>}
       {tab === 'weergave' && <section id="weergave-paneel" role="tabpanel" aria-labelledby="weergave-tab" className={styles.paneel}><WeergaveInstellingenFormulier /></section>}
+      {tab === 'meenemen' && <section id="meenemen-paneel" role="tabpanel" aria-labelledby="meenemen-tab" className={styles.paneel}><InstellingenMeenemen /></section>}
     </main>
   )
+}
+
+function InstellingenMeenemen() {
+  const cache = useQueryClient()
+  const [exportWachtwoord, zetExportWachtwoord] = useState('')
+  const [herhaal, zetHerhaal] = useState('')
+  const [importWachtwoord, zetImportWachtwoord] = useState('')
+  const [bestand, zetBestand] = useState<File | null>(null)
+  const [melding, zetMelding] = useState('')
+  const [meldingIsFout, zetMeldingIsFout] = useState(false)
+  const exporteren = useMutation({
+    mutationFn: api.instellingenExporteren,
+    onSuccess: blob => {
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url; link.download = 'nzbstreamer-instellingen.nzbs'; link.click(); URL.revokeObjectURL(url)
+      zetExportWachtwoord(''); zetHerhaal(''); zetMeldingIsFout(false); zetMelding('Instellingen geëxporteerd.')
+    },
+    onError: error => { zetMeldingIsFout(true); zetMelding(error instanceof Error ? error.message : 'Instellingen exporteren mislukt.') },
+  })
+  const importeren = useMutation({
+    mutationFn: async () => api.instellingenImporteren({ wachtwoord: importWachtwoord, bestand: await bestandNaarBase64(bestand!) }),
+    onSuccess: async () => {
+      zetImportWachtwoord(''); zetBestand(null); zetMeldingIsFout(false); zetMelding('Instellingen geïmporteerd; instellingen opnieuw laden…')
+      await cache.invalidateQueries({ queryKey: ['instellingen'], refetchType: 'all' })
+    },
+    onError: error => { zetMeldingIsFout(true); zetMelding(error instanceof Error ? error.message : 'Instellingen importeren mislukt.') },
+  })
+  const exportGeldig = exportWachtwoord.length >= 8 && exportWachtwoord === herhaal
+  const importGeldig = Boolean(bestand && importWachtwoord)
+  return <div className={styles.formulier}>
+    <h3>Instellingen meenemen</h3>
+    <p>Exporteer een versleutelde kopie of herstel instellingen uit een exportbestand.</p>
+    <form onSubmit={event => { event.preventDefault(); if (exportGeldig) exporteren.mutate(exportWachtwoord) }}>
+      <h4>Exporteren</h4>
+      <label htmlFor="instellingen-export-wachtwoord">Wachtwoord (minimaal 8 tekens)</label>
+      <input id="instellingen-export-wachtwoord" type="password" autoComplete="new-password" value={exportWachtwoord} onChange={event => zetExportWachtwoord(event.target.value)} />
+      <label htmlFor="instellingen-export-herhaal">Herhaal wachtwoord</label>
+      <input id="instellingen-export-herhaal" type="password" autoComplete="new-password" value={herhaal} onChange={event => zetHerhaal(event.target.value)} />
+      <button type="submit" disabled={!exportGeldig || exporteren.isPending}>{exporteren.isPending ? 'Exporteren…' : 'Instellingen exporteren'}</button>
+    </form>
+    <form onSubmit={event => { event.preventDefault(); if (bestand && importGeldig && window.confirm('Dit overschrijft de instellingen. Doorgaan?')) importeren.mutate() }}>
+      <h4>Importeren</h4>
+      <label htmlFor="instellingen-import-bestand">Exportbestand</label>
+      <input id="instellingen-import-bestand" type="file" accept=".nzbs" onChange={event => zetBestand(event.target.files?.[0] ?? null)} />
+      <label htmlFor="instellingen-import-wachtwoord">Wachtwoord</label>
+      <input id="instellingen-import-wachtwoord" type="password" autoComplete="new-password" value={importWachtwoord} onChange={event => zetImportWachtwoord(event.target.value)} />
+      <button type="submit" disabled={!importGeldig || importeren.isPending}>{importeren.isPending ? 'Importeren…' : 'Instellingen importeren'}</button>
+    </form>
+    {melding && <p role={meldingIsFout ? 'alert' : 'status'}>{melding}</p>}
+  </div>
+}
+
+function bestandNaarBase64(bestand: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const lezer = new FileReader()
+    lezer.onerror = () => reject(new Error('Het exportbestand kon niet worden gelezen.'))
+    lezer.onload = () => { const resultaat = String(lezer.result ?? ''); const komma = resultaat.indexOf(','); if (komma < 0) reject(new Error('Het exportbestand heeft geen geldige inhoud.')); else resolve(resultaat.slice(komma + 1)) }
+    lezer.readAsDataURL(bestand)
+  })
 }
 
 function SpelerVoorkeur() {

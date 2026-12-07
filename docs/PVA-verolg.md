@@ -96,11 +96,12 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 ## Nu bezig
 | Opdracht | Wie | Werk |
 |---|---|---|
-| 037 | Codex (bezig) | Instellingen exporteren/importeren met wachtwoordbevestiging, waarschuwing en herladen |
+| 039 | Codex (bezig) | Watchlist: opdracht en bestaande werking beoordelen |
 
 ## Recent afgerond
 | Opdracht | Wie | Resultaat | Commit | Verificatie |
 |---|---|---|---|---|
+| 037 | Codex | Instellingen exporteren/importeren met wachtwoordbevestiging, overschrijfbevestiging, foutmelding en verversen van instellingenqueries | commit na controle | `pwsh build.ps1 -Snel`: 355 NUnit- en 137 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |
 | 036 | Codex | Centrale blacklist instellen, opslaan, handmatig bijwerken, status en server-/veld-fouten tonen | `ac148ed` | `pwsh build.ps1 -Snel`: 355 NUnit- en 134 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |
 | 035 | Codex | Zoekveldkeuze (alles/titel/spotter/jaar), sortering op datum/titel/omvang/afzender/cijfer, URL-herstel en paginaterugzetting | `0cb017f` | `pwsh build.ps1 -Snel`: 355 NUnit- en 132 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |
 | 033 | Codex | Duitse en onbekende ondertitels wijzigen de opgeslagen taalvoorkeur niet; selectie blijft actief voor de huidige weergave | `24e7c16` | Spelerstest: 27 geslaagd; `pwsh build.ps1 -Snel`: 355 NUnit- en 129 webtests groen, productiebuild groen |
