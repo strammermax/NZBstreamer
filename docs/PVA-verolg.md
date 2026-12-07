@@ -101,7 +101,7 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 ## Recent afgerond
 | Opdracht | Wie | Resultaat | Commit | Verificatie |
 |---|---|---|---|---|
-| 036 | Codex | Centrale blacklist instellen, opslaan, handmatig bijwerken, status en server-/veld-fouten tonen | commit na controle | Instellingen-tests: 32 geslaagd; `pwsh build.ps1 -Snel` volgt |
+| 036 | Codex | Centrale blacklist instellen, opslaan, handmatig bijwerken, status en server-/veld-fouten tonen | `ac148ed` | `pwsh build.ps1 -Snel`: 355 NUnit- en 134 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |
 | 035 | Codex | Zoekveldkeuze (alles/titel/spotter/jaar), sortering op datum/titel/omvang/afzender/cijfer, URL-herstel en paginaterugzetting | `0cb017f` | `pwsh build.ps1 -Snel`: 355 NUnit- en 132 webtests groen; productiebuild groen; lint met drie bestaande waarschuwingen |
 | 033 | Codex | Duitse en onbekende ondertitels wijzigen de opgeslagen taalvoorkeur niet; selectie blijft actief voor de huidige weergave | `24e7c16` | Spelerstest: 27 geslaagd; `pwsh build.ps1 -Snel`: 355 NUnit- en 129 webtests groen, productiebuild groen |
 | 038 | Codex | Bovenbalkacties desktop op één lijn en met linkermarge; Bibliotheek eigen sprite-icoon; mobiele statusuitslagen compact; spotdetailtitel op mobiel leesbaar afgebroken | `7a8ae85` | Start.cmd met bestaande spots; screenshots `docs/op038-desktop.png` en `docs/op038-mobiel.png`; `pwsh build.ps1 -Snel`: 355 NUnit- en 129 webtests groen, productiebuild groen; lint met drie bestaande waarschuwingen |

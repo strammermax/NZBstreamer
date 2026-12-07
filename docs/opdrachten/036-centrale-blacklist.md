@@ -1,5 +1,7 @@
 # Opdracht 036: centrale blacklist in de instellingen
 
+**Status: afgerond 2026-12-07** — Instellingen-tests: 32 geslaagd; volledige snelle build groen (355 NUnit-tests, 134 webtests, productiebuild). Drie bestaande lintwaarschuwingen.
+
 **Voor:** Codex (`web/`). **Server:** klaar, zie `docs/api-spots.md`; type `Blacklist` in `typen.ts`.
 
 Bij Instellingen, bij de geblokkeerde afzenders: veld **adres van de centrale blacklist** (leeg = uit), knop opslaan,
