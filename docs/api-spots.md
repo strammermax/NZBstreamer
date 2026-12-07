@@ -129,3 +129,9 @@ Antwoorden:
 ## Aantallen
 `GET /api/spots/aantallen?uren=24&spotterUren=72` → `{beeld, series, boeken, erotiek, muziek, spellen, applicaties, spotters:[{poster, aantal}]}`
 (geblokkeerde en verborgen spots tellen niet mee; `uren` 1 tot 744).
+
+## Cast en "meer zoals dit"
+
+`GET /api/spots/{messageId}/extra` → `{ regie: [{ naam, rol, foto }], cast: [{ naam, rol, foto }], verwant: [{ messageId, titel, jaar, poster, waardering }] }`
+
+Alleen voor beeld (categorie 0); verwante titels van TMDB staan er alleen in als er ook een eigen spot van is. Zonder TMDB-sleutel of met posters uit: 503; TMDB onbereikbaar: 502.

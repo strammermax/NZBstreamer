@@ -21,7 +21,7 @@ public sealed class TmdbFout(HttpStatusCode status, string melding) : Exception(
 /// Zoekt films en series op TMDB met de eigen sleutel van de gebruiker (v3-sleutel of v4-token) en bewaart de uitkomst
 /// in <c>data/metadata.db</c> (gevonden 30 dagen, niet gevonden 7 dagen). De sleutel komt nooit in logs of antwoorden.
 /// </summary>
-public sealed class Tmdb
+public sealed partial class Tmdb
 {
     private const string Api = "https://api.themoviedb.org/3/";
     private const string Beeld = "https://image.tmdb.org/t/p/";

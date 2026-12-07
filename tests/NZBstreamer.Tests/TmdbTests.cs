@@ -69,6 +69,40 @@ public class TmdbTests
     }
 
     [Test]
+    public async Task Extra_LeestCastEnBewaart()
+    {
+        var nep = new NepTmdb(_ => (HttpStatusCode.OK, """
+            {"credits":{"crew":[{"job":"Producer","name":"P"},{"job":"Director","name":"Regisseur","profile_path":"/r.jpg"}],
+              "cast":[{"name":"Acteur","character":"Held"}]},
+             "recommendations":{"results":[{"id":5,"title":"Vervolg","original_title":"Sequel","release_date":"2023-01-01","poster_path":"/v.jpg"},{"id":1,"title":"Zelf"}]},
+             "similar":{"results":[{"id":5,"title":"Vervolg"}]}}
+            """));
+        var tmdb = new Tmdb(map, () => "abc", () => "nl-NL", nep);
+        var info = new FilmInfo(1, "film", "Zelf", 2021, null, null, null, null, null, null, []);
+        await tmdb.ExtraAsync(info);
+        var extra = await tmdb.ExtraAsync(info);
+        Assert.Multiple(() =>
+        {
+            Assert.That(nep.Verzoeken, Has.Count.EqualTo(1), "tweede keer uit de cache");
+            Assert.That(extra.Regie.Single(), Is.EqualTo(new Persoon("Regisseur", "Regie", "https://image.tmdb.org/t/p/w185/r.jpg")));
+            Assert.That(extra.Cast.Single(), Is.EqualTo(new Persoon("Acteur", "Held", null)));
+            Assert.That(extra.Verwant.Single().OrigineleTitel, Is.EqualTo("Sequel"));
+            Assert.That(extra.Verwant.Single().Jaar, Is.EqualTo(2023));
+        });
+    }
+
+    [Test]
+    public async Task InEigenSpots_AlleenTitelsMetEenEigenSpot()
+    {
+        using var index = new NZBstreamer.Core.Spotnet.SpotIndex(map);
+        NZBstreamer.Core.Spotnet.SpotKop Spot(string id, string titel) => new(id, titel, "", "p", 0, ["a9"], 1000, DateTimeOffset.UtcNow, 7, true, "S");
+        await index.BewaarAsync("free.pt", 10, [Spot("1@s", "Sequel.2023.1080p.WEB-DL"), Spot("2@s", "Sequel Of The Dead 2023"), Spot("3@s", "Oud 1960 DVD")], []);
+        var uit = Tmdb.InEigenSpots(
+            [new Verwant(5, "Vervolg", "Sequel", 2023, "p.jpg", 7), new Verwant(6, "Oud", null, 2020, null, null), new Verwant(7, "Ontbreekt", null, null, null, null)], index);
+        Assert.That(uit.Select(s => (s.MessageId, s.Titel)), Is.EqualTo(new[] { ("1@s", "Vervolg") }));
+    }
+
+    [Test]
     public async Task V4Token_GaatInKopNietInAdres()
     {
         var nep = new NepTmdb(Standaard);

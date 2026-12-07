@@ -357,6 +357,24 @@ app.MapPost("/api/spots/info", async (InfoVerzoek v, SpotIndex index, Instelling
     catch (Exception e) when (e is NZBstreamer.Core.Metadata.TmdbFout or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested) { }  // wat lukte gaat mee
     return Results.Ok(ids.Select(i => new SpotInfo(i, uit.GetValueOrDefault(i))).ToList());
 });
+// Cast en "meer zoals dit" voor de detailpagina; verwante titels alleen als er ook een eigen spot van is.
+app.MapGet("/api/spots/{messageId}/extra", async (string messageId, SpotIndex index, InstellingenOpslag opslag, NZBstreamer.Core.Metadata.Tmdb tmdb, CancellationToken ct) =>
+{
+    if (!opslag.LeesInstellingen().MetadataOfStandaard.Aan || !tmdb.Ingesteld)
+        return Results.Json(new Melding("Posters staan uit of er is geen TMDB-sleutel."), ServerJson.Default.Melding, statusCode: 503);
+    var leeg = new SpotExtra([], [], []);
+    if (index.TitelVan(messageId) is not { Categorie: 0 } s) return Results.Ok(leeg);
+    try
+    {
+        if (await tmdb.ZoekAsync(s.Titel, ct) is not { } info) return Results.Ok(leeg);
+        var extra = await tmdb.ExtraAsync(info, ct);
+        return Results.Ok(new SpotExtra(extra.Regie, extra.Cast, NZBstreamer.Core.Metadata.Tmdb.InEigenSpots(extra.Verwant, index)));
+    }
+    catch (NZBstreamer.Core.Metadata.TmdbFout e) when (e.Status == System.Net.HttpStatusCode.Unauthorized)
+    { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 503); }
+    catch (Exception e) when (e is NZBstreamer.Core.Metadata.TmdbFout or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+    { return Results.Json(new Melding("TMDB niet bereikbaar."), ServerJson.Default.Melding, statusCode: 502); }
+});
 // Usenet-beschikbaarheid (5.8): uitslagen, nu controleren, en bij gaten de beste andere versie van dezelfde film.
 app.MapGet("/api/beschikbaarheid", (NZBstreamer.Core.Controle.Beschikbaarheid controle) => controle.Lijst());
 app.MapGet("/api/nzb/{id}/beschikbaarheid", (string id, NZBstreamer.Core.Controle.Beschikbaarheid controle, SpotIndex index, InstellingenOpslag opslag) =>
@@ -799,6 +817,7 @@ public sealed record BlacklistWijziging(string? Url);
 public sealed record SabnzbdDto(string Url, bool SleutelIngesteld);
 public sealed record SabnzbdWijziging(string? Url, string? ApiSleutel, bool SleutelWissen = false);
 public sealed record InfoVerzoek(List<string>? Ids);
+public sealed record SpotExtra(NZBstreamer.Core.Metadata.Persoon[] Regie, NZBstreamer.Core.Metadata.Persoon[] Cast, List<NZBstreamer.Core.Metadata.EigenSpot> Verwant);
 public sealed record SpotInfo(string MessageId, NZBstreamer.Core.Metadata.FilmInfo? Info);
 public sealed record WachtwoordVerzoek(string? Wachtwoord);
 public sealed record BlokkeerVerzoek(string? SpotterId, string? Poster, string? Reden);
@@ -877,6 +896,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(ControleInstellingen))]
 [JsonSerializable(typeof(MetadataWijziging))]
 [JsonSerializable(typeof(InfoVerzoek))]
+[JsonSerializable(typeof(SpotExtra))]
 [JsonSerializable(typeof(List<SpotInfo>))]
 internal sealed partial class ServerJson : JsonSerializerContext;
 
