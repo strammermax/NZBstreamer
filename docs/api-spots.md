@@ -115,3 +115,9 @@ Antwoorden:
   UTF-8 worden allebei goed gelezen. Max 5 MB.
 - `GET /api/nzb/{id}/moviehash` → `{ hash, grootte }`: OpenSubtitles-hash van de video (leest 128 KB); geef `hash`
   mee aan de ondertitelplugin. 404 = bestand te klein.
+
+## Centrale blacklist
+- `GET /api/instellingen/blacklist` → `{ url, aantal, bijgewerkt }`; `PUT` met `{ url }` (leeg = uit; een ander adres
+  wist de oude lijst); `POST /api/instellingen/blacklist/bijwerken` haalt nu op (409 geen adres, 502 bron onbruikbaar).
+- Het bestand: per regel een spotter-id (`#` of `//` = commentaar), max. 5 MB. Dagelijks vernieuwd; bij een fout blijft
+  de oude lijst staan. Er is geen standaardadres: de gebruiker kiest de bron.

@@ -161,3 +161,7 @@ export interface Ondertitel { bestand: string; taal: string | null; label: strin
 export interface GevondenOndertitel { id: string; taal: string; naam: string; downloads: number; bron: string; hashKlopt: boolean; slechthorend: boolean; score: number }
 // GET /api/nzb/{id}/moviehash → MovieHash; geef hash mee als &hash= bij het zoeken. 404/409/502 = gewoon zonder hash zoeken.
 export interface MovieHash { hash: string; grootte: number }
+
+// Centrale blacklist. GET/PUT /api/instellingen/blacklist (PUT { url }, leeg = uit) → Blacklist; POST .../bijwerken → Blacklist;
+// 400 → Fouten (url), 409 = geen adres, 502 → { melding }.
+export interface Blacklist { url: string; aantal: number; bijgewerkt: string | null }

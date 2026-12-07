@@ -53,6 +53,8 @@ public sealed class SpotIndex : IDisposable
             CREATE TABLE IF NOT EXISTS details (messageid TEXT PRIMARY KEY, json TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS geblokkeerd (spotterid TEXT PRIMARY KEY, poster TEXT, reden TEXT, sinds INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS verborgen (messageid TEXT PRIMARY KEY, reden TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS zwartelijst (spotterid TEXT PRIMARY KEY);
+            CREATE TABLE IF NOT EXISTS zwartelijst_info (id INTEGER PRIMARY KEY CHECK (id = 1), bron TEXT NOT NULL, bijgewerkt INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS nzbspot (nzbid TEXT PRIMARY KEY, messageid TEXT NOT NULL);
             """);
         if (!HeeftKolom(c, "spots", "groep")) Voer(c, "ALTER TABLE spots ADD COLUMN groep TEXT");
@@ -231,7 +233,7 @@ public sealed class SpotIndex : IDisposable
     {
         using var c = Open();
         using var cmd = c.CreateCommand();
-        cmd.CommandText = "SELECT messageid, poster, datum, waardering, tekst, geverifieerd, spotterid FROM reacties WHERE spot = $s AND (spotterid IS NULL OR spotterid NOT IN (SELECT spotterid FROM geblokkeerd)) ORDER BY datum LIMIT 500";
+        cmd.CommandText = "SELECT messageid, poster, datum, waardering, tekst, geverifieerd, spotterid FROM reacties WHERE spot = $s AND (spotterid IS NULL OR spotterid NOT IN (SELECT spotterid FROM geblokkeerd UNION ALL SELECT spotterid FROM zwartelijst)) ORDER BY datum LIMIT 500";
         cmd.Parameters.AddWithValue("$s", spot.Trim().Trim('<', '>'));
         using var r = cmd.ExecuteReader();
         var uit = new List<Reactie>();
@@ -350,7 +352,7 @@ public sealed class SpotIndex : IDisposable
     public Task VerbergAsync(string messageId, string reden, CancellationToken ct = default) =>
         SchrijfAsync("INSERT OR REPLACE INTO verborgen (messageid, reden) VALUES ($a, $b)", ct, messageId.Trim().Trim('<', '>'), reden);
 
-    private const string GoedeReactie = "(r.spotterid IS NULL OR r.spotterid NOT IN (SELECT spotterid FROM geblokkeerd))";
+    private const string GoedeReactie = "(r.spotterid IS NULL OR r.spotterid NOT IN (SELECT spotterid FROM geblokkeerd UNION ALL SELECT spotterid FROM zwartelijst))";
 
     /// <summary>Onthoud uit welke spot een opgeslagen NZB komt (voor wachtwoorden uit beschrijving en reacties).</summary>
     public Task ZetNzbSpotAsync(string nzbId, string messageId, CancellationToken ct = default) =>
@@ -403,6 +405,44 @@ public sealed class SpotIndex : IDisposable
     public static bool HeeftUitvoerbaar(IEnumerable<string> bestandsnamen) =>
         bestandsnamen.Any(n => Uitvoerbaar.Any(e => n.EndsWith(e, StringComparison.OrdinalIgnoreCase)));
 
+    /// <summary>Vervangt de centrale blacklist in één keer (leeg = wissen).</summary>
+    public async Task ZetZwartelijstAsync(IReadOnlyCollection<string> ids, string bron, CancellationToken ct = default)
+    {
+        await schrijven.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            using var c = Open();
+            using var tx = c.BeginTransaction();
+            using var cmd = c.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "DELETE FROM zwartelijst; DELETE FROM zwartelijst_info;";
+            cmd.ExecuteNonQuery();
+            cmd.CommandText = "INSERT OR IGNORE INTO zwartelijst (spotterid) VALUES ($a)";
+            var p = cmd.Parameters.Add("$a", Microsoft.Data.Sqlite.SqliteType.Text);
+            foreach (var id in ids) { p.Value = id; cmd.ExecuteNonQuery(); }
+            if (bron.Length > 0)
+            {
+                cmd.CommandText = "INSERT INTO zwartelijst_info (id, bron, bijgewerkt) VALUES (1, $a, $b)";
+                p.Value = bron;
+                cmd.Parameters.AddWithValue("$b", DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                cmd.ExecuteNonQuery();
+            }
+            tx.Commit();
+        }
+        finally { schrijven.Release(); }
+    }
+
+    /// <summary>Aantal ids op de centrale blacklist, en van welke bron en wanneer.</summary>
+    public (int Aantal, string? Bron, DateTimeOffset? Bijgewerkt) Zwartelijst()
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT (SELECT COUNT(*) FROM zwartelijst), (SELECT bron FROM zwartelijst_info), (SELECT bijgewerkt FROM zwartelijst_info)";
+        using var r = cmd.ExecuteReader();
+        r.Read();
+        return (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetString(1), r.IsDBNull(2) ? null : DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(2)));
+    }
+
     private async Task<int> SchrijfAsync(string sql, CancellationToken ct, params object?[] waarden)
     {
         await schrijven.WaitAsync(ct).ConfigureAwait(false);
@@ -451,7 +491,7 @@ public sealed class SpotIndex : IDisposable
             waar.Add("(" + string.Join(" OR ", voorwaarden) + ")");
         }
         if (!string.IsNullOrWhiteSpace(v.Groep)) { waar.Add("s.groep = $k"); cmd.Parameters.AddWithValue("$k", v.Groep); }
-        waar.Add("(s.spotterid IS NULL OR s.spotterid NOT IN (SELECT spotterid FROM geblokkeerd))");
+        waar.Add("(s.spotterid IS NULL OR s.spotterid NOT IN (SELECT spotterid FROM geblokkeerd UNION ALL SELECT spotterid FROM zwartelijst))");
         waar.Add("s.messageid NOT IN (SELECT messageid FROM verborgen)");
         var filter = "WHERE " + string.Join(" AND ", waar);
         var per = Math.Clamp(v.PerPagina, 1, 200);

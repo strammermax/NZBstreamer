@@ -39,6 +39,7 @@ builder.Services.AddSingleton(sp => new NZBstreamer.Core.Metadata.Tmdb(data, () 
     () => sp.GetRequiredService<InstellingenOpslag>().LeesInstellingen().MetadataOfStandaard.Taal));
 builder.Services.AddSingleton(_ => new NZBstreamer.Core.Controle.Beschikbaarheid(data));
 builder.Services.AddSingleton(_ => new NZBstreamer.Core.Bibliotheek.StrmBibliotheek(data));
+builder.Services.AddSingleton(sp => new CentraleBlacklist(sp.GetRequiredService<SpotIndex>()));
 builder.Services.AddSingleton(_ => new PluginInstellingen(data));
 builder.Services.AddSingleton(sp => new PluginBeheer(data, () =>
 {
@@ -113,6 +114,27 @@ if (builder.Configuration.GetValue("SpotSyncMinuten", 1) > 0)
                         catch (Exception e) when (e is NntpFout or IOException or UnauthorizedAccessException) { }
                 }
                 await Task.Delay(TimeSpan.FromMinutes(Math.Max(1, a.SyncMinuten)), stop);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }));
+
+// Centrale blacklist: eens per dag vernieuwen als er een adres is ingesteld.
+if (builder.Configuration.GetValue("SpotSyncMinuten", 1) > 0)
+    app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+    {
+        var stop = app.Lifetime.ApplicationStopping;
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(30), stop);                         // eerst de server laten starten
+            while (!stop.IsCancellationRequested)
+            {
+                var url = app.Services.GetRequiredService<InstellingenOpslag>().LeesInstellingen().BlacklistUrl;
+                if (url.Length > 0 && app.Services.GetRequiredService<SpotIndex>().Zwartelijst() is var (_, bron, wanneer)
+                    && (bron != url || wanneer is null || DateTimeOffset.UtcNow - wanneer > TimeSpan.FromHours(24)))
+                    try { await app.Services.GetRequiredService<CentraleBlacklist>().BijwerkenAsync(url, stop); }
+                    catch (BlacklistFout) { }                                          // oude lijst blijft; straks opnieuw
+                await Task.Delay(TimeSpan.FromHours(1), stop);
             }
         }
         catch (OperationCanceledException) { }
@@ -222,6 +244,29 @@ app.MapPut("/api/instellingen/release", (ReleaseVoorkeur r, InstellingenOpslag o
     if (fouten.Count > 0) return Results.BadRequest(new Fouten(fouten));
     opslag.Bewaar(opslag.LeesInstellingen() with { Release = r }, opslag.LeesGeheimen());
     return Results.NoContent();
+});
+// Centrale blacklist: adres instellen (leeg = uit, lijst gewist) en nu bijwerken.
+BlacklistDto Blacklist(InstellingenOpslag opslag, SpotIndex index)
+{
+    var (aantal, _, wanneer) = index.Zwartelijst();
+    return new(opslag.LeesInstellingen().BlacklistUrl, aantal, wanneer);
+}
+app.MapGet("/api/instellingen/blacklist", (InstellingenOpslag opslag, SpotIndex index) => Blacklist(opslag, index));
+app.MapPut("/api/instellingen/blacklist", async (BlacklistWijziging w, InstellingenOpslag opslag, SpotIndex index, CancellationToken ct) =>
+{
+    var url = w.Url?.Trim() ?? "";
+    if (url.Length > 0 && (url.Length > 500 || !CentraleBlacklist.GeldigAdres(url))) return Results.BadRequest(new Fouten(new() { ["url"] = "Vul een geldig http(s)-adres in." }));
+    var i = opslag.LeesInstellingen();
+    if (url != i.BlacklistUrl) await index.ZetZwartelijstAsync([], "", ct);          // andere (of geen) bron: oude lijst weg
+    opslag.Bewaar(i with { BlacklistUrl = url }, opslag.LeesGeheimen());
+    return Results.Ok(Blacklist(opslag, index));
+});
+app.MapPost("/api/instellingen/blacklist/bijwerken", async (InstellingenOpslag opslag, SpotIndex index, CentraleBlacklist lijst, CancellationToken ct) =>
+{
+    var url = opslag.LeesInstellingen().BlacklistUrl;
+    if (url.Length == 0) return Results.Json(new Melding("Stel eerst een adres in."), ServerJson.Default.Melding, statusCode: 409);
+    try { await lijst.BijwerkenAsync(url, ct); return Results.Ok(Blacklist(opslag, index)); }
+    catch (BlacklistFout e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
 });
 app.MapGet("/api/instellingen/sabnzbd", (InstellingenOpslag opslag) =>
 {
@@ -718,6 +763,8 @@ public sealed record BeschikbaarheidDto(string NzbId, int Getest, int Ontbrekend
 public sealed record BibliotheekVerzoek(string? NzbId);
 public sealed record MetadataDto(bool Aan, string Taal, bool SleutelIngesteld);
 public sealed record MetadataWijziging(bool Aan, string? Taal, string? Sleutel);
+public sealed record BlacklistDto(string Url, int Aantal, DateTimeOffset? Bijgewerkt);
+public sealed record BlacklistWijziging(string? Url);
 public sealed record SabnzbdDto(string Url, bool SleutelIngesteld);
 public sealed record SabnzbdWijziging(string? Url, string? ApiSleutel, bool SleutelWissen = false);
 public sealed record InfoVerzoek(List<string>? Ids);
@@ -773,6 +820,8 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(List<BekendWachtwoord>))]
 [JsonSerializable(typeof(GeenRuimte))]
 [JsonSerializable(typeof(MetadataDto))]
+[JsonSerializable(typeof(BlacklistDto))]
+[JsonSerializable(typeof(BlacklistWijziging))]
 [JsonSerializable(typeof(SabnzbdDto))]
 [JsonSerializable(typeof(SabnzbdWijziging))]
 [JsonSerializable(typeof(NZBstreamer.Core.Downloaden.SabnzbdWachtrij))]
