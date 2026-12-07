@@ -31,15 +31,7 @@
 .subFilterGroep { margin: 0; padding: .5rem 0; border: 0; border-top: 1px solid #1e293b; }
 .subFilterGroep legend { padding: 0 .4rem 0 0; color: #94a3b8; font-size: .76rem; font-weight: 700; }
 
-.indeling { display: grid; grid-template-columns: 230px 1fr; gap: 1rem; padding: 1rem; }
-.zijbalk { background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 0.8rem; align-self: start; position: sticky; top: 1rem; }
-.kopje { font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: #94a3b8; margin: 0.2rem 0.4rem 0.6rem; }
-.categorieen { display: flex; flex-direction: column; gap: 0.2rem; }
-.categorieen button { display: flex; align-items: center; gap: 0.6rem; background: none; border: 1px solid transparent; color: #e2e8f0; padding: 0.5rem 0.6rem; border-radius: 8px; font-size: 0.95rem; cursor: pointer; text-align: left; }
-.categorieen button:hover, .categorieen button:focus-visible { background: #1f2937; outline: none; }
-.actief { background: #1e293b !important; border-color: #334155 !important; }
-.icoon { width: 1.4rem; text-align: center; }
-.catNaam { flex: 1; font-weight: 600; }
+.indeling { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; padding: 1rem; }
 
 .rechts { min-width: 0; }
 .raster { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.9rem; }
@@ -68,11 +60,6 @@
 
 @media (max-width: 700px) {
   .indeling { grid-template-columns: minmax(0, 1fr); }
-  .zijbalk { position: static; min-width: 0; padding: .45rem; }
-  .zijbalk .kopje { margin: .15rem .35rem .35rem; }
-  .categorieen { flex-direction: row; overflow-x: auto; overscroll-behavior-x: contain; gap: .3rem; padding-bottom: .2rem; }
-  .categorieen button { flex: 0 0 auto; min-height: 44px; white-space: nowrap; }
-  .categorieen .catNaam { flex: 0 0 auto; }
   .rechts, .zoekbalk, .subFilters { min-width: 0; }
   .zoek { flex: 1 1 100%; min-width: 0; }
   .samenvoegen { white-space: normal; }

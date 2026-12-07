@@ -19,3 +19,37 @@ buiten git) en de indeling van Start. Geen code of teksten van Start overnemen.
 
 Volgorde: schil → spotlijst → spotdetail → instellingen → overige. Per stap screenshot op 1440px en 390px aan de
 eigenaar laten zien; geen screenshots met spotinhoud committen.
+
+## Aanvulling eigenaar (7 december 2026)
+
+- Instellingen en Plugins zijn uitklapmenu's links; onder Plugins staan de geïnstalleerde plugins. **Gedaan.**
+- De categorieën staan in het linkermenu in plaats van in een eigen kolom. **Gedaan** (aantallen nog niet).
+- Alle knoppen uit de bovenbalk van Start moeten terugkomen, in de stijl van SmartAdmin. Alleen de werking als
+  voorbeeld nemen, geen code of opmaak van Start.
+
+| Knop | Wat het doet | Bij ons nu |
+|---|---|---|
+| Sorteren | datum, titel, omvang, afzender, cijfer | keuzelijst op het spotscherm → naar de bovenbalk |
+| Zoeken op | titel, acteur, spotter, jaar | keuzelijst op het spotscherm → naar de bovenbalk; **acteur ontbreekt** |
+| Favoriete spotters | lijst met gevolgde spotters, "NEW" | **ontbreekt** |
+| Persoonlijk filter | eigen filterprofielen | **ontbreekt** |
+| Geavanceerde filters | filterpaneel openen | subfilters op het spotscherm → knop in de bovenbalk |
+| Watchlist | bewaarde spots | knop op het spotscherm → naar de bovenbalk |
+| Ranglijst | top spotters | **scherm ontbreekt**; server heeft `/api/spots/aantallen` |
+| Weergave | staand, liggend, auto, lijst en formaten | alleen kaarten of lijst (Instellingen → Weergave) |
+| Thema | kleurthema kiezen | donker/licht van SmartAdmin; **eerst onze schermen licht maken** |
+| Kaarteffecten | effect bij aanwijzen van een kaart | **ontbreekt** |
+| Instellingen | | aanwezig |
+| Help | uitleg en sneltoetsen | sneltoetshulp aanwezig |
+| Verversen (zandloper tijdens ophalen) | nieuwe spots ophalen | knop op het spotscherm → naar de bovenbalk |
+
+De eigenaar stuurde ook beelden van het gebruikersmenu, de meldingen en de App Builder van de template; of die
+erbij moeten, is nog niet besloten.
+
+## Detailpagina (voorbeeld eigenaar: de profielpagina van SmartAdmin)
+
+- Gekleurde band met daaroverheen een kopkaart: poster links (op de plek van de profielfoto), titel, ondertitel
+  (jaar, speelduur, cijfer), labels (formaat, bron, taal, genre) en rechts de knoppen (afspelen, bewaren, NZB, SABnzbd).
+- Tabbladen onder de kop (bijvoorbeeld Over, Versies, Bestanden, Reacties).
+- Daaronder twee kolommen met kaarten: breed links de beschrijving en reacties, smal rechts de gegevens en spotter.
+- De bestaande onderdelen van `SpotDetail` behouden; alleen de indeling verandert.

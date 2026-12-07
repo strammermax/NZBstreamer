@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Instellingen } from './Instellingen'
+import { INSTELLINGEN_TABS } from './tabs'
 import { leesRoute } from '../../onderdelen/route'
 
 const pad = '/api/instellingen/verbindingen'
@@ -27,12 +28,20 @@ async function toon(antwoord = new Response(null, { status: 204 })) {
   return fetchMock
 }
 
+// Zoals een klik in het menu links: het adres wijzigt en het scherm volgt.
+function kies(label: string) {
+  const [id] = INSTELLINGEN_TABS.find(([, naam]) => naam === label)!
+  act(() => { window.location.hash = `#/instellingen?tab=${id}`; window.dispatchEvent(new HashChangeEvent('hashchange')) })
+}
+afterEach(() => { window.location.hash = '' })
+
 describe('instellingennavigatie', () => {
   it('toont alleen beschikbare tabs en verwijdert Komt later-items', async () => {
     await toon()
-    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toContain('Verbindingen')
+    expect(screen.getByRole('heading', { name: 'Verbindingen' })).toBeInTheDocument()
     expect(screen.queryByText('Komt later')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Instelling')).toBeInTheDocument()
+    kies('Meenemen')
+    expect(screen.getByRole('region', { name: 'Meenemen' })).toBeInTheDocument()
   })
 })
 
@@ -45,7 +54,7 @@ async function toonAchtergrond(antwoord = Response.json(achtergrondWaarden)) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(<QueryClientProvider client={client}><Instellingen /></QueryClientProvider>)
   await screen.findByDisplayValue(opgeslagen.host)
-  fireEvent.click(screen.getByRole('tab', { name: 'Achtergrond' }))
+  kies('Achtergrond')
   await screen.findByLabelText('Periode')
   return fetchMock
 }
@@ -67,7 +76,7 @@ async function toonGeblokkeerd(blacklistUrl = '') {
   vi.stubGlobal('fetch', fetchMock)
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Instellingen /></QueryClientProvider>)
   await screen.findByDisplayValue(opgeslagen.host)
-  fireEvent.click(screen.getByRole('tab', { name: 'Geblokkeerd' }))
+  kies('Geblokkeerd')
   await screen.findByText('SpamPoster')
   return fetchMock
 }
@@ -80,7 +89,7 @@ async function toonRelease(antwoord = new Response(null, { status: 204 })) {
   vi.stubGlobal('fetch', fetchMock)
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Instellingen /></QueryClientProvider>)
   await screen.findByDisplayValue(opgeslagen.host)
-  fireEvent.click(screen.getByRole('tab', { name: 'Releasekeuze' }))
+  kies('Releasekeuze')
   await screen.findByLabelText('Codec')
   return fetchMock
 }
@@ -94,7 +103,7 @@ async function toonMetadata(waarden = { aan: false, taal: 'nl-NL', sleutelIngest
   vi.stubGlobal('fetch', fetchMock)
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Instellingen /></QueryClientProvider>)
   await screen.findByDisplayValue(opgeslagen.host)
-  fireEvent.click(screen.getByRole('tab', { name: 'Posters (TMDB)' }))
+  kies('Posters (TMDB)')
   await screen.findByLabelText('TMDB API-sleutel')
   return fetchMock
 }
@@ -108,7 +117,7 @@ async function toonControle(antwoord = new Response(null, { status: 204 })) {
   vi.stubGlobal('fetch', fetchMock)
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Instellingen /></QueryClientProvider>)
   await screen.findByDisplayValue(opgeslagen.host)
-  fireEvent.click(screen.getByRole('tab', { name: 'Usenet-controle' }))
+  kies('Usenet-controle')
   await screen.findByLabelText('Uur (0–23)')
   return fetchMock
 }
@@ -138,9 +147,10 @@ async function toonWachtwoorden(antwoord = new Response(null, { status: 204 })) 
     return Response.json(opgeslagen)
   })
   vi.stubGlobal('fetch', fetchMock)
+  window.location.hash = ''
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Instellingen /></QueryClientProvider>)
   await screen.findByDisplayValue(opgeslagen.host)
-  fireEvent.click(screen.getByRole('tab', { name: 'Wachtwoorden' }))
+  kies('Wachtwoorden')
   await screen.findByLabelText('Eigen wachtwoord toevoegen')
   return fetchMock
 }
@@ -163,7 +173,7 @@ describe('Instellingen voor verbindingen', () => {
     expect(screen.getByLabelText('SSL')).toBeChecked()
     expect(screen.getByText('•••••• (ingesteld)')).toBeInTheDocument()
     expect(document.querySelector('input[type="password"]')).toBeNull()
-    expect(screen.queryByRole('tab', { name: /synchroniseren/i })).not.toBeInTheDocument()
+    expect(INSTELLINGEN_TABS.some(([, label]) => /synchroniseren/i.test(label))).toBe(false)
   })
 
   it('slaat op met wachtwoord null en laadt het formulier opnieuw', async () => {
@@ -226,7 +236,7 @@ describe('instelling voor spelerweergave', () => {
   it('bewaart de gekozen weergave voor de speler', async () => {
     localStorage.removeItem('nzbstreamer.speler.weergave')
     await toon()
-    fireEvent.click(screen.getByRole('tab', { name: 'Speler' }))
+    kies('Speler')
     const keuze = await screen.findByLabelText('Weergave')
     expect(keuze).toHaveValue('pagina')
     fireEvent.change(keuze, { target: { value: 'popup' } })
@@ -297,7 +307,7 @@ describe('Usenet-controle-instellingen', () => {
 describe('Bibliotheekinstellingen', () => {
   it('laadt via de directe instellingenlink en slaat alle bibliotheekinstellingen op', async () => {
     const fetchMock = await toonBibliotheek()
-    expect(screen.getByRole('tab', { name: 'Bibliotheek' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('region', { name: 'Bibliotheek' })).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Map op de server'), { target: { value: 'D:/Films' } })
     fireEvent.change(screen.getByLabelText('Serveradres'), { target: { value: 'http://192.168.1.10:8100' } })
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }))
@@ -342,7 +352,7 @@ describe('Bibliotheekinstellingen', () => {
 describe('Weergave-instellingen', () => {
   it('bewaart filters en presentatie direct en herstelt de standaardwaarden', async () => {
     await toon()
-    fireEvent.click(screen.getByRole('tab', { name: 'Weergave' }))
+    kies('Weergave')
     fireEvent.click(screen.getByLabelText('Beeld'))
     fireEvent.click(screen.getByLabelText('Erotiek'))
     fireEvent.change(screen.getByLabelText('Standaardweergave'), { target: { value: 'lijst' } })
@@ -372,7 +382,7 @@ describe('Weergave-instellingen', () => {
 describe('Ondertitelvoorkeur', () => {
   it('bewaart de standaardtaal en de instelling voor standaard ondertitels lokaal', async () => {
     await toon()
-    fireEvent.click(screen.getByRole('tab', { name: 'Speler' }))
+    kies('Speler')
     expect(screen.getByLabelText('Ondertitels standaard aan')).toBeChecked()
     fireEvent.change(screen.getByLabelText('Standaardtaal ondertitels'), { target: { value: 'en' } })
     expect(JSON.parse(localStorage.getItem('nzbstreamer.speler.ondertitels')!)).toEqual({ aan: true, taal: 'en' })
@@ -507,7 +517,7 @@ describe('Instellingen meenemen', () => {
     vi.stubGlobal('fetch', fetchMock)
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Instellingen /></QueryClientProvider>)
     await screen.findByDisplayValue(opgeslagen.host)
-    fireEvent.click(screen.getByRole('tab', { name: 'Meenemen' }))
+    kies('Meenemen')
     await screen.findByLabelText('Wachtwoord (minimaal 8 tekens)')
     return fetchMock
   }

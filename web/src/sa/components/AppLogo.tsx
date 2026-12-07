@@ -1,10 +1,9 @@
-import { Link } from 'react-router'
 import { basePath } from '../helpers'
 
 const AppLogo = () => {
   return (
-    <Link
-      to="/"
+    <a
+      href="#/"
       aria-label="NZBstreamer, naar Spots"
       className="app-logo flex-shrink-0">
       <span className="d-flex align-items-center gap-2 position-relative text-white" style={{ zIndex: 1 }}>
@@ -44,7 +43,7 @@ const AppLogo = () => {
           </svg>
         </div>
       </div>
-    </Link>
+    </a>
   )
 }
 

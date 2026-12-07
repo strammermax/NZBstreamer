@@ -5,11 +5,10 @@ import type { Categorie, FilmInfo, Spot, SpotVraag } from '../../api/typen'
 import { metadataBeschikbaar, metadataNietBeschikbaar } from '../../api/metadataSessie'
 import { grootte } from '../../onderdelen/opmaak'
 import { ga } from '../../onderdelen/route'
-import { Zijbalk, type ZoekvraagUi } from './Zijbalk'
 import { onthoudLijst } from '../../onderdelen/lijst'
 import { BewaardeSter } from '../../onderdelen/BewaardeSter'
 import styles from './Posters.module.css'
-import { CATEGORIEEN } from './categorieen'
+import { CATEGORIEEN, type ZoekvraagUi } from './categorieen'
 import { filteringActief, leesWeergave, zichtbareCategorie, toonSpot, schrijfWeergave, WEERGAVE_EVENT, type SpotWeergaveInstellingen } from './weergaveInstellingen'
 
 const sorteervelden = ['datum', 'titel', 'grootte', 'afzender', 'score'] as const
@@ -179,6 +178,16 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
     try { return localStorage.getItem(SUBFILTERS_OPEN_KEY) === 'true' } catch { return false }
   })
   const zoekveld = useRef<HTMLInputElement>(null)
+  // De categorie kies je in het menu links; dat wijzigt alleen het adres.
+  useEffect(() => {
+    const uitAdres = () => {
+      if (!/^(#\/?)?(\?.*)?$/.test(window.location.hash)) return
+      const nieuw = leesZoekvraagRoute()
+      zetVraag(oud => oud.categorie === nieuw.categorie ? oud : { ...oud, categorie: nieuw.categorie, subfilters: nieuw.subfilters ?? [] })
+    }
+    window.addEventListener('hashchange', uitAdres)
+    return () => window.removeEventListener('hashchange', uitAdres)
+  }, [])
   const zoekTimer = useRef<number | null>(null)
   const [weergave, zetWeergave] = useState<SpotWeergaveInstellingen>(leesWeergave)
   const [afzenderState, zetAfzenderState] = useState(() => ({ route: routePoster, value: routePoster ?? '' }))
@@ -292,7 +301,6 @@ export function Posters({ poster: routePoster }: { poster?: string }) {
     </div>
     {afzender && <div className={styles.afzenderFilter}><span>Afzender: {afzender}</span><button type="button" aria-label="Afzenderfilter wissen" onClick={wisAfzender}>✕</button></div>}
     <div className={styles.indeling}>
-      <Zijbalk vraag={gekozenCategorie === vraag.categorie ? vraag : { ...vraag, categorie: undefined }} wijzig={wijzig} categorieen={categorieen} />
       <section className={styles.rechts}>
         <div className={styles.zoekbalk}>
           <label className={styles.keuze}>Zoeken in

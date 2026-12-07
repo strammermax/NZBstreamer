@@ -1,11 +1,9 @@
-.scherm { display: grid; grid-template-columns: 13rem minmax(0, 1fr); align-content: start; max-width: 72rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
-.scherm h2 { grid-column: 1 / -1; margin: 0 0 1rem; }
-.tabs { grid-column: 1; display: flex; flex-direction: column; align-items: stretch; gap: .35rem; padding-right: .75rem; border-right: 1px solid #334155; }
+.scherm { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; max-width: 72rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+.scherm h2 { margin: 0 0 1rem; }
 .scherm button { background: #1e293b; border: 1px solid #475569; color: #e2e8f0; border-radius: .35rem; padding: .5rem .75rem; cursor: pointer; }
 .scherm button:disabled { cursor: default; opacity: .65; }
-.tabs [aria-selected="true"], .acties button[type="submit"] { background: #f59e0b; border-color: #f59e0b; color: #0b1120; font-weight: 600; }
-.mobileTabKeuze { display: none; }
-.paneel { grid-column: 2; grid-row: 2; max-width: 34rem; padding: 0 0 0 1rem; }
+.acties button[type="submit"] { background: #f59e0b; border-color: #f59e0b; color: #0b1120; font-weight: 600; }
+.paneel { max-width: 34rem; }
 .formulier { display: grid; gap: .65rem; max-width: 34rem; }
 .formulier h3,.formulier p { margin: 0; }
 .formulier input:not([type="checkbox"]),.formulier select,.formulier textarea { width: 100%; box-sizing: border-box; border: 1px solid #39465e; border-radius: .35rem; background: #0f172a; color: #e2e8f0; padding: .55rem .65rem; }
@@ -54,9 +52,6 @@
 .wachtwoordTabel code { white-space: pre-wrap; }
 .wachtwoordTabel td:first-child { min-width: 9rem; }
 @media (max-width: 700px) {
-  .scherm { grid-template-columns: minmax(0, 1fr); padding: 1rem .75rem 2rem; }
-  .mobileTabKeuze { grid-column: 1; display: grid; gap: .35rem; margin-bottom: .75rem; }
-  .mobileTabKeuze select { width: 100%; min-height: 44px; padding: .5rem .65rem; border: 1px solid #475569; border-radius: .35rem; color: inherit; background: #0f172a; }
-  .tabs { display: none; }
-  .paneel { grid-column: 1; grid-row: auto; max-width: none; padding: .25rem 0 0; }
+  .scherm { padding: 1rem .75rem 2rem; }
+  .paneel { max-width: none; }
 }

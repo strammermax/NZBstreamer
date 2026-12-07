@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
+import { INSTELLINGEN_TABS, type InstellingenTab } from './tabs'
 import { verbindingenApi, VeldenFout, type SnelheidMeting, type Verbindingen, type VerbindingenWijziging, type VerbindingsTest } from '../../api/verbindingen'
 import { leesRecenteNzbs, type RecenteNzb } from '../../api/recenteNzbs'
 import { api, ApiFout } from '../../api/client'
@@ -10,12 +11,6 @@ import { CATEGORIEEN } from '../posters/categorieen'
 import { CATEGORIE_SUBCODE, STANDAARD_WEERGAVE, leesWeergave, schrijfWeergave, type Hoofdcategorie, type SpotWeergaveInstellingen } from '../posters/weergaveInstellingen'
 import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur } from '../../onderdelen/voorkeuren'
 
-const INSTELLINGEN_TABS = [
-  ['verbindingen', 'Verbindingen'], ['achtergrond', 'Achtergrond'], ['geblokkeerd', 'Geblokkeerd'], ['release', 'Releasekeuze'],
-  ['wachtwoorden', 'Wachtwoorden'], ['speler', 'Speler'], ['posters', 'Posters (TMDB)'], ['controle', 'Usenet-controle'],
-  ['bibliotheek', 'Bibliotheek'], ['weergave', 'Weergave'], ['sabnzbd', 'SABnzbd'], ['meenemen', 'Meenemen'],
-] as const
-type InstellingenTab = typeof INSTELLINGEN_TABS[number][0]
 const queryKey = ['instellingen', 'verbindingen'] as const
 const getalvelden = [
   { naam: 'poort', label: 'Poort', min: 1, max: 65535 },
@@ -49,12 +44,18 @@ function beginwaarden(bron: Verbindingen) {
   }
 }
 
+// Het menu links kiest het onderdeel; dat staat als ?tab=… in het adres.
+const abonneer = (f: () => void) => { window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }
+const gekozenTab = (): InstellingenTab => {
+  const gevraagd = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('tab')
+  return INSTELLINGEN_TABS.find(([id]) => id === gevraagd)?.[0] ?? 'verbindingen'
+}
+
+const naam = (tab: InstellingenTab) => INSTELLINGEN_TABS.find(([id]) => id === tab)![1]
+
 export function Instellingen() {
   const cache = useQueryClient()
-  const [tab, zetTab] = useState<InstellingenTab>(() => {
-    const gevraagd = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('tab')
-    return INSTELLINGEN_TABS.some(([id]) => id === gevraagd) ? gevraagd as InstellingenTab : 'verbindingen'
-  })
+  const tab = useSyncExternalStore(abonneer, gekozenTab)
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => verbindingenApi.lees(signal),
@@ -89,16 +90,8 @@ export function Instellingen() {
 
   return (
     <main className={styles.scherm}>
-      <h2>Instellingen</h2>
-      <label className={styles.mobileTabKeuze}>Instelling
-        <select aria-label="Instelling" value={tab} onChange={event => zetTab(event.target.value as InstellingenTab)}>
-          {INSTELLINGEN_TABS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select>
-      </label>
-      <div className={styles.tabs} role="tablist" aria-label="Instellingen">
-        {INSTELLINGEN_TABS.map(([id, label]) => <button key={id} type="button" role="tab" id={`${id}-tab`} aria-selected={tab === id} aria-controls={`${id}-paneel`} onClick={() => zetTab(id)}>{label}</button>)}
-      </div>
-      {tab === 'verbindingen' && <section id="verbindingen-paneel" role="tabpanel" aria-labelledby="verbindingen-tab" className={styles.paneel}>
+      <h2>{INSTELLINGEN_TABS.find(([id]) => id === tab)![1]}</h2>
+      {tab === 'verbindingen' && <section id="verbindingen-paneel" aria-label={naam('verbindingen')} className={styles.paneel}>
         {query.isPending && <p role="status">Verbindingen laden…</p>}
         {query.isError && !query.data && (
           <div role="alert">
@@ -108,45 +101,45 @@ export function Instellingen() {
         )}
         {query.data && <Formulier bron={query.data} bijwerken={waarden => cache.setQueryData(queryKey, waarden)} />}
       </section>}
-      {tab === 'achtergrond' && <section id="achtergrond-paneel" role="tabpanel" aria-labelledby="achtergrond-tab" className={styles.paneel}>
+      {tab === 'achtergrond' && <section id="achtergrond-paneel" aria-label={naam('achtergrond')} className={styles.paneel}>
         {achtergrond.isPending && <p role="status">Achtergrondinstellingen laden…</p>}
         {achtergrond.isError && !achtergrond.data && <div role="alert"><p>De achtergrondinstellingen konden niet worden geladen.</p><button type="button" onClick={() => void achtergrond.refetch()}>Opnieuw proberen</button></div>}
         {achtergrond.data && <AchtergrondFormulier bron={achtergrond.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'achtergrond'], waarden)} />}
       </section>}
-      {tab === 'geblokkeerd' && <section id="geblokkeerd-paneel" role="tabpanel" aria-labelledby="geblokkeerd-tab" className={styles.paneel}>
+      {tab === 'geblokkeerd' && <section id="geblokkeerd-paneel" aria-label={naam('geblokkeerd')} className={styles.paneel}>
         {geblokkeerd.isPending && <p role="status">Geblokkeerde spotters laden…</p>}
         {geblokkeerd.isError && !geblokkeerd.data && <div role="alert"><p>De blokkadelijst kon niet worden geladen.</p><button type="button" onClick={() => void geblokkeerd.refetch()}>Opnieuw proberen</button></div>}
         {geblokkeerd.data && <GeblokkeerdPaneel blokkades={geblokkeerd.data} />}
       </section>}
-      {tab === 'release' && <section id="release-paneel" role="tabpanel" aria-labelledby="release-tab" className={styles.paneel}>
+      {tab === 'release' && <section id="release-paneel" aria-label={naam('release')} className={styles.paneel}>
         {release.isPending && <p role="status">Releasevoorkeur laden…</p>}
         {release.isError && !release.data && <div role="alert"><p>De releasevoorkeur kon niet worden geladen.</p><button type="button" onClick={() => void release.refetch()}>Opnieuw proberen</button></div>}
         {release.data && <ReleasekeuzeFormulier bron={release.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'release'], waarden)} />}
       </section>}
-      {tab === 'wachtwoorden' && <section id="wachtwoorden-paneel" role="tabpanel" aria-labelledby="wachtwoorden-tab" className={styles.paneel}><WachtwoordenPaneel /></section>}
-      {tab === 'speler' && <section id="speler-paneel" role="tabpanel" aria-labelledby="speler-tab" className={styles.paneel}><SpelerVoorkeur /></section>}
-      {tab === 'posters' && <section id="posters-paneel" role="tabpanel" aria-labelledby="posters-tab" className={styles.paneel}>
+      {tab === 'wachtwoorden' && <section id="wachtwoorden-paneel" aria-label={naam('wachtwoorden')} className={styles.paneel}><WachtwoordenPaneel /></section>}
+      {tab === 'speler' && <section id="speler-paneel" aria-label={naam('speler')} className={styles.paneel}><SpelerVoorkeur /></section>}
+      {tab === 'posters' && <section id="posters-paneel" aria-label={naam('posters')} className={styles.paneel}>
         {metadata.isPending && <p role="status">Posterinstellingen laden…</p>}
         {metadata.isError && !metadata.data && <div role="alert"><p>Posterinstellingen konden niet worden geladen.</p><button type="button" onClick={() => void metadata.refetch()}>Opnieuw proberen</button></div>}
         {metadata.data && <MetadataFormulier bron={metadata.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'metadata'], waarden)} />}
       </section>}
-      {tab === 'controle' && <section id="controle-paneel" role="tabpanel" aria-labelledby="controle-tab" className={styles.paneel}>
+      {tab === 'controle' && <section id="controle-paneel" aria-label={naam('controle')} className={styles.paneel}>
         {controle.isPending && <p role="status">Usenet-controle laden…</p>}
         {controle.isError && !controle.data && <div role="alert"><p>Usenet-controle kon niet worden geladen.</p><button type="button" onClick={() => void controle.refetch()}>Opnieuw proberen</button></div>}
         {controle.data && <ControleFormulier bron={controle.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'controle'], waarden)} />}
       </section>}
-      {tab === 'bibliotheek' && <section id="bibliotheek-paneel" role="tabpanel" aria-labelledby="bibliotheek-tab" className={styles.paneel}>
+      {tab === 'bibliotheek' && <section id="bibliotheek-paneel" aria-label={naam('bibliotheek')} className={styles.paneel}>
         {bibliotheek.isPending && <p role="status">Bibliotheekinstellingen laden…</p>}
         {bibliotheek.isError && !bibliotheek.data && <div role="alert"><p>Bibliotheekinstellingen konden niet worden geladen.</p><button type="button" onClick={() => void bibliotheek.refetch()}>Opnieuw proberen</button></div>}
         {bibliotheek.data && <BibliotheekFormulier bron={bibliotheek.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'bibliotheek'], waarden)} />}
       </section>}
-      {tab === 'sabnzbd' && <section id="sabnzbd-paneel" role="tabpanel" aria-labelledby="sabnzbd-tab" className={styles.paneel}>
+      {tab === 'sabnzbd' && <section id="sabnzbd-paneel" aria-label={naam('sabnzbd')} className={styles.paneel}>
         {sabnzbd.isPending && <p role="status">SABnzbd-instellingen laden…</p>}
         {sabnzbd.isError && !sabnzbd.data && <div role="alert"><p>SABnzbd-instellingen konden niet worden geladen.</p><button type="button" onClick={() => void sabnzbd.refetch()}>Opnieuw proberen</button></div>}
         {sabnzbd.data && <SabnzbdFormulier bron={sabnzbd.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'sabnzbd'], waarden)} />}
       </section>}
-      {tab === 'weergave' && <section id="weergave-paneel" role="tabpanel" aria-labelledby="weergave-tab" className={styles.paneel}><WeergaveInstellingenFormulier /></section>}
-      {tab === 'meenemen' && <section id="meenemen-paneel" role="tabpanel" aria-labelledby="meenemen-tab" className={styles.paneel}><InstellingenMeenemen /></section>}
+      {tab === 'weergave' && <section id="weergave-paneel" aria-label={naam('weergave')} className={styles.paneel}><WeergaveInstellingenFormulier /></section>}
+      {tab === 'meenemen' && <section id="meenemen-paneel" aria-label={naam('meenemen')} className={styles.paneel}><InstellingenMeenemen /></section>}
     </main>
   )
 }

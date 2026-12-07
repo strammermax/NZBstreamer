@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiFout } from '../../api/client'
@@ -148,7 +148,6 @@ describe('posters → detail → speler', () => {
   it('stuurt de zoekterm na debounce naar de spots-API', async () => {
     const spots = vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 0, spots: [] })
     toon(<Posters />)
-    fireEvent.click(screen.getByRole('button', { name: /Alles/ }))
     fireEvent.change(screen.getByLabelText('Zoekterm'), { target: { value: 'spid' } })
     await waitFor(() => expect(spots).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'spid' })), { timeout: 1000 })
   })
@@ -156,7 +155,7 @@ describe('posters → detail → speler', () => {
   it('stuurt de Spotnet-categorie en subcategorie mee', async () => {
     const spots = vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 0, spots: [] })
     toon(<Posters />)
-    fireEvent.click(screen.getByRole('button', { name: /Series/ }))
+    act(() => { window.location.hash = '#/?categorie=series'; window.dispatchEvent(new HashChangeEvent('hashchange')) })
     await waitFor(() => expect(spots).toHaveBeenLastCalledWith(expect.objectContaining({ categorie: 0, sub: 'z1' })))
   })
 
@@ -172,7 +171,6 @@ describe('posters → detail → speler', () => {
     expect(await screen.findByRole('button', { name: 'Zichtbare film' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Verborgen erotiek' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Verborgen muziek' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Muziek' })).not.toBeInTheDocument()
     expect(screen.getByText('ongeveer 3 spots')).toBeInTheDocument()
   })
 
@@ -201,7 +199,6 @@ describe('posters → detail → speler', () => {
   it('laadt de volgende pagina bij Meer laden', async () => {
     const spots = vi.spyOn(api, 'spots').mockImplementation(async vraag => ({ totaal: 51, spots: vraag?.pagina === 1 ? [spot('1', 'Eerste')] : [spot('51', 'Volgende')] }))
     toon(<Posters />)
-    fireEvent.click(screen.getByRole('button', { name: /Alles/ }))
     expect(await screen.findByRole('button', { name: 'Eerste' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Meer laden' }))
     expect(await screen.findByRole('button', { name: 'Volgende' })).toBeInTheDocument()
@@ -211,7 +208,6 @@ describe('posters → detail → speler', () => {
   it('toont uitleg wanneer de spotdatabase leeg is', async () => {
     vi.spyOn(api, 'spots').mockResolvedValue({ totaal: 0, spots: [] })
     toon(<Posters />)
-    fireEvent.click(screen.getByRole('button', { name: /Alles/ }))
     expect(await screen.findByText(/Nog geen spots — eerste keer ophalen duurt enkele minuten/)).toBeInTheDocument()
   })
 

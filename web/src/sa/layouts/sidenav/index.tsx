@@ -1,4 +1,9 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
+import { useLocation } from 'react-router'
+import { leesWeergave, zichtbareCategorie, WEERGAVE_EVENT } from '../../../schermen/posters/weergaveInstellingen'
+import type { Categorie } from '../../../api/typen'
+import { useQuery } from '@tanstack/react-query'
+import { api } from '../../../api/client'
 import AppLogo from '../../components/AppLogo'
 import AppMenu from './AppMenu'
 import { menuItems } from '../data'
@@ -10,11 +15,38 @@ const Sidenav = ({ onKies }: { onKies?: () => void }) => {
   const inputRef = useRef<HTMLInputElement>(null)
 
   const [search, setSearch] = useState('')
+  // Zelfde sleutel als het scherm Plugins, zodat installeren en verwijderen meteen in het menu staan.
+  const plugins = useQuery({ queryKey: ['plugins'], queryFn: api.plugins, retry: false, refetchOnWindowFocus: false })
+  // Uitgezette categorieën (Instellingen → Weergave) horen niet in het menu.
+  const [weergave, zetWeergave] = useState(leesWeergave)
+  useEffect(() => {
+    const wijzig = () => zetWeergave(leesWeergave())
+    window.addEventListener(WEERGAVE_EVENT, wijzig)
+    return () => window.removeEventListener(WEERGAVE_EVENT, wijzig)
+  }, [])
+  // Van categorie wisselen houdt de zoekterm en sortering vast.
+  const { pathname, search: adres } = useLocation()
+  const items = useMemo(() => menuItems
+    .filter((item) => !item.categorie || zichtbareCategorie(item.categorie as Categorie, weergave))
+    .map((item) => {
+      if (item.categorie !== undefined) {
+        const params = new URLSearchParams(pathname === '/' ? adres : '')
+        params.delete('subfilters')
+        if (item.categorie) params.set('categorie', item.categorie)
+        else params.delete('categorie')
+        return { ...item, url: params.size ? `/?${params}` : '/' }
+      }
+      if (item.key !== 'plugins' || !Array.isArray(plugins.data)) return item
+      return {
+        ...item,
+        children: [...item.children!, ...plugins.data.map((p) => ({ key: `plugin-${p.id}`, label: p.naam, url: `/plugins/${encodeURIComponent(p.id)}` }))],
+      }
+    }), [plugins.data, weergave, pathname, adres])
   const { filtered, openKeys } = useMemo<{ filtered: MenuItemType[]; openKeys: Set<string> }>(() => {
-    if (!search.trim()) return { filtered: menuItems, openKeys: new Set<string>() }
+    if (!search.trim()) return { filtered: items, openKeys: new Set<string>() }
     const keyword = search.toLowerCase()
-    return filterMenu(menuItems, keyword)
-  }, [search])
+    return filterMenu(items, keyword)
+  }, [search, items])
 
   function filterMenu(
     items: MenuItemType[],

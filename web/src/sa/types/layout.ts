@@ -36,6 +36,8 @@ export interface LayoutType extends LayoutState {
 }
 
 export type MenuItemType = {
+  emoji?: string
+  categorie?: string
   key: string
   label: string
   isTitle?: boolean

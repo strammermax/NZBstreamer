@@ -5,7 +5,8 @@ import type { PluginInstelling, PluginManifest, PluginStatus } from '../../api/t
 import styles from './Plugins.module.css'
 import { useDialoogFocus } from '../../onderdelen/useDialoogFocus'
 
-export function Plugins() {
+// Met een id (gekozen in het menu links) alleen die plugin; zonder id het beheer en alle plugins.
+export function Plugins({ id }: { id?: string } = {}) {
   const cache = useQueryClient()
   const [teVerwijderen, zetTeVerwijderen] = useState<PluginManifest | null>(null)
   const [beheerMelding, zetBeheerMelding] = useState('')
@@ -22,21 +23,24 @@ export function Plugins() {
   })
   const statusPerId = new Map((statussen.data ?? []).map(status => [status.id, status]))
 
+  const getoond = (plugins.data ?? []).filter(plugin => !id || plugin.id === id)
+
   return (
     <main className={styles.scherm}>
-      <h2>Plugins</h2>
+      <h2>{id ? getoond[0]?.naam ?? 'Plugin' : 'Plugins'}</h2>
       <p className={styles.server} role={server.isError ? 'alert' : 'status'}>
         {server.isPending ? 'Serverstatus laden…' : server.isError ? 'Server niet bereikbaar' : `Server: versie ${server.data.versie}`}
       </p>
-      <PluginBeheer />
+      {!id && <PluginBeheer />}
+      {id && plugins.data && getoond.length === 0 && <p role="alert">Deze plugin is niet geïnstalleerd.</p>}
       {beheerMelding && <p role="status">{beheerMelding}</p>}
       {plugins.isPending && <p role="status">Plugins laden…</p>}
       {plugins.isError && <p role="alert">De pluginlijst kon niet worden geladen.</p>}
-      {plugins.data?.length === 0 && <p className={styles.leeg}>
+      {!id && plugins.data?.length === 0 && <p className={styles.leeg}>
         Nog geen plugins. Zet een map met <code>plugin.json</code> in <code>data/plugins/</code>. Lees de <a href="docs/plugins.md">uitleg over plugins</a>.
       </p>}
-      {plugins.data && plugins.data.length > 0 && <ul className={styles.lijst}>
-        {plugins.data.map(plugin => <PluginKaart key={plugin.id} plugin={plugin} status={statusPerId.get(plugin.id)} statusBezig={statusWijzigen.isPending} onStatus={aan => statusWijzigen.mutate({ id: plugin.id, aan })} onVerwijderen={() => { verwijderen.reset(); zetTeVerwijderen(plugin) }} />)}
+      {getoond.length > 0 && <ul className={styles.lijst}>
+        {getoond.map(plugin => <PluginKaart key={plugin.id} plugin={plugin} status={statusPerId.get(plugin.id)} statusBezig={statusWijzigen.isPending} onStatus={aan => statusWijzigen.mutate({ id: plugin.id, aan })} onVerwijderen={() => { verwijderen.reset(); zetTeVerwijderen(plugin) }} />)}
       </ul>}
       {statusWijzigen.isError && <p role="alert">{statusWijzigen.error.message || 'Pluginstatus wijzigen is mislukt.'}</p>}
       {verwijderen.isError && !teVerwijderen && <p role="alert">{verwijderen.error.message}</p>}

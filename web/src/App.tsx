@@ -102,7 +102,7 @@ export default function App() {
       <main className="app-body">
         <div className="app-content"><div className={`content-wrapper ${styles.content}`}><div className="main-content">
           {route.scherm === 'instellingen' && <Instellingen />}
-          {route.scherm === 'plugins' && <Plugins />}
+          {route.scherm === 'plugins' && <Plugins id={route.id} />}
           {route.scherm === 'bibliotheek' && <Bibliotheek />}
           {route.scherm === 'downloads' && <Downloads />}
           {route.scherm === 'status' && <StatusOverzicht />}
