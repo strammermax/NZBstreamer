@@ -26,6 +26,7 @@ const ProfileDropdown = () => {
         <DropdownItem as={Link} to="/instellingen">
           <span>Instellingen</span>
         </DropdownItem>
+        {status?.aangemeld && <DropdownItem as={Link} to="/gebruikers"><span>Mijn wachtwoord</span></DropdownItem>}
         <DropdownDivider className="m-0"></DropdownDivider>
         {status?.aangemeld
           ? <DropdownItem className="py-3 fw-500 text-danger" onClick={() => void afmelden().then(() => naarStart('/auth/login'))}>Afmelden</DropdownItem>

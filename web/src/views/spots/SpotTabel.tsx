@@ -1,5 +1,5 @@
 // De lijstweergave van het overzicht: één regel per spot, met dezelfde knoppen als de kaart.
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Badge, Button, Card, Table } from 'react-bootstrap'
 import type { SpotWeergaveInstellingen } from '@/schermen/posters/weergaveInstellingen'
 import { datum, grootte, soort } from './soort'
@@ -51,18 +51,37 @@ const Rij = ({ spot, info, bewaard, sab, wisselBewaard, velden }: RijProps) => {
 
 type Props = { spots: Spot[]; info: Record<string, FilmInfo | null>; bewaard: Set<string>; sab: boolean; wisselBewaard: (id: string) => void; velden: SpotWeergaveInstellingen['kaartvelden'] }
 
+// Klikbare kolomkop: sorteert alle spots op de server; nog eens klikken keert de volgorde om.
+const Kop = ({ veld, eerst = 'asc', rechts, children }: { veld: string; eerst?: 'asc' | 'desc'; rechts?: boolean; children: string }) => {
+  const [adres, zetAdres] = useSearchParams()
+  const [nu, richting] = (adres.get('sorteer') ?? 'datum-desc').split('-')
+  const actief = nu === veld
+  const klik = () => {
+    const nieuw = new URLSearchParams(adres)
+    nieuw.set('sorteer', `${veld}-${actief ? (richting === 'asc' ? 'desc' : 'asc') : eerst}`)
+    zetAdres(nieuw)
+  }
+  return (
+    <th className={rechts ? 'text-end' : undefined} aria-sort={actief ? (richting === 'asc' ? 'ascending' : 'descending') : undefined}>
+      <button type="button" className={`btn btn-link p-0 fw-bold text-nowrap text-decoration-none ${actief ? 'text-primary' : 'text-body'}`} title={`Sorteren op ${children.toLowerCase()}`} onClick={klik}>
+        {children} <span aria-hidden="true" className={actief ? undefined : 'opacity-25'}>{actief ? (richting === 'asc' ? '▲' : '▼') : '↕'}</span>
+      </button>
+    </th>
+  )
+}
+
 const SpotTabel = ({ spots, info, bewaard, sab, wisselBewaard, velden }: Props) => (
   <Card className="shadow-sm">
     <Table hover responsive className="spotlijst align-middle mb-0">
       <thead>
         <tr>
           <th><span className="visually-hidden">Afbeelding</span></th>
-          <th>Titel</th>
+          <Kop veld="titel">Titel</Kop>
           {velden.imdb && <th>Cijfer</th>}
           {velden.reacties && <th className="text-end">Reacties</th>}
-          {velden.grootte && <th className="text-end">Grootte</th>}
-          {velden.afzender && <th>Spotter</th>}
-          {velden.datum && <th>Datum</th>}
+          {velden.grootte && <Kop veld="grootte" eerst="desc" rechts>Grootte</Kop>}
+          {velden.afzender && <Kop veld="afzender">Spotter</Kop>}
+          {velden.datum && <Kop veld="datum" eerst="desc">Datum</Kop>}
           <th><span className="visually-hidden">Acties</span></th>
         </tr>
       </thead>

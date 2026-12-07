@@ -1,9 +1,16 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiFout, api } from '../../api/client'
 import type { PluginInstelling, PluginManifest, PluginStatus } from '../../api/typen'
-import styles from './Plugins.module.css'
-import { useDialoogFocus } from '../../onderdelen/useDialoogFocus'
+import styles from '../instellingen/Instellingen.module.css'
+import ComponentCard from '@/components/ComponentCard'
+import { Alert, Badge, Button, Form, Modal, Table } from 'react-bootstrap'
+
+function Paneel({ titel, children }: { titel: string; children: ReactNode }) {
+  return <ComponentCard title={<h2>{titel}</h2>} toolbox zonderSluiten><div className="panel-content">{children}</div></ComponentCard>
+}
+
+const Teken = ({ naam }: { naam: string }) => <svg className={`sa-icon me-2 ${styles.icoon}`} aria-hidden="true"><use href={`/icons/sprite.svg#${naam}`}></use></svg>
 
 // Met een id (gekozen in het menu links) alleen die plugin; zonder id het beheer en alle plugins.
 export function Plugins({ id }: { id?: string } = {}) {
@@ -23,27 +30,61 @@ export function Plugins({ id }: { id?: string } = {}) {
   })
   const statusPerId = new Map((statussen.data ?? []).map(status => [status.id, status]))
 
-  const getoond = (plugins.data ?? []).filter(plugin => !id || plugin.id === id)
+  const gekozen = id ? plugins.data?.find(plugin => plugin.id === id) : undefined
+  const tabKlasse = (actief: boolean) => `nav-link d-flex align-items-center text-body ${actief ? 'active' : ''}`
+  const badge = (status?: PluginStatus) => <Badge bg={status?.draait ? 'success' : status?.ingeschakeld ? 'danger' : 'secondary'}>{statusTekst(status)}</Badge>
 
   return (
     <main className={styles.scherm}>
-      <h2>{id ? getoond[0]?.naam ?? 'Plugin' : 'Plugins'}</h2>
-      <p className={styles.server} role={server.isError ? 'alert' : 'status'}>
-        {server.isPending ? 'Serverstatus laden…' : server.isError ? 'Server niet bereikbaar' : `Server: versie ${server.data.versie}`}
-      </p>
-      {!id && <PluginBeheer />}
-      {id && plugins.data && getoond.length === 0 && <p role="alert">Deze plugin is niet geïnstalleerd.</p>}
-      {beheerMelding && <p role="status">{beheerMelding}</p>}
-      {plugins.isPending && <p role="status">Plugins laden…</p>}
-      {plugins.isError && <p role="alert">De pluginlijst kon niet worden geladen.</p>}
-      {!id && plugins.data?.length === 0 && <p className={styles.leeg}>
-        Nog geen plugins. Zet een map met <code>plugin.json</code> in <code>data/plugins/</code>. Lees de <a href="docs/plugins.md">uitleg over plugins</a>.
-      </p>}
-      {getoond.length > 0 && <ul className={styles.lijst}>
-        {getoond.map(plugin => <PluginKaart key={plugin.id} plugin={plugin} status={statusPerId.get(plugin.id)} statusBezig={statusWijzigen.isPending} onStatus={aan => statusWijzigen.mutate({ id: plugin.id, aan })} onVerwijderen={() => { verwijderen.reset(); zetTeVerwijderen(plugin) }} />)}
-      </ul>}
-      {statusWijzigen.isError && <p role="alert">{statusWijzigen.error.message || 'Pluginstatus wijzigen is mislukt.'}</p>}
-      {verwijderen.isError && !teVerwijderen && <p role="alert">{verwijderen.error.message}</p>}
+      <ComponentCard title={<h2>Plugins <span className="fw-300"><i>{id ? gekozen?.naam ?? id : 'Overzicht en beheer'}</i></span></h2>} toolbox zonderSluiten>
+        <div className="panel-content">
+          <nav aria-label="Plugins" className="nav nav-tabs">
+            <a className={tabKlasse(!id)} aria-current={!id ? 'page' : undefined} href="#/plugins"><Teken naam="grid" />Overzicht</a>
+            {plugins.data?.map(plugin => <a key={plugin.id} className={tabKlasse(id === plugin.id)} aria-current={id === plugin.id ? 'page' : undefined} href={`#/plugins/${encodeURIComponent(plugin.id)}`}><Teken naam="package" />{plugin.naam}</a>)}
+          </nav>
+          <div className="border border-top-0 rounded-bottom p-3">
+            <div className={`alert alert-success border-0 border-start border-4 border-success bg-success bg-opacity-10 text-body ${styles.intro}`}>
+              <p className="mb-1">{id ? gekozen?.omschrijving ?? 'Instellingen van deze plugin.' : 'Hier installeer, zet je aan of uit en verwijder je plugins. Elke plugin heeft een eigen tabblad met instellingen.'}</p>
+              <p className="mb-0"><strong>Waarom:</strong> met plugins voeg je alleen de koppelingen en extra functies toe die je zelf gebruikt.</p>
+            </div>
+            <p className="text-muted small" role={server.isError ? 'alert' : 'status'}>
+              {server.isPending ? 'Serverstatus laden…' : server.isError ? 'Server niet bereikbaar' : `Server: versie ${server.data.versie}`}
+            </p>
+            {beheerMelding && <Alert variant="success" role="status">{beheerMelding}</Alert>}
+            {plugins.isPending && <p role="status">Plugins laden…</p>}
+            {plugins.isError && <Alert variant="danger">De pluginlijst kon niet worden geladen.</Alert>}
+            {statusWijzigen.isError && <Alert variant="danger">{statusWijzigen.error.message || 'Pluginstatus wijzigen is mislukt.'}</Alert>}
+            {id && plugins.data && !gekozen && <Alert variant="warning">Deze plugin is niet geïnstalleerd.</Alert>}
+
+            {!id && <>
+              {plugins.data && <Paneel titel="Geïnstalleerde plugins">
+                {plugins.data.length === 0 ? <p className="mb-0">Nog geen plugins. Installeer er hieronder een.</p> : <Table hover responsive className="align-middle mb-0">
+                  <thead><tr><th>Naam</th><th>Versie</th><th>Status</th><th><span className="visually-hidden">Acties</span></th></tr></thead>
+                  <tbody>{plugins.data.map(plugin => <tr key={plugin.id}>
+                    <td><a href={`#/plugins/${encodeURIComponent(plugin.id)}`}>{plugin.naam}</a><div className="small text-muted">{plugin.omschrijving}</div></td>
+                    <td>{plugin.versie}</td>
+                    <td>{badge(statusPerId.get(plugin.id))}</td>
+                    <td className="text-end"><Button size="sm" variant="outline-primary" href={`#/plugins/${encodeURIComponent(plugin.id)}`}>Instellen</Button></td>
+                  </tr>)}</tbody>
+                </Table>}
+              </Paneel>}
+              <PluginBeheer />
+            </>}
+
+            {gekozen && <div className={styles.kolommen}>
+              <Paneel titel="Plugin">
+                <p>{badge(statusPerId.get(gekozen.id))} <span className="text-muted ms-2">Versie {gekozen.versie}</span></p>
+                {gekozen.gebeurtenissen && gekozen.gebeurtenissen.length > 0 && <p aria-label={`Gebeurtenissen voor ${gekozen.naam}`}>{gekozen.gebeurtenissen.map(g => <Badge key={g} bg="secondary" className="me-1">{g}</Badge>)}</p>}
+                <div className="d-flex flex-wrap gap-2">
+                  <Button variant="outline-primary" disabled={!statusPerId.get(gekozen.id) || statusWijzigen.isPending} onClick={() => statusWijzigen.mutate({ id: gekozen.id, aan: !statusPerId.get(gekozen.id)?.ingeschakeld })}>{statusPerId.get(gekozen.id)?.ingeschakeld ? 'Uitschakelen' : 'Inschakelen'}</Button>
+                  <Button variant="outline-danger" onClick={() => { verwijderen.reset(); zetTeVerwijderen(gekozen) }}>Verwijderen</Button>
+                </div>
+              </Paneel>
+              {gekozen.instellingen && gekozen.instellingen.length > 0 && <Paneel titel="Instellingen"><PluginFormulier key={gekozen.id} plugin={gekozen} /></Paneel>}
+            </div>}
+          </div>
+        </div>
+      </ComponentCard>
       {teVerwijderen && <PluginVerwijderDialoog plugin={teVerwijderen} bezig={verwijderen.isPending} fout={verwijderen.isError ? verwijderen.error.message : undefined}
         annuleren={() => { if (!verwijderen.isPending) zetTeVerwijderen(null) }} bevestigen={gegevens => verwijderen.mutate({ plugin: teVerwijderen, gegevens })} />}
     </main>
@@ -55,23 +96,6 @@ function statusTekst(status?: PluginStatus) {
   if (!status.ingeschakeld) return 'Uitgeschakeld'
   if (!status.draait) return status.fout ? `Gestopt: ${status.fout}` : 'Gestopt'
   return status.herstarts > 0 ? `Draait · herstart ${status.herstarts} keer` : 'Draait'
-}
-
-function PluginKaart({ plugin, status, statusBezig, onStatus, onVerwijderen }: { plugin: PluginManifest; status?: PluginStatus; statusBezig: boolean; onStatus: (aan: boolean) => void; onVerwijderen: () => void }) {
-  return <li className={styles.plugin}>
-    <div className={styles.kop}>
-      <h3>{plugin.naam}</h3>
-      <span>Versie {plugin.versie}</span>
-    </div>
-    <p className={`${styles.status} ${status?.draait ? styles.actief : styles.inactief}`} role="status">{statusTekst(status)}</p>
-    {plugin.omschrijving && <p>{plugin.omschrijving}</p>}
-    {plugin.gebeurtenissen && plugin.gebeurtenissen.length > 0 && <ul className={styles.labels} aria-label={`Gebeurtenissen voor ${plugin.naam}`}>
-      {plugin.gebeurtenissen.map(gebeurtenis => <li key={gebeurtenis}>{gebeurtenis}</li>)}
-    </ul>}
-    {plugin.instellingen && plugin.instellingen.length > 0 && <PluginFormulier plugin={plugin} />}
-    <button type="button" onClick={() => onStatus(!status?.ingeschakeld)} disabled={!status || statusBezig}>{status?.ingeschakeld ? 'Uitschakelen' : 'Inschakelen'}</button>
-    <button type="button" onClick={onVerwijderen}>Verwijderen</button>
-  </li>
 }
 
 function PluginFormulier({ plugin }: { plugin: PluginManifest }) {
@@ -114,8 +138,7 @@ function PluginFormulier({ plugin }: { plugin: PluginManifest }) {
   if (instellingen.isError) return <p role="alert">Instellingen van {plugin.naam} konden niet worden geladen.</p>
 
   const gewijzigd = Object.keys(wijzigingen).length > 0
-  return <form className={styles.formulier} onSubmit={e => { e.preventDefault(); if (gewijzigd) opslaan.mutate(wijzigingen) }}>
-    <h4>Instellingen</h4>
+  return <form className={styles.velden} onSubmit={e => { e.preventDefault(); if (gewijzigd) opslaan.mutate(wijzigingen) }}>
     {plugin.instellingen?.map(instelling => <PluginVeld key={instelling.sleutel} instelling={instelling}
       waarde={Object.hasOwn(wijzigingen, instelling.sleutel) ? wijzigingen[instelling.sleutel] : basis[instelling.sleutel] ?? instelling.standaard ?? ''}
       gewijzigd={Object.hasOwn(wijzigingen, instelling.sleutel)}
@@ -124,8 +147,8 @@ function PluginFormulier({ plugin }: { plugin: PluginManifest }) {
       onChange={waarde => wijzig(instelling.sleutel, waarde)}
       onWissen={() => wijzig(instelling.sleutel, '', true)}
       onStandaard={() => wijzig(instelling.sleutel, Object.hasOwn(basis, instelling.sleutel) && !Object.is(basis[instelling.sleutel], instelling.standaard) ? null : instelling.standaard)} />)}
-    <button type="submit" disabled={!gewijzigd || opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
-    {melding && <p role={opslaan.isError ? 'alert' : 'status'}>{melding}</p>}
+    <div><Button type="submit" disabled={!gewijzigd || opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</Button></div>
+    {melding && <Alert variant={opslaan.isError ? 'danger' : 'success'} role={opslaan.isError ? 'alert' : 'status'} className="mb-0">{melding}</Alert>}
   </form>
 }
 
@@ -143,34 +166,35 @@ function PluginVeld({ instelling, waarde, gewijzigd, geheimIngesteld, fout, onCh
   const foutId = `${id}-fout`
   const beschrijving = instelling.uitleg ? `${id}-uitleg` : undefined
   const ariaDescribedBy = [beschrijving, fout ? foutId : undefined].filter(Boolean).join(' ') || undefined
-  const label = <label htmlFor={id}>{instelling.label}</label>
+  const aria = { 'aria-invalid': Boolean(fout), 'aria-describedby': ariaDescribedBy }
   let veld
   if (instelling.soort === 'aan') {
-    veld = <input id={id} type="checkbox" checked={Boolean(waarde)} aria-invalid={Boolean(fout)} aria-describedby={ariaDescribedBy} onChange={e => onChange(e.target.checked)} />
+    veld = <Form.Check type="switch" id={id} checked={Boolean(waarde)} {...aria} onChange={e => onChange(e.target.checked)} />
   } else if (instelling.soort === 'keuze') {
-    veld = <select id={id} value={String(waarde)} aria-invalid={Boolean(fout)} aria-describedby={ariaDescribedBy} onChange={e => onChange(e.target.value)}>
+    veld = <Form.Select id={id} value={String(waarde)} {...aria} onChange={e => onChange(e.target.value)}>
       {(instelling.keuzes ?? []).map(keuze => <option key={keuze} value={keuze}>{keuze}</option>)}
-    </select>
+    </Form.Select>
   } else if (instelling.soort === 'geheim') {
-    veld = <>
-      <input id={id} type="password" autoComplete="new-password" value={String(waarde ?? '')} aria-invalid={Boolean(fout)} aria-describedby={ariaDescribedBy} onChange={e => onChange(e.target.value)} />
-      {geheimIngesteld && !gewijzigd && <span className={styles.geheimStatus}>Ingevuld</span>}
-      {geheimIngesteld && <button type="button" onClick={onWissen}>Wissen</button>}
-    </>
+    veld = <div className="input-group">
+      <Form.Control id={id} type="password" autoComplete="new-password" placeholder={geheimIngesteld && !gewijzigd ? 'Ingevuld' : undefined} value={String(waarde ?? '')} {...aria} onChange={e => onChange(e.target.value)} />
+      {geheimIngesteld && <Button variant="outline-danger" onClick={onWissen}>Wissen</Button>}
+    </div>
   } else {
-    veld = <input id={id} type={instelling.soort === 'getal' ? 'number' : 'text'} value={String(waarde ?? '')}
+    veld = <Form.Control id={id} type={instelling.soort === 'getal' ? 'number' : 'text'} value={String(waarde ?? '')}
       min={instelling.soort === 'getal' ? instelling.min ?? undefined : undefined}
       max={instelling.soort === 'getal' ? instelling.max ?? undefined : undefined}
-      aria-invalid={Boolean(fout)} aria-describedby={ariaDescribedBy}
+      {...aria}
       onChange={e => onChange(instelling.soort === 'getal' ? e.target.value === '' ? '' : Number(e.target.value) : e.target.value)} />
   }
 
-  return <div className={styles.veld}>
-    {label}
+  return <div>
+    <div className="d-flex justify-content-between align-items-baseline">
+      <Form.Label htmlFor={id}>{instelling.label}</Form.Label>
+      {instelling.standaard != null && <Button variant="link" size="sm" className="p-0" onClick={onStandaard}>Standaard</Button>}
+    </div>
     {veld}
-    {instelling.uitleg && <small id={beschrijving}>{instelling.uitleg}</small>}
-    {fout && <small id={foutId} className={styles.fout} role="alert">{fout}</small>}
-    <button type="button" onClick={onStandaard}>Standaard</button>
+    {instelling.uitleg && <Form.Text id={beschrijving} className="d-block">{instelling.uitleg}</Form.Text>}
+    {fout && <small id={foutId} className="d-block text-danger" role="alert">{fout}</small>}
   </div>
 }
 
@@ -246,29 +270,33 @@ function PluginBeheer() {
   }
   const exportGeldig = wachtwoord.length >= 8 && wachtwoord === herhaal
   const importGeldig = Boolean(bestand && importWachtwoord.length > 0)
-  return <section className={styles.beheer} aria-label="Pluginbeheer">
-    <h3>Plugins beheren</h3>
-    <label className={styles.bestandKnop}>
-      {installeren.isPending ? 'Installeren…' : 'Plugin installeren'}
-      <input ref={invoer} type="file" accept=".zip,application/zip" aria-label="Plugin-zipbestand kiezen" disabled={installeren.isPending} onChange={e => selecteerZip(e.target.files?.[0])} />
-    </label>
-    <form className={styles.exportForm} onSubmit={e => { e.preventDefault(); if (exportGeldig) { installeren.reset(); importeren.reset(); zetMelding(''); zetMeldingIsFout(false); exporteren.mutate(wachtwoord) } }}>
-      <h4>Instellingen exporteren</h4>
-      <label htmlFor="plugin-export-wachtwoord">Wachtwoord (minimaal 8 tekens)</label>
-      <input id="plugin-export-wachtwoord" type="password" autoComplete="new-password" value={wachtwoord} onChange={e => zetWachtwoord(e.target.value)} />
-      <label htmlFor="plugin-export-herhaal">Herhaal wachtwoord</label>
-      <input id="plugin-export-herhaal" type="password" autoComplete="new-password" value={herhaal} onChange={e => zetHerhaal(e.target.value)} />
-      <button type="submit" disabled={!exportGeldig || exporteren.isPending}>{exporteren.isPending ? 'Exporteren…' : 'Instellingen exporteren'}</button>
-    </form>
-    <form className={styles.exportForm} onSubmit={e => { e.preventDefault(); if (bestand && importGeldig) { installeren.reset(); exporteren.reset(); zetMelding(''); zetMeldingIsFout(false); importeren.mutate({ file: bestand, pass: importWachtwoord }) } }}>
-      <h4>Instellingen importeren</h4>
-      <label htmlFor="plugin-import-bestand">Exportbestand</label>
-      <input ref={importInvoer} id="plugin-import-bestand" type="file" accept=".nzbsp" onChange={e => zetBestand(e.target.files?.[0] ?? null)} />
-      <label htmlFor="plugin-import-wachtwoord">Wachtwoord</label>
-      <input id="plugin-import-wachtwoord" type="password" autoComplete="new-password" value={importWachtwoord} onChange={e => zetImportWachtwoord(e.target.value)} />
-      <button type="submit" disabled={!importGeldig || importeren.isPending}>{importeren.isPending ? 'Importeren…' : 'Importeren'}</button>
-    </form>
-    {melding && <p role={meldingIsFout ? 'alert' : 'status'}>{melding}</p>}
+  return <section aria-label="Pluginbeheer">
+    {melding && <Alert variant={meldingIsFout ? 'danger' : 'success'} role={meldingIsFout ? 'alert' : 'status'}>{melding}</Alert>}
+    <div className={styles.kolommen}>
+      <Paneel titel="Plugin installeren">
+        <Form.Label htmlFor="plugin-zip">{installeren.isPending ? 'Installeren…' : 'Zipbestand van de plugin'}</Form.Label>
+        <input ref={invoer} id="plugin-zip" className="form-control" type="file" accept=".zip,application/zip" aria-label="Plugin-zipbestand kiezen" disabled={installeren.isPending} onChange={e => selecteerZip(e.target.files?.[0])} />
+        <Form.Text>Bestaat de plugin al, dan wordt hij bijgewerkt. De instellingen blijven staan.</Form.Text>
+      </Paneel>
+      <Paneel titel="Instellingen exporteren">
+        <form className={styles.velden} onSubmit={e => { e.preventDefault(); if (exportGeldig) { installeren.reset(); importeren.reset(); zetMelding(''); zetMeldingIsFout(false); exporteren.mutate(wachtwoord) } }}>
+          <div><Form.Label htmlFor="plugin-export-wachtwoord">Wachtwoord (minimaal 8 tekens)</Form.Label>
+            <Form.Control id="plugin-export-wachtwoord" type="password" autoComplete="new-password" value={wachtwoord} onChange={e => zetWachtwoord(e.target.value)} /></div>
+          <div><Form.Label htmlFor="plugin-export-herhaal">Herhaal wachtwoord</Form.Label>
+            <Form.Control id="plugin-export-herhaal" type="password" autoComplete="new-password" value={herhaal} onChange={e => zetHerhaal(e.target.value)} /></div>
+          <div><Button type="submit" disabled={!exportGeldig || exporteren.isPending}>{exporteren.isPending ? 'Exporteren…' : 'Instellingen exporteren'}</Button></div>
+        </form>
+      </Paneel>
+      <Paneel titel="Instellingen importeren">
+        <form className={styles.velden} onSubmit={e => { e.preventDefault(); if (bestand && importGeldig) { installeren.reset(); exporteren.reset(); zetMelding(''); zetMeldingIsFout(false); importeren.mutate({ file: bestand, pass: importWachtwoord }) } }}>
+          <div><Form.Label htmlFor="plugin-import-bestand">Exportbestand</Form.Label>
+            <input ref={importInvoer} id="plugin-import-bestand" className="form-control" type="file" accept=".nzbsp" onChange={e => zetBestand(e.target.files?.[0] ?? null)} /></div>
+          <div><Form.Label htmlFor="plugin-import-wachtwoord">Wachtwoord</Form.Label>
+            <Form.Control id="plugin-import-wachtwoord" type="password" autoComplete="new-password" value={importWachtwoord} onChange={e => zetImportWachtwoord(e.target.value)} /></div>
+          <div><Button type="submit" disabled={!importGeldig || importeren.isPending}>{importeren.isPending ? 'Importeren…' : 'Importeren'}</Button></div>
+        </form>
+      </Paneel>
+    </div>
   </section>
 }
 
@@ -294,15 +322,16 @@ function PluginVerwijderDialoog({ plugin, bezig, fout, annuleren, bevestigen }: 
   bevestigen: (gegevens: boolean) => void
 }) {
   const [gegevens, zetGegevens] = useState(false)
-  const dialoog = useRef<HTMLElement | null>(null)
-  useDialoogFocus(dialoog, annuleren)
-  return <div className={styles.dialoogAchtergrond}>
-    <section ref={dialoog} className={styles.dialoog} role="dialog" aria-modal="true" aria-labelledby="plugin-verwijderen-titel" tabIndex={-1}>
-      <h3 id="plugin-verwijderen-titel">Plugin verwijderen</h3>
+  return <Modal show onHide={annuleren} centered>
+    <Modal.Header closeButton><Modal.Title>Plugin verwijderen</Modal.Title></Modal.Header>
+    <Modal.Body>
       <p>Weet je zeker dat je {plugin.naam} wilt verwijderen?</p>
-      <label><input type="checkbox" checked={gegevens} onChange={e => zetGegevens(e.target.checked)} /> Ook instellingen en gegevens wissen</label>
-      {fout && <p role="alert">{fout}</p>}
-      <div><button type="button" onClick={annuleren} disabled={bezig}>Annuleren</button> <button type="button" onClick={() => bevestigen(gegevens)} disabled={bezig}>{bezig ? 'Verwijderen…' : 'Plugin verwijderen'}</button></div>
-    </section>
-  </div>
+      <Form.Check type="checkbox" id="plugin-gegevens-wissen" label="Ook instellingen en gegevens wissen" checked={gegevens} onChange={e => zetGegevens(e.target.checked)} />
+      {fout && <Alert variant="danger" className="mt-3 mb-0">{fout}</Alert>}
+    </Modal.Body>
+    <Modal.Footer>
+      <Button variant="secondary" onClick={annuleren} disabled={bezig}>Annuleren</Button>
+      <Button variant="danger" onClick={() => bevestigen(gegevens)} disabled={bezig}>{bezig ? 'Verwijderen…' : 'Plugin verwijderen'}</Button>
+    </Modal.Footer>
+  </Modal>
 }

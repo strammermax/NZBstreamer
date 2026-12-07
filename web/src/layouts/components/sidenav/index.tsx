@@ -6,6 +6,7 @@ import SimplebarClient from '@/components/client-wrappers/SimplebarClient'
 import { basePath } from '@/helpers'
 import type { MenuItemType } from '@/types/layout.ts'
 import type { Categorie } from '@/api/typen'
+import { useAanmelding } from '@/onderdelen/aanmelding'
 import { leesWeergave, zichtbareCategorie, WEERGAVE_EVENT } from '@/schermen/posters/weergaveInstellingen'
 import { CATEGORIEEN } from '@/schermen/posters/categorieen'
 
@@ -35,14 +36,17 @@ const Sidenav = () => {
     window.addEventListener(WEERGAVE_EVENT, bij)
     return () => window.removeEventListener(WEERGAVE_EVENT, bij)
   }, [])
+  // Een gewone gebruiker beheert geen accounts (het eigen wachtwoord staat in het profielmenu).
+  const aanmelding = useAanmelding().data
+  const gewoon = Boolean(aanmelding?.accountsAan && aanmelding.rol !== 'beheerder')
   const items = useMemo(() => {
     const verborgen = new Set<string>(CATEGORIEEN.filter((c) => !zichtbareCategorie(c.id as Categorie, weergave)).map((c) => c.id))
     const tellers: Record<string, number> = { ...aantallen }
     if (Object.keys(aantallen).length) tellers.alles = Object.entries(aantallen).reduce((som, [naam, n]) => (verborgen.has(naam) ? som : som + n), 0)
     return menuItems
-      .filter((item) => !verborgen.has(item.key))
+      .filter((item) => !verborgen.has(item.key) && !(gewoon && item.key === 'gebruikers'))
       .map((item) => (item.teller && item.teller in tellers ? { ...item, badge: { variant: 'secondary' as const, text: String(tellers[item.teller]) } } : item))
-  }, [aantallen, weergave])
+  }, [aantallen, weergave, gewoon])
   const { filtered, openKeys } = useMemo<{ filtered: MenuItemType[]; openKeys: Set<string> }>(() => {
     if (!search.trim()) return { filtered: items, openKeys: new Set<string>() }
     const keyword = search.toLowerCase()

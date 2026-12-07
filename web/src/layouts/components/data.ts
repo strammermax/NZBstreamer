@@ -27,6 +27,7 @@ export const menuItems: MenuItemType[] = [
   { key: 'bibliotheek', label: 'Bibliotheek', icon: '/icons/sprite.svg#archive', url: '/bibliotheek' },
   { key: 'status', label: 'Overzicht', icon: '/icons/sprite.svg#activity', url: '/status' },
   { key: 'beheer', label: 'Beheer', isTitle: true },
+  { key: 'gebruikers', label: 'Gebruikers', icon: '/icons/sprite.svg#users', url: '/gebruikers' },
   { key: 'plugins', label: 'Plugins', icon: '/icons/sprite.svg#package', children: [{ key: 'plugins-beheer', label: 'Overzicht en beheer', url: '/plugins' }] },
   { key: 'instellingen', label: 'Instellingen', icon: '/icons/sprite.svg#settings', children: instellingen.map(([id, label]) => ({ key: `instellingen-${id}`, label, url: id === 'verbindingen' ? '/instellingen' : `/instellingen?tab=${id}` })) },
   { key: 'voorbeelden', label: 'Voorbeelden uit de template', isTitle: true },
