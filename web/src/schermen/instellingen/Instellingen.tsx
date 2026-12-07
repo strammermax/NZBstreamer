@@ -90,7 +90,7 @@ export function Instellingen() {
 
   return (
     <main className={styles.scherm}>
-      <h2>{INSTELLINGEN_TABS.find(([id]) => id === tab)![1]}</h2>
+      <h2>Instellingen</h2>
       {tab === 'verbindingen' && <section id="verbindingen-paneel" aria-label={naam('verbindingen')} className={styles.paneel}>
         {query.isPending && <p role="status">Verbindingen laden…</p>}
         {query.isError && !query.data && (

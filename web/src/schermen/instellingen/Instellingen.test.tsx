@@ -38,7 +38,7 @@ afterEach(() => { window.location.hash = '' })
 describe('instellingennavigatie', () => {
   it('toont alleen beschikbare tabs en verwijdert Komt later-items', async () => {
     await toon()
-    expect(screen.getByRole('heading', { name: 'Verbindingen' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Verbindingen' })).toBeInTheDocument()
     expect(screen.queryByText('Komt later')).not.toBeInTheDocument()
     kies('Meenemen')
     expect(screen.getByRole('region', { name: 'Meenemen' })).toBeInTheDocument()
