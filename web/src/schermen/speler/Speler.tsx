@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Dropdown } from 'react-bootstrap'
+import { leesExterneSpelers, systeem, type ExterneSpeler } from './externeSpelers'
+import { haal } from '../../api/client'
+import { streamSleutel, type Aanmelding } from '../../onderdelen/aanmelding'
 import { api, ApiFout, DownloadGeenRuimte } from '../../api/client'
 import type { GeenRuimte, GevondenOndertitel, NzbInfo, Ondertitel, StreamMelding } from '../../api/typen'
 import type { SpelerContext } from '../../onderdelen/route'
@@ -132,11 +135,6 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
     }
   }, [ondertitels])
 
-  const kopieer = async () => {
-    const volledig = new URL(api.streamUrl(releaseId, undefined, bestand), location.origin).toString()
-    try { await navigator.clipboard.writeText(volledig); setFout('Gekopieerd') }
-    catch { setFout('Kopiëren is niet beschikbaar in deze browser.') }
-  }
   const openLos = (venster: boolean) => {
     const adres = `${location.origin}${location.pathname}#/speler/${encodeURIComponent(releaseId)}${bestand ? `?bestand=${encodeURIComponent(bestand)}` : ''}`
     videoRef.current?.pause()
@@ -253,6 +251,40 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
 
   const extern = new URL(api.streamUrl(releaseId, wachtwoord || undefined, bestand), location.origin).toString()
   const toonTip = () => { setExternTip(false); window.setTimeout(() => setExternTip(true), 1500) }
+  // VLC en andere spelers hebben je aanmelding niet; met accounts aan krijgt het adres een sleutel voor alleen deze video.
+  const externAdres = async () => {
+    const adres = new URL(extern)
+    const aanmelding = await cache.fetchQuery({ queryKey: ['aanmelding'], queryFn: () => haal<Aanmelding>('/api/aanmelden/status') })
+    if (aanmelding.accountsAan) {
+      // Een nieuwe sleutel zou het bibliotheekbestand van deze video ongeldig maken.
+      const inBibliotheek = await api.bibliotheek().then(items => items.some(i => i.nzbId === releaseId), () => false)
+      if (inBibliotheek) throw new Error('Deze video staat in de bibliotheek; speel hem af via je mediaspeler.')
+      adres.searchParams.set('sleutel', (await streamSleutel(releaseId)).sleutel)
+    }
+    return adres.toString()
+  }
+  const metAdres = (doe: (adres: string) => void | Promise<void>) => void externAdres().then(doe).catch((e: unknown) => setFout(e instanceof Error ? e.message : 'Het streamadres maken is mislukt.'))
+  const op = systeem()
+  const spelers = leesExterneSpelers(op).filter(s => s.hier && s.aan)
+  const openIn = (speler: ExterneSpeler) => {
+    // De film gaat verder in de andere speler, dus hier pauzeren.
+    videoRef.current?.pause()
+    metAdres(adres => {
+    const app = speler.link(adres, op)
+    if (app) { window.location.href = app; return }
+    const link = document.createElement('a')
+    const regel = (tekst: string) => tekst.replace(/[\r\n]+/g, ' ')
+    link.href = URL.createObjectURL(new Blob([['#EXTM3U', `#EXTINF:-1,${regel(titel)}`, adres, ''].join('\n')], { type: 'audio/x-mpegurl' }))
+    link.download = `${regel(titel).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 120) || 'video'}.m3u`
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+    toonTip()
+  })
+  }
+  const kopieer = () => metAdres(async adres => {
+    try { await navigator.clipboard.writeText(adres); setFout('Gekopieerd') }
+    catch { setFout('Kopiëren is niet beschikbaar in deze browser.') }
+  })
   const gb = (bytes: number) => (bytes / 1024 ** 3).toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
   const titel = naam ? naam : context?.titel ? `${context.titel}${context.jaar ? ` (${context.jaar})` : ''}` : nzbInfo?.bestanden[0]?.naam ?? 'Afspelen'
   const bezig = Boolean(downloadLoopt) || starten.isPending
@@ -277,9 +309,8 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
       <Dropdown align="end">
         <Dropdown.Toggle as="button" className={styles.knop} aria-label="Meer opties">Meer</Dropdown.Toggle>
         <Dropdown.Menu>
-          <Dropdown.Item href={`vlc://${extern}`} onClick={toonTip}>Open in VLC</Dropdown.Item>
-          {navigator.userAgent.includes('Windows') && <Dropdown.Item href={`potplayer://${extern}`} onClick={toonTip}>Open in PotPlayer</Dropdown.Item>}
-          <Dropdown.Item onClick={() => void kopieer()}>Kopieer streamadres</Dropdown.Item>
+          {spelers.map(speler => <Dropdown.Item key={speler.id} onClick={() => openIn(speler)}>{speler.id === 'm3u' ? speler.naam : `Open in ${speler.naam}`}</Dropdown.Item>)}
+          <Dropdown.Item onClick={kopieer}>Kopieer streamadres</Dropdown.Item>
           {!standalone && <Dropdown.Item onClick={() => openLos(true)}>Nieuw venster</Dropdown.Item>}
           {!standalone && <Dropdown.Item onClick={() => openLos(false)}>Nieuw tabblad</Dropdown.Item>}
           {onlinePlugin && <Dropdown.Item onClick={() => { setOnlineFout(''); onlineZoeken.mutate() }} disabled={onlineZoeken.isPending}>{onlineZoeken.isPending ? 'Online zoeken…' : 'Ondertitels online zoeken'}</Dropdown.Item>}
@@ -289,7 +320,7 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
       <button className={styles.knop} onClick={sluit}>✕ Sluiten</button>
     </header>
 
-    {externTip && <p className={styles.melding} role="status">Werkt de knop niet? Kopieer het adres en plak het in VLC → Media → Netwerkstream openen.</p>}
+    {externTip && <p className={styles.melding} role="status">Open het gedownloade .m3u-bestand om de speler te starten. Lukt dat niet, kopieer dan het adres en plak het in VLC → Media → Netwerkstream openen.</p>}
     {fout === 'Gekopieerd' && <p className={styles.melding} role="status">Gekopieerd</p>}
     {onlineFout && <p className={styles.melding} role="alert">{onlineFout} {onlineFout.startsWith('Ondertitelplugin') && <a href="#/plugins">Naar plugins</a>}</p>}
     {onlineResultaten.length > 0 && <div className={`list-group ${styles.resultaten}`} aria-label="Online ondertitelresultaten">

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { Beschikbaarheid } from '../api/typen'
 import styles from './UsenetBeschikbaarheid.module.css'
@@ -27,6 +27,16 @@ export function UsenetBeschikbaarheid({ nzbId: beginId, spotId }: { nzbId?: stri
       void cache.invalidateQueries({ queryKey: ['beschikbaarheid-lijst'] })
     },
   })
+  // Nog nooit gecontroleerd: bij het openen van de pagina meteen doen (één keer; daarna met de knop).
+  const gedaan = useRef(false)
+  const nooit = !nzbId || (query.isSuccess && !query.data)
+  const start = controleren.mutate
+  useEffect(() => {
+    if (!nooit || gedaan.current) return
+    // Uitgesteld, zodat een direct weer gesloten pagina (en StrictMode) niets start.
+    const wacht = window.setTimeout(() => { gedaan.current = true; start() }, 300)
+    return () => window.clearTimeout(wacht)
+  }, [nooit, start])
   const kandidaat = controleren.data?.uitslag ?? query.data
   const uitslag = kandidaat && typeof kandidaat.compleet === 'boolean' && Number.isFinite(kandidaat.percentage) ? kandidaat : null
   const melding = controleren.error instanceof Error ? controleren.error.message : query.error instanceof Error ? query.error.message : ''

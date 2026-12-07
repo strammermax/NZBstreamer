@@ -9,6 +9,7 @@ import { api, ApiFout } from '../../api/client'
 import type { AchtergrondInstellingen, BibliotheekInstellingen, Blacklist, ControleInstellingen, MetadataInstellingen, ReleaseVoorkeur, SabnzbdInstellingen, WachtwoordInstellingen } from '../../api/typen'
 import styles from './Instellingen.module.css'
 import { bewaarSpelerWeergave, leesSpelerWeergave } from '../speler/spelerWeergave'
+import { bewaarExterneSpeler, leesExterneSpelers, systeem, SYSTEMEN } from '../speler/externeSpelers'
 import { CATEGORIEEN } from '../posters/categorieen'
 import { CATEGORIE_SUBCODE, STANDAARD_WEERGAVE, leesWeergave, schrijfWeergave, type Hoofdcategorie, type SpotWeergaveInstellingen } from '../posters/weergaveInstellingen'
 import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur } from '../../onderdelen/voorkeuren'
@@ -251,6 +252,7 @@ function bestandNaarBase64(bestand: File): Promise<string> {
 
 function SpelerVoorkeur() {
   const [weergave, zetWeergave] = useState(leesSpelerWeergave)
+  const [spelers, zetSpelers] = useState(() => leesExterneSpelers())
   const [ondertitels, zetOndertitels] = useState(leesOndertitelVoorkeur)
   const wijzigOndertitels = (nieuw: ReturnType<typeof leesOndertitelVoorkeur>) => { zetOndertitels(nieuw); bewaarOndertitelVoorkeur(nieuw) }
   return <div className={styles.kolommen}>
@@ -269,6 +271,17 @@ function SpelerVoorkeur() {
       <option value="nl">Nederlands</option><option value="en">English</option><option value="uit">Uit</option>
     </select>
     </div></Paneel>
+    <div><Paneel titel="Externe spelers">
+    <p>Welke spelers je onder "Meer" in de videospeler ziet. Je kunt alleen kiezen wat op dit apparaat werkt; de keuze wordt hier bewaard.</p>
+    <div className="table-responsive"><table className="table table-hover align-middle mb-0">
+      <thead><tr><th>Speler</th>{SYSTEMEN.map(([id, naam]) => <th key={id} className={`text-center${id === systeem() ? ' table-active' : ''}`}>{naam}{id === systeem() && <div className="small fw-normal text-muted">dit apparaat</div>}</th>)}<th className="text-center">Tonen</th></tr></thead>
+      <tbody>{spelers.map(speler => <tr key={speler.id}>
+        <td><label className="fw-bold" htmlFor={`extern-${speler.id}`}>{speler.naam}</label><div className="small text-muted">{speler.uitleg}</div></td>
+        {SYSTEMEN.map(([id, naam]) => <td key={id} className={`text-center${id === systeem() ? ' table-active' : ''}`}>{speler.voor.includes(id) && <span aria-label={`Werkt op ${naam}`}>✔</span>}</td>)}
+        <td><div className="form-check form-switch d-flex justify-content-center mb-0"><input id={`extern-${speler.id}`} role="switch" className="form-check-input" type="checkbox" checked={speler.hier && speler.aan} disabled={!speler.hier} title={speler.hier ? undefined : 'Werkt niet op dit apparaat'} onChange={e => { bewaarExterneSpeler(speler.id, e.target.checked); zetSpelers(spelers.map(s => s.id === speler.id ? { ...s, aan: e.target.checked } : s)) }} /></div></td>
+      </tr>)}</tbody>
+    </table></div>
+    </Paneel></div>
   </div>
 }
 
