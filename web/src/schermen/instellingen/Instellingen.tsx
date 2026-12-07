@@ -398,6 +398,7 @@ function WeergaveInstellingenFormulier() {
       </select>
     </div>
     <label><input type="checkbox" checked={waarden.gegroepeerd} onChange={e => wijzig({ ...waarden, gegroepeerd: e.target.checked })} /> Versies groeperen</label>
+    <label><input type="checkbox" checked={waarden.autoLaden} onChange={e => wijzig({ ...waarden, autoLaden: e.target.checked })} /> Automatisch bijladen bij scrollen</label>
     <fieldset className={styles.velden}>
       <legend>Op kaarten tonen</legend>
       {([["imdb", "IMDb-cijfer"], ["reacties", "Reacties"], ["grootte", "Grootte"], ["afzender", "Afzender"], ["datum", "Datum"]] as const).map(([sleutel, label]) =>

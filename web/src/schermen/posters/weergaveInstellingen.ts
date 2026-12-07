@@ -11,6 +11,7 @@ export type SpotWeergaveInstellingen = {
   indeling: 'lijst' | 'kaarten'
   perPagina: 25 | 50 | 100 | 200
   gegroepeerd: boolean
+  autoLaden: boolean
   kaartvelden: { imdb: boolean; reacties: boolean; grootte: boolean; afzender: boolean; datum: boolean }
 }
 
@@ -21,6 +22,7 @@ export const STANDAARD_WEERGAVE: SpotWeergaveInstellingen = {
   indeling: 'kaarten',
   perPagina: 50,
   gegroepeerd: true,
+  autoLaden: true,
   kaartvelden: { imdb: true, reacties: true, grootte: true, afzender: true, datum: true },
 }
 
@@ -37,6 +39,7 @@ export function leesWeergave(): SpotWeergaveInstellingen {
         indeling: waarde.indeling === 'lijst' ? 'lijst' : 'kaarten',
         perPagina: [25, 50, 100, 200].includes(waarde.perPagina ?? 0) ? waarde.perPagina as SpotWeergaveInstellingen['perPagina'] : 50,
         gegroepeerd: typeof waarde.gegroepeerd === 'boolean' ? waarde.gegroepeerd : true,
+        autoLaden: typeof waarde.autoLaden === 'boolean' ? waarde.autoLaden : true,
         kaartvelden: { ...STANDAARD_WEERGAVE.kaartvelden, ...waarde.kaartvelden },
       }
     }

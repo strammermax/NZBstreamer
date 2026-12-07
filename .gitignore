@@ -20,3 +20,11 @@ HTML-template/
 # Ruwe aantekeningen van de PC (bevatten beschrijvingen per stuk Loek-code; alleen het eindverslag gaat in git)
 docs/functioneel/notities/
 /dist/
+
+# Losse kopieën en uitvoer, niet in git
+web-old/
+web/JS/
+web/.idea/
+web/yarn.lock
+web/bun.lock
+graphify-out/

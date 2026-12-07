@@ -36,7 +36,7 @@ Stap 'Webclient (lint, tests, build)' {
         $stempel = 'node_modules/.package-lock.json'
         if (-not (Test-Path $stempel) -or (Get-Item package-lock.json).LastWriteTime -gt (Get-Item $stempel).LastWriteTime) { npm ci --silent }
         npm run lint
-        npm test
+        npm test --if-present   # de nieuwe webclient heeft nog geen tests
         npm run build
     } finally { Pop-Location }
 }

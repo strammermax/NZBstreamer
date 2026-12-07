@@ -1,0 +1,113 @@
+/* Categorieën in het menu: gekleurd template-icoon en een teller. */
+.app-sidebar .nav-menu .sa-icon.menu-icoon { color: var(--kleur); stroke: var(--kleur); fill: color-mix(in srgb, var(--kleur) 30%, transparent); filter: brightness(1.35); }
+.menu-teller { margin-left: auto; min-width: 2rem; border-radius: 1rem; color: #fff; background: color-mix(in srgb, var(--tegel) 55%, transparent); }
+.set-nav-minified .menu-teller { display: none; }
+/* Teller helemaal rechts, ook als de template de linktekst anders uitlijnt. */
+.app-sidebar .nav-menu li > a .nav-link-text:has(+ .menu-teller) { flex: 1 1 auto; }
+.app-sidebar .nav-menu li > a .menu-teller { position: static; margin-left: auto; }
+.app-sidebar .nav-menu li > a:has(.menu-teller) { display: flex; align-items: center; }
+
+/* Posterwand: rijen met vaste hoogte, breedte volgt de afbeelding. */
+.spotwand { display: flex; flex-wrap: wrap; gap: .75rem; }
+.spotwand::after { content: ''; flex-grow: 999; }
+.spotkaart { flex: var(--v) 1 calc(var(--v) * var(--hoogte)); height: var(--hoogte); min-width: 0; margin: 0; overflow: hidden; background: #1f2230; border: 1px solid var(--kleur); transition: transform .15s, box-shadow .15s; }
+.spotkaart:hover { transform: translateY(-3px); box-shadow: 0 .5rem 1.25rem color-mix(in srgb, var(--kleur) 45%, transparent); }
+.spotkaart .card-img { width: 100%; height: 100%; object-fit: cover; }
+.spotkaart-leeg { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 4rem; }
+.spotkaart .card-img-overlay { background: linear-gradient(transparent 45%, rgb(0 0 0 / .92)); }
+.spotkaart-titel { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .95rem; color: #fff; overflow-wrap: anywhere; }
+/* knoppen boven de link die de hele kaart openklikbaar maakt */
+.spotkaart-knoppen .btn { position: relative; z-index: 2; }
+@media (max-width: 600px) { .spotwand { --hoogte: 17rem !important; } }
+
+.oud-scherm { color: var(--bs-body-color); background: var(--bs-body-bg); border-radius: .75rem; padding: .5rem; min-height: 60vh; }
+.spotkaart .sa-icon.kaart-icoon { width: .9rem; height: .9rem; vertical-align: -.125em; color: inherit; stroke: currentColor; fill: none; }
+.spotkaart-leeg .sa-icon.kaart-icoon { width: 4rem; height: 4rem; color: var(--kleur); }
+
+/* De template kleurt menu-iconen zelf; de categoriekleur gaat daarboven. */
+html .app-sidebar .nav-menu li > a svg.sa-icon.menu-icoon { color: var(--kleur) !important; stroke: var(--kleur) !important; fill: color-mix(in srgb, var(--kleur) 35%, transparent) !important; opacity: 1 !important; }
+.spotkaart svg.sa-icon.kaart-icoon { display: inline-block; margin: 0; }
+.spotkaart-knoppen .btn, .spotkaart .badge { white-space: nowrap; }
+html.set-nav-minified .logo-naam { display: none !important; }
+
+/* Diepte zoals de knoppen van de template: een zachte schaduw in de eigen kleur. */
+.spotwand { gap: 1.1rem; }
+.spotkaart { border: 0; border-radius: .75rem; box-shadow: 0 .35rem .9rem color-mix(in srgb, var(--kleur) 45%, transparent), 0 .15rem .35rem rgb(0 0 0 / .25); }
+.spotkaart:hover, .spotkaart:focus-within { transform: translateY(-5px); box-shadow: 0 .9rem 1.8rem color-mix(in srgb, var(--kleur) 60%, transparent), 0 .35rem .7rem rgb(0 0 0 / .3); }
+/* lichtrandje bovenaan, zodat de kaart bol lijkt */
+.spotkaart::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 0 0 1px rgb(255 255 255 / .08); pointer-events: none; z-index: 3; }
+.spotkaart .btn { box-shadow: 0 .25rem .65rem color-mix(in srgb, var(--bs-btn-bg) 65%, transparent); transition: transform .12s; }
+.spotkaart .btn:hover { transform: translateY(-2px); }
+.spotkaart .btn.kaart-rond { width: 2.25rem; height: 2.25rem; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+.spotkaart .btn.kaart-pil { border-radius: 2rem; padding-inline: .85rem; }
+.spotkaart .badge { box-shadow: 0 .2rem .55rem rgb(0 0 0 / .45); }
+.spotkaart .badge.bg-danger, .spotkaart .badge.bg-warning { box-shadow: 0 .2rem .65rem color-mix(in srgb, var(--bs-danger) 60%, transparent); }
+.spotkaart .badge.bg-warning { box-shadow: 0 .2rem .65rem color-mix(in srgb, var(--bs-warning) 60%, transparent); }
+@media (prefers-reduced-motion: reduce) { .spotkaart, .spotkaart .btn { transition: none; } .spotkaart:hover, .spotkaart:focus-within, .spotkaart .btn:hover { transform: none; } }
+
+/* Menu iets lichter en kleiner dan de standaard van de template (wens eigenaar). */
+html .app-sidebar .nav-menu li > a, html .app-sidebar .nav-menu li > a .nav-link-text { font-size: .875rem; font-weight: 400; }
+html .app-sidebar .nav-menu li.active > a .nav-link-text { font-weight: 500; }
+html .app-sidebar .nav-menu .menu-teller { font-weight: 500; }
+html .app-sidebar { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+/* Detailpagina: gekleurde band met kopkaart eroverheen (profielopzet). */
+.detail .detail-band { min-height: 11rem; padding: 1rem; border-radius: .75rem .75rem 0 0; background: linear-gradient(120deg, #2196f3, #1170c0); background-size: cover; background-position: center 25%; }
+.detail .detail-kop { position: relative; margin: -6rem 1.5rem 0; }
+.detail-poster { flex: 0 0 15rem; max-width: 100%; }
+.detail-poster img, .detail-leeg { display: block; width: 100%; max-height: 24rem; object-fit: cover; border-radius: .75rem; box-shadow: 0 .6rem 1.4rem rgb(0 0 0 / .3); }
+.detail-leeg { height: 21rem; display: flex; align-items: center; justify-content: center; font-size: 5rem; background: var(--bs-secondary-bg); }
+.detail .min-w-0 { min-width: 0; overflow-wrap: anywhere; }
+.detail svg.sa-icon.knop-icoon { display: inline-block; width: 1rem; height: 1rem; margin: 0; vertical-align: -.15em; stroke: currentColor; fill: none; }
+.detail-tekst { white-space: pre-line; overflow-wrap: anywhere; }
+/* onderdelen met de oude donkere stijl blijven zo leesbaar */
+.detail-oud { display: inline-block; color: #e2e8f0; }
+@media (max-width: 700px) { .detail .detail-kop { margin-inline: .25rem; } .detail-poster { flex-basis: 100%; } }
+
+/* "In bibliotheek" en de Usenet-controle in de knopstijl van de template. */
+.detail .detail-oud { color: var(--bs-body-color); }
+.detail .detail-oud * { background: transparent !important; color: var(--bs-body-color) !important; border-color: transparent; }
+.detail .detail-oud button { border: 1px solid var(--bs-primary) !important; border-radius: var(--bs-border-radius); padding: .5rem 1rem; color: var(--bs-primary) !important; }
+.detail .detail-oud button:hover:not(:disabled) { background: var(--bs-primary) !important; color: #fff !important; }
+
+/* Detailindeling: grote poster links, vaste onderbalk. */
+.detail .detail-poster { flex: none; overflow: hidden; margin: 0; }
+.detail .detail-poster img { max-height: none; width: 100%; border-radius: 0; box-shadow: none; }
+.detail-inhoud { min-height: 14rem; max-height: 32rem; overflow-y: auto; }
+.detail-balk { position: sticky; bottom: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1rem; padding: .75rem 1rem; background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: .75rem; box-shadow: 0 -.35rem 1rem rgb(0 0 0 / .08); }
+.detail .detail-oud button { padding: .25rem .75rem; }
+
+/* cast en "meer zoals dit": rijen die opzij schuiven */
+.detail-rij { display: flex; gap: 1rem; overflow-x: auto; }
+.detail-persoon, .detail-verwant { flex: 0 0 6.5rem; display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.25; font-size: .8125rem; }
+.detail-persoon img, .detail-persoon .detail-letter { width: 5rem; height: 5rem; border-radius: 50%; object-fit: cover; margin-bottom: .4rem; box-shadow: 0 .3rem .7rem rgb(0 0 0 / .25); }
+.detail-letter { display: flex; align-items: center; justify-content: center; font-size: 1.75rem; background: var(--bs-secondary-bg); }
+.detail-verwant { text-decoration: none; color: var(--bs-body-color); }
+.detail-verwant .card { width: 100%; aspect-ratio: 2 / 3; overflow: hidden; margin-bottom: .35rem; transition: transform .15s; }
+.detail-verwant .card img, .detail-verwant .card .detail-letter { width: 100%; height: 100%; object-fit: cover; }
+.detail-verwant:hover .card { transform: translateY(-3px); }
+
+/* licht thema: werkvlak helemaal wit, zonder de paarse waas van de template */
+html:not([data-bs-theme="dark"]) body,
+html:not([data-bs-theme="dark"]) .app-wrap,
+html:not([data-bs-theme="dark"]) .app-body,
+html:not([data-bs-theme="dark"]) .app-content,
+html:not([data-bs-theme="dark"]) .content-wrapper,
+html:not([data-bs-theme="dark"]) .app-footer,
+html:not([data-bs-theme="dark"]) .detail-balk { background: #fff !important; }
+a.detail-persoon { text-decoration: none; color: var(--bs-body-color); }
+a.detail-persoon[href]:hover strong { color: var(--bs-primary); }
+a.detail-persoon[href]:hover img, a.detail-persoon[href]:hover .detail-letter { transform: translateY(-3px); }
+/* de template onderstreept elke a[target]; deze regel is net iets specifieker */
+a.detail-persoon[target]:not(.btn) { text-decoration: none !important; font-weight: 400; }
+/* titelregel: alle labels even hoog */
+.detail .badge { display: inline-flex; align-items: center; gap: .25rem; height: 1.6rem; padding-block: 0; }
+.detail .badge svg.sa-icon.knop-icoon { width: .85em; height: .85em; vertical-align: 0; }
+/* reacties links en cijfer rechts op dezelfde hoogte, direct onder de bovenste rij */
+.spotkaart-cijfers .badge { display: inline-flex; align-items: center; gap: .25rem; height: 1.6rem; padding-block: 0; }
+.filter-jaar { width: 6rem; }
+.filter-menu { max-height: 60vh; overflow-y: auto; }
+.filter-menu-breed.show { display: grid; grid-template-columns: repeat(3, minmax(9rem, 1fr)); width: max-content; max-width: 90vw; }
+@media (max-width: 700px) { .filter-menu-breed.show { grid-template-columns: repeat(2, minmax(8rem, 1fr)); } }
+/* de uitklaplijsten staan los in dezelfde rij als de andere keuzes */
+.d-contents { display: contents; }

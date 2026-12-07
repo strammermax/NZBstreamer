@@ -288,8 +288,11 @@ body.fullscreen-active {
 	right: 0;
 	bottom: 0;
 	opacity: 0;
-
 	@include fadeIn;
+}
+
+.sidenav-backdrop {
+	z-index: calc(var(--z-index-master) + 1);
 }
 
 /* set header fixed: this is global as it transends all levels */
@@ -302,10 +305,6 @@ body.fullscreen-active {
 		top: 0;
 		z-index: var(--z-index-master);
 
-	}
-
-	.sidenav-backdrop {
-		z-index: calc(var(--z-index-master) + 1);
 	}
 
 	&.set-nav-full.set-nav-fixed:not(.set-nav-top):not(.set-nav-collapsed) {

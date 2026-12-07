@@ -54,12 +54,32 @@
 @import 'app/set-color-blind';
 @import 'app/set-high-contrast';
 @import 'app/settings';
+@import 'app/demo';
 @import 'app/fallback';
 @import 'app/darkmode';
 @import 'app/rtl';
+@import 'app/apexchart';
 @import 'app/simplebar';
 
+// Extra Files
+@import 'app/authentication';
+@import 'app/blank';
+@import 'app/demo-docs';
+@import 'app/fullcalendar';
+@import 'app/jsvectormap';
+@import 'app/landing';
+@import 'app/messenger';
+@import 'app/profilepage';
+@import 'app/search';
+
+// Demo Files
+@import 'app/iconsdemo';
+@import 'app/stackgenerator';
+@import 'app/treedemo';
+
+// App
+@import 'app/mail';
 
 
 
-@import 'framework-custom.scss'
+
