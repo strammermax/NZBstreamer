@@ -9,6 +9,9 @@ using System.Security.Principal;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using Microsoft.Win32;
+using System.Runtime.InteropServices;
+using NZBstreamer.Core.Instellingen;
 using System.Windows.Forms;
 
 namespace NZBstreamer.Desktop;
@@ -16,10 +19,12 @@ namespace NZBstreamer.Desktop;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
-        var dataMap = Environment.GetEnvironmentVariable("NZBSTREAMER_DESKTOP_DATA");
+        var dataIndex = Array.FindIndex(args, a => a.Equals("--Data", StringComparison.OrdinalIgnoreCase));
+        var dataMap = dataIndex >= 0 && dataIndex + 1 < args.Length ? args[dataIndex + 1] : args.FirstOrDefault(a => a.StartsWith("--Data=", StringComparison.OrdinalIgnoreCase))?.Split('=', 2)[1];
+        dataMap ??= Environment.GetEnvironmentVariable("NZBSTREAMER_DESKTOP_DATA");
         if (string.IsNullOrWhiteSpace(dataMap))
             dataMap = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NZBstreamer", "data");
         else dataMap = Path.GetFullPath(dataMap);
@@ -75,15 +80,22 @@ internal sealed class TrayContext : ApplicationContext
     private TerminalVenster? terminal;
     private Uri? adres;
     private bool sluiten;
+    private bool opstartWijzigt;
     private string? tijdelijkeBundel;
+    private readonly string dataMap;
 
     public TrayContext(string dataMap)
     {
+        this.dataMap = dataMap;
         var menu = new ContextMenuStrip();
         openen = new ToolStripMenuItem("Openen", null, (_, _) => OpenBrowser()) { Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold) };
         menu.Items.Add(openen);
         menu.Items.Add(new ToolStripMenuItem("Openen in browser", null, (_, _) => OpenBrowser()));
         menu.Items.Add(new ToolStripMenuItem("Terminal", null, (_, _) => OpenTerminal()));
+        var automatisch = new ToolStripMenuItem("Automatisch starten bij aanmelden") { CheckOnClick = true, Checked = HeeftAutomatischStarten() };
+        automatisch.CheckedChanged += (_, _) => ZetAutomatischStarten(automatisch);
+        menu.Items.Add(automatisch);
+        menu.Items.Add(new ToolStripMenuItem("Snelkoppelingen maken", null, (_, _) => MaakSnelkoppelingen()));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Sluiten", null, (_, _) => ExitThread()));
 
@@ -203,6 +215,66 @@ internal sealed class TrayContext : ApplicationContext
         terminal.WindowState = FormWindowState.Normal;
         terminal.BringToFront();
         terminal.Activate();
+    }
+
+    private void ZetAutomatischStarten(ToolStripMenuItem item)
+    {
+        if (opstartWijzigt) return;
+        try
+        {
+            using var sleutel = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", writable: true)
+                ?? throw new InvalidOperationException("De Windows-opstartinstelling is niet bereikbaar.");
+            if (item.Checked) sleutel.SetValue("NZBstreamer", WindowsOpstartCommando.Maak(Application.ExecutablePath, dataMap), RegistryValueKind.String);
+            else sleutel.DeleteValue("NZBstreamer", throwOnMissingValue: false);
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException or InvalidOperationException)
+        {
+            opstartWijzigt = true;
+            item.Checked = !item.Checked;
+            opstartWijzigt = false;
+            MessageBox.Show($"De opstartinstelling kon niet worden gewijzigd: {e.Message}", "NZBstreamer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private static bool HeeftAutomatischStarten()
+    {
+        try { using var sleutel = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"); return sleutel?.GetValue("NZBstreamer") is string; }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException) { return false; }
+    }
+
+    private void MaakSnelkoppelingen()
+    {
+        var exe = Application.ExecutablePath;
+        var argumenten = WindowsOpstartCommando.Argumenten(dataMap);
+        var bureaublad = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "NZBstreamer.lnk");
+        var startmenuMap = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs", "NZBstreamer");
+        try
+        {
+            Directory.CreateDirectory(startmenuMap);
+            MaakSnelkoppeling(bureaublad, exe, argumenten);
+            MaakSnelkoppeling(Path.Combine(startmenuMap, "NZBstreamer.lnk"), exe, argumenten);
+            MessageBox.Show("Snelkoppelingen staan op het bureaublad en in Start → Programma's → NZBstreamer.", "NZBstreamer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or COMException)
+        { MessageBox.Show($"De snelkoppelingen konden niet worden gemaakt: {e.Message}", "NZBstreamer", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+    }
+
+    private static void MaakSnelkoppeling(string pad, string exe, string argumenten)
+    {
+        var shellType = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException("Windows Script Host is niet beschikbaar.");
+        var shell = Activator.CreateInstance(shellType) ?? throw new InvalidOperationException("Windows Script Host kon niet worden gestart.");
+        try
+        {
+            var link = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, [pad]) ?? throw new InvalidOperationException("Snelkoppeling kon niet worden gemaakt.");
+            var type = link.GetType();
+            type.InvokeMember("TargetPath", BindingFlags.SetProperty, null, link, [exe]);
+            type.InvokeMember("Arguments", BindingFlags.SetProperty, null, link, [argumenten]);
+            type.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, link, [Path.GetDirectoryName(exe) ?? AppContext.BaseDirectory]);
+            type.InvokeMember("Description", BindingFlags.SetProperty, null, link, ["NZBstreamer starten"]);
+            type.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
+            if (Marshal.IsComObject(link)) Marshal.ReleaseComObject(link);
+        }
+        finally { if (Marshal.IsComObject(shell)) Marshal.ReleaseComObject(shell); }
     }
 
     protected override void ExitThreadCore()

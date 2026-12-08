@@ -10,4 +10,7 @@
   <ItemGroup Condition="'$(BundleArchive)' != ''">
     <EmbeddedResource Include="$(BundleArchive)" LogicalName="NZBstreamer.bundle.zip" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NZBstreamer.Core\NZBstreamer.Core.csproj" />
+  </ItemGroup>
 </Project>

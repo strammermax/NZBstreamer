@@ -18,3 +18,15 @@ public sealed class ControleInstellingenTests
         });
     }
 }
+
+public sealed class WindowsOpstartCommandoTests
+{
+    [Test]
+    public void MaaktEenGequoteCommandoMetEigenDatamap()
+    {
+        var executable = Path.Combine(Path.GetTempPath(), "NZBstreamer test", "nzbstreamer.exe");
+        var dataMap = Path.Combine(Path.GetTempPath(), "NZBstreamer data", "persoonlijk");
+        Assert.That(WindowsOpstartCommando.Maak(executable, dataMap), Is.EqualTo($"\"{Path.GetFullPath(executable)}\" --Data \"{Path.GetFullPath(dataMap)}\""));
+        Assert.That(WindowsOpstartCommando.Argumenten(dataMap), Is.EqualTo($"--Data \"{Path.GetFullPath(dataMap)}\""));
+    }
+}
