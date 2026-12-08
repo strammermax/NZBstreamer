@@ -6,25 +6,35 @@ import tseslint from 'typescript-eslint'
 import { globalIgnores } from 'eslint/config'
 
 export default tseslint.config([
-  globalIgnores(['dist']),
+  globalIgnores([
+    'dist',
+    'src/views/dashboards/**',
+    'src/views/user-profile/**',
+    'src/views/icons/**',
+    'src/views/tables/**',
+    'src/views/tanstack-tables/**',
+    'src/views/landing/**',
+    'src/views/auth/forgot-password/**',
+    'src/views/auth/lockscreen/**',
+    'src/views/auth/two-factor/**',
+    'src/views/error/**',
+    'src/views/other-pages/blank-page/**',
+  ]),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
       js.configs.recommended,
-      tseslint.configs.recommended,
+      ...tseslint.configs.recommendedTypeChecked,
       reactHooks.configs['recommended-latest'],
       reactRefresh.configs.vite,
     ],
     languageOptions: {
       ecmaVersion: 2020,
       globals: globals.browser,
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
     rules: {
-      '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-unused-vars': 'off',
       'react/no-unescaped-entities': 'off',
-      'react-hooks/exhaustive-deps': 'off',
-      'react-hooks/rules-of-hooks': 'off',
       'react-refresh/only-export-components': 'off',
       'no-empty': ['error', { allowEmptyCatch: true }],
     },

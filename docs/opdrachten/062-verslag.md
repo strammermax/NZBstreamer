@@ -62,3 +62,7 @@ archieven, wachtwoordvarianten en ontbrekende artikelen. NNTP-herstel na een ver
 `AnalysisLevel=latest`, `AnalysisMode=Recommended` en `EnforceCodeStyleInBuild=true` vond 28 meldingen op 13 regels
 (inclusief domein-exceptienamen en een bestaande SHA-1-compatibiliteitscontrole). Die zijn nog niet opgelost; de
 analyzerinstellingen zijn daarom niet aangezet en 062 blijft open.
+
+### Strenge ESLint-opschoning (tussenstand)
+
+De niet gebruikte SmartAdmin-demopagina's zijn uit de routes en navigatie verwijderd en uitgesloten van lint: dashboards, profiel, iconen, tabellen, landing, vergeten-wachtwoord, lockscreen, 2FA, extra foutpagina's en lege templatepagina. Met `recommendedTypeChecked` en de React-hooksregels actief zijn er nu 159 fouten en 10 waarschuwingen in 35 gebruikte bestanden (voorheen 232 fouten en 11 waarschuwingen in 46 bestanden). Dit voldoet nog niet aan nul meldingen; vooral `api/client.ts` bevat onveilige typen. De tijdelijke configuratiewijziging is niet als voltooide lintverbetering aangemerkt.
