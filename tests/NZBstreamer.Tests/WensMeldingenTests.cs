@@ -2,6 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using NZBstreamer.Core.Instellingen;
 using NZBstreamer.Server;
 
@@ -15,14 +18,15 @@ public class WensMeldingenTests
         var data = Directory.CreateTempSubdirectory("wens-kanalen-").FullName;
         try
         {
-            await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("Data", data).UseSetting("SpotSyncMinuten", "0"));
+            var nep = new FakeWensMeldingenVerzender();
+            await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => { b.UseSetting("Data", data).UseSetting("SpotSyncMinuten", "0"); b.ConfigureTestServices(s => { s.RemoveAll<IWensMeldingenVerzender>(); s.AddSingleton<IWensMeldingenVerzender>(nep); }); });
             using var client = factory.CreateClient();
             var standaard = await client.GetStringAsync("/api/instellingen/wensen-meldingen");
             Assert.That(standaard, Does.Contain("\"aan\":false"));
             using var opgeslagen = await client.PutAsJsonAsync("/api/instellingen/wensen-meldingen", new
             {
                 email = new { aan = false, host = "smtp.invalid", poort = 587, gebruiker = "user", afzender = "a@example.invalid", geadresseerde = "b@example.invalid", tls = true },
-                telegram = new { aan = false }, smtpWachtwoord = "fake-smtp-secret", telegramBotToken = "fake-telegram-secret", telegramChatId = "fake-chat"
+                telegram = new { aan = true }, smtpWachtwoord = "fake-smtp-secret", telegramBotToken = "fake-telegram-secret", telegramChatId = "fake-chat"
             });
             Assert.That(opgeslagen.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
             var opnieuw = await client.GetStringAsync("/api/instellingen/wensen-meldingen");
@@ -34,8 +38,9 @@ public class WensMeldingenTests
                 Assert.That(opnieuw, Does.Not.Contain("fake-telegram-secret"));
                 Assert.That(opnieuw, Does.Not.Contain("fake-chat"));
             });
-            using var geenVerzending = await client.PostAsJsonAsync("/api/instellingen/wensen-meldingen/test", new { kanaal = "telegram" });
-            Assert.That(geenVerzending.StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
+            using var testmelding = await client.PostAsJsonAsync("/api/instellingen/wensen-meldingen/test", new { kanaal = "telegram" });
+            Assert.That(testmelding.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(nep.Aantal, Is.EqualTo(1));
         }
         finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); Directory.Delete(data, true); }
     }
@@ -57,4 +62,10 @@ public class WensMeldingenTests
         }
         finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); Directory.Delete(data, true); }
     }
+}
+
+sealed class FakeWensMeldingenVerzender : IWensMeldingenVerzender
+{
+    public int Aantal { get; private set; }
+    public Task<bool> VerstuurAsync(string kanaal,string titel,string tekst,CancellationToken ct){Aantal++;return Task.FromResult(true);}
 }

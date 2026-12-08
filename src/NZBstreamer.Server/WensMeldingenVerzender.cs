@@ -4,7 +4,12 @@ using NZBstreamer.Core.Instellingen;
 
 namespace NZBstreamer.Server;
 
-public sealed class WensMeldingenVerzender(InstellingenOpslag opslag, ILogger<WensMeldingenVerzender> logger)
+public interface IWensMeldingenVerzender
+{
+    Task<bool> VerstuurAsync(string kanaal,string titel,string tekst,CancellationToken ct);
+}
+
+public sealed class WensMeldingenVerzender(InstellingenOpslag opslag, ILogger<WensMeldingenVerzender> logger) : IWensMeldingenVerzender
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
 

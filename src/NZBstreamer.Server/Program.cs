@@ -35,7 +35,7 @@ builder.Services.AddSingleton(_ =>
 builder.Services.AddSingleton<Verbindingen>();
 builder.Services.AddSingleton(sp => new VerbruikOpslag(data));
 builder.Services.AddSingleton(new MeldingenOpslag(data));
-builder.Services.AddSingleton<WensMeldingenVerzender>();
+builder.Services.AddSingleton<IWensMeldingenVerzender,WensMeldingenVerzender>();
 builder.Services.AddSingleton<NZBstreamer.Core.Nntp.IUsenetVerbruik>(sp => sp.GetRequiredService<VerbruikOpslag>());
 builder.Services.AddHostedService<VerbruikFlusher>();
 builder.Logging.Services.AddSingleton<ILoggerProvider>(sp => new PersistentLoggerProvider(sp.GetRequiredService<VerbruikOpslag>()));
@@ -503,7 +503,7 @@ app.MapDelete("/api/plugins/{id}", async (string id, bool? gegevens, PluginBehee
 app.MapGet("/api/kern/instellingen", (HttpRequest req, PluginBeheer beheer, PluginInstellingen opslag) =>
     beheer.VanToken(req.Headers["X-Plugin-Token"].FirstOrDefault()) is { } m ? Results.Ok(opslag.VoorPlugin(m)) : Results.Unauthorized());
 PluginManifest? KernPlugin(HttpRequest req, PluginBeheer beheer) => beheer.VanToken(req.Headers["X-Plugin-Token"].FirstOrDefault());
-app.MapPost("/api/kern/meldingen", async (HttpRequest req, PluginBeheer beheer, MeldingenOpslag opslag, WensMeldingenVerzender verzender, CancellationToken ct) =>
+app.MapPost("/api/kern/meldingen", async (HttpRequest req, PluginBeheer beheer, MeldingenOpslag opslag, IWensMeldingenVerzender verzender, CancellationToken ct) =>
 {
     if (KernPlugin(req, beheer) is null) return Results.Unauthorized();
     var m = await req.ReadFromJsonAsync(ServerJson.Default.MeldingAanmaken, ct);
@@ -685,7 +685,7 @@ app.MapPut("/api/instellingen/wensen-meldingen", (WensMeldingenWijziging w, Inst
     opslag.Bewaar(opslag.LeesInstellingen() with { WensMeldingen = new WensMeldingenInstellingen(w.Email.Aan, w.Email.Host, w.Email.Poort, w.Email.Gebruiker, w.Email.Afzender, w.Email.Geadresseerde, w.Email.Tls, w.Telegram.Aan) }, nieuw);
     return Results.NoContent();
 });
-app.MapPost("/api/instellingen/wensen-meldingen/test", async (WensMeldingTest v, InstellingenOpslag opslag, WensMeldingenVerzender verzender, CancellationToken ct) =>
+app.MapPost("/api/instellingen/wensen-meldingen/test", async (WensMeldingTest v, InstellingenOpslag opslag, IWensMeldingenVerzender verzender, CancellationToken ct) =>
 {
     if (v.Kanaal is not ("email" or "telegram")) return Results.BadRequest(new Melding("Kies email of telegram."));
     var i = opslag.LeesInstellingen().WensMeldingenOfStandaard; var g = opslag.LeesGeheimen();
