@@ -49,3 +49,7 @@ Nieuwe instellingen krijgen standaard `https://spotlist.store/spotnet/blacklist.
 ## 14. Omschrijving in de spotslijst
 
 TMDB-zoekresultaten worden serverzijdig in de bestaande SQLite-cache opgeslagen per genormaliseerde titel/jaar en taal. De spotslijst doet al één batch-aanroep voor maximaal 50 zichtbare spots; die respons bevatte het TMDB-overzicht al. De tabel toont dit nu onder de titel, afgekapt tot enkele regels; er komen geen extra TMDB-aanroepen bij.
+
+## Logo
+
+De ruimte tussen het afspeelicoon en NZBstreamer is vergroot van `gap-2` naar `gap-3`.
