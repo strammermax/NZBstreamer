@@ -1,0 +1,93 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using NZBstreamer.Core.Instellingen;
+using NZBstreamer.Core.Plugins;
+
+namespace NZBstreamer.Server;
+
+internal sealed record TestInrichting(string Gebruikersmodus = "een", TestBeheerder? Beheerder = null,
+    TestNieuwsserver? Nieuwsserver = null, TestMetadata? Metadata = null, string? DownloadMap = null,
+    TestSabnzbd? Sabnzbd = null, int DagenSpots = 30, TestPlugin[]? Plugins = null);
+internal sealed record TestBeheerder(string Naam, string Wachtwoord);
+internal sealed record TestNieuwsserver(string Host = "", int Poort = 563, bool Tls = true, string? Gebruiker = null, string? Wachtwoord = null, int MaxVerbindingen = 8);
+internal sealed record TestMetadata(string? TmdbSleutel = null, string? MdbListSleutel = null);
+internal sealed record TestSabnzbd(string Url = "", string? ApiSleutel = null);
+internal sealed record TestPlugin(string Zip, Dictionary<string, JsonElement>? Instellingen = null);
+
+internal static class InrichtingTestBestand
+{
+    public static string Pad(string basis, string? opgegeven)
+    {
+        var env = Environment.GetEnvironmentVariable("NZBSTREAMER_INRICHTING");
+        var waarde = !string.IsNullOrWhiteSpace(opgegeven) ? opgegeven : !string.IsNullOrWhiteSpace(env) ? env : Path.Combine(basis, "test.json");
+        return Path.GetFullPath(Path.IsPathRooted(waarde!) ? waarde! : Path.Combine(basis, waarde!));
+    }
+
+    public static async Task<(bool Gelukt, string? Fout)> ImporteerAsync(string dataMap, string pad)
+    {
+        var opslag = new InstellingenOpslag(dataMap);
+        if (opslag.HeeftBestaandeInstellingen || new GebruikersOpslag(dataMap).AccountsAan) return (false, "bestaande installatie");
+        if (!File.Exists(pad)) return (false, null);
+        try
+        {
+            var info = new FileInfo(pad);
+            if (info.Length > 1024 * 1024) return (false, "bestand: maximaal 1 MB");
+            var input = JsonSerializer.Deserialize(await File.ReadAllBytesAsync(pad), InrichtingJson.Default.TestInrichting);
+            if (input is null) return (false, "bestand: leeg of ongeldig");
+            var meerdere = input.Gebruikersmodus.Equals("meerdere", StringComparison.OrdinalIgnoreCase);
+            if (!meerdere && !input.Gebruikersmodus.Equals("een", StringComparison.OrdinalIgnoreCase)) return (false, "gebruikersmodus: kies een of meerdere");
+            if (meerdere && (input.Beheerder is null || !GebruikersOpslag.NaamGeldig(input.Beheerder.Naam) || !GebruikersOpslag.WachtwoordGeldig(input.Beheerder.Wachtwoord))) return (false, "beheerder: naam of wachtwoord ongeldig");
+            var nieuws = input.Nieuwsserver ?? new();
+            if (nieuws.Poort is < 1 or > 65535 || nieuws.MaxVerbindingen is < 2 or > 100) return (false, "nieuwsserver: poort of maximaal aantal verbindingen ongeldig");
+            if (input.DagenSpots is < 1 or > 3650) return (false, "dagenSpots: kies 1 tot en met 3650");
+            if (!string.IsNullOrWhiteSpace(nieuws.Host) && (string.IsNullOrWhiteSpace(nieuws.Gebruiker) != string.IsNullOrWhiteSpace(nieuws.Wachtwoord))) return (false, "nieuwsserver: gebruikersnaam en wachtwoord moeten samen zijn ingevuld");
+            var sab = input.Sabnzbd ?? new();
+            if (!string.IsNullOrWhiteSpace(sab.Url) && (!Uri.TryCreate(sab.Url, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(u.UserInfo) || !string.IsNullOrEmpty(u.Query))) return (false, "sabnzbd.url: gebruik een http(s)-adres zonder sleutel in de URL");
+            var downloadMap = string.IsNullOrWhiteSpace(input.DownloadMap) ? null : Path.GetFullPath(Path.IsPathRooted(input.DownloadMap) ? input.DownloadMap : Path.Combine(Path.GetDirectoryName(pad)!, input.DownloadMap));
+            var pluginPaths = new List<(TestPlugin Plugin, string Pad)>();
+            foreach (var plugin in input.Plugins ?? [])
+            {
+                if (string.IsNullOrWhiteSpace(plugin.Zip)) return (false, "plugins.zip: pad ontbreekt");
+                var zip = Path.GetFullPath(Path.IsPathRooted(plugin.Zip) ? plugin.Zip : Path.Combine(Path.GetDirectoryName(pad)!, plugin.Zip));
+                if (!File.Exists(zip)) return (false, "plugins.zip: bestand niet gevonden");
+                pluginPaths.Add((plugin, zip));
+            }
+
+            if (downloadMap is not null) Directory.CreateDirectory(downloadMap);
+            if (pluginPaths.Count > 0)
+            {
+                await using var beheer = new PluginBeheer(dataMap, () => "http://127.0.0.1:5000");
+                var instellingenPlugins = new PluginInstellingen(dataMap);
+                foreach (var (plugin, zip) in pluginPaths)
+                {
+                    await using var bestand = File.OpenRead(zip);
+                    var paket = await beheer.InstalleerAsync(bestand, starten: false);
+                    if (plugin.Instellingen is { Count: > 0 } waarden)
+                    {
+                        var fouten = instellingenPlugins.Bewaar(paket.Plugin, waarden);
+                        if (fouten.Count > 0) return (false, "plugins.instellingen: een of meer waarden zijn ongeldig");
+                    }
+                }
+            }
+            var instellingen = new Instellingen(new VerbindingInstellingen(nieuws.Host, nieuws.Poort, nieuws.Tls, LeegNaarNull(nieuws.Gebruiker), nieuws.MaxVerbindingen, 2),
+                new AchtergrondInstellingen(input.DagenSpots), Sabnzbd: new SabnzbdInstellingen(sab.Url, !string.IsNullOrWhiteSpace(sab.Url)),
+                Bijnaam: "Anoniem", DownloadMap: downloadMap);
+            opslag.Bewaar(instellingen, new Geheimen(NewsWachtwoord: LeegNaarNull(nieuws.Wachtwoord), TmdbSleutel: LeegNaarNull(input.Metadata?.TmdbSleutel),
+                CijferSleutel: LeegNaarNull(input.Metadata?.MdbListSleutel), SabnzbdApiSleutel: LeegNaarNull(sab.ApiSleutel)));
+            if (meerdere)
+            {
+                var gebruiker = new GebruikersOpslag(dataMap).EersteGebruiker(input.Beheerder!.Naam, input.Beheerder.Wachtwoord, System.Net.IPAddress.Loopback, null, [], new ReleaseVoorkeur());
+                if (gebruiker.Gebruiker is null) return (false, "beheerder: account kon niet worden aangemaakt");
+            }
+            return (true, null);
+        }
+        catch (JsonException) { return (false, "bestand: JSON ongeldig"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or PluginPakketFout) { return (false, "invoer: bestand, map of plugin kon niet worden verwerkt"); }
+    }
+
+    private static string? LeegNaarNull(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+}
+
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+[JsonSerializable(typeof(TestInrichting))]
+internal sealed partial class InrichtingJson : JsonSerializerContext;

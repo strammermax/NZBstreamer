@@ -18,7 +18,11 @@ if (args.Contains("--wizard", StringComparer.OrdinalIgnoreCase))
     var dataOptie = dataIndex >= 0 && dataIndex + 1 < args.Length ? args[dataIndex + 1] : null;
     var dataMap = dataOptie ?? args.FirstOrDefault(a => a.StartsWith("--Data=", StringComparison.OrdinalIgnoreCase))?.Split('=', 2)[1]
         ?? Path.Combine(AppContext.BaseDirectory, "data");
-    Environment.ExitCode = await new InstallatieWizard(Console.In, Console.Out).UitvoerenAsync(dataMap);
+    var wizard = new InstallatieWizard(Console.In, Console.Out);
+    var inrichtingIndex = Array.FindIndex(args, a => a.Equals("--inrichting", StringComparison.OrdinalIgnoreCase));
+    var inrichtingPad = inrichtingIndex >= 0 && inrichtingIndex + 1 < args.Length ? args[inrichtingIndex + 1] : null;
+    if (await wizard.ProbeerInrichtingBestandAsync(dataMap, inrichtingPad)) return;
+    Environment.ExitCode = await wizard.UitvoerenAsync(dataMap);
     return;
 }
 
@@ -29,6 +33,8 @@ builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResol
 builder.Services.AddOpenApi();
 
 var data = builder.Configuration["Data"] ?? Path.Combine(AppContext.BaseDirectory, "data");
+await new InstallatieWizard(Console.In, Console.Out).ProbeerInrichtingBestandAsync(data,
+    builder.Configuration["inrichting"] ?? Environment.GetCommandLineArgs().SkipWhile(a => !a.Equals("--inrichting", StringComparison.OrdinalIgnoreCase)).Skip(1).FirstOrDefault());
 builder.Services.AddSingleton(new InstellingenOpslag(data));
 builder.Services.AddSingleton(_ =>
 {

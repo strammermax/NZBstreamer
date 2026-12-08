@@ -1,0 +1,22 @@
+{
+  "gebruikersmodus": "een",
+  "nieuwsserver": {
+    "host": "news.example.invalid",
+    "poort": 563,
+    "tls": true,
+    "gebruiker": "vervang-mij",
+    "wachtwoord": "vervang-mij",
+    "maxVerbindingen": 6
+  },
+  "metadata": {
+    "tmdbSleutel": "",
+    "mdbListSleutel": ""
+  },
+  "downloadMap": "downloads",
+  "sabnzbd": {
+    "url": "",
+    "apiSleutel": ""
+  },
+  "dagenSpots": 30,
+  "plugins": []
+}

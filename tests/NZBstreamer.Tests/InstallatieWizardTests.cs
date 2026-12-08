@@ -8,6 +8,67 @@ namespace NZBstreamer.Tests;
 public class InstallatieWizardTests
 {
     [Test]
+    public async Task TestJson_ConfigureertNieuweInstallatieZonderGeheimenTeTonenEnOverschrijftNiet()
+    {
+        var root = Directory.CreateTempSubdirectory("wizard-test-json-").FullName;
+        try
+        {
+            var data = Path.Combine(root, "data");
+            var json = Path.Combine(root, "test.json");
+            var zipPath = Path.Combine(root, "demo.zip");
+            using (var zip = new ZipArchive(File.Create(zipPath), ZipArchiveMode.Create))
+            {
+                using (var writer = new StreamWriter(zip.CreateEntry("plugin.json").Open(), Encoding.UTF8)) writer.Write("""{"id":"demo","naam":"Demo","versie":"1","programma":"demo.exe","instellingen":[{"sleutel":"naam","soort":"tekst","label":"Naam"},{"sleutel":"token","soort":"geheim","label":"Token"}]}""");
+                using var executable = zip.CreateEntry("demo.exe").Open(); executable.WriteByte(1);
+            }
+            await File.WriteAllTextAsync(json, """{"gebruikersmodus":"meerdere","beheerder":{"naam":"beheer","wachtwoord":"wachtwoord-lang-genoeg"},"nieuwsserver":{"host":"news.example","poort":563,"tls":true,"gebruiker":"reader","wachtwoord":"news-secret","maxVerbindingen":6},"metadata":{"tmdbSleutel":"tmdb-secret","mdbListSleutel":"mdb-secret"},"downloadMap":"downloads","sabnzbd":{"url":"http://sab.local","apiSleutel":"sab-secret"},"dagenSpots":45,"plugins":[{"zip":"demo.zip","instellingen":{"naam":"Jan","token":"plugin-secret"}}]}""");
+            var output = new StringWriter();
+            var wizard = new InstallatieWizard(new StringReader(""), output);
+
+            Assert.That(await wizard.ProbeerInrichtingBestandAsync(data, json), Is.True);
+            var settings = new InstellingenOpslag(data);
+            Assert.Multiple(() =>
+            {
+                Assert.That(settings.LeesInstellingen().Verbindingen.Host, Is.EqualTo("news.example"));
+                Assert.That(settings.LeesInstellingen().AchtergrondOfStandaard.PeriodeDagen, Is.EqualTo(45));
+                Assert.That(settings.LeesInstellingen().SabnzbdOfStandaard.Url, Is.EqualTo("http://sab.local"));
+                Assert.That(settings.LeesGeheimen().NewsWachtwoord, Is.EqualTo("news-secret"));
+                Assert.That(settings.LeesGeheimen().TmdbSleutel, Is.EqualTo("tmdb-secret"));
+                Assert.That(settings.LeesGeheimen().CijferSleutel, Is.EqualTo("mdb-secret"));
+                Assert.That(settings.LeesGeheimen().SabnzbdApiSleutel, Is.EqualTo("sab-secret"));
+                Assert.That(new GebruikersOpslag(data).LijstGebruikers().Single().Naam, Is.EqualTo("beheer"));
+                var manifest = NZBstreamer.Core.Plugins.PluginCatalogus.Lees(Path.Combine(data, "plugins")).Plugins.Single();
+                var pluginWaarden = new NZBstreamer.Core.Plugins.PluginInstellingen(data).VoorPlugin(manifest);
+                Assert.That(pluginWaarden["naam"].GetString(), Is.EqualTo("Jan"));
+                Assert.That(pluginWaarden["token"].GetString(), Is.EqualTo("plugin-secret"));
+                Assert.That(output.ToString(), Does.Not.Contain("secret"));
+            });
+            await File.WriteAllTextAsync(json, "{}");
+            Assert.That(await wizard.ProbeerInrichtingBestandAsync(data, json), Is.False);
+            Assert.That(settings.LeesInstellingen().Verbindingen.Host, Is.EqualTo("news.example"));
+        }
+        finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); Directory.Delete(root, true); }
+    }
+
+    [Test]
+    public async Task TestJson_OngeldigeInvoerLaatWizardBeschikbaarEnSlaatNietsOp()
+    {
+        var root = Directory.CreateTempSubdirectory("wizard-test-json-invalid-").FullName;
+        try
+        {
+            var json = Path.Combine(root, "test.json");
+            await File.WriteAllTextAsync(json, """{"gebruikersmodus":"hacker","nieuwsserver":{"wachtwoord":"nooit-loggen"}}""");
+            var output = new StringWriter();
+            var wizard = new InstallatieWizard(new StringReader(""), output);
+            Assert.That(await wizard.ProbeerInrichtingBestandAsync(Path.Combine(root, "data"), json), Is.False);
+            Assert.That(File.Exists(Path.Combine(root, "data", "settings.json")), Is.False);
+            Assert.That(File.Exists(Path.Combine(root, "data", "secrets.json")), Is.False);
+            Assert.That(output.ToString(), Does.Contain("gebruikersmodus").And.Not.Contain("nooit-loggen"));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Test]
     public async Task ConsoleWizard_MaaktAdminEnBewaartOptioneleSleutelZonderGeheimTeTonen()
     {
         var data = Directory.CreateTempSubdirectory("wizard-console-").FullName;

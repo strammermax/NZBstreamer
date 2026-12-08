@@ -13,7 +13,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 - [ ] Praktijktest: RAR4 met wachtwoord, SABnzbd, online ondertitels, TMDB, Plex, Jellyfin, Kodi.
 - [ ] TMDB- en MDBList-sleutel invullen.
 - [ ] Licentie: AGPL-3.0 gekozen door de eigenaar (8 december). LICENSE toevoegen bij het openbaar maken, met een uitzondering voor de meegeleverde webclient (SmartAdmin) en een controle of alle gebruikte onderdelen met AGPL samengaan; daarna de repo openbaar zetten.
-- [ ] 060: plugins komen uit de releases van `strammermax/NZBstreamer` (besloten). Bouw de catalogus en de test.json/importstroom; ondertekening van de catalogus is nog niet besloten.
+- [ ] 060: eerste-start `test.json`-import met settings/secrets, downloadmap, SABnzbd en plugin-ZIP-instellingen is gebouwd. Catalogus uit releases van `strammermax/NZBstreamer`, versleutelde export in de eerste wizardstap en plugin-doelenkeuze ontbreken; ondertekeningssleutel blijft een eigenaarskeuze. Zie `opdrachten/060-verslag.md`.
 
 ## Codex (server en plugins) — zie `opdrachten/058-nachtlijst.md`
 
