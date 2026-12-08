@@ -28,6 +28,22 @@ sorteren, zoekveldkeuze, centrale blacklist, export en trailerknop staan daar no
 - [ ] Browsermelding bij een gevonden wens.
 - [ ] `PVA-verolg.md` en `funct-verschillend.md` bijwerken.
 
+## Vergeten (gevonden bij het nalopen van `funct-verschillend.md`)
+
+Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst of het echt ontbreekt.
+
+- [ ] Achtergebleven bij de nieuwe opmaak (stond in de oude schermen): favoriete spotters (markeren en filteren).
+- [ ] Steam-score, link en screenshots bij spellen (alleen in de oude schermen; de server lijkt niets van Steam te leveren).
+- [ ] Filteren op minimale score en op beginletter.
+- [ ] Bladeren door spots met Page Up/Down.
+- [ ] Bureaubladmeldingen bij nieuwe spots en gevonden wensen, met testknop.
+- [ ] Instellen welke downloadknoppen zichtbaar zijn (DDL, SABnzbd, NZB).
+- [ ] Posterweergave bij aanwijzen en markering van nieuwe spots.
+- [ ] Vensterformaat van speler en lezer instelbaar.
+- [ ] Usenet-controle: aantal gelijktijdige controles, apart voor de nacht.
+- [ ] Windows: automatisch starten, browser openen en snelkoppelingen (hoort bij opdracht 059).
+- [ ] Oude map `web/src/schermen` en `views/oud` opruimen zodra alles is overgezet.
+
 ## Later
 
 - [ ] Rest van 051: meldingen via Telegram of e-mail, wensen automatisch downloaden, betere versie ophalen, afleveringen volgen.
