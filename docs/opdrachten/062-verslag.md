@@ -19,3 +19,11 @@ Meting op Windows x64, Debug, na `dotnet test tests/NZBstreamer.Tests --no-resto
 | Source-generated JSON-contexten | laag of 0% | n.v.t. | Veel gegenereerde serialisatiecode wordt niet direct uitgevoerd; totaalpercentage onderschat daardoor gewone bronlogica deels. |
 
 Belangrijkste testgaten volgens deze meting: generieke `StreamerApp`, de pluginprocessen voor wensenlijst/muziek/boeken, fouttakken in routes en netwerk-/streamfouten. De hele-ketenstream- en browserrooktests zijn aparte volgende punten; deze dekkingsmeting bewijst ze niet.
+
+## Webtests (in uitvoering)
+
+Vitest, jsdom en Testing Library zijn toegevoegd met `npm test`; de aanmeldkaart heeft twee componenttests voor verzenden,
+foutweergave en de verwerkingsstatus. Die tests slagen. De gevraagde schermdekking (zoeken, detail, speler, downloads,
+boeken, muziek, wensenlijst, meldingen, geheiminstellingen en rechten) is hiermee nog niet compleet. Productiebuild slaagt;
+ESLint slaagt na verwijdering van één overbodige suppressie. De build meldt bestaande grote chunks. `npm install` meldde
+23 auditmeldingen (1 laag, 4 gemiddeld, 15 hoog, 3 kritiek); er is geen automatische dependency-upgrade uitgevoerd.

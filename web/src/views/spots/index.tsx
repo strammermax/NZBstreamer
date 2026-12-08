@@ -123,7 +123,7 @@ const SpotsPagina = () => {
         setBezig(false)
       })
     return () => afbreken.abort()
-  }, [sleutel, pagina]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sleutel, pagina])
 
   const zichtbaar = spots.filter((s) => toonSpot(s, weergave) && opPagina.every((f) => f.match!(s, spots)))
 
