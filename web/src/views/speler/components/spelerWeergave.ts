@@ -13,7 +13,8 @@ export function bewaarSpelerWeergave(waarde: SpelerWeergave) {
 }
 
 export function leesLaadschermTransparantie(): number {
-  const rauw = localStorage.getItem(SLEUTEL_LAADDOORZICHT)
+  let rauw: string | null
+  try { rauw = localStorage.getItem(SLEUTEL_LAADDOORZICHT) } catch { return STANDAARD_LAADTRANSPARANTIE }
   if (rauw === null) return STANDAARD_LAADTRANSPARANTIE
   const waarde = Number(rauw)
   return Number.isInteger(waarde) && waarde >= 0 && waarde <= 85 ? waarde : STANDAARD_LAADTRANSPARANTIE
@@ -21,5 +22,5 @@ export function leesLaadschermTransparantie(): number {
 
 export function bewaarLaadschermTransparantie(waarde: number) {
   const veilig = Number.isInteger(waarde) ? Math.min(85, Math.max(0, waarde)) : STANDAARD_LAADTRANSPARANTIE
-  localStorage.setItem(SLEUTEL_LAADDOORZICHT, String(veilig))
+  try { localStorage.setItem(SLEUTEL_LAADDOORZICHT, String(veilig)) } catch { /* opslag kan door browserinstellingen zijn geblokkeerd */ }
 }

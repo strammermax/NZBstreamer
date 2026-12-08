@@ -26,4 +26,10 @@ describe('transparantie laadscherm', () => {
     waarden.set('nzbstreamer.speler.laaddoorschijn', 'NaN')
     expect(leesLaadschermTransparantie()).toBe(STANDAARD_LAADTRANSPARANTIE)
   })
+
+  it('blijft werken als browseropslag ontbreekt of geblokkeerd is', () => {
+    vi.stubGlobal('localStorage', undefined)
+    expect(leesLaadschermTransparantie()).toBe(STANDAARD_LAADTRANSPARANTIE)
+    expect(() => bewaarLaadschermTransparantie(60)).not.toThrow()
+  })
 })
