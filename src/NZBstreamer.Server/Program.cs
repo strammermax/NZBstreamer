@@ -1701,6 +1701,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(GeenRuimte))]
 [JsonSerializable(typeof(MetadataDto))]
 [JsonSerializable(typeof(SteamSleutelStatus))]
+[JsonSerializable(typeof(SteamSleutelWijziging))]
 [JsonSerializable(typeof(NZBstreamer.Core.Metadata.TmdbTitelGegevens))]
 [JsonSerializable(typeof(NZBstreamer.Core.Metadata.MdbListCijfers))]
 [JsonSerializable(typeof(NZBstreamer.Core.Metadata.SteamSpelInfo))]

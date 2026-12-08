@@ -24,6 +24,7 @@ public class ServerTests
             Assert.That(antwoord.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(tekst, Does.Contain("/api/spots"));
             Assert.That(tekst, Does.Contain("/api/aanmelden"));
+            Assert.That(tekst, Does.Contain("/api/ik/steam-sleutel"));
         });
     }
 
