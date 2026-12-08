@@ -55,6 +55,13 @@ De plugin moet `GET /health` beantwoorden met 200; de server wacht daar maximaal
 - Alle `/api/kern/`-routes vereisen het eigen `X-Plugin-Token`, ook als accounts aan staan: `GET /api/kern/spots`
   (filters `categorie`, `groep`, `sinds`, `pagina`, `perPagina`), `/spots/beste?groep=`, `/spots/{messageId}`,
   `POST /spots/{messageId}/nzb`, `GET /nzb/{id}/bestand` en `POST /nzb/{id}/streamadres` (`{ url }`).
+- Het manifest kan `gebruikersRoutes` bevatten met `{ "methode": "GET", "pad": "/zoeken" }`-regels.
+  Alleen die routepatronen (met `{id}` als padsegment) zijn voor gewone gebruikers bereikbaar; andere pluginroutes
+  blijven beheerdersroutes. De kern verwijdert meegestuurde identiteit en geeft `X-NZB-Gebruiker-Id` door vanuit de
+  sessie (zonder accounts is dit `0`). Een plugin mag via `POST /api/kern/meldingen` een melding plaatsen met
+  `{ gebruikerId, soort, titel, tekst, link?, ernst?, poster?, oorzaak? }`. `GET /api/kern/tmdb/zoeken?tekst=&soort=`
+  (soort `film` of `serie`) geeft TMDB-treffers zonder de sleutel te tonen. De gebeurtenis `gebruiker-verwijderd`
+  bevat `gebruikerId`; ontvang die met `MapGebeurtenisMetGebruiker` uit de SDK.
 - Optioneel `gebeurtenissen: ["spots-nieuw"]` in het manifest meldt na een ophaalronde met nieuwe spots
   `POST /gebeurtenis` met `{ soort, aantal }`. De kern wacht maximaal vijf seconden en logt fouten.
 - `acties` bevat `{ id, label, icoon, bij, categorieen?, rol? }`; `bij` is `spot` of `nzb`, `rol` is `gebruiker`
@@ -100,3 +107,19 @@ De oude SABnzbd-routes en Instellingen-schermen blijven beschikbaar totdat de we
 ## Installatie-ZIP's maken
 `pwsh plugins.ps1` zet van elke plugin een ZIP in `dist/plugins/` voor deze PC (.NET 10 nodig). Kies die bij
 Plugins → "Plugin installeren". Bij een release (tag `v*`) staan er per platform AOT-ZIP's bij de GitHub-release.
+
+## Plugin "wensenlijst" (051)
+`src/Plugins/Wensenlijst`. De plugin bewaart wensen apart en per gebruiker. `GET /api/plugin/wensenlijst/zoeken?tekst=&soort=`
+geeft `{ tmdbBeschikbaar, resultaten: [{ tmdbId, soort, titel, jaar, omschrijving, releasedatum, poster, opWensenlijst, spotIds }] }`.
+`GET/POST/DELETE /api/plugin/wensenlijst/wensen` beheert de eigen wensen; toevoegen accepteert ook vrije tekst met jaar,
+resolutie en taal zonder TMDB. Een passende bestaande spot bij toevoegen of een nieuwe spot na `spots-nieuw` levert één
+`wens`-melding op. Spots moeten exact overeenkomen op titel en (als opgegeven) jaar; vervolgtitels tellen niet mee.
+
+## Meldingen (051, serverkant)
+`GET /api/meldingen?pagina=&perPagina=&soort=&gelezen=&zoek=&vanaf=&tot=` geeft
+`{ meldingen, ongelezen, perSoort, totaal, pagina, perPagina }`. Gebruik `PUT /api/meldingen/status` met
+`{ ids, gelezen }` voor meerdere tegelijk, `PUT /api/meldingen/gelezen/alles` voor alles gelezen, `DELETE
+/api/meldingen/{id}` voor één en `DELETE /api/meldingen/gelezen` om gelezen meldingen te wissen. `GET
+/api/meldingen/stroom` is een SSE-stroom die bij een wijziging `event: meldingen` met dezelfde paginavorm uitstuurt.
+`POST /api/meldingen/test` maakt lokaal een testbericht. De opslag is per gebruiker, ruimt meldingen na 90 dagen op en
+verwijdert de wensen en meldingen van verwijderde gebruikers.

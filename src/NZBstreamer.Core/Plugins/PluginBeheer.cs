@@ -93,13 +93,13 @@ public sealed class PluginBeheer : IAsyncDisposable
     public IReadOnlyList<(PluginManifest Manifest, Uri Adres)> Draaiende() => lopend.Values
         .Where(l => l.Klaar && l.Proces is { HasExited: false }).Select(l => (l.Manifest, new Uri($"http://127.0.0.1:{l.Poort}/"))).ToList();
 
-    public async Task MeldGebeurtenisAsync(string soort, int aantal, CancellationToken ct = default)
+    public async Task MeldGebeurtenisAsync(string soort, int aantal, CancellationToken ct = default, long? gebruikerId = null)
     {
         foreach (var (m, adres) in Draaiende().Where(x => x.Manifest.Gebeurtenissen?.Contains(soort) == true))
             try
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct); timeout.CancelAfter(TimeSpan.FromSeconds(5));
-                using var inhoud = JsonContent.Create(new PluginGebeurtenis(soort, aantal), PluginJson.Default.PluginGebeurtenis);
+                using var inhoud = JsonContent.Create(new PluginGebeurtenis(soort, aantal, gebruikerId), PluginJson.Default.PluginGebeurtenis);
                 using var antwoord = await http.PostAsync(new Uri(adres, "gebeurtenis"), inhoud, timeout.Token).ConfigureAwait(false);
                 if (!antwoord.IsSuccessStatusCode)
                 {

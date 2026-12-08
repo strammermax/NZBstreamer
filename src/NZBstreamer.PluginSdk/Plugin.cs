@@ -105,6 +105,17 @@ public static class Plugin
         return app;
     }
 
+    public static WebApplication MapGebeurtenisMetGebruiker(this WebApplication app, Func<string, int, long?, CancellationToken, Task> handler)
+    {
+        app.MapPost("/gebeurtenis", (RequestDelegate)(async ctx =>
+        {
+            var e = await System.Text.Json.JsonSerializer.DeserializeAsync(ctx.Request.Body, SdkJson.Default.Gebeurtenis, ctx.RequestAborted);
+            if (e is null) { ctx.Response.StatusCode = 400; return; }
+            await handler(e.Soort, e.Aantal, e.GebruikerId, ctx.RequestAborted); ctx.Response.StatusCode = 204;
+        }));
+        return app;
+    }
+
     public static WebApplication MapActie(this WebApplication app, string id, Func<ActieVerzoek, CancellationToken, Task<string>> handler)
         => app.MapActie(id, async (vraag, ct) => new PluginActieResult(await handler(vraag, ct)));
 
@@ -123,7 +134,7 @@ public static class Plugin
     }
 }
 
-public sealed record Gebeurtenis(string Soort, int Aantal);
+public sealed record Gebeurtenis(string Soort, int Aantal, long? GebruikerId = null);
 public sealed record ActieVerzoek(string? MessageId, string? NzbId);
 public sealed record ActieAntwoord(string Melding);
 public sealed record PluginActieResult(string Melding, int StatusCode = 200);

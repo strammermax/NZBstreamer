@@ -12,6 +12,7 @@
     <Project Path="src/Plugins/EmbyStreamer/EmbyStreamer.csproj" />
     <Project Path="src/Plugins/KodiStreamer/KodiStreamer.csproj" />
     <Project Path="src/Plugins/PlexStreamer/PlexStreamer.csproj" />
+    <Project Path="src/Plugins/Wensenlijst/Wensenlijst.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/NZBstreamer.Tests/NZBstreamer.Tests.csproj" />

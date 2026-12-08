@@ -15,10 +15,13 @@ public sealed record PluginManifest(
     IReadOnlyList<string>? Gebeurtenissen = null,
     string? Omschrijving = null,
     IReadOnlyList<PluginInstelling>? Instellingen = null,
-    IReadOnlyList<PluginActie>? Acties = null);
+    IReadOnlyList<PluginActie>? Acties = null,
+    IReadOnlyList<PluginGebruikersRoute>? GebruikersRoutes = null);
 
 public sealed record PluginActie(string Id, string Label, string Icoon, string Bij, IReadOnlyList<int>? Categorieen = null, string Rol = "beheerder");
-public sealed record PluginGebeurtenis(string Soort, int Aantal);
+/// <summary>Route uit plugin.json die ook voor aangemelde gewone gebruikers toegankelijk is.</summary>
+public sealed record PluginGebruikersRoute(string Methode, string Pad);
+public sealed record PluginGebeurtenis(string Soort, int Aantal, long? GebruikerId = null);
 
 /// <summary>
 /// Eén instelling uit het schema in plugin.json (3.1). De client bouwt er het formulier mee; de kern bewaart de waarden.
@@ -38,6 +41,7 @@ public sealed record PluginInstelling(
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, ReadCommentHandling = JsonCommentHandling.Skip)]
 [JsonSerializable(typeof(PluginManifest))]
 [JsonSerializable(typeof(PluginGebeurtenis))]
+[JsonSerializable(typeof(PluginGebruikersRoute))]
 [JsonSerializable(typeof(List<PluginManifest>))]
 [JsonSerializable(typeof(Dictionary<string, JsonElement>))]
 [JsonSerializable(typeof(PluginExport))]
@@ -98,6 +102,13 @@ public static class PluginCatalogus
             if (a.Bij is not ("spot" or "nzb")) return $"actie '{a.Id}' heeft onbekende bij '{a.Bij}'";
             if (a.Rol is not ("gebruiker" or "beheerder")) return $"actie '{a.Id}' heeft onbekende rol '{a.Rol}'";
             if (string.IsNullOrWhiteSpace(a.Label) || string.IsNullOrWhiteSpace(a.Icoon)) return $"actie '{a.Id}' mist label of icoon";
+        }
+        foreach (var r in m.GebruikersRoutes ?? [])
+        {
+            if (r.Methode is not ("GET" or "POST" or "PUT" or "PATCH" or "DELETE") ||
+                string.IsNullOrEmpty(r.Pad) || r.Pad[0] != '/' || r.Pad.Contains('?') || r.Pad.Contains('#') ||
+                r.Pad.Contains('\\') || r.Pad.Split('/').Any(s => s is "." or ".." || s.StartsWith('*')))
+                return $"gebruikersroute '{r.Methode} {r.Pad}' is ongeldig";
         }
         return null;
     }

@@ -34,6 +34,7 @@
     <ProjectReference Include="..\..\src\Plugins\EmbyStreamer\EmbyStreamer.csproj" Aliases="emby" />
     <ProjectReference Include="..\..\src\Plugins\KodiStreamer\KodiStreamer.csproj" Aliases="kodi" />
     <ProjectReference Include="..\..\src\Plugins\PlexStreamer\PlexStreamer.csproj" Aliases="plex" />
+    <ProjectReference Include="..\..\src\Plugins\Wensenlijst\Wensenlijst.csproj" Aliases="wensenlijst" />
   </ItemGroup>
 
 </Project>

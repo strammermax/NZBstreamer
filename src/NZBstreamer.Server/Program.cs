@@ -32,6 +32,7 @@ builder.Services.AddSingleton(_ =>
 });
 builder.Services.AddSingleton<Verbindingen>();
 builder.Services.AddSingleton(sp => new VerbruikOpslag(data));
+builder.Services.AddSingleton(new MeldingenOpslag(data));
 builder.Services.AddSingleton<NZBstreamer.Core.Nntp.IUsenetVerbruik>(sp => sp.GetRequiredService<VerbruikOpslag>());
 builder.Services.AddHostedService<VerbruikFlusher>();
 builder.Logging.Services.AddSingleton<ILoggerProvider>(sp => new PersistentLoggerProvider(sp.GetRequiredService<VerbruikOpslag>()));
@@ -81,6 +82,22 @@ builder.Services.AddSingleton(sp => new PluginBeheer(data, () =>
 }, (tekst, fout) => sp.GetRequiredService<ILogger<PluginBeheer>>().LogError(fout, "{PluginFout}", tekst)));
 var app = builder.Build();
 
+bool PluginGebruikerPad(string path, string method)
+{
+    var delen = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+    if (delen.Length < 3 || delen[0] != "api" || delen[1] != "plugin") return false;
+    var manifest = PluginCatalogus.Lees(Path.Combine(data, "plugins")).Plugins.FirstOrDefault(p => p.Id == delen[2]);
+    if (manifest is null) return false;
+    var gevraagd = "/" + string.Join('/', delen.Skip(3));
+    return (manifest.GebruikersRoutes ?? []).Any(r => r.Methode.Equals(method, StringComparison.OrdinalIgnoreCase) && PastRoute(r.Pad, gevraagd));
+
+    static bool PastRoute(string patroon, string pad)
+    {
+        var a = patroon.Split('/', StringSplitOptions.RemoveEmptyEntries); var b = pad.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return a.Length == b.Length && a.Zip(b).All(x => x.First.StartsWith('{') && x.First.EndsWith('}') ? x.Second.Length > 0 : x.First == x.Second);
+    }
+}
+
 app.Use(async (ctx, next) =>
 {
     var opslag = ctx.RequestServices.GetRequiredService<GebruikersOpslag>();
@@ -109,18 +126,19 @@ app.Use(async (ctx, next) =>
     try
     {
         var actiesRoute = pad == "/api/plugins/acties" || pad.StartsWith("/api/plugins/acties/", StringComparison.Ordinal);
-        var gebruikerRoute = pad.StartsWith("/api/gebruikers", StringComparison.Ordinal) || pad.StartsWith("/api/plugins", StringComparison.Ordinal) && !actiesRoute
+        var pluginGebruikerRoute = PluginGebruikerPad(pad, ctx.Request.Method);
+        var gebruikerRoute = pad.StartsWith("/api/gebruikers", StringComparison.Ordinal) || pad.StartsWith("/api/plugins", StringComparison.Ordinal) && !actiesRoute && !pluginGebruikerRoute
             || pad.StartsWith("/api/instellingen", StringComparison.Ordinal) || pad.StartsWith("/api/wachtwoorden", StringComparison.Ordinal)
             || pad.StartsWith("/api/verbruik", StringComparison.Ordinal) || pad.StartsWith("/api/logboek", StringComparison.Ordinal)
             || pad.StartsWith("/api/spots/geblokkeerd", StringComparison.Ordinal) || pad == "/api/spots/sync" && !HttpMethods.IsGet(ctx.Request.Method)
-            || pad.StartsWith("/api/plugin/", StringComparison.Ordinal);
+            || pad.StartsWith("/api/plugin/", StringComparison.Ordinal) && !pluginGebruikerRoute;
         gebruikerRoute |= pad == "/api/bibliotheek/herstellen";
-        var eigenRoute = pad.StartsWith("/api/ik/", StringComparison.Ordinal) || pad.StartsWith("/api/sleutels", StringComparison.Ordinal);
+        var eigenRoute = pad.StartsWith("/api/ik/", StringComparison.Ordinal) || pad.StartsWith("/api/sleutels", StringComparison.Ordinal) || pad.StartsWith("/api/meldingen", StringComparison.Ordinal);
         var gedeeld = pad.StartsWith("/api/spots", StringComparison.Ordinal) || pad.StartsWith("/api/nzb", StringComparison.Ordinal)
             || pad.StartsWith("/api/stream", StringComparison.Ordinal) || pad.StartsWith("/api/download", StringComparison.Ordinal)
             || pad.StartsWith("/api/bibliotheek", StringComparison.Ordinal) || pad.StartsWith("/api/sabnzbd", StringComparison.Ordinal)
             || pad.StartsWith("/api/beschikbaarheid", StringComparison.Ordinal);
-        gedeeld |= actiesRoute;
+        gedeeld |= actiesRoute || pluginGebruikerRoute;
         var streamId = pad.StartsWith("/api/stream/", StringComparison.Ordinal) ? Uri.UnescapeDataString(pad[12..].Split('/', StringSplitOptions.RemoveEmptyEntries)[0]) : null;
         if (sessie.IsApiSleutel && (streamId is null || sessie.Scope is null ||
             !(string.Equals(sessie.Scope, "bibliotheek:" + streamId, StringComparison.Ordinal) || sessie.Scope.StartsWith("bibliotheek:" + streamId + ":plugin:", StringComparison.Ordinal)))) { ctx.Response.StatusCode = 403; return; }
@@ -178,6 +196,34 @@ app.MapGet("/api/verbruik", (int? pagina, int? perPagina, VerbruikOpslag v) => R
 app.MapGet("/api/logboek", (string? niveau,string? zoek,int? aantal,int? minuten,VerbruikOpslag v) => Results.Ok(v.Logs(niveau,zoek,Math.Clamp(aantal ?? 200,1,1000),minuten)));
 app.MapGet("/api/logboek/bestand", (string? niveau,string? zoek,int? aantal,int? minuten,VerbruikOpslag v) => Results.Text(string.Join(Environment.NewLine,v.Logs(niveau,zoek,Math.Clamp(aantal ?? 1000,1,1000),minuten).Select(x=>$"{DateTimeOffset.FromUnixTimeMilliseconds(x.Tijd):O} [{x.Niveau}] {x.Bron}: {x.Tekst}")),"text/plain; charset=utf-8"));
 
+long MeldingenGebruiker(HttpContext ctx, GebruikersOpslag users) => users.AccountsAan
+    ? ((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id : 0;
+app.MapGet("/api/meldingen", (HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag, int? pagina, int? perPagina, string? soort, bool? gelezen, string? zoek, DateTimeOffset? vanaf, DateTimeOffset? tot) =>
+    opslag.Lees(MeldingenGebruiker(ctx, users), Math.Clamp(pagina ?? 1, 1, 100000), Math.Clamp(perPagina ?? 50, 1, 200), soort, gelezen, zoek, vanaf, tot));
+app.MapPut("/api/meldingen/gelezen", (MeldingenWijziging w, HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag) => { opslag.Markeer(MeldingenGebruiker(ctx, users), w.Ids, true); return Results.NoContent(); });
+app.MapPut("/api/meldingen/status", (MeldingenStatusWijziging w, HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag) => { opslag.Markeer(MeldingenGebruiker(ctx, users), w.Ids, w.Gelezen); return Results.NoContent(); });
+app.MapPut("/api/meldingen/gelezen/alles", (HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag) => { opslag.Markeer(MeldingenGebruiker(ctx, users), null, true); return Results.NoContent(); });
+app.MapDelete("/api/meldingen/gelezen", (HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag) => { opslag.WisGelezen(MeldingenGebruiker(ctx, users)); return Results.NoContent(); });
+app.MapDelete("/api/meldingen/{id:long}", (long id, HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag) => opslag.Verwijder(MeldingenGebruiker(ctx, users), id) ? Results.NoContent() : Results.NotFound());
+app.MapPost("/api/meldingen/test", (HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag) => Results.Ok(new { id = opslag.VoegToe(new MeldingAanmaken(MeldingenGebruiker(ctx, users), "test", "Testmelding", "Meldingen werken.", Ernst: "info")) }));
+app.MapGet("/api/meldingen/stroom", async (HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag) =>
+{
+    ctx.Response.ContentType = "text/event-stream"; ctx.Response.Headers.CacheControl = "no-cache";
+    string? vorige = null;
+    try
+    {
+        while (!ctx.RequestAborted.IsCancellationRequested)
+        {
+            var pagina = opslag.Lees(MeldingenGebruiker(ctx, users), 1, 50, null, null, null);
+            var json = JsonSerializer.Serialize(pagina, ServerJson.Default.MeldingenPagina);
+            if (!string.Equals(json, vorige, StringComparison.Ordinal))
+            { await ctx.Response.WriteAsync("event: meldingen\ndata: " + json + "\n\n", ctx.RequestAborted); await ctx.Response.Body.FlushAsync(ctx.RequestAborted); vorige = json; }
+            await Task.Delay(TimeSpan.FromSeconds(15), ctx.RequestAborted);
+        }
+    }
+    catch (OperationCanceledException) { }
+});
+
 app.MapGet("/api/aanmelden/status", (HttpContext ctx, GebruikersOpslag opslag) =>
 {
     var g = ctx.Items[GebruikersOpslag.ContextSleutel] as GebruikerSessie;
@@ -215,7 +261,13 @@ app.MapPut("/api/gebruikers/{id:long}", (long id, GebruikerWijziging v, Gebruike
     var r = opslag.WijzigGebruiker(id, v);
     return r.Gebruiker is null ? Results.BadRequest(new Melding(r.Fout ?? "Gebruiker wijzigen is mislukt.")) : Results.Ok(new GebruikerInfo(r.Gebruiker.Id, r.Gebruiker.Naam, r.Gebruiker.Rol));
 });
-app.MapDelete("/api/gebruikers/{id:long}", (long id, GebruikersOpslag opslag) => opslag.VerwijderGebruiker(id) is { } fout ? Results.Conflict(new Melding(fout)) : Results.NoContent());
+app.MapDelete("/api/gebruikers/{id:long}", async (long id, GebruikersOpslag opslag, MeldingenOpslag meldingen, PluginBeheer plugins) =>
+{
+    if (opslag.VerwijderGebruiker(id) is { } fout) return Results.Conflict(new Melding(fout));
+    meldingen.WisGebruiker(id);
+    await plugins.MeldGebeurtenisAsync("gebruiker-verwijderd", 1, gebruikerId: id);
+    return Results.NoContent();
+});
 app.MapGet("/api/ik/instellingen", (HttpContext ctx, GebruikersOpslag opslag) => opslag.LeesVoorkeuren(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id));
 app.MapPut("/api/ik/instellingen", (GebruikersVoorkeurenWijziging v, HttpContext ctx, GebruikersOpslag opslag) => { opslag.BewaarVoorkeuren(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id, v); return Results.NoContent(); });
 app.MapPut("/api/ik/wachtwoord", (WachtwoordWijziging v, HttpContext ctx, GebruikersOpslag opslag) => opslag.WachtwoordWijzigen(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id, v.Oud, v.Nieuw) ? Results.NoContent() : Results.BadRequest(new Melding("Wachtwoord ongeldig of huidig wachtwoord onjuist.")));
@@ -427,11 +479,28 @@ app.MapDelete("/api/plugins/{id}", async (string id, bool? gegevens, PluginBehee
 app.MapGet("/api/kern/instellingen", (HttpRequest req, PluginBeheer beheer, PluginInstellingen opslag) =>
     beheer.VanToken(req.Headers["X-Plugin-Token"].FirstOrDefault()) is { } m ? Results.Ok(opslag.VoorPlugin(m)) : Results.Unauthorized());
 PluginManifest? KernPlugin(HttpRequest req, PluginBeheer beheer) => beheer.VanToken(req.Headers["X-Plugin-Token"].FirstOrDefault());
-app.MapGet("/api/kern/spots", (HttpRequest req, PluginBeheer beheer, SpotIndex index, string? categorie, string? groep, string? sinds, int? pagina, int? perPagina) =>
+app.MapPost("/api/kern/meldingen", async (HttpRequest req, PluginBeheer beheer, MeldingenOpslag opslag, CancellationToken ct) =>
+{
+    if (KernPlugin(req, beheer) is null) return Results.Unauthorized();
+    var m = await req.ReadFromJsonAsync(ServerJson.Default.MeldingAanmaken, ct);
+    return m is null ? Results.BadRequest() : Results.Ok(new { id = opslag.VoegToe(m) });
+});
+app.MapGet("/api/kern/spots", (HttpRequest req, PluginBeheer beheer, SpotIndex index, string? tekst, string? categorie, string? groep, string? sinds, int? pagina, int? perPagina) =>
 {
     if (KernPlugin(req, beheer) is null) return Results.Unauthorized();
     DateTimeOffset? vanaf = DateTimeOffset.TryParse(sinds, out var datum) ? datum : null;
-    return Results.Ok(index.Zoek(new SpotZoekVraag(Categorie: int.TryParse(categorie, out var c) ? c : null, Groep: groep, Pagina: pagina ?? 1, PerPagina: perPagina ?? 50, Gegroepeerd: groep is not null, Sinds: vanaf)));
+    return Results.Ok(index.Zoek(new SpotZoekVraag(Tekst: tekst, Categorie: int.TryParse(categorie, out var c) ? c : null, Groep: groep, Pagina: pagina ?? 1, PerPagina: perPagina ?? 50, Gegroepeerd: groep is not null, Sinds: vanaf)));
+});
+app.MapGet("/api/kern/tmdb/zoeken", async (HttpRequest req, PluginBeheer beheer, InstellingenOpslag settings, NZBstreamer.Core.Metadata.Tmdb tmdb, CancellationToken ct) =>
+{
+    if (KernPlugin(req, beheer) is null) return Results.Unauthorized();
+    var tekst=req.Query["tekst"].FirstOrDefault(); var soort=req.Query["soort"].FirstOrDefault();
+    if(string.IsNullOrWhiteSpace(tekst))return Results.BadRequest(new Melding("Zoektekst ontbreekt."));
+    if (!settings.LeesInstellingen().MetadataOfStandaard.Aan || !tmdb.Ingesteld) return Results.StatusCode(503);
+    try { return Results.Json(await tmdb.ZoekLijstAsync(tekst, soort, ct), ServerJson.Default.IReadOnlyListTmdbTreffer); }
+    catch (NZBstreamer.Core.Metadata.TmdbFout e) { return Results.Json(new Melding("TMDB zoeken is niet beschikbaar."), ServerJson.Default.Melding, statusCode: e.Status == System.Net.HttpStatusCode.Unauthorized ? 503 : 502); }
+    catch (HttpRequestException) { return Results.Json(new Melding("TMDB zoeken is niet beschikbaar."), ServerJson.Default.Melding, statusCode: 502); }
+    catch (ArgumentException) { return Results.BadRequest(new Melding("Ongeldige zoeksoort.")); }
 });
 app.MapGet("/api/kern/spots/beste", (HttpRequest req, PluginBeheer beheer, SpotIndex index, string? groep, InstellingenOpslag instellingen) =>
     KernPlugin(req, beheer) is null ? Results.Unauthorized() : string.IsNullOrEmpty(groep) ? Results.BadRequest() : ReleaseKeuze.Kies(index.Zoek(new SpotZoekVraag(Groep: groep, PerPagina: 200)).Spots, instellingen.LeesInstellingen().ReleaseOfStandaard) is { } beste ? Results.Ok(beste) : Results.NotFound());
@@ -487,6 +556,12 @@ app.Map("/api/plugin/{id}/{**pad}", async (string id, string? pad, HttpContext c
     }
     foreach (var k in new[] { "Accept", "Accept-Language", "Range" })
         if (ctx.Request.Headers.TryGetValue(k, out var w)) vraag.Headers.TryAddWithoutValidation(k, (IEnumerable<string>)w!);
+    if (PluginGebruikerPad(ctx.Request.Path, ctx.Request.Method))
+    {
+        var user = ctx.Items[GebruikersOpslag.ContextSleutel] as GebruikerSessie;
+        var users = ctx.RequestServices.GetRequiredService<GebruikersOpslag>();
+        vraag.Headers.TryAddWithoutValidation("X-NZB-Gebruiker-Id", (users.AccountsAan ? user?.Gebruiker.Id : 0)?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "0");
+    }
     using var antwoord = await pluginHttp.SendAsync(vraag, HttpCompletionOption.ResponseHeadersRead, ctx.RequestAborted);
     ctx.Response.StatusCode = (int)antwoord.StatusCode;
     foreach (var (k, w) in antwoord.Content.Headers) if (k is "Content-Type" or "Content-Length" or "Content-Range" or "Content-Disposition") ctx.Response.Headers[k] = w.ToArray();
@@ -1303,6 +1378,14 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(ArchiefInhoud))]
 [JsonSerializable(typeof(SpotExtra))]
 [JsonSerializable(typeof(List<SpotInfo>))]
+[JsonSerializable(typeof(ServerMelding))]
+[JsonSerializable(typeof(MeldingenPagina))]
+[JsonSerializable(typeof(IReadOnlyDictionary<string, int>))]
+[JsonSerializable(typeof(MeldingenWijziging))]
+[JsonSerializable(typeof(MeldingenStatusWijziging))]
+[JsonSerializable(typeof(MeldingAanmaken))]
+[JsonSerializable(typeof(NZBstreamer.Core.Metadata.TmdbTreffer))]
+[JsonSerializable(typeof(IReadOnlyList<NZBstreamer.Core.Metadata.TmdbTreffer>))]
 internal sealed partial class ServerJson : JsonSerializerContext;
 
 public partial class Program;

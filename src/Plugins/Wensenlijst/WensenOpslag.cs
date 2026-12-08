@@ -1,0 +1,88 @@
+using Microsoft.Data.Sqlite;
+using System.Text.Json.Serialization;
+
+namespace NZBstreamer.Plugins.Wensenlijst;
+
+public sealed record Wens(long Id, long? TmdbId, string Titel, int? Jaar, string Soort, string? Poster,
+    string? Omschrijving, string? Resolutie, string? Taal, bool Gevonden, string? SpotId, DateTimeOffset Aangemaakt,
+    [property: JsonIgnore] long GebruikerId = 0);
+public sealed record WensAanmaken(long? TmdbId, string Titel, int? Jaar, string Soort, string? Poster = null,
+    string? Omschrijving = null, string? Resolutie = null, string? Taal = null);
+public sealed record ZoekTreffer(long TmdbId, string Soort, string Titel, int? Jaar, string? Omschrijving,
+    string? Releasedatum, string? Poster, bool OpWensenlijst, IReadOnlyList<string> SpotIds);
+public sealed record ZoekAntwoord(bool TmdbBeschikbaar, IReadOnlyList<ZoekTreffer> Resultaten);
+public sealed record PluginMeldingAanmaken(long GebruikerId, string Soort, string Titel, string Tekst,
+    string? Link, string Ernst, string? Poster, string? Oorzaak);
+
+public static class WensMatch
+{
+    public static bool Past(Wens wens, string releasetitel)
+    {
+        var info = NZBstreamer.Core.Spotnet.ReleaseNaam.Lees(releasetitel);
+        if (wens.Soort == "serie" && info.Seizoen is null || wens.Soort == "film" && info.Seizoen is not null) return false;
+        if (Normaal(info.Titel) != Normaal(wens.Titel) || wens.Soort == "film" && wens.Jaar is { } jaar && info.Jaar != jaar) return false;
+        if (wens.Resolutie is { Length: > 0 } minimum &&
+            (!int.TryParse(new string(minimum.TakeWhile(char.IsDigit).ToArray()), out var min) ||
+             !int.TryParse(new string((info.Resolutie ?? "").TakeWhile(char.IsDigit).ToArray()), out var actueel) || actueel < min)) return false;
+        return wens.Taal is null || Normaal(releasetitel).Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(Normaal(wens.Taal), StringComparer.Ordinal);
+    }
+
+    public static bool Past(string releasetitel, string soort, string titel, int? jaar)
+    {
+        var info=NZBstreamer.Core.Spotnet.ReleaseNaam.Lees(releasetitel);
+        if (soort=="serie" && info.Seizoen is null || soort=="film" && info.Seizoen is not null)return false;
+        return Normaal(info.Titel)==Normaal(titel) && (soort=="serie" || jaar is null || info.Jaar==jaar);
+    }
+
+    private static string Normaal(string s)
+    {
+        var b=new System.Text.StringBuilder();
+        foreach(var c in s.ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD))
+            if(System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c)==System.Globalization.UnicodeCategory.NonSpacingMark) continue;
+            else if(char.IsLetterOrDigit(c)) b.Append(c); else if(b.Length>0&&b[^1]!=' ') b.Append(' ');
+        return b.ToString().Trim();
+    }
+}
+
+public sealed class WensenOpslag
+{
+    private readonly string connectie;
+    public WensenOpslag(string map)
+    {
+        Directory.CreateDirectory(map);
+        connectie = new SqliteConnectionStringBuilder { DataSource = Path.Combine(map, "wensen.db"), Pooling = false }.ToString();
+        using var c=Open(); using var cmd=c.CreateCommand(); cmd.CommandText="""
+            PRAGMA journal_mode=WAL;
+            CREATE TABLE IF NOT EXISTS wensen(id INTEGER PRIMARY KEY AUTOINCREMENT, gebruiker_id INTEGER NOT NULL,
+              tmdb_id INTEGER, titel TEXT NOT NULL, jaar INTEGER, soort TEXT NOT NULL, poster TEXT, omschrijving TEXT,
+              resolutie TEXT, taal TEXT, gevonden INTEGER NOT NULL DEFAULT 0, spot_id TEXT, aangemaakt INTEGER NOT NULL);
+            CREATE UNIQUE INDEX IF NOT EXISTS wensen_tmdb ON wensen(gebruiker_id,tmdb_id,soort) WHERE tmdb_id IS NOT NULL;
+            CREATE TABLE IF NOT EXISTS treffers(wens_id INTEGER NOT NULL, spot_id TEXT NOT NULL, PRIMARY KEY(wens_id,spot_id));
+            CREATE TABLE IF NOT EXISTS status(sleutel TEXT PRIMARY KEY, waarde TEXT NOT NULL);
+            """; cmd.ExecuteNonQuery();
+    }
+    private SqliteConnection Open(){var c=new SqliteConnection(connectie);c.Open();return c;}
+    public List<Wens> Lijst(long uid)
+    { using var c=Open(); using var cmd=c.CreateCommand(); cmd.CommandText="SELECT id,tmdb_id,titel,jaar,soort,poster,omschrijving,resolutie,taal,gevonden,spot_id,aangemaakt,gebruiker_id FROM wensen WHERE gebruiker_id=$u ORDER BY aangemaakt DESC,id DESC";cmd.Parameters.AddWithValue("$u",uid);using var r=cmd.ExecuteReader();var l=new List<Wens>();while(r.Read())l.Add(Lees(r));return l; }
+    private static Wens Lees(SqliteDataReader r)=>new(r.GetInt64(0),r.IsDBNull(1)?null:r.GetInt64(1),r.GetString(2),r.IsDBNull(3)?null:r.GetInt32(3),r.GetString(4),r.IsDBNull(5)?null:r.GetString(5),r.IsDBNull(6)?null:r.GetString(6),r.IsDBNull(7)?null:r.GetString(7),r.IsDBNull(8)?null:r.GetString(8),r.GetInt32(9)!=0,r.IsDBNull(10)?null:r.GetString(10),new DateTimeOffset(r.GetInt64(11),TimeSpan.Zero),r.GetInt64(12));
+    public Wens? Haal(long uid,long id){using var c=Open();using var cmd=c.CreateCommand();cmd.CommandText="SELECT id,tmdb_id,titel,jaar,soort,poster,omschrijving,resolutie,taal,gevonden,spot_id,aangemaakt,gebruiker_id FROM wensen WHERE gebruiker_id=$u AND id=$i";cmd.Parameters.AddWithValue("$u",uid);cmd.Parameters.AddWithValue("$i",id);using var r=cmd.ExecuteReader();return r.Read()?Lees(r):null;}
+    public long VoegToe(long uid,WensAanmaken w)
+    {
+        if(uid<0||string.IsNullOrWhiteSpace(w.Titel)||w.Titel.Length>250||w.Soort is not("film" or "serie")||w.Jaar is <1880 or >2200||w.TmdbId is <=0||w.Resolutie is {Length:>20}||w.Taal is {Length:>80}) throw new ArgumentException("Wens is ongeldig.");
+        using var c=Open();
+        if(w.TmdbId is null)
+        {
+            using var bestaand=c.CreateCommand();bestaand.CommandText="SELECT id FROM wensen WHERE gebruiker_id=$u AND tmdb_id IS NULL AND titel=$ti COLLATE NOCASE AND jaar IS $j AND soort=$s";bestaand.Parameters.AddWithValue("$u",uid);bestaand.Parameters.AddWithValue("$ti",w.Titel.Trim());bestaand.Parameters.AddWithValue("$j",(object?)w.Jaar??DBNull.Value);bestaand.Parameters.AddWithValue("$s",w.Soort);if(bestaand.ExecuteScalar() is { } oud)return Convert.ToInt64(oud);
+        }
+        using var cmd=c.CreateCommand();cmd.CommandText="INSERT INTO wensen(gebruiker_id,tmdb_id,titel,jaar,soort,poster,omschrijving,resolutie,taal,aangemaakt) VALUES($u,$tm,$ti,$j,$s,$p,$o,$r,$l,$n) ON CONFLICT(gebruiker_id,tmdb_id,soort) WHERE tmdb_id IS NOT NULL DO NOTHING RETURNING id";
+        cmd.Parameters.AddWithValue("$u",uid);cmd.Parameters.AddWithValue("$tm",(object?)w.TmdbId??DBNull.Value);cmd.Parameters.AddWithValue("$ti",w.Titel.Trim());cmd.Parameters.AddWithValue("$j",(object?)w.Jaar??DBNull.Value);cmd.Parameters.AddWithValue("$s",w.Soort);cmd.Parameters.AddWithValue("$p",(object?)w.Poster??DBNull.Value);cmd.Parameters.AddWithValue("$o",(object?)w.Omschrijving??DBNull.Value);cmd.Parameters.AddWithValue("$r",(object?)w.Resolutie??DBNull.Value);cmd.Parameters.AddWithValue("$l",(object?)w.Taal??DBNull.Value);cmd.Parameters.AddWithValue("$n",DateTimeOffset.UtcNow.UtcTicks);
+        var id=cmd.ExecuteScalar();if(id is not null)return Convert.ToInt64(id);
+        using var find=c.CreateCommand();find.CommandText="SELECT id FROM wensen WHERE gebruiker_id=$u AND tmdb_id=$tm AND soort=$s";find.Parameters.AddWithValue("$u",uid);find.Parameters.AddWithValue("$tm",(object?)w.TmdbId??DBNull.Value);find.Parameters.AddWithValue("$s",w.Soort);return Convert.ToInt64(find.ExecuteScalar());
+    }
+    public bool Verwijder(long uid,long id){using var c=Open();using var cmd=c.CreateCommand();cmd.CommandText="DELETE FROM wensen WHERE id=$i AND gebruiker_id=$u";cmd.Parameters.AddWithValue("$i",id);cmd.Parameters.AddWithValue("$u",uid);return cmd.ExecuteNonQuery()>0;}
+    public List<Wens> Alle(){using var c=Open();using var cmd=c.CreateCommand();cmd.CommandText="SELECT id,tmdb_id,titel,jaar,soort,poster,omschrijving,resolutie,taal,gevonden,spot_id,aangemaakt,gebruiker_id FROM wensen WHERE gevonden=0";using var r=cmd.ExecuteReader();var l=new List<Wens>();while(r.Read())l.Add(Lees(r));return l;}
+    public bool MarkeerTreffer(long wensId,string spotId){using var c=Open();using var tx=c.BeginTransaction();using var ins=c.CreateCommand();ins.Transaction=tx;ins.CommandText="INSERT OR IGNORE INTO treffers(wens_id,spot_id) VALUES($w,$s)";ins.Parameters.AddWithValue("$w",wensId);ins.Parameters.AddWithValue("$s",spotId);if(ins.ExecuteNonQuery()==0)return false;using var upd=c.CreateCommand();upd.Transaction=tx;upd.CommandText="UPDATE wensen SET gevonden=1,spot_id=$s WHERE id=$w";upd.Parameters.AddWithValue("$s",spotId);upd.Parameters.AddWithValue("$w",wensId);upd.ExecuteNonQuery();tx.Commit();return true;}
+    public long? LaatsteSync(){using var c=Open();using var cmd=c.CreateCommand();cmd.CommandText="SELECT waarde FROM status WHERE sleutel='sync'";var v=cmd.ExecuteScalar() as string;return long.TryParse(v,out var n)?n:null;}
+    public void BewaarSync(long ticks){using var c=Open();using var cmd=c.CreateCommand();cmd.CommandText="INSERT INTO status(sleutel,waarde) VALUES('sync',$v) ON CONFLICT(sleutel) DO UPDATE SET waarde=excluded.waarde";cmd.Parameters.AddWithValue("$v",ticks.ToString(System.Globalization.CultureInfo.InvariantCulture));cmd.ExecuteNonQuery();}
+    public void VerwijderGebruiker(long uid){using var c=Open();using var tx=c.BeginTransaction();using var cmd=c.CreateCommand();cmd.Transaction=tx;cmd.CommandText="DELETE FROM treffers WHERE wens_id IN (SELECT id FROM wensen WHERE gebruiker_id=$u); DELETE FROM wensen WHERE gebruiker_id=$u";cmd.Parameters.AddWithValue("$u",uid);cmd.ExecuteNonQuery();tx.Commit();}
+}

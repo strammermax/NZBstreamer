@@ -1,0 +1,15 @@
+{
+  "id": "wensenlijst",
+  "naam": "Wensenlijst",
+  "versie": "1.0.0",
+  "programma": "wensenlijst",
+  "omschrijving": "Zoek films en series en ontvang een melding zodra er een passende spot verschijnt.",
+  "gebruikersRoutes": [
+    { "methode": "GET", "pad": "/zoeken" },
+    { "methode": "GET", "pad": "/wensen" },
+    { "methode": "POST", "pad": "/wensen" },
+    { "methode": "DELETE", "pad": "/wensen/{id}" }
+  ],
+  "gebeurtenissen": ["spots-nieuw", "gebruiker-verwijderd"],
+  "instellingen": []
+}

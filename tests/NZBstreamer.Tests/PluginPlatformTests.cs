@@ -23,19 +23,20 @@ public sealed class PluginPlatformTests
         return Directory.Exists(kandidaat) ? kandidaat : Path.Combine(outputRoot, extra, dir.Parent.Name, dir.Name);
     }
 
-    private static void MaakPlugin(string data, bool acties = false)
+    private static void MaakPlugin(string data, bool acties = false, bool gebruikersRoutes = false)
     {
         var map = Path.Combine(data, "plugins", "probe");
         Directory.CreateDirectory(map);
         foreach (var f in Directory.GetFiles(HarnessOutput())) File.Copy(f, Path.Combine(map, Path.GetFileName(f)), true);
         var exe = OperatingSystem.IsWindows() ? "PluginHarness.exe" : "PluginHarness";
         var actiesJson = acties ? "\"acties\":[{\"id\":\"gebruiker\",\"label\":\"Gebruiker\",\"icoon\":\"zap\",\"bij\":\"spot\",\"rol\":\"gebruiker\"},{\"id\":\"beheerder\",\"label\":\"Beheerder\",\"icoon\":\"zap\",\"bij\":\"nzb\",\"rol\":\"beheerder\"}]," : "";
-        File.WriteAllText(Path.Combine(map, "plugin.json"), $"{{\"id\":\"probe\",\"naam\":\"Probe\",\"versie\":\"1\",\"programma\":\"{exe}\",\"gebeurtenissen\":[\"spots-nieuw\"],{actiesJson}\"instellingen\":[]}}");
+        var gebruikersJson = gebruikersRoutes ? "\"gebruikersRoutes\":[{\"methode\":\"GET\",\"pad\":\"/identiteit\"}]," : "";
+        File.WriteAllText(Path.Combine(map, "plugin.json"), $"{{\"id\":\"probe\",\"naam\":\"Probe\",\"versie\":\"1\",\"programma\":\"{exe}\",\"gebeurtenissen\":[\"spots-nieuw\"],{gebruikersJson}{actiesJson}\"instellingen\":[]}}");
     }
 
-    private static async Task<(WebApplicationFactory<Program> Factory, HttpClient Client, string Token)> StartAsync(string data, bool accounts = false, bool acties = false)
+    private static async Task<(WebApplicationFactory<Program> Factory, HttpClient Client, string Token)> StartAsync(string data, bool accounts = false, bool acties = false, bool gebruikersRoutes = false)
     {
-        MaakPlugin(data, acties);
+        MaakPlugin(data, acties, gebruikersRoutes);
         var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => { b.UseSetting("Data", data); b.UseSetting("SpotSyncMinuten", "0"); });
         var client = factory.CreateClient();
         if (accounts)
@@ -139,6 +140,40 @@ public sealed class PluginPlatformTests
             Assert.That((await user.GetAsync("/api/plugin/probe/wachtrij")).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         }
         finally { await OpruimenAsync(data, admin, factory); }
+    }
+
+    [Test]
+    public async Task MeldingenZijnPrivaatEnPluginRouteKrijgtAlleenSessieIdentiteit()
+    {
+        var data = Directory.CreateTempSubdirectory("plugin-gebruikersroutes-").FullName;
+        var (factory, admin, _) = await StartAsync(data, accounts: true, gebruikersRoutes: true);
+        try
+        {
+            var users=factory.Services.GetRequiredService<GebruikersOpslag>();
+            var beheerder=users.LijstGebruikers().Single();
+            Assert.That((await admin.PostAsJsonAsync("/api/gebruikers",new {naam="kijker",wachtwoord="nog-een-lang-wachtwoord",rol="gebruiker"})).StatusCode,Is.EqualTo(HttpStatusCode.Created));
+            var gebruiker=users.LijstGebruikers().Single(u=>u.Naam=="kijker");
+            var meldingen=factory.Services.GetRequiredService<MeldingenOpslag>();
+            meldingen.VoegToe(new(beheerder.Id,"server","Beheerdersmelding","privé voor beheer"));
+            meldingen.VoegToe(new(gebruiker.Id,"download","Eigen melding","klaar"));
+            using var client=factory.CreateClient();
+            Assert.That((await client.PostAsJsonAsync("/api/aanmelden",new {naam="kijker",wachtwoord="nog-een-lang-wachtwoord"})).StatusCode,Is.EqualTo(HttpStatusCode.OK));
+            var own=await client.GetFromJsonAsync<JsonElement>("/api/meldingen");
+            Assert.That(own.GetProperty("ongelezen").GetInt32(),Is.EqualTo(1));
+            Assert.That(own.GetProperty("meldingen").GetArrayLength(),Is.EqualTo(1));
+            using var forbidden=await client.GetAsync("/api/plugin/probe/health");
+            Assert.That(forbidden.StatusCode,Is.EqualTo(HttpStatusCode.Forbidden));
+            using var request=new HttpRequestMessage(HttpMethod.Get,"/api/plugin/probe/identiteit");
+            request.Headers.Add("X-NZB-Gebruiker-Id","999999");
+            using var identity=await client.SendAsync(request);
+            Assert.That(identity.StatusCode,Is.EqualTo(HttpStatusCode.OK));
+            var forwarded=await identity.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.That(forwarded.GetProperty("gebruikerId").GetString(),Is.EqualTo(gebruiker.Id.ToString()));
+            meldingen.VoegToe(new(gebruiker.Id,"wens","Wens","gevonden",Oorzaak:"een"));
+            meldingen.VoegToe(new(gebruiker.Id,"wens","Wens","gevonden",Oorzaak:"een"));
+            Assert.That((await client.GetFromJsonAsync<JsonElement>("/api/meldingen")).GetProperty("ongelezen").GetInt32(),Is.EqualTo(2),"dezelfde oorzaak wordt niet dubbel opgeslagen");
+        }
+        finally { await OpruimenAsync(data,admin,factory); }
     }
 
     [Test]
