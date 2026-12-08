@@ -62,3 +62,10 @@ Bij keuze 2 ook **Server starten**, **Server stoppen** en **Server herstarten**,
   het gekozen installergereedschap en meld ze.
 - Het MSI wordt door `release.yml` gebouwd. Geen tag maken, niets publiceren.
 - Niet installeren op de machine van de eigenaar; meld wat nog handmatig getest moet worden. Niet in `web/` werken.
+
+## Versienummer (besluit eigenaar)
+
+Releases heten `jjjj.mm.dd`, een tweede of latere op dezelfde dag `jjjj.mm.dd.2`, `.3` (zie `release.ps1`). Gebruik dit ook in
+`release.yml`. Een MSI-`ProductVersion` mag niet met 2026 beginnen (eerste twee delen hooguit 255, vierde deel telt niet
+bij upgrades): reken om naar `jj.m.(dag*100+volgnummer)`, bijvoorbeeld 2026.12.08.2 → 26.12.802, en toon overal elders
+de datumversie. Test dat een tweede release op dezelfde dag als upgrade werkt.
