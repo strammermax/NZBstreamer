@@ -5,6 +5,7 @@ import type { FilmInfo, Spot } from './types'
 import { datum, grootte, soort } from './soort'
 import { useNzbActie } from './useNzbActie'
 import { waarschuw } from './waarschuw'
+import PluginActieKnoppen from '@/onderdelen/PluginActieKnoppen'
 import SpotDownloadKnoppen from './SpotDownloadKnoppen'
 import type { SpotWeergaveInstellingen } from '@/schermen/posters/weergaveInstellingen'
 
@@ -66,6 +67,7 @@ const SpotKaart = ({ spot, info, bewaard, sab, wisselBewaard, velden }: Props) =
           {velden.ster && <Button size="sm" className="kaart-rond" variant={bewaard ? 'warning' : 'light'} aria-pressed={bewaard} title={bewaard ? 'Niet meer bewaren' : 'Bewaren'} onClick={() => wisselBewaard(spot.messageId)}><Icoon naam="star" /></Button>}
           {velden.ddl && <SpotDownloadKnoppen kaart spot={spot} info={info} video={false} meld={(tekst) => waarschuw(spot.titel, tekst)} />}
           {sab && <Button size="sm" className="kaart-pil" variant="success" disabled={bezig} title="Naar SABnzbd" onClick={() => void doe('sab')}>SAB</Button>}
+          <PluginActieKnoppen messageId={spot.messageId} categorie={spot.categorie} className="kaart-pil" variant="success" />
           {velden.nzb && <Button size="sm" className="kaart-pil" variant="primary" disabled={bezig} title="NZB-bestand downloaden" onClick={() => void doe('nzb')}><Icoon naam="download" /> NZB</Button>}
         </div>
         {melding && <small role="status">{melding}</small>}

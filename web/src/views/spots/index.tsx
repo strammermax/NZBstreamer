@@ -8,6 +8,7 @@ import FilterBalk from './FilterBalk'
 import { SUBFILTERS } from './filters'
 import SpotKaart from './SpotKaart'
 import SpotTabel from './SpotTabel'
+import { useSabIngebouwd } from '@/onderdelen/pluginActies'
 import type { FilmInfo, Spot } from './types'
 
 const CATEGORIEEN: Record<string, { naam: string; categorie: number; sub?: string }> = {
@@ -48,7 +49,7 @@ const SpotsPagina = () => {
   const [bezig, setBezig] = useState(true)
   const [fout, setFout] = useState('')
   const [bewaard, setBewaard] = useState<Set<string>>(new Set())
-  const [sab, setSab] = useState(false)
+  const sab = useSabIngebouwd()
   const vorigeSleutel = useRef(sleutel)
   const onderkant = useRef<HTMLDivElement>(null)
   const meer = !bezig && !fout && spots.length > 0 && pagina * weergave.perPagina < totaal
@@ -71,7 +72,6 @@ const SpotsPagina = () => {
 
   useEffect(() => {
     void json<string[]>('/api/spots/bewaard').then((ids) => setBewaard(new Set(ids))).catch(() => {})
-    void json<{ sleutelIngesteld: boolean }>('/api/instellingen/sabnzbd').then((s) => setSab(s.sleutelIngesteld)).catch(() => {})
   }, [])
 
   useEffect(() => {

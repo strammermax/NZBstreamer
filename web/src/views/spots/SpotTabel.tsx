@@ -7,6 +7,7 @@ import type { FilmInfo, Spot } from './types'
 import { useNzbActie } from './useNzbActie'
 import { waarschuw } from './waarschuw'
 import SpotDownloadKnoppen from './SpotDownloadKnoppen'
+import PluginActieKnoppen from '@/onderdelen/PluginActieKnoppen'
 import { useEffect, useRef, type ReactNode } from 'react'
 import Sortable from 'sortablejs'
 
@@ -63,6 +64,7 @@ const Rij = ({ spot, info, bewaard, sab, wisselBewaard, kolommen }: RijProps) =>
       <td className="text-end text-nowrap">
         <SpotDownloadKnoppen spot={spot} info={info} video={video} meld={(tekst) => waarschuw(spot.titel, tekst)} />
         {sab && <Button size="sm" className="me-1" variant="success" disabled={bezig} title="Naar SABnzbd" onClick={() => void doe('sab')}>SAB</Button>}
+        <PluginActieKnoppen messageId={spot.messageId} categorie={spot.categorie} className="me-1" variant="success" />
         <Button size="sm" className="me-1" variant="outline-primary" disabled={bezig} title="NZB-bestand downloaden" onClick={() => void doe('nzb')}>NZB</Button>
         <Button size="sm" variant={bewaard ? 'warning' : 'outline-secondary'} aria-pressed={bewaard} title={bewaard ? 'Niet meer bewaren' : 'Bewaren'} onClick={() => wisselBewaard(spot.messageId)}>★</Button>
       </td>

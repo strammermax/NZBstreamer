@@ -409,19 +409,22 @@ function SabnzbdFormulier({ bron, bijwerken }: { bron: SabnzbdInstellingen; bijw
   const [url, zetUrl] = useState(bron.url)
   const [sleutel, zetSleutel] = useState('')
   const [wissen, zetWissen] = useState(false)
+  const [aan, zetAan] = useState(bron.aan)
   const [melding, zetMelding] = useState('')
   const [fout, zetFout] = useState('')
   const [veldfouten, zetVeldfouten] = useState<Record<string, string>>({})
   const opslaan = useMutation({
-    mutationFn: () => api.sabnzbdInstellingenOpslaan({ url, ...(sleutel.trim() ? { apiSleutel: sleutel.trim() } : {}), ...(wissen ? { sleutelWissen: true } : {}) }),
+    mutationFn: () => api.sabnzbdInstellingenOpslaan({ url, aan, ...(sleutel.trim() ? { apiSleutel: sleutel.trim() } : {}), ...(wissen ? { sleutelWissen: true } : {}) }),
     onSuccess: waarden => { bijwerken(waarden); zetUrl(waarden.url); zetSleutel(''); zetWissen(false); zetMelding('SABnzbd-instellingen opgeslagen.'); zetFout(''); zetVeldfouten({}) },
     onError: error => { if (error instanceof ApiFout && error.fouten) zetVeldfouten(error.fouten); else zetFout(error instanceof Error ? error.message : 'SABnzbd-instellingen opslaan mislukt.') },
   })
   const testen = useMutation({ mutationFn: api.sabnzbdTest, onSuccess: resultaat => { zetMelding(resultaat.melding); zetFout('') }, onError: error => { zetFout(error instanceof Error ? error.message : 'SABnzbd-test mislukt.'); zetMelding('') } })
-  const gewijzigd = url !== bron.url || Boolean(sleutel.trim()) || wissen
+  const gewijzigd = aan !== bron.aan || url !== bron.url || Boolean(sleutel.trim()) || wissen
   return <Paneel titel="SABnzbd-verbinding"><form className={styles.formulier} onSubmit={event => { event.preventDefault(); opslaan.mutate() }}>
     <h3 className="visually-hidden">SABnzbd-verbinding</h3>
     <p>NZBstreamer stuurt NZB-bestanden rechtstreeks naar de SABnzbd-wachtrij. De API-sleutel wordt alleen op de server opgeslagen.</p>
+    <label><span className="form-check form-switch d-inline-block mb-0 me-2 align-middle"><input role="switch" className="form-check-input" type="checkbox" checked={aan} onChange={event => { zetAan(event.target.checked); zetMelding('') }} /></span> SABnzbd gebruiken</label>
+    {!aan && <p className={styles.afgeleid}>Uit: de SABnzbd-knoppen zijn verborgen en er wordt niets verstuurd. Adres en sleutel blijven bewaard.</p>}
     <label className="form-label" htmlFor="sabnzbd-url">SABnzbd-adres<Tip bij="sabnzbd-url" /></label>
     <div className="input-group"><span className="input-group-text"><Teken naam="globe" /></span><input className="form-control" id="sabnzbd-url" type="url" inputMode="url" placeholder="http://192.168.1.20:8080" value={url} onChange={event => { zetUrl(event.target.value); zetMelding('') }} aria-invalid={Boolean(veldfouten.url)} /></div>
     {veldfouten.url && <p role="alert">{veldfouten.url}</p>}

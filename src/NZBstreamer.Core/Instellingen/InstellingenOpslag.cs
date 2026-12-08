@@ -48,7 +48,7 @@ public sealed record BibliotheekInstellingen(string? Map = null, string? BasisUr
 }
 
 /// <summary>Adres van de SABnzbd-server; de API-sleutel staat apart in secrets.json.</summary>
-public sealed record SabnzbdInstellingen(string Url = "")
+public sealed record SabnzbdInstellingen(string Url = "", bool Aan = true)
 {
     [JsonIgnore] public bool Ingesteld => Uri.TryCreate(Url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps) && string.IsNullOrEmpty(u.UserInfo) && string.IsNullOrEmpty(u.Query) && string.IsNullOrEmpty(u.Fragment);
 }

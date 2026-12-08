@@ -138,7 +138,7 @@ export const api = {
     return waarden
   },
   sabnzbdInstellingen: () => haal<SabnzbdInstellingen>('/api/instellingen/sabnzbd'),
-  sabnzbdInstellingenOpslaan: (waarden: { url: string; apiSleutel?: string; sleutelWissen?: boolean }) => haal<SabnzbdInstellingen>('/api/instellingen/sabnzbd', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) }),
+  sabnzbdInstellingenOpslaan: (waarden: { url: string; apiSleutel?: string; sleutelWissen?: boolean; aan?: boolean }) => haal<SabnzbdInstellingen>('/api/instellingen/sabnzbd', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) }),
   sabnzbdTest: () => haal<TestUitslag>('/api/instellingen/sabnzbd/test', { method: 'POST' }),
   sabnzbdWachtrij: () => haal<SabnzbdWachtrij>('/api/sabnzbd/queue'),
   sabnzbdNzbToevoegen: (id: string) => haal<SabnzbdToevoeging>(`/api/sabnzbd/nzb/${encodeURIComponent(id)}`, { method: 'POST' }),

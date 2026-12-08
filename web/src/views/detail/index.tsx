@@ -13,6 +13,8 @@ import { UsenetBeschikbaarheid } from '@/onderdelen/UsenetBeschikbaarheid'
 import { BibliotheekKnop } from '@/onderdelen/BibliotheekKnop'
 import CastEnMeer from './CastEnMeer'
 import Bestanden from './Bestanden'
+import PluginActieKnoppen from '@/onderdelen/PluginActieKnoppen'
+import { useSabIngebouwd } from '@/onderdelen/pluginActies'
 import Muziek from './Muziek'
 import Afleveringen from './Afleveringen'
 import Seizoenen from './Seizoenen'
@@ -96,7 +98,7 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
   })
   const info = metadata.data?.find((r) => r.messageId === id)?.info ?? null
   const reacties = useQuery({ queryKey: ['spot-reacties', id], queryFn: () => api.spotReacties(id), retry: false })
-  const sab = useQuery({ queryKey: ['instellingen', 'sabnzbd'], queryFn: api.sabnzbdInstellingen, retry: false })
+  const sab = useSabIngebouwd()
   const versies = useQuery({ queryKey: ['spot-versies', groep], queryFn: () => api.spots({ groep, perPagina: 100 }), enabled: Boolean(groep), retry: false })
   // De NZB wordt pas opgehaald als je het tabblad Bestanden opent.
   const bestanden = useQuery({ queryKey: ['spot-nzb', id], queryFn: () => api.spotNzb(id), enabled: (tab === 'bestanden' || tab === 'muziek' || tab === 'afleveringen') && f.nzb.length > 0, retry: false })
@@ -215,7 +217,8 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
             {isVideo && <Button variant="success" size="sm" disabled={geenNzb} onClick={() => actie.mutate('afspelen')}><Icoon naam="play" /> Afspelen</Button>}
             {isVideo && <span className="detail-oud"><BibliotheekKnop spotId={id} /></span>}
             <Button variant="outline-primary" size="sm" disabled={geenNzb} onClick={() => actie.mutate('download')}><Icoon naam="download" /> NZB</Button>
-            {sab.data?.sleutelIngesteld && <Button variant="primary" size="sm" disabled={geenNzb} onClick={() => actie.mutate('sab')}><Icoon naam="zap" /> SABnzbd</Button>}
+            {sab && <Button variant="primary" size="sm" disabled={geenNzb} onClick={() => actie.mutate('sab')}><Icoon naam="zap" /> SABnzbd</Button>}
+            {f.nzb.length > 0 && <PluginActieKnoppen messageId={id} categorie={f.categorie} />}
             {f.nzb.length > 0 && <SpotDownloadKnoppen spot={{ messageId: id, titel: f.titel }} info={info ?? null} video={false} meld={(tekst) => waarschuw(f.titel, tekst)} />}
             {info?.trailer && <Button variant="outline-danger" size="sm" href={info.trailer} target="_blank" rel="noopener noreferrer"><Icoon naam="video" /> Trailer</Button>}
           </div>
@@ -290,7 +293,7 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
                     {!f.nzb.length && <p>Deze spot heeft geen NZB.</p>}
                     {bestanden.isLoading && <p role="status">NZB ophalen…</p>}
                     {bestanden.isError && <Alert variant="danger">{bestanden.error.message}</Alert>}
-                    {bestanden.data && <Bestanden key={bestanden.data.id} nzb={bestanden.data} sab={Boolean(sab.data?.sleutelIngesteld)} />}
+                    {bestanden.data && <Bestanden key={bestanden.data.id} nzb={bestanden.data} sab={sab} />}
                   </>
                 )}
                 {tab === 'nfo' && (

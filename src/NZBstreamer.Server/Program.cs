@@ -554,7 +554,7 @@ app.MapGet("/api/instellingen/sabnzbd", (InstellingenOpslag opslag) =>
 {
     var i = opslag.LeesInstellingen().SabnzbdOfStandaard;
     var g = opslag.LeesGeheimen();
-    return Results.Json(new SabnzbdDto(i.Url, !string.IsNullOrWhiteSpace(g.SabnzbdApiSleutel)), ServerJson.Default.SabnzbdDto);
+    return Results.Json(new SabnzbdDto(i.Url, !string.IsNullOrWhiteSpace(g.SabnzbdApiSleutel), i.Aan), ServerJson.Default.SabnzbdDto);
 });
 app.MapPut("/api/instellingen/sabnzbd", (SabnzbdWijziging w, InstellingenOpslag opslag) =>
 {
@@ -567,8 +567,9 @@ app.MapPut("/api/instellingen/sabnzbd", (SabnzbdWijziging w, InstellingenOpslag 
     // Ander adres: de oude sleutel niet meesturen naar een andere server.
     var zelfdeAdres = string.Equals(url, i.SabnzbdOfStandaard.Url, StringComparison.OrdinalIgnoreCase);
     var sleutel = w.SleutelWissen ? null : !string.IsNullOrWhiteSpace(w.ApiSleutel) ? w.ApiSleutel.Trim() : zelfdeAdres ? g.SabnzbdApiSleutel : null;
-    opslag.Bewaar(i with { Sabnzbd = new SabnzbdInstellingen(url) }, g with { SabnzbdApiSleutel = sleutel });
-    return Results.Json(new SabnzbdDto(url, !string.IsNullOrWhiteSpace(sleutel)), ServerJson.Default.SabnzbdDto);
+    var aan = w.Aan ?? i.SabnzbdOfStandaard.Aan;
+    opslag.Bewaar(i with { Sabnzbd = new SabnzbdInstellingen(url, aan) }, g with { SabnzbdApiSleutel = sleutel });
+    return Results.Json(new SabnzbdDto(url, !string.IsNullOrWhiteSpace(sleutel), aan), ServerJson.Default.SabnzbdDto);
 });
 app.MapPost("/api/instellingen/sabnzbd/test", async (InstellingenOpslag opslag, CancellationToken ct) =>
 {
@@ -912,7 +913,7 @@ app.MapGet("/api/sabnzbd/queue", async (InstellingenOpslag opslag, CancellationT
 {
     var i = opslag.LeesInstellingen().SabnzbdOfStandaard;
     var sleutel = opslag.LeesGeheimen().SabnzbdApiSleutel;
-    if (!i.Ingesteld || string.IsNullOrWhiteSpace(sleutel)) return Results.Json(new Melding("Stel SABnzbd eerst in bij Instellingen."), ServerJson.Default.Melding, statusCode: 409);
+    if (!i.Aan || !i.Ingesteld || string.IsNullOrWhiteSpace(sleutel)) return Results.Json(new Melding("SABnzbd staat uit of is nog niet ingesteld (Instellingen)."), ServerJson.Default.Melding, statusCode: 409);
     try { return Results.Json(await SabnzbdApi.WachtrijAsync(i.Url, sleutel, ct), ServerJson.Default.SabnzbdWachtrij); }
     catch (SabnzbdFout e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
 });
@@ -920,7 +921,7 @@ app.MapPost("/api/sabnzbd/nzb/{id}", async (string id, InstellingenOpslag opslag
 {
     var i = opslag.LeesInstellingen().SabnzbdOfStandaard;
     var sleutel = opslag.LeesGeheimen().SabnzbdApiSleutel;
-    if (!i.Ingesteld || string.IsNullOrWhiteSpace(sleutel)) return Results.Json(new Melding("Stel SABnzbd eerst in bij Instellingen."), ServerJson.Default.Melding, statusCode: 409);
+    if (!i.Aan || !i.Ingesteld || string.IsNullOrWhiteSpace(sleutel)) return Results.Json(new Melding("SABnzbd staat uit of is nog niet ingesteld (Instellingen)."), ServerJson.Default.Melding, statusCode: 409);
     if (nzbs.Lees(id) is not { } nzb || nzbs.LeesBytes(id) is not { } bytes) return Results.NotFound();
     var naam = nzb.Bestanden.FirstOrDefault()?.Bestandsnaam ?? $"NZB-{id}.nzb";
     try { return Results.Json(await SabnzbdApi.VoegToeAsync(i.Url, sleutel, naam, bytes, ct), ServerJson.Default.SabnzbdToevoeging, statusCode: 202); }
@@ -929,21 +930,21 @@ app.MapPost("/api/sabnzbd/nzb/{id}", async (string id, InstellingenOpslag opslag
 app.MapPost("/api/sabnzbd/queue/pause", async (InstellingenOpslag opslag, CancellationToken ct) =>
 {
     var i = opslag.LeesInstellingen().SabnzbdOfStandaard; var sleutel = opslag.LeesGeheimen().SabnzbdApiSleutel;
-    if (!i.Ingesteld || string.IsNullOrWhiteSpace(sleutel)) return Results.Json(new Melding("Stel SABnzbd eerst in bij Instellingen."), ServerJson.Default.Melding, statusCode: 409);
+    if (!i.Aan || !i.Ingesteld || string.IsNullOrWhiteSpace(sleutel)) return Results.Json(new Melding("SABnzbd staat uit of is nog niet ingesteld (Instellingen)."), ServerJson.Default.Melding, statusCode: 409);
     try { await SabnzbdApi.ActieAsync(i.Url, sleutel, "pause", ct: ct); return Results.NoContent(); }
     catch (SabnzbdFout e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
 });
 app.MapPost("/api/sabnzbd/queue/resume", async (InstellingenOpslag opslag, CancellationToken ct) =>
 {
     var i = opslag.LeesInstellingen().SabnzbdOfStandaard; var sleutel = opslag.LeesGeheimen().SabnzbdApiSleutel;
-    if (!i.Ingesteld || string.IsNullOrWhiteSpace(sleutel)) return Results.Json(new Melding("Stel SABnzbd eerst in bij Instellingen."), ServerJson.Default.Melding, statusCode: 409);
+    if (!i.Aan || !i.Ingesteld || string.IsNullOrWhiteSpace(sleutel)) return Results.Json(new Melding("SABnzbd staat uit of is nog niet ingesteld (Instellingen)."), ServerJson.Default.Melding, statusCode: 409);
     try { await SabnzbdApi.ActieAsync(i.Url, sleutel, "resume", ct: ct); return Results.NoContent(); }
     catch (SabnzbdFout e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
 });
 app.MapDelete("/api/sabnzbd/queue/{id}", async (string id, InstellingenOpslag opslag, CancellationToken ct) =>
 {
     var i = opslag.LeesInstellingen().SabnzbdOfStandaard; var sleutel = opslag.LeesGeheimen().SabnzbdApiSleutel;
-    if (!i.Ingesteld || string.IsNullOrWhiteSpace(sleutel)) return Results.Json(new Melding("Stel SABnzbd eerst in bij Instellingen."), ServerJson.Default.Melding, statusCode: 409);
+    if (!i.Aan || !i.Ingesteld || string.IsNullOrWhiteSpace(sleutel)) return Results.Json(new Melding("SABnzbd staat uit of is nog niet ingesteld (Instellingen)."), ServerJson.Default.Melding, statusCode: 409);
     if (id.Length is < 1 or > 200 || id.Any(char.IsControl)) return Results.BadRequest(new Melding("Ongeldig SABnzbd-taaknummer."));
     try { await SabnzbdApi.ActieAsync(i.Url, sleutel, "delete", id, ct); return Results.NoContent(); }
     catch (SabnzbdFout e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
@@ -1148,8 +1149,8 @@ public sealed record MetadataDto(bool Aan, string Taal, bool SleutelIngesteld);
 public sealed record MetadataWijziging(bool Aan, string? Taal, string? Sleutel);
 public sealed record BlacklistDto(string Url, int Aantal, DateTimeOffset? Bijgewerkt);
 public sealed record BlacklistWijziging(string? Url);
-public sealed record SabnzbdDto(string Url, bool SleutelIngesteld);
-public sealed record SabnzbdWijziging(string? Url, string? ApiSleutel, bool SleutelWissen = false);
+public sealed record SabnzbdDto(string Url, bool SleutelIngesteld, bool Aan);
+public sealed record SabnzbdWijziging(string? Url, string? ApiSleutel, bool SleutelWissen = false, bool? Aan = null);
 public sealed record SabnzbdPluginInstellingen(string Url, string ApiSleutel, string Categorie);
 public sealed record InfoVerzoek(List<string>? Ids);
 public sealed record ArchiefInhoud(IReadOnlyList<RarNaam> Bestanden);
