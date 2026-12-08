@@ -15,15 +15,6 @@ const Speler = lazy(() => import('@/views/speler'))
 const Gebruikers = lazy(() => import('@/views/gebruikers'))
 const NZBstreamer = lazy(() => import('@/views/nzbstreamer'))
 
-// Dashboards
-const DashboardControl = lazy(() => import('@/views/dashboards/control-center'))
-const DashboardMarketing = lazy(() => import('@/views/dashboards/marketing'))
-const DashboardProjectManagement = lazy(() => import('@/views/dashboards/project-management'))
-const DashboardSubscription = lazy(() => import('@/views/dashboards/subscription'))
-
-// user profile
-const UserProfile = lazy(() => import('@/views/user-profile'))
-
 //auth pages
 const Login = lazy(() => import('@/views/auth/login'))
 const Register = lazy(() => import('@/views/auth/register'))
