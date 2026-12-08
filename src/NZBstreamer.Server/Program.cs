@@ -283,7 +283,7 @@ app.MapGet("/api/instellen/status", (GebruikersOpslag opslag, InstellingenOpslag
     var pad = Path.Combine(data, "installatie-wizard-open");
     var legeInstallatie = !opslag.AccountsAan && !instellingen.HeeftBestaandeInstellingen;
     if (legeInstallatie && !File.Exists(pad)) File.WriteAllText(pad, "");
-    return Results.Json(new InstallatieStatus(File.Exists(pad) || legeInstallatie, opslag.AccountsAan), ServerJson.Default.InstallatieStatus);
+    return Results.Json(new InstallatieStatus(File.Exists(pad) || legeInstallatie, opslag.AccountsAan, opslag.LijstGebruikers().Count > 0), ServerJson.Default.InstallatieStatus);
 });
 app.MapPost("/api/instellen/start", (HttpContext ctx) =>
 {
@@ -1435,7 +1435,7 @@ public sealed record PluginWachtwoord(string? Wachtwoord);
 public sealed record AanmeldVerzoek(string? Naam, string? Wachtwoord);
 public sealed record AccountModusWijziging(string? Modus, string? Naam = null, string? Wachtwoord = null, string? Bevestiging = null, string? Instelcode = null);
 public sealed record EersteGebruikerVerzoek(string? Naam, string? Wachtwoord, string? Instelcode, JsonElement? Weergave = null);
-public sealed record InstallatieStatus(bool Nodig, bool AccountsAan);
+public sealed record InstallatieStatus(bool Nodig, bool AccountsAan, bool HeeftGebruikers = false);
 public sealed record PluginStatusWijziging(bool Ingeschakeld);
 public sealed record KernNzb(string Id, string Naam);
 public sealed record KernStreamAdres(string Url);

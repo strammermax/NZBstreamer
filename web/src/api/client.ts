@@ -47,6 +47,7 @@ export interface Gezondheid { status: string; versie: string }
 export const api = {
   gezondheid: () => haal<Gezondheid>('/api/health'),
   installatieWizardStarten: () => haal<void>('/api/instellen/start', { method: 'POST' }),
+  accountModusWijzigen: (waarden: { modus: 'een' | 'meerdere'; naam?: string; wachtwoord?: string; bevestiging?: string }) => haal<{ accountsAan: boolean; aangemeld: boolean; naam: string | null; rol: string | null }>('/api/instellingen/modus', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) }),
   instellingenExporteren: async (wachtwoord: string) => {
     const r = await fetch('/api/instellingen/export', { method: 'POST', headers: { Accept: 'application/octet-stream', 'Content-Type': 'application/json' }, body: JSON.stringify({ wachtwoord }) })
     if (!r.ok) throw new ApiFout(r.status, await foutMelding(r, `Instellingen exporteren mislukt (${r.status}).`))

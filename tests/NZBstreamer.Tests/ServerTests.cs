@@ -96,6 +96,7 @@ public class ServerTests
             using var bestaandClient = bestaandFabriek.CreateClient();
             var bestaand = await bestaandClient.GetFromJsonAsync<InstallatieStatus>("/api/instellen/status");
             Assert.That(bestaand?.Nodig, Is.False);
+            Assert.That(bestaand?.HeeftGebruikers, Is.False);
         }
         finally
         {
@@ -191,6 +192,7 @@ public class ServerTests
             using var nietBevestigd = await admin.PutAsJsonAsync("/api/instellingen/modus", new { modus = "een" });
             using var een = await admin.PutAsJsonAsync("/api/instellingen/modus", new { modus = "een", bevestiging = "EEN GEBRUIKER" });
             var statusEen = await admin.GetFromJsonAsync<GebruikersStatus>("/api/aanmelden/status");
+            var wizardStatusEen = await admin.GetFromJsonAsync<InstallatieStatus>("/api/instellen/status");
             using var externVerzoek = new HttpRequestMessage(HttpMethod.Get, "/api/health");
             externVerzoek.Headers.Host = "streamer.example";
             externVerzoek.Headers.TryAddWithoutValidation("X-Test-Remote", "192.0.2.10");
@@ -205,6 +207,7 @@ public class ServerTests
                 Assert.That(nietBevestigd.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
                 Assert.That(een.StatusCode, Is.EqualTo(HttpStatusCode.OK));
                 Assert.That(statusEen?.AccountsAan, Is.False);
+                Assert.That(wizardStatusEen?.HeeftGebruikers, Is.True, "de wizard herkent accounts die in één-gebruikermodus bewaard zijn");
                 Assert.That(netwerk.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
                 Assert.That(meerdere.StatusCode, Is.EqualTo(HttpStatusCode.OK));
                 Assert.That(statusMeerdere?.Aangemeld, Is.True);
@@ -257,7 +260,7 @@ public class ServerTests
         }
     }
 
-    private sealed record InstallatieStatus(bool Nodig, bool AccountsAan);
+    private sealed record InstallatieStatus(bool Nodig, bool AccountsAan, bool HeeftGebruikers = false);
     private sealed record DownloadMapStatus(string? Map, bool EigenMap);
 
     private sealed class TestRemoteIpFilter : IStartupFilter

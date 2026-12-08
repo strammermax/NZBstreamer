@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api, haal } from '@/api/client'
 import type { AchtergrondInstellingen } from '@/api/typen'
 import { verbindingenApi, type VerbindingenWijziging } from '@/api/verbindingen'
-import { aanmelden, eersteAccount } from '@/onderdelen/aanmelding'
+import { aanmelden, eersteAccount, type Aanmelding } from '@/onderdelen/aanmelding'
 
 const InstallatieWizard = () => {
   const cache = useQueryClient()
@@ -44,8 +44,9 @@ const InstallatieWizard = () => {
     }).catch(() => undefined).finally(() => zetAchtergrondGereed(true))
   }, [])
   useEffect(() => {
-    void haal<{ nodig: boolean; accountsAan: boolean }>('/api/instellen/status').then(status => {
+    void haal<{ nodig: boolean; accountsAan: boolean; heeftGebruikers: boolean }>('/api/instellen/status').then(status => {
       if (status.accountsAan) { zetModus('meerdere'); zetAdminGemaakt(true) }
+      else if (status.heeftGebruikers) { zetModus('meerdere') }
     }).catch(() => undefined)
   }, [])
 
@@ -68,8 +69,13 @@ const InstallatieWizard = () => {
     zetBezig(true)
     try {
       if (stap === 1 && modus === 'meerdere' && !adminGemaakt) {
-        await eersteAccount(naam.trim(), wachtwoord, code || undefined)
-        const sessie = await aanmelden(naam.trim(), wachtwoord)
+        const status = await haal<{ heeftGebruikers: boolean }>('/api/instellen/status')
+        let sessie: Aanmelding
+        if (status.heeftGebruikers) sessie = await api.accountModusWijzigen({ modus: 'meerdere', naam: naam.trim(), wachtwoord })
+        else {
+          await eersteAccount(naam.trim(), wachtwoord, code || undefined)
+          sessie = await aanmelden(naam.trim(), wachtwoord)
+        }
         cache.setQueryData(['aanmelding'], sessie)
         zetAdminGemaakt(true)
         zetWachtwoord('')
