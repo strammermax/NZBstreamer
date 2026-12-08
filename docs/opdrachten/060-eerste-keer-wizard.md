@@ -70,3 +70,13 @@ Stap 1 (Welkom) biedt twee keuzes: **Nieuw instellen** of **Instellingen importe
 - Fout wachtwoord of ongeldig bestand: melding, niets gedeeltelijk opgeslagen.
 - Ook in de consolewizard. Vanaf een andere machine pas na de installatiecode. Plugins uit de export die niet
   geïnstalleerd zijn: aanbieden om te installeren.
+
+## Pluginstap: aanvinken in plaats van bestanden zoeken (eigenaar, na eigen test)
+
+- Toon een **lijst** van beschikbare plugins met naam, uitleg, versie en grootte, met vinkjes; "Verder" haalt de gekozen
+  plugins op, installeert ze, toont voortgang en vraagt daarna de korte instellingen.
+- Bron van de lijst: de online catalogus (zie "Plugins ophalen"). Zolang die er niet is of er geen internet is: de
+  plugins uit een map `plugins` naast de exe (door `release.ps1`, de MSI en Docker meegeleverd). Toon waar de lijst
+  vandaan komt.
+- "Zelf een ZIP kiezen" blijft als kleine extra mogelijkheid.
+- `release.ps1` maakt bij elke release ook het catalogusbestand (namen, versies, controlegetallen).
