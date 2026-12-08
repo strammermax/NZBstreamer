@@ -69,3 +69,10 @@ Releases heten `jjjj.mm.dd`, een tweede of latere op dezelfde dag `jjjj.mm.dd.2`
 `release.yml`. Een MSI-`ProductVersion` mag niet met 2026 beginnen (eerste twee delen hooguit 255, vierde deel telt niet
 bij upgrades): reken om naar `jj.m.(dag*100+volgnummer)`, bijvoorbeeld 2026.12.08.2 → 26.12.802, en toon overal elders
 de datumversie. Test dat een tweede release op dezelfde dag als upgrade werkt.
+
+## Echt één exe (eigenaar mist dit nog, MVP-punt 2)
+
+Lever naast de zip één los bestand `NZBstreamer-<versie>.exe`: server, webclient en tray-programma in dat ene bestand.
+Downloaden, dubbelklikken, klaar: geen uitpakken, geen `wwwroot`-map of tweede exe ernaast. Gegevens blijven in
+`%LOCALAPPDATA%\NZBstreamer\data`. Voeg het toe aan `release.ps1` en `release.yml`, test het in een lege map en meld
+grootte, starttijd en wat het eventueel tijdelijk uitpakt (en dat dat veilig en opgeruimd gebeurt).
