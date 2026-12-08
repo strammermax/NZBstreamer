@@ -45,7 +45,7 @@ try {
     $actionsProject = Join-Path $PSScriptRoot '..\NZBstreamer.Setup.Actions\NZBstreamer.Setup.Actions.csproj'
     & dotnet build $actionsProject -c Release
     if ($LASTEXITCODE -ne 0) { throw 'De C#-installatieacties konden niet worden gebouwd.' }
-    $actions = Join-Path (Split-Path $actionsProject -Parent) 'bin\Release\net48\NZBstreamer.Setup.Actions.CA.dll'
+    $actions = Join-Path (Split-Path $actionsProject -Parent) 'bin\x64\Release\net48\NZBstreamer.Setup.Actions.CA.dll'
     & $wix.Source build -arch x64 -ext WixToolset.UI.wixext -d "PublishDir=$payload" -d "ServerPath=$serverExe" -d "ServiceServerPath=$serviceExe" -d "ActionsPath=$actions" -d "IconPath=$icon" -d "Version=$productVersion" $wxs -o $destination
     if ($LASTEXITCODE -ne 0) { throw "WiX bouwen is mislukt (exitcode $LASTEXITCODE)." }
 } finally {
