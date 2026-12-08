@@ -56,6 +56,10 @@ jobs:
       - name: Rooktest server en webclient
         shell: pwsh
         run: ./deploy/smoke-server.ps1 -Map out
+      - name: Browserrooktest zoeken en detail
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        run: node ./deploy/browser-smoke.mjs out
       - name: WiX installeren en MSI bouwen
         if: matrix.rid == 'win-x64'
         shell: pwsh

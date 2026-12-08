@@ -26,7 +26,7 @@ Vitest, jsdom en Testing Library zijn toegevoegd met `npm test`; veertien compon
 van spotdetail, aanmelden/eerste-accountregistratie, wensenlijst zoeken en toevoegen, meldingen zoeken/filteren, de
 SABnzbd-wachtrij, lege geheimvelden behouden, lege-bestandsmeldingen voor boeken en muziek, speler afspelen/doorspoelen,
 en een muziekalbum starten/doorsturen. Die tests slagen. Ze vonden een hook-volgordefout in de muziekweergave die nu
-hersteld is. Spotdetailacties, boekinteractie en rechtencontrole zijn hiermee nog niet compleet.
+hersteld is. Spotdetailacties, boekinteractie, ingepakte releases in de speler en rechtencontrole zijn hiermee nog niet compleet.
 Productiebuild slaagt;
 ESLint slaagt na verwijdering van één overbodige suppressie. De build meldt bestaande grote chunks. `npm install` meldde
 23 auditmeldingen (1 laag, 4 gemiddeld, 15 hoog, 3 kritiek); er is geen automatische dependency-upgrade uitgevoerd.
@@ -38,6 +38,10 @@ controleert `/api/health` en controleert dat de webclientpagina wordt geserveerd
 `release.ps1`. Getest met de bestaande lokale Windows-zip; beide routes rapporteerden succes. MSI-build is toegevoegd aan
 de Windows-releaseworkflow en lokale release als WiX aanwezig is; de MSI-bouw is lokaal gecontroleerd op een tijdelijke
 uitgepakte kopie. MSI-installatie is niet uitgevoerd.
+
+De browsertest start dezelfde uitgepakte server in headless Chrome, typt een zoekterm, wacht op de `/api/spots`-aanvraag
+en opent daarna de detailroute. Hij slaagt met de bestaande lokale Windows-zip. `release.ps1` en de Windows-job in
+`release.yml` voeren deze check uit.
 
 ## Pluginroute met echte serverlistener
 

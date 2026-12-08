@@ -82,6 +82,7 @@ try {
         $uitgepakt = Join-Path $werk 'rooktest-uitgepakt'
         Expand-Archive -LiteralPath $zip -DestinationPath $uitgepakt
         & (Join-Path $werk 'deploy/smoke-server.ps1') -Map $uitgepakt
+        node (Join-Path $werk 'deploy/browser-smoke.mjs') $uitgepakt
         if (Get-Command wix -ErrorAction SilentlyContinue) {
             & (Join-Path $werk 'src/NZBstreamer.Setup/build.ps1') -PublishDir $app -OutputPath (Join-Path $uit "nzbstreamer-$Versie-x64.msi") -Version $Versie
         }
