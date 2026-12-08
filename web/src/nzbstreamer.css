@@ -116,6 +116,8 @@ a.detail-persoon[target]:not(.btn) { text-decoration: none !important; font-weig
 .detail .detail-tabkaart .detail-oud * { margin-block: 0 !important; min-height: 0 !important; }
 .verplaatsbaar .panel-hdr, .verplaatsbaar .card-header { cursor: move; }
 .paneel-sort-container [data-paneel-sort-item] .panel-hdr { cursor: move; }
+.icoon-draait { animation: nzbstreamer-draai 1s linear infinite; }
+@keyframes nzbstreamer-draai { to { transform: rotate(360deg); } }
 .verplaatsbaar .sortable-ghost { opacity: .4; }
 .verplaats-kolom { min-height: 6rem; height: 100%; }
 .sleepgreep { cursor: move; text-align: center; line-height: 1.4; color: var(--bs-secondary-color); user-select: none; }

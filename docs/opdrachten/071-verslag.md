@@ -21,3 +21,7 @@ Een lege Card.Footer onder de poster kreeg standaard Bootstrap-padding en vormde
 ## 5. Tijdelijke fout bij NZB ophalen
 
 De NZB-query voor bestanden, boeken, muziek en afleveringen herhaalt netwerkfouten, HTTP 408/429 en 5xx maximaal twee keer met oplopende wachttijd; permanente 4xx-fouten stoppen meteen. Er was geen concrete release beschikbaar om de incidentele melding te reproduceren. `nzbRetry.test.ts` (2 tests) en `npx tsc -b` slagen.
+
+## 6. Handmatig spots verversen
+
+De bovenbalk heeft nu het icoon met tooltip `Verversen & Nieuwe spots ophalen`. Het start `/api/spots/sync`, draait tijdens de aanvraag en maakt spots, status en belmenu-cache ongeldig; foutmelding staat als toegankelijk statusbericht. Eén componenttest en `npx tsc -b` slagen.

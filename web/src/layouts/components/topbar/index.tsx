@@ -9,6 +9,7 @@ import ThemeToggler from '@/layouts/components/topbar/components/ThemeToggler.ts
 import MaximizeScreen from '@/layouts/components/topbar/components/MaximizeScreen.tsx'
 import { basePath } from '@/helpers'
 import ZoekSpots from '@/layouts/components/topbar/components/ZoekSpots'
+import HaalNieuweSpots from '@/layouts/components/topbar/components/HaalNieuweSpots'
 
 const Topbar = () => {
   const { customizer } = useLayoutContext()
@@ -35,6 +36,8 @@ const Topbar = () => {
       <VirtualAssistant />
 
       <MaximizeScreen />
+
+      <HaalNieuweSpots />
 
       <NotificationDropdown />
 
