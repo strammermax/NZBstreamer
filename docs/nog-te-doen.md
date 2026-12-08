@@ -41,6 +41,7 @@ Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst 
 
 - [x] Favoriete spotters: markeren en filteren op sleutel-id; voorkeur staat lokaal in de browser.
 - [x] 065: Steam Web API/AppID-matching, Storefront-score en screenshots; sleutel geheim opgeslagen, resultaten per AppID gecachet en handmatige AppID-correctie beschikbaar.
+- [ ] 065 vervolg: Steam-sleutel staat nu globaal in `secrets.json` en is alleen via beheerdersinstellingen in te stellen; de opdracht vraagt een sleutel per gebruiker. Maak die sleutel gebruikersgebonden voordat 065 volledig is afgevinkt.
 - [x] Filteren op minimale score (bestond al) en op beginletter (spotlijst en API).
 - [x] Bladeren door spots met Page Up/Down.
 - [x] Browsermeldingen voor nieuwe spots en gevonden wensen, met toestemmingsschakelaars en testknop (meldingen lopen zolang de webclient open is).
