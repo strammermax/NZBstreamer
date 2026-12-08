@@ -99,6 +99,33 @@ public class DownloadApiTests
     }
 
     [Test]
+    public async Task Alles_BiedtEpubCbzEnAudioboekAlsBestandenMetRangeAan()
+    {
+        var epub = "PK\u0003\u0004EPUB-test"u8.ToArray();
+        var strip = "PK\u0003\u0004CBZ-test"u8.ToArray();
+        var luisterboek = "M4B-audioboek-test"u8.ToArray();
+        var id = await UploadAsync([("roman.epub", epub), ("strip.cbz", strip), ("luisterboek.m4b", luisterboek)]);
+        var klaar = await DownloadAsync(id, "?alles=true");
+        Assert.That(klaar.GetProperty("fase").GetString(), Is.EqualTo("klaar"), klaar.ToString());
+        var bestanden = await client.GetFromJsonAsync<JsonElement>($"/api/download/{id}/bestanden");
+        var verwacht = new Dictionary<string, byte[]> { ["roman.epub"] = epub, ["strip.cbz"] = strip, ["luisterboek.m4b"] = luisterboek };
+        var lijst = bestanden.EnumerateArray().ToArray();
+        Assert.That(lijst.Select(b => b.GetProperty("naam").GetString()), Is.EquivalentTo(verwacht.Keys));
+        foreach (var bestand in lijst)
+        {
+            var nr = bestand.GetProperty("nr").GetInt32();
+            var naam = bestand.GetProperty("naam").GetString()!;
+            using var aanvraag = new HttpRequestMessage(HttpMethod.Get, $"/api/download/{id}/bestanden/{nr}");
+            aanvraag.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(1, 3);
+            using var antwoord = await client.SendAsync(aanvraag);
+            Assert.That(antwoord.StatusCode, Is.EqualTo(HttpStatusCode.PartialContent));
+            Assert.That(antwoord.Content.Headers.ContentType!.MediaType, Is.EqualTo("application/octet-stream"));
+            Assert.That(antwoord.Content.Headers.ContentDisposition!.FileNameStar ?? antwoord.Content.Headers.ContentDisposition.FileName, Does.Contain(naam));
+            Assert.That(await antwoord.Content.ReadAsByteArrayAsync(), Is.EqualTo(verwacht[naam][1..4]));
+        }
+    }
+
+    [Test]
     public async Task OndertitelApi_BiedtUitgepakteSrtEnIngebouwdeTekstsporen()
     {
         var ffmpeg = NZBstreamer.Core.Downloaden.Programma.Zoek(["ffmpeg"], []);

@@ -21,7 +21,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 - [x] 057 film- en seriepagina met cijfers.
 - [ ] 053 meer ondertitels; ingebouwde tekstsporen en ondertitels uit uitgepakte archieven zijn gebouwd en via de speler beschikbaar. Bazarr is nog open: diens API werkt met Radarr-/Sonarr-items en gedeelde/pad-gemapte mediabestanden; NZBstreamer heeft daarvoor nog geen betrouwbare koppeling.
 - [x] 066: TagLibSharp 2.3.0 leest titel, artiest, album, jaar en duur met HTTP-bereikaanvragen; onleesbare bestanden vallen terug op de bestandsnaam. Getest en Windows AOT-gepubliceerd.
-- [ ] 054 CBR-plugin en scherm zijn aanwezig; PDF, EPUB en CBZ werken in de webclient. Verdere formaten van serverdownloads zijn niet gebouwd.
+- [x] 054 CBR-plugin en scherm zijn aanwezig; serverdownload `alles=true` levert EPUB, CBZ en M4B als downloadbare bestanden met Range-ondersteuning. Routegedrag staat onder `Alles_BiedtEpubCbzEnAudioboekAlsBestandenMetRangeAan`.
 - [x] 056 API-beschrijving (Swagger), AOT-routes gecontroleerd.
 - [x] Voorstellen voor plugin-updater (5.13) en zoeken op acteur staan in docs; uitvoering wacht op open keuzes.
 
