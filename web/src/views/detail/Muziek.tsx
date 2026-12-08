@@ -19,6 +19,9 @@ const Post = ({ nzb, hoes }: { nzb: NzbInfo; hoes: string }) => {
   const plugin = useQuery({ queryKey: ['muziek-plugin', nzb.id], queryFn: () => haal<MuziekAntwoord>(`/api/plugin/muziek/nummers/${encodeURIComponent(nzb.id)}`), retry: false, refetchInterval: q => q.state.data?.downloadNodig && q.state.data.fase && q.state.data.fase !== 'wachten' ? 1000 : false })
   const download = useMutation({ mutationFn: () => haal<unknown>(`/api/plugin/muziek/download/${encodeURIComponent(nzb.id)}`, { method: 'POST' }), onSuccess: () => void cache.invalidateQueries({ queryKey: ['muziek-plugin', nzb.id] }) })
   const { huidig, speel } = useMuziekspeler()
+  const los = nzb.bestanden.filter((b) => AUDIO.test(b.naam)).map((b) => ({ naam: b.naam, bytes: b.grootte }))
+  const ingepakt = !los.length && nzb.bestanden.some((b) => /\.(rar|r\d{2,3})$/i.test(b.naam))
+  const archief = useQuery({ queryKey: ['muziek-inhoud', nzb.id], queryFn: () => inArchief(nzb.id), enabled: ingepakt, retry: false, staleTime: Infinity })
   if (plugin.data) {
     const cover = plugin.data.hoes ?? hoes
     const sporen = plugin.data.nummers.filter((n) => n.afspeelbaar).map((n) => ({ id: n.url, src: n.url, nzbId: nzb.id, bestand: n.bestand, titel: n.titel, hoes: cover }))
@@ -30,9 +33,6 @@ const Post = ({ nzb, hoes }: { nzb: NzbInfo; hoes: string }) => {
       </ListGroup.Item>)}</ListGroup>
     </> : plugin.data.downloadNodig ? <div className="d-flex align-items-center gap-2"><span>{plugin.data.fase && plugin.data.fase !== 'wachten' ? `${plugin.data.fase} · ${plugin.data.procent ?? 0}%` : 'Deze muziek moet eerst worden uitgepakt.'}</span>{(!plugin.data.fase || plugin.data.fase === 'wachten' || plugin.data.fase === 'fout') && <Button size="sm" variant="success" disabled={download.isPending} onClick={() => download.mutate()}>{download.isPending ? 'Starten…' : plugin.data.fase === 'fout' ? 'Opnieuw proberen' : 'Download en uitpakken'}</Button>}</div> : <p className="mb-0">Geen audiobestanden gevonden.</p>
   }
-  const los = nzb.bestanden.filter((b) => AUDIO.test(b.naam)).map((b) => ({ naam: b.naam, bytes: b.grootte }))
-  const ingepakt = !los.length && nzb.bestanden.some((b) => /\.(rar|r\d{2,3})$/i.test(b.naam))
-  const archief = useQuery({ queryKey: ['muziek-inhoud', nzb.id], queryFn: () => inArchief(nzb.id), enabled: ingepakt, retry: false, staleTime: Infinity })
   const nummers = (ingepakt ? (archief.data ?? []).filter((b) => AUDIO.test(b.naam)) : los).sort(opVolgorde)
   const adres = (naam: string) => streamAdres(nzb.id, naam)
   const sporen = nummers.map((n) => ({ id: adres(n.naam), src: adres(n.naam), nzbId: nzb.id, bestand: n.naam, titel: kort(n.naam).replace(AUDIO, ''), hoes }))

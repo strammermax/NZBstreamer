@@ -22,10 +22,11 @@ Belangrijkste testgaten volgens deze meting: generieke `StreamerApp`, de pluginp
 
 ## Webtests (in uitvoering)
 
-Vitest, jsdom en Testing Library zijn toegevoegd met `npm test`; dertien componenttests dekken spotzoeken, de foutweergave
+Vitest, jsdom en Testing Library zijn toegevoegd met `npm test`; veertien componenttests dekken spotzoeken, de foutweergave
 van spotdetail, aanmelden/eerste-accountregistratie, wensenlijst zoeken en toevoegen, meldingen zoeken/filteren, de
-SABnzbd-wachtrij, lege geheimvelden behouden, lege-bestandsmeldingen voor boeken en muziek, en speler afspelen/doorspoelen.
-Die tests slagen. Spotdetailacties, boek- en muziekinteractie en rechtencontrole zijn hiermee nog niet compleet.
+SABnzbd-wachtrij, lege geheimvelden behouden, lege-bestandsmeldingen voor boeken en muziek, speler afspelen/doorspoelen,
+en een muziekalbum starten/doorsturen. Die tests slagen. Ze vonden een hook-volgordefout in de muziekweergave die nu
+hersteld is. Spotdetailacties, boekinteractie en rechtencontrole zijn hiermee nog niet compleet.
 Productiebuild slaagt;
 ESLint slaagt na verwijdering van één overbodige suppressie. De build meldt bestaande grote chunks. `npm install` meldde
 23 auditmeldingen (1 laag, 4 gemiddeld, 15 hoog, 3 kritiek); er is geen automatische dependency-upgrade uitgevoerd.
