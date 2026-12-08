@@ -1,7 +1,7 @@
 // Minimale hash-router (geen extra pakket): #/  #/detail/<id>  #/afspelen/<releaseId>  #/instellingen
 import { useSyncExternalStore } from 'react'
 
-export interface SpelerContext { titel?: string; jaar?: number; tmdb?: number; imdb?: string; seizoen?: number; aflevering?: number }
+export interface SpelerContext { titel?: string; jaar?: number; tmdb?: number; imdb?: string; tvdb?: number; seizoen?: number; aflevering?: number }
 export type Route = { scherm: 'posters'; poster?: string } | { scherm: 'status' } | { scherm: 'instellingen' } | { scherm: 'plugins'; id?: string } | { scherm: 'bibliotheek' } | { scherm: 'downloads' } | { scherm: 'detail'; id: string; groep?: string; versies?: number; melding?: string } | { scherm: 'speler'; releaseId: string; los?: boolean; context?: SpelerContext; bestand?: string } | { scherm: 'nzb'; id: string }
 
 export function leesRoute(hash: string, pathname = ''): Route {
@@ -25,12 +25,13 @@ export function leesRoute(hash: string, pathname = ''): Route {
   }
   if (a === 'afspelen' && b) {
     const params = new URLSearchParams(zoek)
-    const jaar = Number(params.get('jaar')), tmdb = Number(params.get('tmdb')), seizoen = Number(params.get('seizoen')), aflevering = Number(params.get('aflevering'))
+    const jaar = Number(params.get('jaar')), tmdb = Number(params.get('tmdb')), tvdb = Number(params.get('tvdb')), seizoen = Number(params.get('seizoen')), aflevering = Number(params.get('aflevering'))
     const context: SpelerContext = {
       ...(params.has('titel') ? { titel: params.get('titel')! } : {}),
       ...(Number.isInteger(jaar) && jaar > 0 ? { jaar } : {}),
       ...(Number.isInteger(tmdb) && tmdb > 0 ? { tmdb } : {}),
       ...(params.has('imdb') ? { imdb: params.get('imdb')! } : {}),
+      ...(Number.isInteger(tvdb) && tvdb > 0 ? { tvdb } : {}),
       ...(Number.isInteger(seizoen) && seizoen > 0 ? { seizoen } : {}),
       ...(Number.isInteger(aflevering) && aflevering > 0 ? { aflevering } : {}),
     }

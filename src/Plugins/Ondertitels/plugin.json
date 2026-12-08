@@ -1,14 +1,17 @@
 {
   "id": "ondertitels",
   "naam": "Ondertitels",
-  "versie": "0.2.0",
+  "versie": "0.3.0",
   "programma": "ondertitels",
-  "omschrijving": "Zoekt ondertitels online (OpenSubtitles, Subdl, SubSource) als de release er zelf geen heeft.",
+  "omschrijving": "Zoekt ondertitels online (OpenSubtitles, Subdl, SubSource en optioneel Bazarr) als de release er zelf geen heeft.",
   "instellingen": [
     { "sleutel": "opensubtitlesSleutel", "soort": "geheim", "label": "OpenSubtitles API-sleutel", "uitleg": "Gratis aan te maken op opensubtitles.com (Consumers)." },
     { "sleutel": "subdlSleutel", "soort": "geheim", "label": "Subdl API-sleutel", "uitleg": "Gratis op subdl.com (Account, API)." },
     { "sleutel": "subsourceSleutel", "soort": "geheim", "label": "SubSource API-sleutel", "uitleg": "Gratis via het API-tabblad van je SubSource-account." },
-    { "sleutel": "volgorde", "soort": "tekst", "label": "Volgorde van de bronnen", "standaard": "opensubtitles,subdl,subsource", "uitleg": "Eerste heeft voorrang als twee ondertitels even goed passen." },
+    { "sleutel": "bazarrAan", "soort": "aan", "label": "Bazarr als extra bron", "standaard": false, "uitleg": "Zoekt in je eigen Bazarr; vereist een adres en API-sleutel." },
+    { "sleutel": "bazarrUrl", "soort": "tekst", "label": "Bazarr-adres", "standaard": "", "uitleg": "Bijvoorbeeld http://bazarr:6767" },
+    { "sleutel": "bazarrApiSleutel", "soort": "geheim", "label": "Bazarr API-sleutel" },
+    { "sleutel": "volgorde", "soort": "tekst", "label": "Volgorde van de bronnen", "standaard": "opensubtitles,subdl,subsource,bazarr", "uitleg": "Eerste heeft voorrang als twee ondertitels even goed passen." },
     { "sleutel": "talen", "soort": "tekst", "label": "Talen", "standaard": "nl,en", "uitleg": "Taalcodes in volgorde van voorkeur, met komma's." }
   ]
 }

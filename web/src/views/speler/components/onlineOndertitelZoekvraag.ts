@@ -5,6 +5,7 @@ export interface OndertitelContext {
   jaar?: number
   tmdb?: number
   imdb?: string
+  tvdb?: number
   seizoen?: number
   aflevering?: number
 }
@@ -42,6 +43,7 @@ export function bouwOndertitelZoekvraag(context: OndertitelContext, nzb: NzbInfo
     aflevering: context.aflevering ?? parsed.aflevering,
     tmdb: context.tmdb,
     imdb: context.imdb,
+    tvdb: context.tvdb,
     release: release || undefined,
   }
 }

@@ -59,6 +59,59 @@ public class OndertitelBronnenTests
         Assert.That(nep.Vragen.All(v => v.Headers.GetValues("X-API-Key").Single() == "geheim" && !v.RequestUri!.ToString().Contains("geheim")), Is.True);
     }
 
+    [Test]
+    public async Task Bazarr_KoppeltFilmOpImdbHaaltCuesViaApiEnStuurtGeenPadNaarBrowser()
+    {
+        const string pad = "/media/Film.nl.srt";
+        var nep = new Nep(u => u.Contains("/api/movies?")
+            ? Json("""{"data":[{"imdbId":"tt123","title":"Film","year":"2020","radarrId":4,"subtitles":[{"code2":"nl","forced":false,"hi":true,"path":"/media/Film.nl.srt"},{"code2":"nl","forced":true,"path":"/media/forced.srt"},{"code2":"en","forced":false,"path":"/media/en.srt"}]}]}""")
+            : Json("""{"data":[{"index":1,"content":"Hallo uit Bazarr","start":{"total_seconds":1,"microseconds":250000},"end":{"total_seconds":2,"microseconds":500000}}]}"""));
+        var bron = new Bazarr(new HttpClient(nep), map, () => "http://bazarr:6767", () => "api-geheim", () => true);
+
+        var lijst = await bron.ZoekAsync(new Zoekvraag("Film", 2020, ImdbId: "tt123"), ["nl-NL"]);
+        Assert.That(lijst, Has.Count.EqualTo(1));
+        Assert.Multiple(() =>
+        {
+            Assert.That(lijst[0].Bron, Is.EqualTo("Bazarr"));
+            Assert.That(lijst[0].Taal, Is.EqualTo("nl"));
+            Assert.That(lijst[0].Slechthorend, Is.True);
+            Assert.That(lijst[0].Id, Does.StartWith("bz:").And.Not.Contain("media"));
+        });
+        var vtt = await bron.HaalAsync(lijst[0].Id);
+        Assert.That(vtt, Does.Contain("WEBVTT").And.Contain("00:00:01.250 --> 00:00:02.500").And.Contain("Hallo uit Bazarr"));
+        Assert.That(nep.Vragen[^1].RequestUri!.Query, Does.Contain(Uri.EscapeDataString(pad)));
+        Assert.That(nep.Vragen.All(v => v.Headers.GetValues("X-API-KEY").Single() == "api-geheim"), Is.True);
+        var aantal = nep.Vragen.Count;
+        Assert.That(await bron.HaalAsync("bz:" + Guid.NewGuid().ToString("N")), Is.Null);
+        Assert.That(nep.Vragen, Has.Count.EqualTo(aantal), "een zelfgemaakt id kan geen Bazarr-pad opvragen");
+    }
+
+    [Test]
+    public async Task Bazarr_KiestAlleenGevraagdeAfleveringViaTvdbEnSonarrSeriesId()
+    {
+        var nep = new Nep(u => u.Contains("/api/series?")
+            ? Json("""{"data":[{"tvdbId":77,"sonarrSeriesId":42,"imdbId":"tt77","title":"Serie","year":"2024"}]}""")
+            : u.Contains("/api/episodes?")
+                ? Json("""{"data":[{"season":2,"episode":3,"subtitles":[{"code2":"nl","path":"/tv/wrong.srt"}]},{"season":2,"episode":4,"subtitles":[{"code2":"nl","path":"/tv/right.srt"}]}]}""")
+                : Json("""{"data":[{"index":1,"content":"episode","start":{"total_seconds":0,"microseconds":0},"end":{"total_seconds":1,"microseconds":0}},{"index":2,"content":""}]}"""));
+        var bron = new Bazarr(new HttpClient(nep), map, () => "http://bazarr:6767", () => "geheim", () => true);
+        var gevonden = await bron.ZoekAsync(new Zoekvraag("Serie", Seizoen: 2, Aflevering: 4, TvdbId: 77), ["nl"]);
+        Assert.That(gevonden, Has.Count.EqualTo(1));
+        Assert.That(nep.Vragen[1].RequestUri!.Query, Does.Contain("seriesid%5B%5D=42"));
+        await bron.HaalAsync(gevonden[0].Id);
+        Assert.That(nep.Vragen[^1].RequestUri!.Query, Does.Contain(Uri.EscapeDataString("/tv/right.srt")));
+    }
+
+    [Test]
+    public async Task BazarrWordtStilOvergeslagenZonderAanOfSleutel()
+    {
+        var nep = new Nep(_ => throw new AssertionException("Oningestelde Bazarr mag geen HTTP-aanvraag doen."));
+        var uit = await new Bazarr(new HttpClient(nep), map, () => "http://bazarr:6767", () => "", () => true)
+            .ZoekAsync(new Zoekvraag("Film", ImdbId: "tt1"), ["nl"]);
+        Assert.That(uit, Is.Empty);
+        Assert.That(nep.Vragen, Is.Empty);
+    }
+
     private sealed class Vaste(string code, bool ingesteld, Func<List<Gevonden>> zoek) : IBron
     {
         public string Code => code;

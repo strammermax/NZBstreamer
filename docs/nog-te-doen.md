@@ -19,7 +19,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 
 - [x] 051 API-contract hersteld; wensenlijst, afleveringvolgen, upgrade, automatisch downloaden en Telegram/e-mail gebouwd.
 - [x] 057 film- en seriepagina met cijfers.
-- [ ] 053 meer ondertitels; ingebouwde tekstsporen en ondertitels uit uitgepakte archieven zijn gebouwd en via de speler beschikbaar. Bazarr is nog open: diens API werkt met Radarr-/Sonarr-items en gedeelde/pad-gemapte mediabestanden; NZBstreamer heeft daarvoor nog geen betrouwbare koppeling.
+- [x] 053 meer ondertitels; ingebouwde tekstsporen en ondertitels uit uitgepakte archieven zijn beschikbaar. Bazarr is nu een optionele pluginbron op basis van Bazarrs eigen movie/series/episode-API en de `/api/subtitles/contents`-route; er is geen gedeelde mediamap nodig.
 - [x] 066: TagLibSharp 2.3.0 leest titel, artiest, album, jaar en duur met HTTP-bereikaanvragen; onleesbare bestanden vallen terug op de bestandsnaam. Getest en Windows AOT-gepubliceerd.
 - [x] 054 CBR-plugin en scherm zijn aanwezig; serverdownload `alles=true` levert EPUB, CBZ en M4B als downloadbare bestanden met Range-ondersteuning. Routegedrag staat onder `Alles_BiedtEpubCbzEnAudioboekAlsBestandenMetRangeAan`.
 - [x] 056 API-beschrijving (Swagger), AOT-routes gecontroleerd.

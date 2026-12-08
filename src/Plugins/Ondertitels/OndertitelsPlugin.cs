@@ -20,6 +20,7 @@ async Task Lees()
     if (DateTime.UtcNow - gelezen > TimeSpan.FromMinutes(1)) { instellingen = await kern.InstellingenAsync(); gelezen = DateTime.UtcNow; }
 }
 string? Tekst(string k) => instellingen.TryGetValue(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+bool Aan(string k) => instellingen.TryGetValue(k, out var v) && (v.ValueKind == JsonValueKind.True || v.ValueKind == JsonValueKind.String && string.Equals(v.GetString(), "true", StringComparison.OrdinalIgnoreCase));
 List<string> Lijst(string k, string standaard) => (Tekst(k) is { Length: > 0 } t ? t : standaard)
     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => x.ToLowerInvariant()).Distinct().Take(5).ToList();
 
@@ -30,16 +31,17 @@ var zoeker = new Zoeker(
     new OpenSubtitles(http, cache, () => Tekst("opensubtitlesSleutel")),
     new Subdl(http, cache, () => Tekst("subdlSleutel")),
     new SubSource(http, cache, () => Tekst("subsourceSleutel")),
+    new Bazarr(http, cache, () => Tekst("bazarrUrl"), () => Tekst("bazarrApiSleutel"), () => Aan("bazarrAan")),
 ]);
 
-app.MapGet("/zoek", async (string titel, int? jaar, int? seizoen, int? aflevering, string? imdb, int? tmdb, string? release, string? hash, CancellationToken ct) =>
+app.MapGet("/zoek", async (string titel, int? jaar, int? seizoen, int? aflevering, string? imdb, int? tmdb, string? release, string? hash, int? tvdb, CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(titel) || titel.Length > 200) return Results.BadRequest();
     await Lees();
     var talen = Lijst("talen", "nl,en").Where(t => t.Length is 2 or 5 && t.All(c => char.IsAsciiLetter(c) || c == '-')).ToList();
     if (talen.Count == 0) talen = ["nl", "en"];
     var volgorde = Lijst("volgorde", "opensubtitles,subdl,subsource");
-    try { return Results.Ok(await zoeker.ZoekAsync(new Zoekvraag(titel, jaar, seizoen, aflevering, imdb, tmdb, release, hash), talen, volgorde, ct)); }
+    try { return Results.Ok(await zoeker.ZoekAsync(new Zoekvraag(titel, jaar, seizoen, aflevering, imdb, tmdb, release, hash, tvdb), talen, volgorde, ct)); }
     catch (BronFout e) { return Results.Problem(e.Message, statusCode: e.Status); }
 });
 

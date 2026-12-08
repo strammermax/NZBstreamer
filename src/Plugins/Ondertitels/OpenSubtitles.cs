@@ -9,7 +9,7 @@ namespace NZBstreamer.Plugins.Ondertitels;
 
 /// <summary>Wat er gezocht wordt (uit de releasenaam of TMDB).</summary>
 public sealed record Zoekvraag(string Titel, int? Jaar = null, int? Seizoen = null, int? Aflevering = null, string? ImdbId = null,
-    int? TmdbId = null, string? Release = null, string? MovieHash = null);
+    int? TmdbId = null, string? Release = null, string? MovieHash = null, int? TvdbId = null);
 
 /// <summary>Een gevonden ondertitel. Id = "os:&lt;file_id&gt;".</summary>
 public sealed record Gevonden(string Id, string Taal, string Naam, int Downloads, string Bron, bool HashKlopt = false, bool Slechthorend = false, int Score = 0);
@@ -198,4 +198,6 @@ internal sealed record OsDownload([property: JsonPropertyName("link")] string? L
 [JsonSerializable(typeof(SsAntwoord))]
 [JsonSerializable(typeof(List<SsFilm>))]
 [JsonSerializable(typeof(List<SsOndertitel>))]
+[JsonSerializable(typeof(List<BazarrMedia>))]
+[JsonSerializable(typeof(List<BazarrCue>))]
 internal sealed partial class OndertitelJson : JsonSerializerContext;
