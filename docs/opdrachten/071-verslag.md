@@ -44,11 +44,11 @@ De ontbrekende-bibliotheekmelding zweeft nu boven de knop, heeft een sluitknop e
 
 ## 13. Centrale blacklist
 
-Nieuwe instellingen krijgen standaard `https://spotlist.store/spotnet/blacklist.xml`. De server probeert de lijst 30 seconden na startup bij te werken en daarna dagelijks; de handmatige knop blijft beschikbaar. Lege URL blijft een expliciete uitschakeling. `InstellingenTests` (24 tests) geslaagd.
+Nieuwe instellingen krijgen standaard `https://spotlist.store/spotnet/blacklist.xml`. De server probeert de lijst 30 seconden na startup bij te werken en daarna dagelijks; de handmatige knop blijft beschikbaar. Lege URL blijft een expliciete uitschakeling. `InstellingenTests` (25 tests) geslaagd.
 
 ## 14. Omschrijving in de spotslijst
 
-TMDB-zoekresultaten worden serverzijdig in de bestaande SQLite-cache opgeslagen per genormaliseerde titel/jaar en taal. De spotslijst doet al één batch-aanroep voor maximaal 50 zichtbare spots; die respons bevatte het TMDB-overzicht al. De tabel toont dit nu onder de titel, afgekapt tot enkele regels; er komen geen extra TMDB-aanroepen bij.
+TMDB-zoekresultaten worden serverzijdig in de bestaande SQLite-cache opgeslagen per genormaliseerde titel/jaar en taal. De spotslijst doet al één batch-aanroep voor maximaal 50 zichtbare spots; die respons bevatte het TMDB-overzicht al. De tabel toont dit nu onder de titel, afgekapt tot enkele regels; er komen geen extra TMDB-aanroepen bij. SpotTabel-componenttest toegevoegd.
 
 ## Logo
 
