@@ -35,3 +35,14 @@ installeert, kan zo ook de plugins installeren.
 
 Test in een Linux-container als die beschikbaar is; anders meld wat niet getest is. Niets op de Proxmox van de eigenaar
 installeren, niet pushen of publiceren.
+
+## Eén container voor alle machines (wens eigenaar)
+
+- Eén Docker-imagenaam met server en webclient voor **linux/amd64 en linux/arm64** (multi-arch); Docker kiest zelf.
+  Ook de variant zonder webclient.
+- Met ASP.NET Core Runtime 10 en de hulpprogramma's erin, zodat de generieke plugins en uitpakken/herstellen direct
+  werken (controleer de licenties).
+- Alle gegevens in één volume; bijwerken = nieuw image, gegevens en plugins blijven staan.
+- Een `docker-compose.yml` met uitleg voor gewone gebruikers. Accounts of alleen lokale toegang: beschrijf het risico.
+- Werkt ook op Windows en macOS via Docker Desktop; beschrijf wat daar anders is (PlexStreamer/FUSE werkt niet zomaar).
+- Bouwen via `release.yml` en lokaal via `release.ps1` als Docker draait. Niets publiceren zonder opdracht.
