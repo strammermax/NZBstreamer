@@ -1,9 +1,13 @@
 using System.Diagnostics;
+using System.IO.Compression;
+using System.Reflection;
 using System.Drawing;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Security.Principal;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
@@ -21,7 +25,8 @@ internal static class Program
         else dataMap = Path.GetFullPath(dataMap);
 
         var sid = WindowsIdentity.GetCurrent().User?.Value ?? Environment.UserName;
-        using var enkel = new Mutex(initiallyOwned: true, $"Local\\NZBstreamer-{sid}", out var eerste);
+        var mapHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(dataMap.ToUpperInvariant())))[..16];
+        using var enkel = new Mutex(initiallyOwned: true, $"Local\\NZBstreamer-{sid}-{mapHash}", out var eerste);
         if (!eerste)
         {
             OpenBestaandeAsync(dataMap).GetAwaiter().GetResult();
@@ -70,6 +75,7 @@ internal sealed class TrayContext : ApplicationContext
     private TerminalVenster? terminal;
     private Uri? adres;
     private bool sluiten;
+    private string? tijdelijkeBundel;
 
     public TrayContext(string dataMap)
     {
@@ -91,6 +97,7 @@ internal sealed class TrayContext : ApplicationContext
         icoon.DoubleClick += (_, _) => OpenBrowser();
 
         var serverPad = Path.Combine(AppContext.BaseDirectory, "nzbstreamer-server.exe");
+        if (!File.Exists(serverPad)) serverPad = PakBundelUit();
         if (!File.Exists(serverPad))
         {
             logboek.VoegToe($"Serverbestand ontbreekt: {Path.GetFileName(serverPad)}");
@@ -211,9 +218,47 @@ internal sealed class TrayContext : ApplicationContext
             catch (System.ComponentModel.Win32Exception) { }
         }
         server?.Dispose();
+        if (tijdelijkeBundel is not null)
+        {
+            try { Directory.Delete(tijdelijkeBundel, recursive: true); }
+            catch (IOException e) { logboek.VoegToe("Tijdelijke bundel kon niet worden verwijderd: " + e.Message); }
+            catch (UnauthorizedAccessException e) { logboek.VoegToe("Tijdelijke bundel kon niet worden verwijderd: " + e.Message); }
+        }
         base.ExitThreadCore();
     }
 
+    private string PakBundelUit()
+    {
+        var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream("NZBstreamer.bundle.zip");
+        if (resource is null) return string.Empty;
+        tijdelijkeBundel = Path.Combine(Path.GetTempPath(), $"NZBstreamer-{Environment.ProcessId}-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tijdelijkeBundel);
+        try
+        {
+            using (resource)
+            using (var archief = new ZipArchive(resource, ZipArchiveMode.Read))
+            {
+                var basis = Path.GetFullPath(tijdelijkeBundel) + Path.DirectorySeparatorChar;
+                foreach (var ingang in archief.Entries)
+                {
+                    var doel = Path.GetFullPath(Path.Combine(tijdelijkeBundel, ingang.FullName));
+                    if (!doel.StartsWith(basis, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("De ingebedde serverbundel bevat een ongeldig pad.");
+                }
+                archief.ExtractToDirectory(tijdelijkeBundel, overwriteFiles: true);
+            }
+            var serverPad = Path.Combine(tijdelijkeBundel, "nzbstreamer.exe");
+            if (!File.Exists(serverPad) || !File.Exists(Path.Combine(tijdelijkeBundel, "wwwroot", "index.html")))
+                throw new InvalidDataException("De ingebedde serverbundel is onvolledig.");
+            logboek.VoegToe("Serverbestanden veilig naar een tijdelijke map uitgepakt.");
+            return serverPad;
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            logboek.VoegToe("Uitpakken van de ingebedde server is mislukt: " + e.Message);
+            return string.Empty;
+        }
+    }
     private static int KiesPoort()
     {
         try

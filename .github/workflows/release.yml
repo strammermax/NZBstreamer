@@ -46,6 +46,17 @@ jobs:
       - name: Trayprogramma voor de Windows-zip
         if: matrix.rid == 'win-x64'
         run: dotnet publish src/NZBstreamer.Desktop -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o desktop-out
+      - name: Eén exe bouwen en controleren
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          dotnet publish src/NZBstreamer.Server -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o bundle-out "-p:Version=$version"
+          Copy-Item out/wwwroot bundle-out/wwwroot -Recurse -Force
+          Compress-Archive -Path bundle-out/* -DestinationPath "$env:RUNNER_TEMP/server-bundle.zip"
+          dotnet publish src/NZBstreamer.Desktop -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true "-p:BundleArchive=$env:RUNNER_TEMP/server-bundle.zip" -o single-exe-out
+          Copy-Item single-exe-out/nzbstreamer.exe "NZBstreamer-$version.exe"
+          ./deploy/smoke-desktop-bundle.ps1 -Bestand "NZBstreamer-$version.exe"
       - name: De tray-launcher naast de server zetten
         if: matrix.rid == 'win-x64'
         shell: pwsh

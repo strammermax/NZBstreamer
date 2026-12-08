@@ -64,3 +64,11 @@ GOED OM TE WETEN
   - De koppelingen met Jellyfin, Emby, Kodi, Plex, e-mail en Telegram, en het werken
     met een echte nieuwsserver, zijn bij het maken van dit pakket niet opnieuw getest.
   - Gaat er iets mis? Kies  Terminal  in het menu van het systeemvak-icoon.
+
+LOSSE WINDOWS-EXE
+
+  De release bevat ook NZBstreamer-jjjj.mm.dd.exe. Kopieer alleen dit bestand naar
+  een lege map en dubbelklik. De serverbestanden worden tijdens het draaien in een
+  unieke tijdelijke map geplaatst en bij normaal afsluiten verwijderd. Je instellingen
+  blijven in %LOCALAPPDATA%\NZBstreamer\data staan. De server luistert alleen op
+  127.0.0.1.

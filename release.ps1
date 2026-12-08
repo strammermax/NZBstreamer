@@ -71,6 +71,16 @@ try {
         Copy-Inhoud (Join-Path $werk 'web/dist') $webroot
         $tray = Join-Path $werk 'tray-out'
         dotnet publish src/NZBstreamer.Desktop -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o $tray
+        $bundel = Join-Path $werk 'single-exe-bundle'
+        dotnet publish src/NZBstreamer.Server -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o $bundel "-p:Version=$Versie"
+        Copy-Inhoud (Join-Path $webroot '') (Join-Path $bundel 'wwwroot')
+        $bundelZip = Join-Path $werk 'single-exe-bundle.zip'
+        Compress-Archive -Path (Join-Path $bundel '*') -DestinationPath $bundelZip
+        $los = Join-Path $werk 'single-exe-out'
+        dotnet publish src/NZBstreamer.Desktop -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false "-p:BundleArchive=$bundelZip" -o $los
+        $losPad = Join-Path $uit "NZBstreamer-$Versie.exe"
+        Copy-Item (Join-Path $los 'nzbstreamer.exe') $losPad
+        & (Join-Path $werk 'deploy/smoke-desktop-bundle.ps1') -Bestand $losPad
         Move-Item (Join-Path $app 'nzbstreamer.exe') (Join-Path $app 'nzbstreamer-server.exe')
         Copy-Item (Join-Path $tray 'nzbstreamer.exe') (Join-Path $app 'nzbstreamer.exe')
         Get-ChildItem $app -Recurse -Include *.pdb, *.dbg | Remove-Item
