@@ -43,7 +43,7 @@ Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst 
 - [ ] Steam-score, link en screenshots bij spellen: de huidige detailcomponent toont dit nepdata, maar er is geen echte serverbron; bron/API/licentie eerst kiezen.
 - [x] Filteren op minimale score (bestond al) en op beginletter (spotlijst en API).
 - [x] Bladeren door spots met Page Up/Down.
-- [ ] Bureaubladmeldingen bij nieuwe spots en gevonden wensen, met testknop.
+- [x] Browsermeldingen voor nieuwe spots en gevonden wensen, met toestemmingsschakelaars en testknop (meldingen lopen zolang de webclient open is).
 - [x] Instellen welke downloadknoppen zichtbaar zijn (DDL, SABnzbd, NZB; bestond al in Weergave).
 - [ ] Posterweergave bij aanwijzen en markering van nieuwe spots.
 - [ ] Vensterformaat van speler en lezer instelbaar.
