@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$PublishDir,
     [Parameter(Mandatory = $true)][string]$OutputPath,
-    [string]$Version = '1.0.0'
+    [string]$Version = '2026.01.01'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,7 +12,13 @@ if (-not (Test-Path -LiteralPath (Join-Path $source 'nzbstreamer.exe')) -or
     -not (Test-Path -LiteralPath (Join-Path $source 'wwwroot\index.html'))) {
     throw 'PublishDir moet trayprogramma, server en webclient bevatten.'
 }
-if ($Version -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') { throw 'Version moet uit drie of vier getallen bestaan.' }
+if ($Version -notmatch '^(\d{4})\.(\d{1,2})\.(\d{1,2})(?:\.(\d+))?$') { throw 'Version moet de datumvorm jjjj.mm.dd[.volgnummer] hebben.' }
+$jaar = [int]$Matches[1] % 100
+$maand = [int]$Matches[2]
+$dag = [int]$Matches[3]
+$volgnummer = if ($Matches[4]) { [int]$Matches[4] } else { 1 }
+if ($maand -notin 1..12 -or $dag -notin 1..31 -or $volgnummer -notin 1..99) { throw 'Datumversie bevat een ongeldige maand, dag of volgnummer.' }
+$productVersion = '{0}.{1}.{2}' -f $jaar, $maand, ($dag * 100 + $volgnummer)
 $wix = Get-Command wix -ErrorAction SilentlyContinue
 if (-not $wix) { throw 'Installeer WiX Toolset CLI 5.0.2 voordat je de MSI bouwt.' }
 
@@ -28,7 +34,7 @@ try {
     }
     New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
     $wxs = Join-Path $PSScriptRoot 'installer.wxs'
-    & $wix.Source build -arch x64 -d "PublishDir=$stage" -d "Version=$Version" $wxs -o $destination
+    & $wix.Source build -arch x64 -d "PublishDir=$stage" -d "Version=$productVersion" $wxs -o $destination
     if ($LASTEXITCODE -ne 0) { throw "WiX bouwen is mislukt (exitcode $LASTEXITCODE)." }
 } finally {
     $resolvedStage = [IO.Path]::GetFullPath($stage)
