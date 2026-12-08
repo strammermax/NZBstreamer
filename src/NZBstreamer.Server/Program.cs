@@ -290,11 +290,12 @@ app.MapPost("/api/instellen/start", (HttpContext ctx) =>
     File.WriteAllText(Path.Combine(data, "installatie-wizard-open"), "");
     return Results.NoContent();
 });
-app.MapPost("/api/instellen/voltooien", (HttpContext ctx, GebruikersOpslag opslag) =>
+app.MapPost("/api/instellen/voltooien", (HttpContext ctx, GebruikersOpslag opslag, Verbindingen verbindingen, SpotSync sync) =>
 {
     if (opslag.AccountsAan && (ctx.Items[GebruikersOpslag.ContextSleutel] as GebruikerSessie)?.Gebruiker.Rol != "beheerder") return Results.Forbid();
     try { File.Delete(Path.Combine(data, "installatie-wizard-open")); }
     catch (IOException) { return Results.Problem("De wizardstatus kon niet worden opgeslagen.", statusCode: 500); }
+    if (verbindingen.Ingesteld) _ = Task.Run(async () => await sync.RondeAsync());
     return Results.NoContent();
 });
 app.MapPost("/api/aanmelden", (AanmeldVerzoek v, HttpContext ctx, GebruikersOpslag opslag) =>
