@@ -19,7 +19,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 
 - [ ] 051 herstellen volgens `051-api-vormen.md`.
 - [ ] 057 film- en seriepagina met cijfers.
-- [ ] 053 meer ondertitels (ook in het videobestand) en trailer tijdens het wachten (serverplugin klaar; webweergave, wachttijd en ondertitelbronnen nog open).
+- [ ] 053 meer ondertitels (ook in het videobestand); trailerplugin en webweergave tijdens het wachten zijn klaar. Ingebouwde sporen, archiefondertitels en Bazarr/login zijn nog open.
 - [ ] 055 muziek.
 - [ ] 054 lezer: nu vooral CBR (PDF, EPUB en CBZ werken al in de webclient).
 - [ ] 056 API-beschrijving (Swagger).

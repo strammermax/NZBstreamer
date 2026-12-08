@@ -1,6 +1,9 @@
 // Het wachtscherm vóór het afspelen, 1 op 1 naar onze eigen webspeler-plugin voor Start (movieserieswebspeler/speler.js).
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { DownloadStatus } from '../../api/typen'
+import { haal } from '../../api/client'
+import { bewaarGezieneTrailer, leesGezieneTrailers, magTrailerStarten, type BioscoopTrailer } from './trailers'
+import { YouTubeTrailer } from './YouTubeTrailer'
 import styles from './Speler.module.css'
 
 const STAPPEN = ['downloaden', 'herstellen', 'uitpakken', 'klaar'] as const
@@ -23,13 +26,44 @@ function useSnelheid(fase: string | undefined, gedaan: number) {
   return meting.snelheid
 }
 
-export function Voorbereiden({ titel, poster, status, reden, laden, stil, children }: { titel: string; poster?: string; status: DownloadStatus | null; reden: string; laden: boolean; stil: boolean; children?: ReactNode }) {
+export function Voorbereiden({ titel, poster, status, reden, laden, stil, releaseId, tmdbId, trailersAan, onTrailerActief, children }: { titel: string; poster?: string; status: DownloadStatus | null; reden: string; laden: boolean; stil: boolean; releaseId: string; tmdbId?: number; trailersAan: boolean; onTrailerActief: (actief: boolean) => void; children?: ReactNode }) {
+  const [trailers, setTrailers] = useState<BioscoopTrailer[]>([])
+  const [trailerNr, setTrailerNr] = useState(0)
+  const trailerAanvraag = useRef(false)
+  const trailer = trailers[trailerNr]
   const lokaalGemeten = useSnelheid(status?.fase, status?.gedaan ?? 0)
   const snelheid = status?.snelheid && status.snelheid > 0 ? status.snelheid : lokaalGemeten
-  const nu = status ? STAPPEN.indexOf(status.fase as (typeof STAPPEN)[number]) : -1
-  const gedaan = status?.gedaan ?? 0
   const totaal = status?.totaal ?? 0
+  const gedaan = status?.gedaan ?? 0
   const rest = status?.restSeconden ?? (snelheid > 0 ? Math.ceil((totaal - gedaan) / snelheid) : 0)
+  const restSeconden = rest > 0 ? rest : null
+
+  useEffect(() => {
+    setTrailers([])
+    setTrailerNr(0)
+    trailerAanvraag.current = false
+  }, [releaseId])
+
+  useEffect(() => {
+    if (!trailersAan || trailerAanvraag.current || !magTrailerStarten(restSeconden) || status?.fase === 'fout') return
+    trailerAanvraag.current = true
+    const vraag = new URLSearchParams({ nzb: releaseId, gezien: leesGezieneTrailers().join(',') })
+    if (tmdbId && tmdbId > 0) vraag.set('tmdb', String(tmdbId))
+    void haal<{ trailers: BioscoopTrailer[] }>(`/api/plugin/trailer/trailers?${vraag}`).then(r => setTrailers(r.trailers ?? [])).catch(() => setTrailers([]))
+  }, [releaseId, tmdbId, trailersAan, restSeconden, status?.fase])
+
+  useEffect(() => {
+    if (trailer) bewaarGezieneTrailer(trailer.youtube)
+    onTrailerActief(Boolean(trailer))
+    return () => onTrailerActief(false)
+  }, [trailer, onTrailerActief])
+
+  const eindeTrailer = () => setTrailerNr(nu => {
+    const volgende = nu + 1
+    return magTrailerStarten(restSeconden) && trailers[volgende] ? volgende : trailers.length
+  })
+
+  const nu = status ? STAPPEN.indexOf(status.fase as (typeof STAPPEN)[number]) : -1
 
   const uitleg = (stap: (typeof STAPPEN)[number], plek: number) => {
     const ontbrekend = status?.ontbrekend ?? 0
@@ -56,6 +90,12 @@ export function Voorbereiden({ titel, poster, status, reden, laden, stil, childr
         <h3 role="status">{stil ? 'Afspelen mislukt' : 'Wordt voorbereid…'}</h3>
         {reden && <p className={styles.waarschuwing}><b>⚠ {/gecomprimeerd/i.test(reden) ? 'Archief is gecomprimeerd:' : reden}</b> {/gecomprimeerd/i.test(reden) && 'kan niet direct streamen. '}NZBstreamer downloadt hem eerst; daarna begint de film vanzelf.</p>}
         {laden && !status && <p>Laden… De eerste keer leest NZBstreamer de bestanden van de release. Dat kan tot een halve minuut duren.</p>}
+        {trailer && <div className="my-3" aria-label="Bioscooptrailer">
+          <p className="mb-2">{trailer.titel} · {trailer.soort}</p>
+          <YouTubeTrailer id={trailer.youtube} titel={trailer.titel} onEinde={eindeTrailer} onFout={() => setTrailerNr(trailers.length)} />
+          <button type="button" className="btn btn-sm btn-outline-light mt-2" onClick={() => setTrailerNr(trailers.length)}>Naar de film</button>
+          <p className="small mt-2 mb-0">Trailer via YouTube. De volgende trailer start alleen als de wachttijd nog minstens twee minuten is.</p>
+        </div>}
         {status && status.fase !== 'fout' && <ul className={styles.stappen}>
           {STAPPEN.map((stap, plek) => {
             const soort = plek < nu ? 'af' : plek === nu ? 'bezig' : 'later'

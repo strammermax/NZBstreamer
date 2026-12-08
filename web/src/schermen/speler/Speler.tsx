@@ -21,6 +21,7 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
   const cache = useQueryClient()
   const [vensterMaten] = useState(leesVensterMaten)
   const [laden, setLaden] = useState(true)
+  const [trailerActief, setTrailerActief] = useState(false)
   const [fout, setFout] = useState('')
   const [wachtwoordInvoer, setWachtwoordInvoer] = useState('')
   const [wachtwoord, setWachtwoord] = useState('')
@@ -54,6 +55,7 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
   const ondertitels: Ondertitel[] = Array.isArray(ondertitelQuery.data) ? ondertitelQuery.data : GEEN_ONDERTITELS
   const pluginLijst = useQuery({ queryKey: ['plugins'], queryFn: api.plugins, retry: false, refetchOnWindowFocus: false })
   const onlinePlugin = Array.isArray(pluginLijst.data) && pluginLijst.data.some(plugin => plugin.id === 'ondertitels')
+  const trailerPlugin = Array.isArray(pluginLijst.data) && pluginLijst.data.some(plugin => plugin.id === 'trailer')
   const onlineZoeken = useMutation({
     mutationFn: async () => {
       const vraag = bouwOndertitelZoekvraag(context ?? {}, nzbInfo)
@@ -299,7 +301,7 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
   const bezig = Boolean(downloadLoopt) || starten.isPending
   const klem = vraagWachtwoord || Boolean(geenRuimte) || status.data?.fase === 'fout'
   const mislukt = status.data?.fase === 'fout' && !vraagWachtwoord
-  const voorbereiden = !gedownload && (bezig || klem || laden || Boolean(fout && fout !== 'Gekopieerd'))
+  const voorbereiden = trailerActief || !gedownload && (bezig || klem || laden || Boolean(fout && fout !== 'Gekopieerd'))
   // Tijdens downloaden of een vraag bestaat er nog niets om af te spelen.
   const geenVideo = !gedownload && (bezig || klem || Boolean(reden && !status.data))
   const spelerMaat = vensterMaten.speler === 100 ? undefined : {
@@ -345,12 +347,12 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
     </div>}
 
     <main className={styles.vlak}>
-      {!geenVideo && <video ref={videoRef} key={url} className={styles.video} src={url} controls autoPlay onCanPlay={() => { setLaden(false); if (wachtwoordIngevoerd) setWachtwoordIngevoerd(false) }} onError={() => void videoFout()}>
+      {!geenVideo && !trailerActief && <video ref={videoRef} key={url} className={styles.video} src={url} controls autoPlay onCanPlay={() => { setLaden(false); if (wachtwoordIngevoerd) setWachtwoordIngevoerd(false) }} onError={() => void videoFout()}>
         {ondertitels.map((ondertitel, index) => <track ref={verschuifOndertitels(verschuiving)} key={`${ondertitel.bestand}-${index}`} kind="subtitles" src={api.ondertitelUrl(releaseId, ondertitel.bestand)} srcLang={ondertitel.taal ?? undefined} label={ondertitel.label} default={ondertitelKeuze === String(index)} />)}
         {onlineGeselecteerd && <track ref={verschuifOndertitels(verschuiving)} key={`online-${onlineGeselecteerd.id}`} kind="subtitles" src={api.onlineOndertitelUrl(onlineGeselecteerd.id)} srcLang={onlineGeselecteerd.taal} label={`${onlineGeselecteerd.taal} · ${onlineGeselecteerd.naam}`} default={onlineActief} />}
       </video>}
 
-      {voorbereiden && <Voorbereiden titel={titel} poster={poster} status={status.data ?? null} reden={reden} laden={laden && !geenVideo} stil={mislukt || Boolean(fout && fout !== 'Gekopieerd')}>
+      {voorbereiden && <Voorbereiden titel={titel} poster={poster} status={status.data ?? null} reden={reden} laden={laden && !geenVideo} stil={mislukt || Boolean(fout && fout !== 'Gekopieerd')} releaseId={releaseId} tmdbId={context?.tmdb} trailersAan={trailerPlugin} onTrailerActief={setTrailerActief}>
         {vraagWachtwoord && <form onSubmit={probeerWachtwoord} className="mb-3">
           <label className="form-label" htmlFor="rar-wachtwoord">Dit archief heeft een wachtwoord. Vul het in om opnieuw te proberen.</label>
           <div className="input-group" style={{ maxWidth: '28rem' }}>
