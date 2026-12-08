@@ -199,7 +199,18 @@ public sealed class PluginBeheer : IAsyncDisposable
         var map = Path.Combine(pluginMap, m.Id);
         var programma = Path.Combine(map, m.Programma);
         if (OperatingSystem.IsWindows() && !File.Exists(programma) && File.Exists(programma + ".exe")) programma += ".exe";
-        if (!File.Exists(programma)) throw new IOException($"Programma niet gevonden: {m.Programma}");
+        var viaDotnet = false;
+        if (!File.Exists(programma) && File.Exists(programma + ".dll"))
+        {
+            var dotnet = Environment.GetEnvironmentVariable("DOTNET_ROOT");
+            var dotnetExe = OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet";
+            var kandidaat = string.IsNullOrWhiteSpace(dotnet) ? null : Path.Combine(dotnet, dotnetExe);
+            programma = kandidaat is not null && File.Exists(kandidaat) ? kandidaat : dotnetExe;
+            viaDotnet = true;
+        }
+        else if (!File.Exists(programma)) throw new IOException($"Pluginprogramma ontbreekt: {m.Programma}.");
+        if (viaDotnet && !HeeftAspNetCore10(programma))
+            throw new IOException("Voor deze generieke plugin is de ASP.NET Core Runtime 10 nodig. Installeer versie 10.0 en start de plugin opnieuw.");
         var eigen = Path.Combine(dataMap, "plugin-data", m.Id);
         Directory.CreateDirectory(eigen);
         l.Poort = VrijePoort();
@@ -213,6 +224,7 @@ public sealed class PluginBeheer : IAsyncDisposable
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
+        if (viaDotnet) psi.ArgumentList.Add(Path.Combine(map, m.Programma + ".dll"));
         psi.Environment["NZBSTREAMER_POORT"] = l.Poort.ToString(System.Globalization.CultureInfo.InvariantCulture);
         psi.Environment["NZBSTREAMER_URL"] = kernUrl();
         psi.Environment["NZBSTREAMER_TOKEN"] = l.Token;
@@ -225,7 +237,9 @@ public sealed class PluginBeheer : IAsyncDisposable
         using var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
         p.OutputDataReceived += (_, e) => { if (e.Data is not null) lock (log) log.WriteLine(e.Data); };
         p.ErrorDataReceived += (_, e) => { if (e.Data is not null) { lock (log) log.WriteLine(e.Data); logFout?.Invoke($"Plugin {m.Id}: {e.Data}", null); } };
-        p.Start();
+        try { p.Start(); }
+        catch (System.ComponentModel.Win32Exception e) when (viaDotnet)
+        { throw new IOException("Voor deze generieke plugin is de ASP.NET Core Runtime 10 nodig. Installeer die runtime en start de plugin opnieuw.", e); }
         p.BeginOutputReadLine();
         p.BeginErrorReadLine();
         l.Proces = p;
@@ -256,6 +270,17 @@ public sealed class PluginBeheer : IAsyncDisposable
         }
     }
 
+    private static bool HeeftAspNetCore10(string dotnet)
+    {
+        try
+        {
+            using var proces = new Process { StartInfo = new ProcessStartInfo(dotnet, "--list-runtimes") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true } };
+            if (!proces.Start()) return false;
+            var regels = proces.StandardOutput.ReadToEnd() + proces.StandardError.ReadToEnd();
+            return proces.WaitForExit(5000) && proces.ExitCode == 0 && regels.Split('\n').Any(r => r.StartsWith("Microsoft.AspNetCore.App 10.", StringComparison.Ordinal));
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { return false; }
+    }
     private static int VrijePoort()
     {
         using var t = new TcpListener(IPAddress.Loopback, 0);

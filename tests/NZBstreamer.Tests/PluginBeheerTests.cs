@@ -29,7 +29,7 @@ public class PluginBeheerTests
             Assert.That(File.Exists(Path.Combine(bron, "plugin.json")), Is.True, bron);
             var doel = Path.Combine(data, "plugins", "voorbeeld");
             Directory.CreateDirectory(doel);
-            foreach (var f in Directory.GetFiles(bron)) File.Copy(f, Path.Combine(doel, Path.GetFileName(f)));
+            foreach (var f in Directory.GetFiles(bron).Where(p => !Path.GetFileName(p).Equals("voorbeeld.exe", StringComparison.OrdinalIgnoreCase))) File.Copy(f, Path.Combine(doel, Path.GetFileName(f)));
 
             await using var basis = new WebApplicationFactory<Program>().WithWebHostBuilder(b => { b.UseSetting("Data", data); b.UseSetting("SpotSyncMinuten", "0"); });
             int poort;

@@ -17,7 +17,7 @@ COPY src/ src/
 RUN dotnet publish src/NZBstreamer.Server -c Release -o /app
 
 # Niet "chiseled": de server roept 7z, par2 en ffmpeg aan als los proces.
-FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-noble
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble
 RUN apt-get update && apt-get install -y --no-install-recommends 7zip par2 ffmpeg && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/nzbstreamer /app/appsettings.json ./

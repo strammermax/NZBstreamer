@@ -12,9 +12,18 @@ foreach ($map in Get-ChildItem (Join-Path $PSScriptRoot 'src/Plugins') -Director
     # WinFsp (PlexStreamer) kan niet met AOT: die plugin wordt dan een gewone zelfstandige versie.
     $geenAot = [bool](Get-ChildItem $map.FullName -Filter *.csproj | Select-String -Pattern 'winfsp' -Quiet)
     $opties = if (-not $Aot) { @('-p:PublishAot=false', '--self-contained', 'false') } elseif ($geenAot) { @('-p:PublishAot=false', '--self-contained', 'true') } else { @() }
-    dotnet publish $map.FullName -c Release -r $Rid -o $tmp @opties | Out-Null
+    if ($Aot) { dotnet publish $map.FullName -c Release -r $Rid -o $tmp @opties | Out-Null }
+    else { dotnet publish $map.FullName -c Release -o $tmp @opties | Out-Null }
     Get-ChildItem $tmp -Include *.pdb, *.dbg -Recurse | Remove-Item
-    $zip = Join-Path $Uit "plugin-$($manifest.id)-$($manifest.versie)-$Rid.zip"
+    if (-not $Aot) {
+        $ondersteund = @('win-x64', 'win-arm64', 'linux-x64', 'linux-arm64')
+        $runtimes = Join-Path $tmp 'runtimes'
+        if (Test-Path -LiteralPath $runtimes) {
+            Get-ChildItem -LiteralPath $runtimes -Directory | Where-Object Name -NotIn $ondersteund | Remove-Item -Recurse -Force
+        }
+    }
+    $ridNaam = if ($Aot) { "-$Rid" } else { '' }
+    $zip = Join-Path $Uit "plugin-$($manifest.id)-$($manifest.versie)$ridNaam.zip"
     if (Test-Path $zip) { Remove-Item $zip }
     Compress-Archive -Path (Join-Path $tmp '*') -DestinationPath $zip
     Remove-Item $tmp -Recurse -Force
