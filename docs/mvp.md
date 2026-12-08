@@ -45,3 +45,16 @@ eerste opstarten. Zonder vragen kan ook (opties); opnieuw draaien is bijwerken.
 De eigenaar gebruikt delen van de gekochte SmartAdmin-code, zet die in GitHub en neemt het risico. Maatregelen:
 alleen gebruikte delen meenemen (demopagina's eruit), `HTML-template/` en het zip-pakket nooit in git of een release, en
 in `THIRD-PARTY.md` vermelden dat de opmaak op SmartAdmin is gebaseerd en niet onder de projectlicentie valt.
+
+## Splitsing bij openbaar maken (eigenaar: SmartAdmin-broncode mag niet openbaar)
+
+Dit vervangt "zet die in GitHub" hierboven voor een **openbare** repo; zolang alles privé is verandert er niets.
+
+- Openbare repo `NZBstreamer` (schone eerste commit, zonder de huidige geschiedenis): server, plugins, tests, documentatie,
+  scripts. Privé repo `NZBstreamer-web`: de webclient.
+- De **gebouwde** webclient zit wel in elke release van `NZBstreamer`: `release.ps1` haalt de privé webrepo op, bouwt hem
+  en zet het resultaat in de zip, exe, MSI en Docker-image. Geen bronbestanden of sourcemaps mee; controleer dat.
+- Zonder toegang tot de webrepo bouwt de openbare code een server zonder webpagina, met een duidelijke melding.
+- GitHub Actions heeft voor de webrepo een alleen-lezen sleutel nodig; tot die tijd alleen lokaal uitbrengen.
+- Nog na te kijken door de eigenaar: mag de gebouwde webclient aan anderen verspreid worden?
+- Uitvoeren pas wanneer de eigenaar openbaar wil gaan.
