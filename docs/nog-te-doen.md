@@ -77,7 +77,7 @@ voor Linux x64/arm64 en Windows (zip), de plugins als losse ZIP's, en een Docker
 - [ ] Linux: alleen de webclient, op een andere machine dan de server (archive bestaat; reverse-proxyconfiguratie naar instelbaar serveradres en Range/aanmelden nog afmaken en testen).
 - [ ] Windows MSI: workflow bouwt MSI, maar installatietypen en keuzes (service/tray, plugins, client-only) blijven open. Zie `opdrachten/059-msi-en-tray.md`.
 
-- [ ] Webtests terugbrengen: sinds de nieuwe opmaak heeft `web/` geen tests meer (eerder ruim 140); daarna in `release.ps1`, CI en `release.yml` meenemen.
+- [x] Webtests aanwezig en automatisch uitgevoerd: 29 tests; CI en `release.yml` draaiden ze al, en `release.ps1` is hierop bijgewerkt.
 - [x] `release.yml` draait tests en webbuild vóór het uitbrengen; handmatige artefacten verlopen na één dag en tagruns ruimen interne artefacten op. Doelomgeving en echte tagrun blijven te controleren (opdracht 061).
 
 ## Vóór openbaar maken
