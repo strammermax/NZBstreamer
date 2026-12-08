@@ -34,3 +34,12 @@ De wensenlijsttest accepteerde eerder HTTP 502 naast de verwachte 409. De oorzaa
 TestServer gebruikte: het externe pluginproces kon de kern via loopback niet bereiken. De test start nu Kestrel op een
 vrij loopbackpoort en eist uitsluitend 409 voor ontbrekende TMDB-instellingen. De gerichte test slaagt. Andere losse
 pluginprocessen moeten nog dezelfde echte-listenerbehandeling krijgen.
+
+## Keten- en analyzercontrole
+
+De bestaande `StreamApiTests` lopen via `NepNewsserver` tot HTTP Range voor losse bestanden, RAR4/RAR5, meerdelige
+archieven, wachtwoordvarianten en ontbrekende artikelen. NNTP-herstel na een verbroken verbinding is afgedekt in
+`NntpTests`; een gecombineerde verbroken-verbinding-naar-Range-test ontbreekt nog. Een tijdelijke build met
+`AnalysisLevel=latest`, `AnalysisMode=Recommended` en `EnforceCodeStyleInBuild=true` vond 28 meldingen op 13 regels
+(inclusief domein-exceptienamen en een bestaande SHA-1-compatibiliteitscontrole). Die zijn nog niet opgelost; de
+analyzerinstellingen zijn daarom niet aangezet en 062 blijft open.
