@@ -28,6 +28,8 @@ sorteren, zoekveldkeuze, centrale blacklist, export en trailerknop staan daar no
 - [ ] Browsermelding bij een gevonden wens.
 - [ ] `PVA-verolg.md` en `funct-verschillend.md` bijwerken.
 
+- [ ] Wizard bij de eerste keer, als webversie en als consoleversie (LXC-script): `opdrachten/060-eerste-keer-wizard.md`.
+
 ## Vergeten (gevonden bij het nalopen van `funct-verschillend.md`)
 
 Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst of het echt ontbreekt.
