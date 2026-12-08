@@ -18,6 +18,7 @@
     <Property Id="DESKTOPSHORTCUT" Value="1" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="NZBstreamer nu openen" />
+    <UIRef Id="NZBstreamerUI" />
     <MajorUpgrade DowngradeErrorMessage="Een nieuwere versie van NZBstreamer is al geïnstalleerd." />
     <MediaTemplate EmbedCab="yes" />
     <StandardDirectory Id="ProgramFiles64Folder">
@@ -54,8 +55,10 @@
     <CustomAction Id="SetKeuzesData" BinaryRef="ActionsBinary" DllEntry="SetKeuzesData" Execute="immediate" Return="check" />
     <CustomAction Id="BewaarKeuzes" BinaryRef="ActionsBinary" DllEntry="BewaarKeuzes" Execute="deferred" Impersonate="no" Return="check" />
     <CustomAction Id="SetAccountModeDefault" BinaryRef="ActionsBinary" DllEntry="SetAccountModeDefault" Execute="immediate" Return="check" />
+    <CustomAction Id="NormaliseerPluginKeuzes" BinaryRef="ActionsBinary" DllEntry="NormaliseerPluginKeuzes" Execute="immediate" Return="check" />
     <CustomAction Id="OpenApp" BinaryRef="ActionsBinary" DllEntry="OpenApp" Execute="immediate" Return="ignore" />
     <InstallExecuteSequence>
+      <Custom Action="NormaliseerPluginKeuzes" Before="CostFinalize" Condition="NOT Installed" />
       <Custom Action="SetKeuzesData" After="InstallServices" Condition="NOT Installed" />
       <Custom Action="BewaarKeuzes" After="SetKeuzesData" Condition="NOT Installed" />
     </InstallExecuteSequence>
@@ -84,50 +87,60 @@
     </Component>
 
     <Component Id="StartMenuShortcut" Directory="AppProgramsFolder" Guid="*" Condition='INSTALLMODE = "AllInOne"'>
-      <Shortcut Id="AppShortcut" Name="NZBstreamer" Target="[INSTALLFOLDER]nzbstreamer.exe" WorkingDirectory="INSTALLFOLDER" Icon="ProductIcon" />
+      <Shortcut Id="AppShortcut" Name="NZBstreamer" Target="[INSTALLFOLDER]nzbstreamer.exe" Arguments="--Data &quot;[CommonAppDataFolder]NZBstreamer\data&quot;" WorkingDirectory="INSTALLFOLDER" Icon="ProductIcon" />
       <RemoveFolder Id="RemoveProgramMenuFolder" Directory="AppProgramsFolder" On="uninstall" />
       <RegistryValue Root="HKCU" Key="Software\NZBstreamer\Shortcuts" Name="Start" Type="integer" Value="1" KeyPath="yes" />
     </Component>
     <Component Id="ClientStartMenuShortcut" Directory="AppProgramsFolder" Guid="*" Condition='INSTALLMODE = "ClientOnly"'>
-      <Shortcut Id="ClientAppShortcut" Name="NZBstreamer-client" Target="[INSTALLFOLDER]nzbstreamer.exe" Arguments="--ClientOnly" WorkingDirectory="INSTALLFOLDER" Icon="ProductIcon" />
+      <Shortcut Id="ClientAppShortcut" Name="NZBstreamer-client" Target="[INSTALLFOLDER]nzbstreamer.exe" Arguments="--ClientOnly --Data &quot;[CommonAppDataFolder]NZBstreamer\data&quot;" WorkingDirectory="INSTALLFOLDER" Icon="ProductIcon" />
       <RemoveFolder Id="RemoveClientProgramMenuFolder" Directory="AppProgramsFolder" On="uninstall" />
       <RegistryValue Root="HKCU" Key="Software\NZBstreamer\Shortcuts" Name="ClientStart" Type="integer" Value="1" KeyPath="yes" />
     </Component>
     <Component Id="ServiceStartMenuShortcut" Directory="AppProgramsFolder" Guid="*" Condition='INSTALLMODE = "Service"'>
-      <Shortcut Id="ServiceAppShortcut" Name="NZBstreamer" Target="[INSTALLFOLDER]nzbstreamer.exe" Arguments="--ServiceTray" WorkingDirectory="INSTALLFOLDER" Icon="ProductIcon" />
+      <Shortcut Id="ServiceAppShortcut" Name="NZBstreamer" Target="[INSTALLFOLDER]nzbstreamer.exe" Arguments="--ServiceTray --Data &quot;[CommonAppDataFolder]NZBstreamer\data&quot;" WorkingDirectory="INSTALLFOLDER" Icon="ProductIcon" />
       <RemoveFolder Id="RemoveServiceProgramMenuFolder" Directory="AppProgramsFolder" On="uninstall" />
       <RegistryValue Root="HKCU" Key="Software\NZBstreamer\Shortcuts" Name="ServiceStart" Type="integer" Value="1" KeyPath="yes" />
     </Component>
     <Component Id="DesktopShortcut" Directory="DesktopFolder" Guid="*" Condition='DESKTOPSHORTCUT = 1 AND INSTALLMODE = "AllInOne"'>
-      <Shortcut Id="DesktopAppShortcut" Name="NZBstreamer" Target="[INSTALLFOLDER]nzbstreamer.exe" WorkingDirectory="INSTALLFOLDER" Icon="ProductIcon" />
+      <Shortcut Id="DesktopAppShortcut" Name="NZBstreamer" Target="[INSTALLFOLDER]nzbstreamer.exe" Arguments="--Data &quot;[CommonAppDataFolder]NZBstreamer\data&quot;" WorkingDirectory="INSTALLFOLDER" Icon="ProductIcon" />
       <RegistryValue Root="HKCU" Key="Software\NZBstreamer\Shortcuts" Name="Desktop" Type="integer" Value="1" KeyPath="yes" />
     </Component>
     <Component Id="ClientDesktopShortcut" Directory="DesktopFolder" Guid="*" Condition='DESKTOPSHORTCUT = 1 AND INSTALLMODE = "ClientOnly"'>
-      <Shortcut Id="ClientDesktopAppShortcut" Name="NZBstreamer-client" Target="[INSTALLFOLDER]nzbstreamer.exe" Arguments="--ClientOnly" WorkingDirectory="INSTALLFOLDER" Icon="ProductIcon" />
+      <Shortcut Id="ClientDesktopAppShortcut" Name="NZBstreamer-client" Target="[INSTALLFOLDER]nzbstreamer.exe" Arguments="--ClientOnly --Data &quot;[CommonAppDataFolder]NZBstreamer\data&quot;" WorkingDirectory="INSTALLFOLDER" Icon="ProductIcon" />
       <RegistryValue Root="HKCU" Key="Software\NZBstreamer\Shortcuts" Name="ClientDesktop" Type="integer" Value="1" KeyPath="yes" />
     </Component>
     <Component Id="ServiceDesktopShortcut" Directory="DesktopFolder" Guid="*" Condition='DESKTOPSHORTCUT = 1 AND INSTALLMODE = "Service"'>
-      <Shortcut Id="ServiceDesktopAppShortcut" Name="NZBstreamer" Target="[INSTALLFOLDER]nzbstreamer.exe" Arguments="--ServiceTray" WorkingDirectory="INSTALLFOLDER" Icon="ProductIcon" />
+      <Shortcut Id="ServiceDesktopAppShortcut" Name="NZBstreamer" Target="[INSTALLFOLDER]nzbstreamer.exe" Arguments="--ServiceTray --Data &quot;[CommonAppDataFolder]NZBstreamer\data&quot;" WorkingDirectory="INSTALLFOLDER" Icon="ProductIcon" />
       <RegistryValue Root="HKCU" Key="Software\NZBstreamer\Shortcuts" Name="ServiceDesktop" Type="integer" Value="1" KeyPath="yes" />
     </Component>
     <Component Id="AutoStart" Directory="INSTALLFOLDER" Guid="59DF3412-4147-4DBB-9B72-13EB31027019" Condition='AUTOSTART = 1 AND INSTALLMODE = "AllInOne"'>
-      <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="NZBstreamer" Type="string" Value="&quot;[INSTALLFOLDER]nzbstreamer.exe&quot;" KeyPath="yes" />
+      <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="NZBstreamer" Type="string" Value="&quot;[INSTALLFOLDER]nzbstreamer.exe&quot; --Data &quot;[CommonAppDataFolder]NZBstreamer\data&quot;" KeyPath="yes" />
     </Component>
     <Component Id="ServiceAutoStart" Directory="INSTALLFOLDER" Guid="7B79E338-9259-492A-A0FA-D98D1C2AB9BE" Condition='AUTOSTART = 1 AND INSTALLMODE = "Service"'>
-      <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="NZBstreamer" Type="string" Value="&quot;[INSTALLFOLDER]nzbstreamer.exe&quot; --ServiceTray" KeyPath="yes" />
+      <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="NZBstreamer" Type="string" Value="&quot;[INSTALLFOLDER]nzbstreamer.exe&quot; --ServiceTray --Data &quot;[CommonAppDataFolder]NZBstreamer\data&quot;" KeyPath="yes" />
     </Component>
     <Component Id="ClientAutoStart" Directory="INSTALLFOLDER" Guid="F30B2AF0-1000-4418-B6C1-59FC2DA393ED" Condition='AUTOSTART = 1 AND INSTALLMODE = "ClientOnly"'>
-      <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="NZBstreamer" Type="string" Value="&quot;[INSTALLFOLDER]nzbstreamer.exe&quot; --ClientOnly" KeyPath="yes" />
+      <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="NZBstreamer" Type="string" Value="&quot;[INSTALLFOLDER]nzbstreamer.exe&quot; --ClientOnly --Data &quot;[CommonAppDataFolder]NZBstreamer\data&quot;" KeyPath="yes" />
     </Component>
   </Fragment>
 
   <Fragment>
     <UI Id="NZBstreamerUI">
-      <UIRef Id="WixUI_InstallDir" />
-      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallTypeDlg" Order="2" />
-      <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="AccountModeDlg" Order="2" />
-      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="StartupDlg" Order="2" />
-      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="OpenApp" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1" Order="1" />
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="9" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+
+      <DialogRef Id="BrowseDlg" />
+      <DialogRef Id="DiskCostDlg" />
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
 
     <Dialog Id="InstallTypeDlg" Width="370" Height="270" Title="[ProductName] installeren">
       <Control Id="Title" Type="Text" X="15" Y="8" Width="340" Height="25" Text="{\WixUI_Font_Title}Wat wil je installeren?" />
@@ -161,24 +174,6 @@
         </RadioButtonGroup>
       </Control>
       <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="&amp;Vorige"><Publish Event="NewDialog" Value="InstallDirDlg" /></Control>
-      <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="&amp;Volgende"><Publish Event="NewDialog" Value="PluginsDlg" /></Control>
-      <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Annuleren"><Publish Event="SpawnDialog" Value="CancelDlg" /></Control>
-    </Dialog>
-
-    <Dialog Id="PluginsDlg" Width="370" Height="270" Title="[ProductName] installeren">
-      <Control Id="Title" Type="Text" X="15" Y="8" Width="340" Height="25" Text="{\WixUI_Font_Title}Plugins kiezen" />
-      <Control Id="Description" Type="Text" X="20" Y="38" Width="330" Height="34" Text="Vink aan welke meegeleverde plugins je wilt gebruiken." />
-      <Control Id="Books" Type="CheckBox" X="24" Y="70" Width="155" Height="18" Property="PLUGIN_BOEKENLEZER" CheckBoxValue="1" Text="Boekenlezer" />
-      <Control Id="Emby" Type="CheckBox" X="24" Y="91" Width="155" Height="18" Property="PLUGIN_EMBY" CheckBoxValue="1" Text="Emby-streamer" />
-      <Control Id="Jellyfin" Type="CheckBox" X="24" Y="112" Width="155" Height="18" Property="PLUGIN_JELLYFIN" CheckBoxValue="1" Text="Jellyfin-streamer" />
-      <Control Id="Kodi" Type="CheckBox" X="24" Y="133" Width="155" Height="18" Property="PLUGIN_KODI" CheckBoxValue="1" Text="Kodi-streamer" />
-      <Control Id="Music" Type="CheckBox" X="24" Y="154" Width="155" Height="18" Property="PLUGIN_MUZIEK" CheckBoxValue="1" Text="Muziek" />
-      <Control Id="Subtitles" Type="CheckBox" X="190" Y="70" Width="155" Height="18" Property="PLUGIN_ONDERTITELS" CheckBoxValue="1" Text="Ondertitels" />
-      <Control Id="Plex" Type="CheckBox" X="190" Y="91" Width="155" Height="18" Property="PLUGIN_PLEX" CheckBoxValue="1" Text="Plex-streamer" />
-      <Control Id="Sabnzbd" Type="CheckBox" X="190" Y="112" Width="155" Height="18" Property="PLUGIN_SABNZBD" CheckBoxValue="1" Text="SABnzbd" />
-      <Control Id="Wishlist" Type="CheckBox" X="190" Y="133" Width="155" Height="18" Property="PLUGIN_WENSENLIJST" CheckBoxValue="1" Text="Wensenlijst" />
-      <Control Id="Trailer" Type="CheckBox" X="190" Y="154" Width="155" Height="18" Property="PLUGIN_TRAILER" CheckBoxValue="1" Text="Trailers" />
-      <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="&amp;Vorige"><Publish Event="NewDialog" Value="AccountModeDlg" /></Control>
       <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="&amp;Volgende"><Publish Event="NewDialog" Value="StartupDlg" /></Control>
       <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Annuleren"><Publish Event="SpawnDialog" Value="CancelDlg" /></Control>
     </Dialog>
@@ -188,12 +183,36 @@
       <Control Id="Description" Type="Text" X="20" Y="38" Width="330" Height="34" Text="Kies hoe je NZBstreamer wilt starten." />
       <Control Id="AutoStart" Type="CheckBox" X="24" Y="82" Width="315" Height="18" Property="AUTOSTART" CheckBoxValue="1" Text="Automatisch starten bij aanmelden" />
       <Control Id="DesktopShortcut" Type="CheckBox" X="24" Y="106" Width="315" Height="18" Property="DESKTOPSHORTCUT" CheckBoxValue="1" Text="Snelkoppeling op het bureaublad" />
-      <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="&amp;Vorige"><Publish Event="NewDialog" Value="PluginsDlg" /></Control>
+      <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="&amp;Vorige"><Publish Event="NewDialog" Value="AccountModeDlg" /></Control>
       <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="&amp;Volgende">
-        <Publish Event="NewDialog" Value="VerifyReadyDlg" Order="2" />
+        <Publish Event="NewDialog" Value="VerifyReadyDlg" />
       </Control>
       <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Annuleren"><Publish Event="SpawnDialog" Value="CancelDlg" /></Control>
     </Dialog>
+
+      <!-- Doorloop: dit project wijst elke overgang expliciet aan in plaats van in de
+           kant-en-klare WixUI_InstallDir-reeks te prikken, zodat ingebouwde Publish-regels
+           met dezelfde Order onze eigen dialogen niet stilletjes overschrijven. -->
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallTypeDlg" Condition="NOT Installed" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Condition="Installed AND PATCH" />
+
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="InstallTypeDlg" />
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="SetTargetPath" Value="[WIXUI_INSTALLDIR]" Order="1" />
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="AccountModeDlg" Order="2" />
+      <Publish Dialog="InstallDirDlg" Control="ChangeFolder" Property="_BrowseProperty" Value="[WIXUI_INSTALLDIR]" Order="1" />
+      <Publish Dialog="InstallDirDlg" Control="ChangeFolder" Event="SpawnDialog" Value="BrowseDlg" Order="2" />
+
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="StartupDlg" Order="1" Condition="NOT Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2" Condition="Installed AND NOT PATCH" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2" Condition="Installed AND PATCH" />
+
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
+
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" />
     </UI>
+    <UIRef Id="WixUI_Common" />
   </Fragment>
 </Wix>

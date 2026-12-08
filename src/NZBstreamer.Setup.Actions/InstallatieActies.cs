@@ -15,6 +15,22 @@ public static class InstallatieActies
         return ActionResult.Success;
     }
 
+    private static readonly string[] PluginEigenschappen =
+    [
+        "PLUGIN_BOEKENLEZER", "PLUGIN_EMBY", "PLUGIN_JELLYFIN", "PLUGIN_KODI", "PLUGIN_MUZIEK",
+        "PLUGIN_ONDERTITELS", "PLUGIN_PLEX", "PLUGIN_SABNZBD", "PLUGIN_WENSENLIJST", "PLUGIN_TRAILER"
+    ];
+
+    // Een uitgevinkte CheckBox-control maakt de gekoppelde property leeg (niet "0"); een lege
+    // waarde geformatteerd als integer ("#") breekt de registerschrijfactie met fout 1406.
+    [CustomAction]
+    public static ActionResult NormaliseerPluginKeuzes(Session session)
+    {
+        foreach (var eigenschap in PluginEigenschappen)
+            if (string.IsNullOrEmpty(session[eigenschap])) session[eigenschap] = "0";
+        return ActionResult.Success;
+    }
+
     [CustomAction]
     public static ActionResult SetKeuzesData(Session session)
     {
@@ -63,16 +79,13 @@ public static class InstallatieActies
             var installMap = session.CustomActionData["I"];
             var service = session.CustomActionData["M"] == "Service";
             var accountMode = session.CustomActionData["A"] == "Meerdere" ? "meerdere" : "een";
-            if (service)
-            {
-                Directory.CreateDirectory(dataMap);
-                // Existing user data and a mode changed later through settings always take precedence.
-                var modePad = Path.Combine(dataMap, "gebruikers-modus.txt");
-                if (!File.Exists(modePad) && !File.Exists(Path.Combine(dataMap, "gebruikers.db")) && !File.Exists(Path.Combine(dataMap, "settings.json")))
-                    File.WriteAllText(modePad, accountMode);
-                BeperkDataMap(dataMap);
-                GeefLeesrechtOpModusBestand(modePad);
-            }
+            Directory.CreateDirectory(dataMap);
+            // Existing user data and a mode changed later through settings always take precedence.
+            var modePad = Path.Combine(dataMap, "gebruikers-modus.txt");
+            if (!File.Exists(modePad) && !File.Exists(Path.Combine(dataMap, "gebruikers.db")) && !File.Exists(Path.Combine(dataMap, "settings.json")))
+                File.WriteAllText(modePad, accountMode);
+            BeperkDataMap(dataMap, service);
+            GeefLeesrechtOpModusBestand(modePad);
             VerwijderNietGekozenPlugins(installMap, session.CustomActionData);
             if (service) BeperkServiceToegang("NZBstreamer");
             session.Log("NZBstreamer installatiekeuzes zijn opgeslagen; bestaande instellingen blijven behouden.");
@@ -85,7 +98,7 @@ public static class InstallatieActies
         }
     }
 
-    private static void BeperkDataMap(string map)
+    private static void BeperkDataMap(string map, bool service)
     {
         var acl = new DirectorySecurity();
         acl.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
@@ -93,7 +106,11 @@ public static class InstallatieActies
         acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-18"), FileSystemRights.FullControl, overerving, PropagationFlags.None, AccessControlType.Allow));
         acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-32-544"), FileSystemRights.FullControl, overerving, PropagationFlags.None, AccessControlType.Allow));
         acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-19"), FileSystemRights.Modify, overerving, PropagationFlags.None, AccessControlType.Allow));
-        acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-32-545"), FileSystemRights.Traverse | FileSystemRights.ReadAttributes, AccessControlType.Allow));
+        // Bij AllInOne/ClientOnly draait de server als de aangemelde gebruiker, niet als LocalService;
+        // die gebruikersgroep heeft dan zelf Modify nodig in plaats van alleen kunnen bladeren.
+        acl.AddAccessRule(service
+            ? new FileSystemAccessRule(new SecurityIdentifier("S-1-5-32-545"), FileSystemRights.Traverse | FileSystemRights.ReadAttributes, AccessControlType.Allow)
+            : new FileSystemAccessRule(new SecurityIdentifier("S-1-5-32-545"), FileSystemRights.Modify, overerving, PropagationFlags.None, AccessControlType.Allow));
         Directory.SetAccessControl(map, acl);
     }
 
