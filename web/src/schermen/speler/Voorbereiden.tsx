@@ -24,11 +24,12 @@ function useSnelheid(fase: string | undefined, gedaan: number) {
 }
 
 export function Voorbereiden({ titel, poster, status, reden, laden, stil, children }: { titel: string; poster?: string; status: DownloadStatus | null; reden: string; laden: boolean; stil: boolean; children?: ReactNode }) {
-  const snelheid = useSnelheid(status?.fase, status?.gedaan ?? 0)
+  const lokaalGemeten = useSnelheid(status?.fase, status?.gedaan ?? 0)
+  const snelheid = status?.snelheid && status.snelheid > 0 ? status.snelheid : lokaalGemeten
   const nu = status ? STAPPEN.indexOf(status.fase as (typeof STAPPEN)[number]) : -1
   const gedaan = status?.gedaan ?? 0
   const totaal = status?.totaal ?? 0
-  const rest = snelheid > 0 ? Math.ceil((totaal - gedaan) / snelheid) : 0
+  const rest = status?.restSeconden ?? (snelheid > 0 ? Math.ceil((totaal - gedaan) / snelheid) : 0)
 
   const uitleg = (stap: (typeof STAPPEN)[number], plek: number) => {
     const ontbrekend = status?.ontbrekend ?? 0

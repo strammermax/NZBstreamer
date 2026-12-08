@@ -9,7 +9,7 @@ namespace NZBstreamer.Core.Downloaden;
 
 /// <summary>Fase: wachten, downloaden, herstellen, uitpakken, klaar, fout. Gedaan/Totaal in bytes (downloaden en uitpakken);
 /// bij uitpakken is Totaal de grootte van het archief, dus bij benadering. Ontbrekend = kapotte of ontbrekende stukjes.</summary>
-public sealed record DownloadStatus(string Fase, int Procent, string? Melding = null, bool WachtwoordNodig = false, string? Video = null, long Grootte = 0, long Gedaan = 0, long Totaal = 0, int Ontbrekend = 0);
+public sealed record DownloadStatus(string Fase, int Procent, string? Melding = null, bool WachtwoordNodig = false, string? Video = null, long Grootte = 0, long Gedaan = 0, long Totaal = 0, int Ontbrekend = 0, double Snelheid = 0, long? RestSeconden = null);
 
 /// <summary>Eén bestand van een klare download; <c>Nr</c> is het volgnummer waarmee het opgehaald wordt.</summary>
 public sealed record DownloadBestand(int Nr, string Naam, long Grootte);
@@ -27,6 +27,11 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
     {
         public volatile DownloadStatus Status = new("wachten", 0);
         public readonly CancellationTokenSource Stop = new();
+        public readonly object VoortgangSlot = new();
+        public long LaatsteBytes;
+        public long LaatsteMeting;
+        public double Snelheid;
+        public string? Fase;
     }
 
     private readonly ConcurrentDictionary<string, Taak> taken = new();
@@ -163,7 +168,7 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
         var beschadigd = await HaalAsync(gewoon, bestanden, namen, echteNamen, (n, kapot) =>
         {
             var nu = Math.Min(Interlocked.Add(ref binnen, n), totaal);
-            taak.Status = new("downloaden", (int)(nu * 100 / totaal), Gedaan: nu, Totaal: totaal, Ontbrekend: kapot);
+            taak.Status = Voortgang(taak,"downloaden",nu,totaal,kapot);
         }, ct).ConfigureAwait(false);
 
         if (beschadigd > 0)
@@ -252,9 +257,26 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
             try { nu = Directory.Exists(doel) ? new DirectoryInfo(doel).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length) : 0; }
             catch (IOException) { continue; }                 // uitpakker is net met het bestand bezig
             nu = Math.Min(nu, totaal);
-            taak.Status = new("uitpakken", (int)(nu * 100 / totaal), Gedaan: nu, Totaal: totaal, Ontbrekend: ontbrekend);
+            taak.Status = Voortgang(taak,"uitpakken",nu,totaal,ontbrekend);
         }
         return await uitpakken.ConfigureAwait(false);
+    }
+
+    private static DownloadStatus Voortgang(Taak taak,string fase,long gedaan,long totaal,int ontbrekend)
+    {
+        lock(taak.VoortgangSlot)
+        {
+            var nu=Environment.TickCount64;
+            if(taak.Fase!=fase){taak.Fase=fase;taak.LaatsteBytes=gedaan;taak.LaatsteMeting=nu;taak.Snelheid=0;}
+            else if(nu-taak.LaatsteMeting>=500)
+            {
+                var gemeten=Math.Max(0,gedaan-taak.LaatsteBytes)*1000d/(nu-taak.LaatsteMeting);
+                taak.Snelheid=taak.Snelheid==0?gemeten:taak.Snelheid*.65+gemeten*.35;
+                taak.LaatsteBytes=gedaan;taak.LaatsteMeting=nu;
+            }
+            var rest=taak.Snelheid>0&&totaal>gedaan?(long)Math.Ceiling((totaal-gedaan)/taak.Snelheid):(long?)null;
+            return new(fase,(int)(gedaan*100/Math.Max(1,totaal)),Gedaan:gedaan,Totaal:totaal,Ontbrekend:ontbrekend,Snelheid:taak.Snelheid,RestSeconden:rest);
+        }
     }
 
     /// <summary>Haalt alle segmenten parallel op en schrijft ze op hun plek. Geeft het aantal ontbrekende/kapotte segmenten.</summary>
