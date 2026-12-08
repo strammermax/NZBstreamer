@@ -1,2 +1,2 @@
-:root { --bs-primary: #b17cff; --bs-primary-rgb: 177,124,255; --bs-body-bg: #171923; --bs-body-color: #e8e8f1; --bs-secondary-bg: #242735; --bs-tertiary-bg: #202330; --bs-border-color: #393b4b; --bs-link-color: #c5a4ff; --bs-link-hover-color: #decaff; color-scheme: dark; }
-[data-bs-theme="dark"] { --bs-primary: #c5a4ff; --bs-primary-rgb: 197,164,255; }
+:root { --bs-primary: #7050b8; --bs-primary-rgb: 112,80,184; --bs-link-color: #7050b8; --bs-link-hover-color: #50368d; }
+[data-bs-theme="dark"] { --bs-primary: #c5a4ff; --bs-primary-rgb: 197,164,255; --bs-body-bg: #171923; --bs-body-color: #e8e8f1; --bs-secondary-bg: #242735; --bs-tertiary-bg: #202330; --bs-border-color: #393b4b; --bs-link-color: #c5a4ff; --bs-link-hover-color: #decaff; }

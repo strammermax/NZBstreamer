@@ -1,2 +1,2 @@
 :root { --bs-primary: #6554b8; --bs-primary-rgb: 101,84,184; --bs-link-color: #6554b8; --bs-link-hover-color: #493795; }
-[data-bs-theme="dark"] { --bs-primary: #a795ff; --bs-primary-rgb: 167,149,255; --bs-link-color: #b7aaff; }
+[data-bs-theme="dark"] { --bs-primary: #a795ff; --bs-primary-rgb: 167,149,255; --bs-link-color: #b7aaff; --bs-link-hover-color: #d3cbff; }

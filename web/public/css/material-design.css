@@ -1,2 +1,2 @@
 :root { --bs-primary: #1976d2; --bs-primary-rgb: 25,118,210; --bs-success: #00897b; --bs-warning: #ffb300; --bs-link-color: #1565c0; --bs-link-hover-color: #0d47a1; }
-[data-bs-theme="dark"] { --bs-primary: #90caf9; --bs-primary-rgb: 144,202,249; --bs-success: #80cbc4; --bs-warning: #ffd54f; }
+[data-bs-theme="dark"] { --bs-primary: #90caf9; --bs-primary-rgb: 144,202,249; --bs-success: #80cbc4; --bs-warning: #ffd54f; --bs-link-color: #a9d5fa; --bs-link-hover-color: #d2e8fc; }
