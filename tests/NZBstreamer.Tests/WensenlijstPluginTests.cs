@@ -33,7 +33,13 @@ public sealed class WensenlijstPluginTests
         var data=Directory.CreateTempSubdirectory("wensenlijst-plugin-").FullName;
         var plugin=Path.Combine(data,"plugins","wensenlijst");
         Copy(Path.Combine(Root(),"src","Plugins","Wensenlijst","bin",Configuratie,"net10.0"),plugin);
-        var factory=new WebApplicationFactory<Program>().WithWebHostBuilder(b=>{b.UseSetting("Data",data);b.UseSetting("SpotSyncMinuten","0");});
+        var basis=new WebApplicationFactory<Program>().WithWebHostBuilder(b=>{b.UseSetting("Data",data);b.UseSetting("SpotSyncMinuten","0");});
+        int poort;
+        using(var listener=new System.Net.Sockets.TcpListener(IPAddress.Loopback,0)){listener.Start();poort=((IPEndPoint)listener.LocalEndpoint).Port;}
+        var factory=basis.WithWebHostBuilder(b=>b.UseSetting("urls",$"http://127.0.0.1:{poort}"));
+        factory.UseKestrel(poort);
+        factory.ClientOptions.BaseAddress=new Uri($"http://127.0.0.1:{poort}");
+        factory.StartServer();
         var instellingen=factory.Services.GetRequiredService<InstellingenOpslag>();
         instellingen.Bewaar(instellingen.LeesInstellingen(),new Geheimen());
         Assert.That(string.IsNullOrWhiteSpace(instellingen.LeesGeheimen().TmdbSleutel),Is.True);
@@ -45,7 +51,7 @@ public sealed class WensenlijstPluginTests
             using(health)Assert.That(health?.StatusCode,Is.EqualTo(HttpStatusCode.OK));
 
             using var noTmdb=await client.GetAsync("/api/plugin/wensenlijst/zoeken?tekst=Dune");
-            Assert.That(noTmdb.StatusCode,Is.AnyOf(HttpStatusCode.Conflict,HttpStatusCode.BadGateway),await noTmdb.Content.ReadAsStringAsync());
+            Assert.That(noTmdb.StatusCode,Is.EqualTo(HttpStatusCode.Conflict),await noTmdb.Content.ReadAsStringAsync());
             var ontbrekendeSleutel=await noTmdb.Content.ReadFromJsonAsync<JsonElement>();
             Assert.That(ontbrekendeSleutel.EnumerateObject().Select(x=>x.Name),Is.EquivalentTo(new[]{"melding"}));
 

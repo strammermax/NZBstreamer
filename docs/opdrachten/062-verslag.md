@@ -27,3 +27,10 @@ foutweergave en de verwerkingsstatus. Die tests slagen. De gevraagde schermdekki
 boeken, muziek, wensenlijst, meldingen, geheiminstellingen en rechten) is hiermee nog niet compleet. Productiebuild slaagt;
 ESLint slaagt na verwijdering van één overbodige suppressie. De build meldt bestaande grote chunks. `npm install` meldde
 23 auditmeldingen (1 laag, 4 gemiddeld, 15 hoog, 3 kritiek); er is geen automatische dependency-upgrade uitgevoerd.
+
+## Pluginroute met echte serverlistener
+
+De wensenlijsttest accepteerde eerder HTTP 502 naast de verwachte 409. De oorzaak was dat de test een in-memory
+TestServer gebruikte: het externe pluginproces kon de kern via loopback niet bereiken. De test start nu Kestrel op een
+vrij loopbackpoort en eist uitsluitend 409 voor ontbrekende TMDB-instellingen. De gerichte test slaagt. Andere losse
+pluginprocessen moeten nog dezelfde echte-listenerbehandeling krijgen.
