@@ -11,6 +11,16 @@ using NZBstreamer.Core.Spotnet;
 using NZBstreamer.Core.Streamen;
 using NZBstreamer.Server;
 
+if (args.Contains("--wizard", StringComparer.OrdinalIgnoreCase))
+{
+    var dataIndex = Array.FindIndex(args, a => a.Equals("--Data", StringComparison.OrdinalIgnoreCase));
+    var dataOptie = dataIndex >= 0 && dataIndex + 1 < args.Length ? args[dataIndex + 1] : null;
+    var dataMap = dataOptie ?? args.FirstOrDefault(a => a.StartsWith("--Data=", StringComparison.OrdinalIgnoreCase))?.Split('=', 2)[1]
+        ?? Path.Combine(AppContext.BaseDirectory, "data");
+    Environment.ExitCode = await new InstallatieWizard(Console.In, Console.Out).UitvoerenAsync(dataMap);
+    return;
+}
+
 var builder = WebApplication.CreateSlimBuilder(args);
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(0, ServerJson.Default));
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(1, PluginJson.Default));
@@ -268,7 +278,7 @@ app.MapGet("/api/aanmelden/status", (HttpContext ctx, GebruikersOpslag opslag) =
     return new GebruikersStatus(opslag.AccountsAan, g is not null, g?.Gebruiker.Naam, g?.Gebruiker.Rol);
 });
 app.MapGet("/api/instellen/status", (GebruikersOpslag opslag, InstellingenOpslag instellingen) =>
-    Results.Ok(new { nodig = !opslag.AccountsAan && !instellingen.HeeftBestaandeInstellingen, accountsAan = opslag.AccountsAan }));
+    Results.Json(new InstallatieStatus(!opslag.AccountsAan && !instellingen.HeeftBestaandeInstellingen, opslag.AccountsAan), ServerJson.Default.InstallatieStatus));
 app.MapPost("/api/aanmelden", (AanmeldVerzoek v, HttpContext ctx, GebruikersOpslag opslag) =>
 {
     var r = opslag.Aanmelden(v.Naam, v.Wachtwoord, ctx.Connection.RemoteIpAddress);
@@ -1343,6 +1353,7 @@ public sealed record DownloadOverzicht(long Vrij, List<DownloadItem> Items);
 public sealed record PluginWachtwoord(string? Wachtwoord);
 public sealed record AanmeldVerzoek(string? Naam, string? Wachtwoord);
 public sealed record EersteGebruikerVerzoek(string? Naam, string? Wachtwoord, string? Instelcode, JsonElement? Weergave = null);
+public sealed record InstallatieStatus(bool Nodig, bool AccountsAan);
 public sealed record PluginStatusWijziging(bool Ingeschakeld);
 public sealed record KernNzb(string Id, string Naam);
 public sealed record KernStreamAdres(string Url);
@@ -1486,6 +1497,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(AanmeldVerzoek))]
 [JsonSerializable(typeof(EersteGebruikerVerzoek))]
 [JsonSerializable(typeof(GebruikersStatus))]
+[JsonSerializable(typeof(InstallatieStatus))]
 [JsonSerializable(typeof(GebruikerAanmaak))]
 [JsonSerializable(typeof(GebruikerWijziging))]
 [JsonSerializable(typeof(GebruikerInfo))]

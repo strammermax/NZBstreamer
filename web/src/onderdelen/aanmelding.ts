@@ -9,7 +9,10 @@ export const useAanmelding = () => useQuery({ queryKey: ['aanmelding'], queryFn:
 const json = (body: unknown) => ({ method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) })
 
 export const aanmelden = (naam: string, wachtwoord: string) => haal<Aanmelding>('/api/aanmelden', json({ naam, wachtwoord }))
-export const eersteAccount = (naam: string, wachtwoord: string, instelcode?: string) => haal<Aanmelding>('/api/gebruikers/eerste', json({ naam, wachtwoord, instelcode }))
+export const eersteAccount = (naam: string, wachtwoord: string, instelcode?: string) => haal<Aanmelding>('/api/gebruikers/eerste', {
+  ...json({ naam, wachtwoord }),
+  ...(instelcode ? { headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Installatiecode': instelcode } } : {}),
+})
 export const afmelden = () => fetch('/api/aanmelden', { method: 'DELETE' })
 
 // Sleutel waarmee een externe speler (zonder aanmelding) precies deze ene stream mag openen.

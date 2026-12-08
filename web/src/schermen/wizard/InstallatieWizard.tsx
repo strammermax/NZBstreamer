@@ -1,0 +1,95 @@
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { haal } from '@/api/client'
+import { verbindingenApi, type VerbindingenWijziging } from '@/api/verbindingen'
+import { aanmelden, eersteAccount } from '@/onderdelen/aanmelding'
+
+const InstallatieWizard = () => {
+  const cache = useQueryClient()
+  const [stap, zetStap] = useState(0)
+  const [modus, zetModus] = useState<'een' | 'meerdere'>('een')
+  const [naam, zetNaam] = useState('')
+  const [wachtwoord, zetWachtwoord] = useState('')
+  const [code, zetCode] = useState('')
+  const [host, zetHost] = useState('')
+  const [poort, zetPoort] = useState(563)
+  const [ssl, zetSsl] = useState(true)
+  const [gebruiker, zetGebruiker] = useState('')
+  const [newsWachtwoord, zetNewsWachtwoord] = useState('')
+  const [verbindingen, zetVerbindingen] = useState(8)
+  const [dagen, zetDagen] = useState('30')
+  const [tmdb, zetTmdb] = useState('')
+  const [melding, zetMelding] = useState('')
+  const [bezig, zetBezig] = useState(false)
+  const [testOk, zetTestOk] = useState(false)
+  const [adminGemaakt, zetAdminGemaakt] = useState(false)
+
+  const verder = async () => {
+    zetMelding('')
+    zetBezig(true)
+    try {
+      if (stap === 1 && modus === 'meerdere' && !adminGemaakt) {
+        await eersteAccount(naam.trim(), wachtwoord, code || undefined)
+        const sessie = await aanmelden(naam.trim(), wachtwoord)
+        cache.setQueryData(['aanmelding'], sessie)
+        zetAdminGemaakt(true)
+        zetWachtwoord('')
+        zetCode('')
+      }
+      if (stap === 2) {
+        if (!host.trim()) { zetStap(3); return }
+        if (host.trim() && !testOk) throw new Error('Test eerst de nieuwsserver.')
+        const waarden: VerbindingenWijziging = { host: host.trim(), poort, ssl, gebruiker: gebruiker.trim() || null, wachtwoord: newsWachtwoord || null, maxVerbindingen: verbindingen, syncVerbindingen: Math.min(2, verbindingen - 1), retentieJaren: null }
+        await verbindingenApi.opslaan(waarden)
+        zetNewsWachtwoord('')
+      }
+      if (stap === 3) {
+        await haal<void>('/api/instellingen/achtergrond', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ periodeDagen: dagen.trim() ? Math.max(1, Number(dagen)) : null, afbeeldingen: false, beschrijvingen: false, reacties: false, syncMinuten: 5 }) })
+        if (tmdb.trim()) await haal<void>('/api/instellingen/metadata', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aan: true, taal: 'nl-NL', sleutel: tmdb.trim() }) })
+        zetTmdb('')
+      }
+      zetStap(s => Math.min(s + 1, 4))
+    } catch (fout) { zetMelding(fout instanceof Error ? fout.message : 'Opslaan is mislukt.') }
+    finally { zetBezig(false) }
+  }
+
+  const test = async () => {
+    zetMelding('')
+    zetBezig(true)
+    try {
+      const antwoord = await verbindingenApi.test({ host: host.trim(), poort, ssl, gebruiker: gebruiker.trim() || null, wachtwoord: newsWachtwoord || null, maxVerbindingen: verbindingen, syncVerbindingen: Math.min(2, verbindingen - 1), retentieJaren: null })
+      zetTestOk(antwoord.ok)
+      zetMelding(antwoord.melding)
+    } catch (fout) { zetTestOk(false); zetMelding(fout instanceof Error ? fout.message : 'Testen is mislukt.') }
+    finally { zetBezig(false) }
+  }
+
+  const velden = 'form-control mb-3'
+  return <main className="container py-5" style={{ maxWidth: 720 }}>
+    <h1 className="h3">NZBstreamer instellen</h1>
+    <p>Stap {stap + 1} van 5</p>
+    {melding && <div className="alert alert-info" role="status">{melding}</div>}
+    {stap === 0 && <><h2 className="h5">Welkom</h2><p>We lopen samen de basisinstellingen door. Optionele stappen kun je leeg laten.</p></>}
+    {stap === 1 && <><h2 className="h5">Eén of meerdere gebruikers</h2>
+      <label className="form-label" htmlFor="wizard-modus">Wie gebruikt NZBstreamer?</label>
+      <select id="wizard-modus" className={velden} value={modus} disabled={adminGemaakt} onChange={e => zetModus(e.target.value as 'een' | 'meerdere')}><option value="een">Eén gebruiker, alleen op deze computer</option><option value="meerdere">Meerdere gebruikers, met aanmelden</option></select>
+      {modus === 'meerdere' && <><label className="form-label" htmlFor="wizard-naam">Beheerdersnaam</label><input id="wizard-naam" className={velden} autoComplete="username" value={naam} onChange={e => zetNaam(e.target.value)} />
+        <label className="form-label" htmlFor="wizard-wachtwoord">Beheerderswachtwoord (minimaal 10 tekens)</label><input id="wizard-wachtwoord" className={velden} type="password" autoComplete="new-password" value={wachtwoord} onChange={e => zetWachtwoord(e.target.value)} />
+        <label className="form-label" htmlFor="wizard-code">Installatiecode (alleen nodig vanaf een andere computer)</label><input id="wizard-code" className={velden} autoComplete="off" value={code} onChange={e => zetCode(e.target.value)} /></>}
+    </>}
+    {stap === 2 && <><h2 className="h5">Nieuwsserver</h2><p>De servergegevens zijn nodig om spots te laden en bestanden af te spelen.</p>
+      <label className="form-label" htmlFor="wizard-host">Adres</label><input id="wizard-host" className={velden} autoComplete="url" value={host} onChange={e => { zetHost(e.target.value); zetTestOk(false) }} />
+      <div className="row"><div className="col"><label className="form-label" htmlFor="wizard-poort">Poort</label><input id="wizard-poort" className={velden} type="number" value={poort} onChange={e => { zetPoort(Number(e.target.value)); zetTestOk(false) }} /></div><div className="col d-flex align-items-center"><div className="form-check"><input id="wizard-tls" className="form-check-input" type="checkbox" checked={ssl} onChange={e => { zetSsl(e.target.checked); zetTestOk(false) }} /><label className="form-check-label" htmlFor="wizard-tls">TLS gebruiken</label></div></div></div>
+      <label className="form-label" htmlFor="wizard-gebruiker">Gebruikersnaam</label><input id="wizard-gebruiker" className={velden} autoComplete="username" value={gebruiker} onChange={e => { zetGebruiker(e.target.value); zetTestOk(false) }} />
+      <label className="form-label" htmlFor="wizard-news-wachtwoord">Wachtwoord</label><input id="wizard-news-wachtwoord" className={velden} type="password" autoComplete="new-password" value={newsWachtwoord} onChange={e => { zetNewsWachtwoord(e.target.value); zetTestOk(false) }} />
+      <label className="form-label" htmlFor="wizard-verbindingen">Maximaal aantal verbindingen</label><input id="wizard-verbindingen" className={velden} type="number" min="2" max="100" value={verbindingen} onChange={e => { zetVerbindingen(Number(e.target.value)); zetTestOk(false) }} />
+      <button className="btn btn-outline-primary" type="button" disabled={bezig || !host.trim()} onClick={() => void test()}>Test verbinding</button>
+    </>}
+    {stap === 3 && <><h2 className="h5">Spots en cijfers</h2><label className="form-label" htmlFor="wizard-dagen">Spots ophalen van de afgelopen dagen (leeg = alles)</label><input id="wizard-dagen" className={velden} type="number" min="1" value={dagen} onChange={e => zetDagen(e.target.value)} />
+      <label className="form-label" htmlFor="wizard-tmdb">TMDB-sleutel (optioneel)</label><input id="wizard-tmdb" className={velden} type="password" autoComplete="new-password" value={tmdb} onChange={e => zetTmdb(e.target.value)} /><small>Een TMDB-sleutel is nodig voor filmposters en uitgebreide filminformatie. Je kunt dit later instellen.</small></>}
+    {stap === 4 && <><h2 className="h5">Klaar</h2><p>De basis is opgeslagen. Downloaden, bibliotheek en plugins kun je later bij Instellingen en Plugins invullen.</p><button className="btn btn-primary" type="button" onClick={() => { cache.setQueryData(['installatie-status'], { nodig: false, accountsAan: modus === 'meerdere' }); window.location.hash = '#/' }}>Naar NZBstreamer</button></>}
+    {stap < 4 && <div className="d-flex gap-2 mt-4">{stap > 0 && <button className="btn btn-outline-secondary" type="button" disabled={bezig} onClick={() => zetStap(s => s - 1)}>Terug</button>}<button className="btn btn-primary" type="button" disabled={bezig || (stap === 1 && modus === 'meerdere' && !adminGemaakt && (!naam.trim() || wachtwoord.length < 10))} onClick={() => void verder()}>{bezig ? 'Even wachten…' : stap === 1 && modus === 'meerdere' && !adminGemaakt ? 'Account maken en verder' : 'Verder'}</button>{stap >= 2 && stap < 4 && <button className="btn btn-outline-secondary" type="button" disabled={bezig} onClick={() => stap === 3 ? void verder() : zetStap(s => s + 1)}>Overslaan</button>}</div>}
+  </main>
+}
+
+export default InstallatieWizard
