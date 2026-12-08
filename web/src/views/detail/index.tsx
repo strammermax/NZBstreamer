@@ -25,6 +25,7 @@ import SpotDownloadKnoppen from '@/views/spots/SpotDownloadKnoppen'
 import { waarschuw } from '@/views/spots/waarschuw'
 import Verplaatsbaar from '@/components/Verplaatsbaar'
 import ComponentCard from '@/components/ComponentCard'
+import { nzbOpnieuwProberen } from './nzbRetry'
 
 const datum = (iso: string) => new Date(iso).toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -104,7 +105,7 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
   const sab = useSabIngebouwd()
   const versies = useQuery({ queryKey: ['spot-versies', groep], queryFn: () => api.spots({ groep, perPagina: 100 }), enabled: Boolean(groep), retry: false })
   // De NZB wordt pas opgehaald als je het tabblad Bestanden opent.
-  const bestanden = useQuery({ queryKey: ['spot-nzb', id], queryFn: () => api.spotNzb(id), enabled: (tab === 'bestanden' || tab === 'muziek' || tab === 'boeken' || tab === 'afleveringen') && f.nzb.length > 0, retry: false })
+  const bestanden = useQuery({ queryKey: ['spot-nzb', id], queryFn: () => api.spotNzb(id), enabled: (tab === 'bestanden' || tab === 'muziek' || tab === 'boeken' || tab === 'afleveringen') && f.nzb.length > 0, retry: nzbOpnieuwProberen, retryDelay: poging => Math.min(800 * 2 ** poging, 4000) })
   const nfo = useQuery({
     queryKey: ['spot-nfo', id],
     queryFn: async () => {

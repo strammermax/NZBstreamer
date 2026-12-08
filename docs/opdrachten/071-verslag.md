@@ -17,3 +17,7 @@ ComponentCard-panelen zijn nu binnen hun bestaande paneelcontainer versleepbaar 
 ## 4. Witruimte poster/reacties
 
 Een lege Card.Footer onder de poster kreeg standaard Bootstrap-padding en vormde een lege strook. Die footer wordt nu verborgen zolang hij geen badges bevat; badges blijven zichtbaar zodra ze binnenkomen. CSS-gericht, handmatige screenshotcontrole volgt nog.
+
+## 5. Tijdelijke fout bij NZB ophalen
+
+De NZB-query voor bestanden, boeken, muziek en afleveringen herhaalt netwerkfouten, HTTP 408/429 en 5xx maximaal twee keer met oplopende wachttijd; permanente 4xx-fouten stoppen meteen. Er was geen concrete release beschikbaar om de incidentele melding te reproduceren. `nzbRetry.test.ts` (2 tests) en `npx tsc -b` slagen.
