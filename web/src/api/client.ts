@@ -2,6 +2,8 @@
 import * as nep from './nep'
 import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blacklist, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, GevondenOndertitel, MetadataInstellingen, MetadataWijziging, MovieHash, NzbInfo, Ondertitel, PluginImport, PluginInstallatie, PluginManifest, PluginStatus, PluginWaarden, ReleaseVoorkeur, SabnzbdInstellingen, SabnzbdToevoeging, SabnzbdWachtrij, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, TestUitslag, Uitslag, WachtwoordInstellingen } from './typen'
 
+type ApiErrorBody = { melding?: string; detail?: string; fouten?: Record<string, string> }
+
 export class ApiFout extends Error {
   readonly status: number
   readonly fouten?: Record<string, string>
@@ -21,7 +23,7 @@ export class DownloadGeenRuimte extends ApiFout {
 }
 
 async function foutMelding(antwoord: Response, standaard: string) {
-  try { const data = await antwoord.json(); return data.melding ?? standaard } catch { return standaard }
+  try { const data = await antwoord.json() as ApiErrorBody; return data.melding ?? standaard } catch { return standaard }
 }
 
 function queryString(waarden: Record<string, string | undefined>) {
@@ -35,7 +37,7 @@ export async function haal<T>(pad: string, init?: RequestInit): Promise<T> {
   if (!antwoord.ok) {
     let bericht = `${pad}: ${antwoord.status} ${antwoord.statusText}`
     let fouten: Record<string, string> | undefined
-    try { const data = await antwoord.json(); bericht = data.melding ?? data.detail ?? data.fouten?.nzb ?? bericht; fouten = data.fouten } catch {}
+    try { const data = await antwoord.json() as ApiErrorBody; bericht = data.melding ?? data.detail ?? data.fouten?.nzb ?? bericht; fouten = data.fouten } catch {}
     throw new ApiFout(antwoord.status, bericht, fouten)
   }
   if (antwoord.status === 204) return undefined as T      // gelukt, zonder inhoud
@@ -63,7 +65,7 @@ export const api = {
     if (!r.ok) {
       let melding = `Bibliotheekinstellingen opslaan mislukt (${r.status}).`
       let fouten: Record<string, string> | undefined
-      try { const data = await r.json(); melding = data.melding ?? melding; fouten = data.fouten } catch {}
+      try { const data = await r.json() as ApiErrorBody; melding = data.melding ?? melding; fouten = data.fouten } catch {}
       throw new ApiFout(r.status, melding, fouten)
     }
   },
@@ -88,7 +90,7 @@ export const api = {
     if (!r.ok) {
       let melding = `Usenet-controle opslaan mislukt (${r.status}).`
       let fouten: Record<string, string> | undefined
-      try { const data = await r.json(); melding = data.melding ?? melding; fouten = data.fouten } catch {}
+      try { const data = await r.json() as ApiErrorBody; melding = data.melding ?? melding; fouten = data.fouten } catch {}
       throw new ApiFout(r.status, melding, fouten)
     }
   },
@@ -98,7 +100,7 @@ export const api = {
     if (!r.ok) {
       let melding = `Posters opslaan mislukt (${r.status}).`
       let fouten: Record<string, string> | undefined
-      try { const data = await r.json(); melding = data.melding ?? melding; fouten = data.fouten } catch {}
+      try { const data = await r.json() as ApiErrorBody; melding = data.melding ?? melding; fouten = data.fouten } catch {}
       throw new ApiFout(r.status, melding, fouten)
     }
   },
@@ -110,7 +112,7 @@ export const api = {
     if (!r.ok) {
       let melding = `Releasevoorkeur opslaan mislukt (${r.status}).`
       let fouten: Record<string, string> | undefined
-      try { const data = await r.json(); melding = data.melding ?? melding; fouten = data.fouten } catch {}
+      try { const data = await r.json() as ApiErrorBody; melding = data.melding ?? melding; fouten = data.fouten } catch {}
       throw new ApiFout(r.status, melding, fouten)
     }
   },
@@ -130,7 +132,7 @@ export const api = {
     if (!r.ok) {
       let melding = `Wachtwoordinstellingen opslaan mislukt (${r.status}).`
       let fouten: Record<string, string> | undefined
-      try { const data = await r.json(); melding = data.melding ?? melding; fouten = data.fouten } catch {}
+      try { const data = await r.json() as ApiErrorBody; melding = data.melding ?? melding; fouten = data.fouten } catch {}
       throw new ApiFout(r.status, melding, fouten)
     }
   },
@@ -170,7 +172,7 @@ export const api = {
     if (!r.ok) {
       let melding = `Plugininstellingen opslaan mislukt (${r.status}).`
       let fouten: Record<string, string> | undefined
-      try { const data = await r.json(); melding = data.melding ?? melding; fouten = data.fouten } catch {}
+      try { const data = await r.json() as ApiErrorBody; melding = data.melding ?? melding; fouten = data.fouten } catch {}
       throw new ApiFout(r.status, melding, fouten)
     }
   },
