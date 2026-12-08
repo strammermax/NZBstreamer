@@ -58,6 +58,14 @@ alleen wat bouwt en getest is en beschrijf de rest in het verslag.
 
 Leg voor 11 en 12 eerst de API-vormen vast in een nieuw document, zodat Claude de schermen kan maken.
 
+## Als laatste: een lokale releaseversie
+
+Maak na al het andere een releaseversie in `dist/release/<versie>/` (staat buiten git): Windows x64 AOT met server en
+webclient als zip, alle plugins als ZIP, SHA256SUMS en een korte `LEESMIJ.txt` (starten, bijwerken, wat niet getest is).
+Neem de MSI mee als die klaar is. Geen debugbestanden, geheimen, datamap, `HTML-template/` of WinRAR. Pak de zip uit in
+een tijdelijke map, start de server daar op een eigen poort en datamap en controleer de webclient en `/api/health`.
+**Geen tag, niet pushen, geen GitHub-release.**
+
 ## Verslag
 
 Houd `docs/opdrachten/058-verslag.md` bij: per punt klaar of niet, commit, aantal tests, wat Claude aan het scherm moet
