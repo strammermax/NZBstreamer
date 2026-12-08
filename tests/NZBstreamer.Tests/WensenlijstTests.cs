@@ -87,6 +87,24 @@ public sealed class WensenlijstTests
     }
 
     [Test]
+    public void GebruikerVerwijderenRuimtOokTakenEnVoorkeurenOp()
+    {
+        var map=Directory.CreateTempSubdirectory("wens-verwijder-").FullName;
+        try
+        {
+            var opslag=new WensenOpslag(map);var wensId=opslag.VoegToe(7,new WensAanmaken(123,"Voorbeeld",2024,"film"));
+            opslag.MarkeerTreffer(wensId,"spot-oud");opslag.ZetAutomatisch(7,new WensAutomatisch(true,null));
+            var taak=new WensUpgrade("taak-a",7,wensId,"spot-oud","spot-nieuw","nzb-a","downloaden");opslag.StartUpgrade(taak);
+            opslag.VerwijderGebruiker(7);
+            opslag.WerkUpgrade(taak,"klaar",100,vervang:true);
+            Assert.That(opslag.Haal(7,wensId),Is.Null);
+            Assert.That(opslag.Upgrade(7,"taak-a"),Is.Null);
+            Assert.That(opslag.Automatisch(7),Is.EqualTo(new WensAutomatisch(false,null)));
+        }
+        finally{Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();Directory.Delete(map,true);}
+    }
+
+    [Test]
     public void SpotMatchtNietOpVervolgtitelOfVerkeerdJaar()
     {
         Assert.That(WensMatch.Past("Dune Part Two 2024 1080p", "film", "Dune", 2024), Is.False);
