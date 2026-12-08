@@ -38,6 +38,7 @@ kan een halve minuut duren.
 
   boekenlezer    stripboeken (CBR) lezen
   muziek         albums met nummerlijst afspelen
+  trailer        trailers van films die nu of binnenkort in Nederland draaien
   ondertitels    ondertitels zoeken op internet
   wensenlijst    melding als een gewenste film of serie verschijnt
   sabnzbd        downloaden via SABnzbd
