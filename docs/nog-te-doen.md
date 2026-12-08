@@ -3,6 +3,15 @@
 Samengesteld uit `PVA-verolg.md` en `funct-verschillend.md`. Die tweede loopt achter: onder meer SABnzbd, watchlist,
 sorteren, zoekveldkeuze, centrale blacklist, export en trailerknop staan daar nog als ontbrekend, maar zijn gebouwd.
 
+## MVP: wat de eerste versie oplevert (alles 64-bits)
+
+1. Windows MSI (opdracht 059).
+2. Windows: alles in één exe, voor één gebruiker (059).
+3. Docker: alleen server (063).
+4. Docker: server + webclient (063).
+5. Client voor een server elders (voorstel, nog te bevestigen): Windows client-exe (059) en een Docker-image met alleen
+   de webclient.
+
 ## Eigenaar
 
 - [ ] Een echte release van begin tot eind afspelen (PvA 1.10).
