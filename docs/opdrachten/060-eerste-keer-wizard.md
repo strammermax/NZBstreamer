@@ -4,18 +4,27 @@ Wens van de eigenaar: een nieuwe gebruiker loopt in eenvoudige stappen door de i
 
 ## Stappen
 
-1. **Welkom**.
-2. **Eén gebruiker of meerdere** (zie 059).
-3. **Beheerdersaccount** (alleen bij meerdere).
-4. **Nieuwsserver**: providerkeuze, adres, poort, TLS, gebruikersnaam, wachtwoord, verbindingen; knop **Testen**.
-5. **Spots**: hoeveel dagen ophalen.
-6. **Posters en cijfers** (overslaan mag): TMDB- en MDBList-sleutel, met testknop en uitleg waar je ze krijgt.
-7. **Downloaden** (overslaan mag): downloadmap, SABnzbd.
-8. **Plugins** (overslaan mag): kiezen en kort instellen.
-9. **Overzicht en klaar**: eerste synchronisatie starten.
+| # | Inhoud | Overslaan |
+|---|---|---|
+| 1 | Welkom en taal | – |
+| 2 | Alleen ik, of meerdere gebruikers (dan beheerdersaccount), zie 059 | nee |
+| 3 | Nieuwsserver met testknop | nee |
+| 4 | **Wat wil je doen?** films en series, muziek, boeken, ondertitels, wensenlijst, Jellyfin, Plex, Kodi, Emby, SABnzbd | ja |
+| 5 | Per bijbehorende plugin: installeren, instellen, testen | ja |
+| 6 | Alleen wat de keuzes nodig hebben (TMDB/MDBList, downloadmap, aantal dagen spots) | ja |
+| 7 | Overzicht en starten (eerste synchronisatie) | – |
 
-Terug en verder bij elke stap; overslaan kan alles behalve stap 2 en 3. Later opnieuw te starten vanuit de instellingen;
-bestaande waarden en geheimen blijven staan als je niets invult.
+De gebruiker kiest wat die wil doen, niet welke plugin; de wizard zoekt de plugins erbij. Terug en verder bij elke stap.
+Later opnieuw te starten; bestaande waarden en geheimen blijven staan als je niets invult.
+
+## Plugins ophalen
+
+- De server leest een **catalogus** (naam, uitleg, versie, bij welk doel, controlegetal, handtekening) en downloadt alleen
+  wat gekozen is. Bron instelbaar; standaard straks GitHub-releases van de openbare repo.
+- Alleen ondertekende en kloppende bestanden installeren (zie het voorstel voor de plugin-updater; dezelfde catalogus).
+- Zolang de repo privé is: plugins meegeleverd in de installatie of zelf een ZIP kiezen. Nooit een GitHub-token in het
+  programma. Bouw het downloaden nu al en test het met een nagebootste catalogus.
+- Zonder internet werkt de wizard ook.
 
 ## Twee versies, dezelfde stappen en dezelfde controles
 
