@@ -26,7 +26,7 @@ public class SabnzbdTests
         {
             var body = c.Request.HasFormContentType ? (await c.Request.ReadFormAsync()).Files[0].FileName : "";
             vragen.Add(c.Request.QueryString.Value + "|" + body);
-            await c.Response.WriteAsync("""{"status":true,"nzo_ids":["SAB_1"]}""");
+            await c.Response.WriteAsync("""{"status":true,"nzo_ids":["SAB_1"],"queue":{"status":"Idle","speed":"0","size":"0","sizeleft":"0","slots":[]}}""");
         });
         await nep.StartAsync();
         url = nep.Urls.First();
@@ -78,5 +78,29 @@ public class SabnzbdTests
         Assert.That((await Zet(new { url = "http://a:8080", apiSleutel = "geheim" })).GetProperty("sleutelIngesteld").GetBoolean(), Is.True);
         Assert.That((await Zet(new { url = "http://a:8080" })).GetProperty("sleutelIngesteld").GetBoolean(), Is.True, "zelfde adres: bewaard");
         Assert.That((await Zet(new { url = "http://b:8080" })).GetProperty("sleutelIngesteld").GetBoolean(), Is.False, "ander adres: gewist");
+    }
+
+    [Test]
+    public async Task InstelWizardKanSabnzbdTestenVoorOpslaan_EnOudeTestGebruiktOpgeslagenWaarden()
+    {
+        var map = Directory.CreateTempSubdirectory("sab-wizard").FullName;
+        try
+        {
+            await using var fabriek = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("Data", map));
+            using var client = fabriek.CreateClient();
+            using var nieuw = await client.PostAsJsonAsync("/api/instellingen/sabnzbd/test", new { url, apiSleutel = "geheim" });
+            Assert.That(nieuw.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            using var opslaan = await client.PutAsJsonAsync("/api/instellingen/sabnzbd", new { url, apiSleutel = "geheim" });
+            Assert.That(opslaan.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            using var bestaand = await client.PostAsync("/api/instellingen/sabnzbd/test", content: null);
+            Assert.That(bestaand.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(vragen.Count, Is.EqualTo(2));
+            Assert.That(vragen.All(v => v.Contains("apikey=geheim", StringComparison.Ordinal)), Is.True);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(map, true);
+        }
     }
 }

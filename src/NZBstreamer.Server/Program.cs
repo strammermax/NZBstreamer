@@ -784,12 +784,15 @@ app.MapPut("/api/instellingen/sabnzbd", (SabnzbdWijziging w, InstellingenOpslag 
     opslag.Bewaar(i with { Sabnzbd = new SabnzbdInstellingen(url, aan) }, g with { SabnzbdApiSleutel = sleutel });
     return Results.Json(new SabnzbdDto(url, !string.IsNullOrWhiteSpace(sleutel), aan), ServerJson.Default.SabnzbdDto);
 });
-app.MapPost("/api/instellingen/sabnzbd/test", async (InstellingenOpslag opslag, CancellationToken ct) =>
+app.MapPost("/api/instellingen/sabnzbd/test", async (SabnzbdWijziging? w, InstellingenOpslag opslag, CancellationToken ct) =>
 {
     var i = opslag.LeesInstellingen().SabnzbdOfStandaard;
-    var sleutel = opslag.LeesGeheimen().SabnzbdApiSleutel;
-    if (!i.Ingesteld || string.IsNullOrWhiteSpace(sleutel)) return Results.Json(new Melding("Vul eerst het SABnzbd-adres en de API-sleutel in."), ServerJson.Default.Melding, statusCode: 400);
-    try { var q = await SabnzbdApi.WachtrijAsync(i.Url, sleutel, ct); return Results.Ok(new TestUitslag(true, null, $"Verbonden met SABnzbd ({q.Items.Count} taken in de wachtrij)", 0)); }
+    var url = w?.Url?.Trim().TrimEnd('/') ?? i.Url;
+    var geheimen = opslag.LeesGeheimen();
+    var sleutel = !string.IsNullOrWhiteSpace(w?.ApiSleutel) ? w.ApiSleutel.Trim()
+        : string.Equals(url, i.Url, StringComparison.OrdinalIgnoreCase) ? geheimen.SabnzbdApiSleutel : null;
+    if (!new SabnzbdInstellingen(url).Ingesteld || string.IsNullOrWhiteSpace(sleutel)) return Results.Json(new Melding("Vul een geldig SABnzbd-adres en de API-sleutel in."), ServerJson.Default.Melding, statusCode: 400);
+    try { var q = await SabnzbdApi.WachtrijAsync(url, sleutel, ct); return Results.Ok(new TestUitslag(true, null, $"Verbonden met SABnzbd ({q.Items.Count} taken in de wachtrij)", 0)); }
     catch (SabnzbdFout e) { return Results.Json(new TestUitslag(false, null, e.Message, 0), ServerJson.Default.TestUitslag, statusCode: 502); }
 });
 app.MapGet("/api/spots/beste", (string groep, SpotIndex index, InstellingenOpslag opslag) =>

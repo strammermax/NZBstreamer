@@ -19,6 +19,9 @@ const InstallatieWizard = () => {
   const [verbindingen, zetVerbindingen] = useState(8)
   const [dagen, zetDagen] = useState('30')
   const [tmdb, zetTmdb] = useState('')
+  const [sabUrl, zetSabUrl] = useState('')
+  const [sabSleutel, zetSabSleutel] = useState('')
+  const [sabTestOk, zetSabTestOk] = useState(false)
   const [melding, zetMelding] = useState('')
   const [bezig, zetBezig] = useState(false)
   const [testOk, zetTestOk] = useState(false)
@@ -48,7 +51,12 @@ const InstallatieWizard = () => {
         if (tmdb.trim()) await haal<void>('/api/instellingen/metadata', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aan: true, taal: 'nl-NL', sleutel: tmdb.trim() }) })
         zetTmdb('')
       }
-      zetStap(s => Math.min(s + 1, 4))
+      if (stap === 4 && sabUrl.trim()) {
+        if (!sabTestOk) throw new Error('Test eerst de SABnzbd-verbinding.')
+        await haal<void>('/api/instellingen/sabnzbd', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: sabUrl.trim(), apiSleutel: sabSleutel || null, sleutelWissen: false, aan: true }) })
+        zetSabSleutel('')
+      }
+      zetStap(s => Math.min(s + 1, 6))
     } catch (fout) { zetMelding(fout instanceof Error ? fout.message : 'Opslaan is mislukt.') }
     finally { zetBezig(false) }
   }
@@ -64,10 +72,21 @@ const InstallatieWizard = () => {
     finally { zetBezig(false) }
   }
 
+  const testSab = async () => {
+    zetMelding('')
+    zetBezig(true)
+    try {
+      await haal<{ melding: string }>('/api/instellingen/sabnzbd/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: sabUrl.trim(), apiSleutel: sabSleutel || null }) })
+      zetSabTestOk(true)
+      zetMelding('SABnzbd-verbinding geslaagd.')
+    } catch (fout) { zetSabTestOk(false); zetMelding(fout instanceof Error ? fout.message : 'SABnzbd-test is mislukt.') }
+    finally { zetBezig(false) }
+  }
+
   const velden = 'form-control mb-3'
   return <main className="container py-5" style={{ maxWidth: 720 }}>
     <h1 className="h3">NZBstreamer instellen</h1>
-    <p>Stap {stap + 1} van 5</p>
+    <p>Stap {stap + 1} van 7</p>
     {melding && <div className="alert alert-info" role="status">{melding}</div>}
     {stap === 0 && <><h2 className="h5">Welkom</h2><p>We lopen samen de basisinstellingen door. Optionele stappen kun je leeg laten.</p></>}
     {stap === 1 && <><h2 className="h5">Eén of meerdere gebruikers</h2>
@@ -87,8 +106,13 @@ const InstallatieWizard = () => {
     </>}
     {stap === 3 && <><h2 className="h5">Spots en cijfers</h2><label className="form-label" htmlFor="wizard-dagen">Spots ophalen van de afgelopen dagen (leeg = alles)</label><input id="wizard-dagen" className={velden} type="number" min="1" value={dagen} onChange={e => zetDagen(e.target.value)} />
       <label className="form-label" htmlFor="wizard-tmdb">TMDB-sleutel (optioneel)</label><input id="wizard-tmdb" className={velden} type="password" autoComplete="new-password" value={tmdb} onChange={e => zetTmdb(e.target.value)} /><small>Een TMDB-sleutel is nodig voor filmposters en uitgebreide filminformatie. Je kunt dit later instellen.</small></>}
-    {stap === 4 && <><h2 className="h5">Klaar</h2><p>De basis is opgeslagen. Downloaden, bibliotheek en plugins kun je later bij Instellingen en Plugins invullen.</p><button className="btn btn-primary" type="button" onClick={() => { cache.setQueryData(['installatie-status'], { nodig: false, accountsAan: modus === 'meerdere' }); window.location.hash = '#/' }}>Naar NZBstreamer</button></>}
-    {stap < 4 && <div className="d-flex gap-2 mt-4">{stap > 0 && <button className="btn btn-outline-secondary" type="button" disabled={bezig} onClick={() => zetStap(s => s - 1)}>Terug</button>}<button className="btn btn-primary" type="button" disabled={bezig || (stap === 1 && modus === 'meerdere' && !adminGemaakt && (!naam.trim() || wachtwoord.length < 10))} onClick={() => void verder()}>{bezig ? 'Even wachten…' : stap === 1 && modus === 'meerdere' && !adminGemaakt ? 'Account maken en verder' : 'Verder'}</button>{stap >= 2 && stap < 4 && <button className="btn btn-outline-secondary" type="button" disabled={bezig} onClick={() => stap === 3 ? void verder() : zetStap(s => s + 1)}>Overslaan</button>}</div>}
+    {stap === 4 && <><h2 className="h5">Downloaden</h2><p>Downloads worden standaard in de datamap bewaard. Je kunt SABnzbd optioneel koppelen.</p>
+      <label className="form-label" htmlFor="wizard-sab-url">SABnzbd-adres</label><input id="wizard-sab-url" className={velden} type="url" placeholder="http://localhost:8080" value={sabUrl} onChange={e => { zetSabUrl(e.target.value); zetSabTestOk(false) }} />
+      <label className="form-label" htmlFor="wizard-sab-sleutel">SABnzbd API-sleutel</label><input id="wizard-sab-sleutel" className={velden} type="password" autoComplete="new-password" value={sabSleutel} onChange={e => { zetSabSleutel(e.target.value); zetSabTestOk(false) }} />
+      <button className="btn btn-outline-primary" type="button" disabled={bezig || !sabUrl.trim() || !sabSleutel.trim()} onClick={() => void testSab()}>Test SABnzbd</button></>}
+    {stap === 5 && <><h2 className="h5">Plugins</h2><p>Pluginpakketten worden apart meegeleverd. Installeer en stel ze na de wizard in via Plugins; de geselecteerde plugins zijn daar te controleren.</p></>}
+    {stap === 6 && <><h2 className="h5">Klaar</h2><p>De ingevulde basis is opgeslagen. Bibliotheek, downloadmap en plugins kun je later bij Instellingen en Plugins invullen.</p><button className="btn btn-primary" type="button" onClick={() => { cache.setQueryData(['installatie-status'], { nodig: false, accountsAan: modus === 'meerdere' }); window.location.hash = '#/' }}>Naar NZBstreamer</button></>}
+    {stap < 6 && <div className="d-flex gap-2 mt-4">{stap > 0 && <button className="btn btn-outline-secondary" type="button" disabled={bezig} onClick={() => zetStap(s => s - 1)}>Terug</button>}<button className="btn btn-primary" type="button" disabled={bezig || (stap === 1 && modus === 'meerdere' && !adminGemaakt && (!naam.trim() || wachtwoord.length < 10)) || (stap === 4 && Boolean(sabUrl.trim()) && !sabTestOk)} onClick={() => void verder()}>{bezig ? 'Even wachten…' : stap === 1 && modus === 'meerdere' && !adminGemaakt ? 'Account maken en verder' : 'Verder'}</button>{stap >= 2 && stap < 6 && <button className="btn btn-outline-secondary" type="button" disabled={bezig} onClick={() => stap === 3 ? void verder() : zetStap(s => s + 1)}>Overslaan</button>}</div>}
   </main>
 }
 
