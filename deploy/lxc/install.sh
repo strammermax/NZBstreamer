@@ -1,13 +1,83 @@
 #!/bin/sh
-# Installeert NZBstreamer (Native AOT, linux-x64 of linux-arm64) als systemd-dienst. Gebruik: install.sh <map-met-build>
+# Installeert NZBstreamer (linux-x64 of linux-arm64) en optioneel generieke plugin-ZIP's.
+# Gebruik: install.sh <map-met-build> [plugin-id,plugin-id,...]
 set -eu
-bron="${1:?Geef de map met nzbstreamer en appsettings.json}"
+bron="$(cd "${1:?Geef de map met nzbstreamer en appsettings.json}" && pwd)"
+keuze="${2:-}"
+if [ ! -x "$bron/nzbstreamer" ] || [ ! -f "$bron/appsettings.json" ]; then
+  echo "De buildmap mist nzbstreamer of appsettings.json: $bron" >&2
+  exit 1
+fi
+
+plugins=""
+if [ -d "$bron/plugins" ]; then
+  for zip in "$bron"/plugins/plugin-*.zip; do
+    [ -f "$zip" ] || continue
+    naam=${zip##*/}
+    id=${naam#plugin-}
+    id=${id%-*.zip}
+    plugins="$plugins $id"
+  done
+fi
+if [ -n "$plugins" ]; then
+  if [ -z "$keuze" ] && [ -t 0 ]; then
+    echo "Beschikbare plugins:$plugins"
+    printf "Plugin-id's om mee te installeren, komma-gescheiden (leeg = geen): "
+    IFS= read -r keuze || keuze=""
+  fi
+  if [ -n "$keuze" ]; then
+    if [ ! -f "$bron/SHA256SUMS" ]; then echo "SHA256SUMS ontbreekt; pluginbestanden worden niet geïnstalleerd." >&2; exit 1; fi
+    (cd "$bron" && sha256sum -c SHA256SUMS)
+    if ! command -v unzip >/dev/null 2>&1; then
+      command -v apt-get >/dev/null 2>&1 || { echo "Installeer unzip om plugins te gebruiken." >&2; exit 1; }
+      apt-get update
+      apt-get install -y unzip
+    fi
+    runtimes=$(dotnet --list-runtimes 2>/dev/null || true)
+    if ! printf '%s\n' "$runtimes" | grep -q '^Microsoft.AspNetCore.App 10\.'; then
+      command -v apt-get >/dev/null 2>&1 || { echo "Plugins vereisen ASP.NET Core Runtime 10. Installeer die runtime eerst." >&2; exit 1; }
+      apt-get update
+      apt-get install -y aspnetcore-runtime-10.0
+    fi
+  fi
+fi
+
 id nzbstreamer >/dev/null 2>&1 || useradd --system --home /var/lib/nzbstreamer --shell /usr/sbin/nologin nzbstreamer
 install -d -o nzbstreamer -g nzbstreamer /var/lib/nzbstreamer
 install -d /opt/nzbstreamer
 install -m 755 "$bron/nzbstreamer" /opt/nzbstreamer/nzbstreamer
 install -m 644 "$bron/appsettings.json" /opt/nzbstreamer/appsettings.json
 install -m 644 "$(dirname "$0")/nzbstreamer.service" /etc/systemd/system/nzbstreamer.service
+
+if [ -n "$keuze" ]; then
+  systemctl stop nzbstreamer 2>/dev/null || true
+  install -d -o nzbstreamer -g nzbstreamer /var/lib/nzbstreamer/plugins
+  oude_ifs=$IFS
+  IFS=,
+  for id in $keuze; do
+    IFS=$oude_ifs
+    case "$id" in ''|*[!a-z0-9-]*) echo "Ongeldig plugin-id: $id" >&2; exit 1;; esac
+    zip=$(find "$bron/plugins" -maxdepth 1 -type f -name "plugin-$id-*.zip" -print -quit)
+    [ -n "$zip" ] || { echo "Geen lokale ZIP gevonden voor plugin $id." >&2; exit 1; }
+    tmp=$(mktemp -d)
+    while IFS= read -r entry; do
+      case "$entry" in /*|..|../*|*/../*|*\\*|[A-Za-z]:*) echo "Ongeldig pad in plugin-ZIP: $entry" >&2; rm -rf "$tmp"; exit 1;; esac
+    done <<EOF_ENTRIES
+$(unzip -Z -1 "$zip")
+EOF_ENTRIES
+    unzip -q "$zip" -d "$tmp"
+    grep -Eq '"id"[[:space:]]*:[[:space:]]*"'"$id"'"' "$tmp/plugin.json" || { echo "Plugin-id in $zip komt niet overeen." >&2; rm -rf "$tmp"; exit 1; }
+    doel="/var/lib/nzbstreamer/plugins/$id"
+    oud="${doel}.oud"
+    rm -rf "$oud"
+    if [ -d "$doel" ]; then mv "$doel" "$oud"; fi
+    if mv "$tmp" "$doel"; then rm -rf "$oud"; else [ ! -d "$oud" ] || mv "$oud" "$doel"; exit 1; fi
+    chown -R nzbstreamer:nzbstreamer "$doel"
+    IFS=,
+  done
+  IFS=$oude_ifs
+fi
+
 nieuwe_installatie=0
 if [ ! -f /var/lib/nzbstreamer/settings.json ] && [ ! -f /var/lib/nzbstreamer/gebruikers.db ]; then nieuwe_installatie=1; fi
 systemctl daemon-reload

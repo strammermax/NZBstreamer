@@ -87,21 +87,46 @@ try {
         Copy-Item README.md, THIRD-PARTY.md $app
         Copy-Item deploy/windows/LEESMIJ.txt $app
         Copy-Item deploy/windows/LEESMIJ.txt $uit
+        $plugins = Join-Path $uit 'plugins'
+        & ./plugins.ps1 -Uit $plugins
+        Copy-Inhoud $plugins (Join-Path $app 'plugins')
+        Get-ChildItem -LiteralPath $plugins -Filter *.zip -File | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $uit $_.Name)
+        }
+        Get-ChildItem -LiteralPath (Join-Path $app 'plugins') -Filter *.zip -File | ForEach-Object {
+            $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  plugins/$($_.Name)"
+        } | Set-Content (Join-Path $app 'SHA256SUMS')
         $zip = Join-Path $uit "nzbstreamer-$Versie-win-x64.zip"
         Compress-Archive -Path (Join-Path $app '*') -DestinationPath $zip
         $uitgepakt = Join-Path $werk 'rooktest-uitgepakt'
         Expand-Archive -LiteralPath $zip -DestinationPath $uitgepakt
         & (Join-Path $werk 'deploy/smoke-server.ps1') -Map $uitgepakt
         node (Join-Path $werk 'deploy/browser-smoke.mjs') $uitgepakt
+        foreach ($rid in @('linux-x64', 'linux-arm64')) {
+            $linuxApp = Join-Path $werk "uit-$rid"
+            dotnet publish src/NZBstreamer.Server -c Release -r $rid --self-contained true -p:PublishAot=false -o $linuxApp "-p:Version=$Versie"
+            Copy-Inhoud $webroot (Join-Path $linuxApp 'wwwroot')
+            Copy-Inhoud $plugins (Join-Path $linuxApp 'plugins')
+            Copy-Item README.md, THIRD-PARTY.md $linuxApp
+            $lxc = Join-Path $linuxApp 'deploy/lxc'
+            New-Item -ItemType Directory -Force $lxc | Out-Null
+            Copy-Item deploy/lxc/install.sh, deploy/lxc/nzbstreamer.service $lxc
+            Get-ChildItem -LiteralPath (Join-Path $linuxApp 'plugins') -Filter *.zip -File | ForEach-Object {
+                $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower()
+                "$hash  plugins/$($_.Name)"
+            } | Set-Content (Join-Path $linuxApp 'SHA256SUMS')
+            $tar = Join-Path $uit "nzbstreamer-$Versie-$rid.tar.gz"
+            tar -czf $tar -C $linuxApp .
+        }
         if (Get-Command wix -ErrorAction SilentlyContinue) {
             & (Join-Path $werk 'src/NZBstreamer.Setup/build.ps1') -PublishDir $app -OutputPath (Join-Path $uit "nzbstreamer-$Versie-x64.msi") -Version $Versie
         }
-        & ./plugins.ps1 -Aot -Rid win-x64 -Uit $uit
     }
     finally { Pop-Location }
 
-    Get-ChildItem $uit -Filter *.zip | Sort-Object Name |
-        ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } |
+    Get-ChildItem -LiteralPath $uit -Recurse -File | Where-Object { $_.Extension -in '.zip', '.gz', '.exe', '.msi' } | Sort-Object FullName |
+        ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $([IO.Path]::GetRelativePath($uit, $_.FullName).Replace('\', '/'))" } |
         Set-Content (Join-Path $uit 'SHA256SUMS')
     Write-Host "Gebouwd: $uit" -ForegroundColor Green
 

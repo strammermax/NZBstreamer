@@ -63,3 +63,20 @@ news ◄──► server ◄──► Plex-plugin (op de server) ◄──► Pl
 
 - `web/` — frontend-server (Caddyfile, eigen aanvullingen op de interface)
 - `deploy/` — installatie (Docker, LXC, Windows)
+
+## Docker (linux/amd64 en linux/arm64)
+
+De standaard compose bouwt een image met server en webclient. De webpagina staat lokaal op
+`http://localhost:8100`; instellingen, plugins en downloads staan in het benoemde volume `nzbstreamer-data`.
+
+```sh
+docker compose up -d --build
+docker compose down
+```
+
+Alleen de server bouwen kan met `docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --build`.
+Dat image serveert geen webclientbestanden. Docker Desktop op Windows en macOS gebruikt dezelfde Linux-images; de hostbestanden
+blijven in het volume. PlexStreamer vraagt FUSE en werkt niet zonder extra hostrechten; zet die plugin daar niet zomaar aan.
+
+De standaardpoort is aan `127.0.0.1` gebonden. Als je die binding wijzigt om andere apparaten toe te laten, zorg dan eerst dat
+accounts zijn ingesteld en expose de server niet onbeveiligd. Alleen 64-bit x64 en arm64 worden ondersteund; 32-bit ARM en x86 niet.

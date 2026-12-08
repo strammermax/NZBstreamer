@@ -1,0 +1,6 @@
+services:
+  nzbstreamer:
+    image: nzbstreamer:server
+    build:
+      context: .
+      dockerfile: Dockerfile.server

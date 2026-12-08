@@ -1,0 +1,16 @@
+services:
+  nzbstreamer:
+    image: nzbstreamer:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8100:8100"
+    volumes:
+      - nzbstreamer-data:/data
+    environment:
+      Data: /data
+    restart: unless-stopped
+
+volumes:
+  nzbstreamer-data:

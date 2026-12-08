@@ -3,7 +3,7 @@ name: Release
 # Tag v1.2.3 pushen → AOT-pakketten (server + webclient) per platform als GitHub-release, en een Docker-image op GHCR.
 on:
   push:
-    tags: ['v*']
+    tags: ['v20*']
 
 permissions:
   contents: write
@@ -19,10 +19,18 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
       - run: npm ci && npm run build
         working-directory: web
+      - name: Generieke pluginpakketten
+        shell: pwsh
+        run: ./plugins.ps1 -Uit dist/plugins
       - uses: actions/upload-artifact@v4
         with: { name: web, path: web/dist, retention-days: 1 }
+      - uses: actions/upload-artifact@v4
+        with: { name: generic-plugins, path: dist/plugins/*.zip, retention-days: 1 }
 
   pakket:
     needs: web
@@ -43,6 +51,15 @@ jobs:
         shell: bash
       - uses: actions/download-artifact@v4
         with: { name: web, path: out/wwwroot }
+      - uses: actions/download-artifact@v4
+        with: { name: generic-plugins, path: out/plugins }
+      - name: Checksums van plugin-ZIP's voor de LXC-installatie
+        shell: pwsh
+        run: |
+          Get-ChildItem out/plugins -Filter *.zip -File | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  plugins/$($_.Name)"
+          } | Set-Content out/SHA256SUMS
       - name: Trayprogramma voor de Windows-zip
         if: matrix.rid == 'win-x64'
         run: dotnet publish src/NZBstreamer.Desktop -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o desktop-out
@@ -79,9 +96,6 @@ jobs:
           $env:PATH = "$env:RUNNER_TEMP/wix;$env:PATH"
           $version = $env:GITHUB_REF_NAME.TrimStart('v')
           ./src/NZBstreamer.Setup/build.ps1 -PublishDir out -OutputPath "nzbstreamer-$version-x64.msi" -Version $version
-      - name: Plugins inpakken
-        shell: pwsh
-        run: ./plugins.ps1 -Aot -Rid ${{ matrix.rid }}
       - name: Inpakken
         shell: bash
         run: |
@@ -94,7 +108,7 @@ jobs:
           name: pakket-${{ matrix.rid }}
           path: |
             nzbstreamer-*
-            dist/plugins/*.zip
+
           retention-days: 1
 
   release:
@@ -103,26 +117,30 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { pattern: pakket-*, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { name: generic-plugins, path: . }
       - name: GitHub-release
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           shopt -s globstar
           mv **/plugin-*.zip . 2>/dev/null || true
-          sha256sum nzbstreamer-*.* plugin-*.zip > SHA256SUMS
+          sha256sum nzbstreamer-*.* NZBstreamer-*.exe plugin-*.zip > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" nzbstreamer-*.* plugin-*.zip SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
 
   docker:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - name: Bouwen en pushen
+      - name: Bouwen en pushen voor amd64 en arm64
         run: |
           image=ghcr.io/${GITHUB_REPOSITORY,,}
-          docker build -t $image:${GITHUB_REF_NAME#v} -t $image:latest .
-          docker push $image:${GITHUB_REF_NAME#v}
-          docker push $image:latest
+          versie=${GITHUB_REF_NAME#v}
+          docker buildx build --platform linux/amd64,linux/arm64 --push -t "$image:$versie" -t "$image:latest" .
+          docker buildx build --platform linux/amd64,linux/arm64 --push -f Dockerfile.server -t "$image:$versie-server" -t "$image:server" .
