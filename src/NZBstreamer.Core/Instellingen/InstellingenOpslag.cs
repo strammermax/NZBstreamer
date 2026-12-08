@@ -90,6 +90,8 @@ public sealed class InstellingenOpslag(string map)
     private string Instellingenpad => Path.Combine(map, "settings.json");
     private string Geheimenpad => Path.Combine(map, "secrets.json");
 
+    public bool HeeftBestaandeInstellingen => File.Exists(Instellingenpad) || File.Exists(Geheimenpad);
+
     public Instellingen LeesInstellingen()
     {
         lock (slot) return Lees(Instellingenpad, InstellingenJson.Default.Instellingen) ?? Instellingen.Standaard;

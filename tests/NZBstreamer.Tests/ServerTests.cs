@@ -76,6 +76,30 @@ public class ServerTests
     }
 
     [Test]
+    public async Task InstallatieStatus_IsAlleenNodigBijNieuweLegeInstallatie()
+    {
+        var data = Directory.CreateTempSubdirectory("wizard-status-").FullName;
+        try
+        {
+            await using var fabriek = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("Data", data).UseSetting("SpotSyncMinuten", "0"));
+            using var client = fabriek.CreateClient();
+            var leeg = await client.GetFromJsonAsync<InstallatieStatus>("/api/instellen/status");
+            Assert.That(leeg?.Nodig, Is.True);
+            var opslag = new InstellingenOpslag(data);
+            opslag.Bewaar(Instellingen.Standaard, new Geheimen());
+            var bestaand = await client.GetFromJsonAsync<InstallatieStatus>("/api/instellen/status");
+            Assert.That(bestaand?.Nodig, Is.False);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(data, true);
+        }
+    }
+
+    private sealed record InstallatieStatus(bool Nodig, bool AccountsAan);
+
+    [Test]
     public async Task EenGebruiker_WeigertVreemdeHostEnOrigin()
     {
         var data = Directory.CreateTempSubdirectory("desktop-host-").FullName;

@@ -130,6 +130,14 @@ public sealed class GebruikersOpslag
         catch (IOException) { return false; }
     }
 
+    /// <summary>Alleen voor de expliciete installatie-uitvoer; nooit opnemen in API-antwoorden.</summary>
+    public string? LeesInstelcodeVoorConsole()
+    {
+        if (accountsAan || !File.Exists(instelcodePad)) return null;
+        try { return File.ReadAllText(instelcodePad).Trim(); }
+        catch (IOException) { return null; }
+    }
+
     public static bool IsLokaal(IPAddress? adres) => adres is null || IPAddress.IsLoopback(adres);
 
     public GebruikerResultaat EersteGebruiker(string naam, string wachtwoord, IPAddress? adres, string? code,

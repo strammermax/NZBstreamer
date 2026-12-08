@@ -86,6 +86,9 @@ builder.Services.AddSingleton(sp => new PluginBeheer(data, () =>
 }, (tekst, fout) => sp.GetRequiredService<ILogger<PluginBeheer>>().LogError(fout, "{PluginFout}", tekst)));
 var app = builder.Build();
 app.MapOpenApi("/api/openapi.json");
+var startupUsers = app.Services.GetRequiredService<GebruikersOpslag>();
+if (startupUsers.LeesInstelcodeVoorConsole() is { } installatiecode)
+    app.Logger.LogWarning("Eerste inrichting open. Eenmalige installatiecode: {Installatiecode}", installatiecode);
 
 bool PluginGebruikerPad(string path, string method)
 {
@@ -114,7 +117,10 @@ app.Use(async (ctx, next) =>
         var host = ctx.Request.Host.Host;
         var hostIsLokaal = string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
             || IPAddress.TryParse(host.Trim('[', ']'), out var hostAdres) && IPAddress.IsLoopback(hostAdres);
-        if (!GebruikersOpslag.IsLokaal(ctx.Connection.RemoteIpAddress) || !hostIsLokaal) { ctx.Response.StatusCode = 403; return; }
+        var installatieRoute = ctx.Request.Path == "/api/instellen/status" && HttpMethods.IsGet(ctx.Request.Method)
+            || ctx.Request.Path == "/api/gebruikers/eerste" && HttpMethods.IsPost(ctx.Request.Method)
+                && opslag.InstelcodeGeldig(ctx.Request.Headers["X-Installatiecode"].FirstOrDefault());
+        if ((!GebruikersOpslag.IsLokaal(ctx.Connection.RemoteIpAddress) || !hostIsLokaal) && !installatieRoute) { ctx.Response.StatusCode = 403; return; }
         if ((HttpMethods.IsPost(ctx.Request.Method) || HttpMethods.IsPut(ctx.Request.Method) || HttpMethods.IsDelete(ctx.Request.Method) || HttpMethods.IsPatch(ctx.Request.Method))
             && ctx.Request.Headers.Origin.Count > 0)
         {
@@ -261,6 +267,8 @@ app.MapGet("/api/aanmelden/status", (HttpContext ctx, GebruikersOpslag opslag) =
     var g = ctx.Items[GebruikersOpslag.ContextSleutel] as GebruikerSessie;
     return new GebruikersStatus(opslag.AccountsAan, g is not null, g?.Gebruiker.Naam, g?.Gebruiker.Rol);
 });
+app.MapGet("/api/instellen/status", (GebruikersOpslag opslag, InstellingenOpslag instellingen) =>
+    Results.Ok(new { nodig = !opslag.AccountsAan && !instellingen.HeeftBestaandeInstellingen, accountsAan = opslag.AccountsAan }));
 app.MapPost("/api/aanmelden", (AanmeldVerzoek v, HttpContext ctx, GebruikersOpslag opslag) =>
 {
     var r = opslag.Aanmelden(v.Naam, v.Wachtwoord, ctx.Connection.RemoteIpAddress);
@@ -278,7 +286,8 @@ app.MapDelete("/api/aanmelden", (HttpContext ctx, GebruikersOpslag opslag) =>
 });
 app.MapPost("/api/gebruikers/eerste", (EersteGebruikerVerzoek v, HttpContext ctx, GebruikersOpslag opslag, SpotIndex index, InstellingenOpslag instellingen) =>
 {
-    var r = opslag.EersteGebruiker(v.Naam ?? "", v.Wachtwoord ?? "", ctx.Connection.RemoteIpAddress, v.Instelcode, index.Bewaard(), instellingen.LeesInstellingen().ReleaseOfStandaard, v.Weergave);
+    var code = ctx.Request.Headers["X-Installatiecode"].FirstOrDefault() ?? v.Instelcode;
+    var r = opslag.EersteGebruiker(v.Naam ?? "", v.Wachtwoord ?? "", ctx.Connection.RemoteIpAddress, code, index.Bewaard(), instellingen.LeesInstellingen().ReleaseOfStandaard, v.Weergave);
     if (r.Gebruiker is null) return Results.BadRequest(new Melding(r.Fout ?? "Account aanmaken is mislukt."));
     return Results.Created("/api/aanmelden/status", new GebruikersStatus(true, false, null, null));
 });
