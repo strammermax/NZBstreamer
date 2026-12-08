@@ -37,3 +37,7 @@ Instellingen → Weergave → Paneelknoppen beheert beide acties. Minimaliseren 
 ## 9. Speler-laadschermtransparantie
 
 Instellingen → Speler heeft nu een transparantieschuif van 0–85%, standaard 45%. Het laadscherm gebruikt de ingestelde dekking voor de achtergrondlaag; de tekst blijft volledig leesbaar. Twee opslagtests en `npx tsc -b` slagen.
+
+## 10. Bibliotheekinstelling als popover
+
+De ontbrekende-bibliotheekmelding zweeft nu boven de knop, heeft een sluitknop en linkt naar Instellingen → Bibliotheek. Geen inline tekst meer die de knoppenrij uitrekt. Componenttest en `npx tsc -b` slagen.

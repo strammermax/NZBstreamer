@@ -8,6 +8,7 @@ export function BibliotheekKnop({ nzbId: beginId, spotId }: { nzbId?: string; sp
   const cache = useQueryClient()
   const [nzbId, setNzbId] = useState(beginId ?? '')
   const [toegevoegd, setToegevoegd] = useState(false)
+  const [hintGesloten, zetHintGesloten] = useState(false)
   const lijst = useQuery({ queryKey: ['bibliotheek'], queryFn: api.bibliotheek, retry: false })
   const bestaat = toegevoegd || Boolean(nzbId && lijst.data?.some(item => item.nzbId === nzbId))
   const toevoegen = useMutation({
@@ -30,11 +31,14 @@ export function BibliotheekKnop({ nzbId: beginId, spotId }: { nzbId?: string; sp
   const nietIngesteld = error instanceof ApiFout && error.status === 409
 
   return <div className={styles.rij}>
-    <button type="button" onClick={() => toevoegen.mutate()} disabled={toevoegen.isPending || bestaat}>
+    <button type="button" onClick={() => { zetHintGesloten(false); toevoegen.mutate() }} disabled={toevoegen.isPending || bestaat}>
       {toevoegen.isPending ? 'Toevoegen…' : bestaat ? 'In bibliotheek ✓' : 'In bibliotheek'}
     </button>
     {bestaat && <button type="button" onClick={() => verwijderen.mutate()} disabled={verwijderen.isPending}>{verwijderen.isPending ? 'Verwijderen…' : 'Verwijderen'}</button>}
-    {nietIngesteld && <p role="alert">{error.message} <a href="#/instellingen?tab=bibliotheek">Naar Instellingen → Bibliotheek</a></p>}
+    {nietIngesteld && !hintGesloten && <div className={styles.hint} role="dialog" aria-label="Bibliotheek instellen">
+      <button type="button" className={styles.sluiten} aria-label="Bibliotheekhint sluiten" onClick={() => zetHintGesloten(true)}>×</button>
+      <p>{error.message}</p><a href="#/instellingen?tab=bibliotheek">Naar Instellingen → Bibliotheek</a>
+    </div>}
     {error && !nietIngesteld && <p role="alert">{error.message}</p>}
   </div>
 }
