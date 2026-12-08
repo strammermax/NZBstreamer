@@ -1,0 +1,6 @@
+#!/bin/sh
+# Controles vóór de push (zie pushcheck.ps1). Overslaan: git push --no-verify
+root=$(git rev-parse --show-toplevel)
+while read -r lref lsha rref rsha; do
+  case "$lsha" in *[!0]*) pwsh -NoProfile -File "$root/pushcheck.ps1" -Commit "$lsha" || exit 1 ;; esac
+done
