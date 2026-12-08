@@ -98,8 +98,8 @@ const MenuItem = ({ item }: { item: MenuItemType }) => {
     }
     naar = doel.size ? `/?${doel}` : '/'
   } else {
-    // Adressen met ?... moeten precies kloppen.
-    isActive = item.url && (item.url.includes('?') || item.url === '/' ? pathname + search === item.url : pathname.endsWith(item.url))
+    // Adressen met ?... moeten precies kloppen; zonder ?tab niet aan op een ander tabblad.
+    isActive = item.url && (item.url.includes('?') || item.url === '/' ? pathname + search === item.url : pathname.endsWith(item.url) && !huidig.has('tab'))
   }
 
   return (
