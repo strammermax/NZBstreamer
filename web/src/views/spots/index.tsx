@@ -11,6 +11,7 @@ import SpotTabel from './SpotTabel'
 import Treffers from '../wensen/Treffers'
 import { useSabIngebouwd } from '@/onderdelen/pluginActies'
 import type { FilmInfo, Spot } from './types'
+import { leesFavorieteSpotters, schrijfFavorieteSpotters, wisselFavorieteSpotter } from './favorieteSpotters'
 
 const CATEGORIEEN: Record<string, { naam: string; categorie: number; sub?: string }> = {
   beeld: { naam: 'Films', categorie: 0, sub: 'z0' },
@@ -32,9 +33,10 @@ const SpotsPagina = () => {
   const [adres] = useSearchParams()
   const gekozen = CATEGORIEEN[adres.get('categorie') ?? '']
   const q = adres.get('q') ?? ''
+  const [favorieteSpotters, setFavorieteSpotters] = useState(leesFavorieteSpotters)
   // Instellingen → Weergave; bij het openen van het scherm gelezen.
   const [weergave, setWeergave] = useState(leesWeergave)
-  const sleutel = `${adres}|${weergave.gegroepeerd}`
+  const sleutel = `${adres}|${weergave.gegroepeerd}|${favorieteSpotters.join(',')}`
   const categorieId = adres.get('categorie') as Categorie | null
   const subfilters = [...(categorieId && gekozen ? SUBFILTERS[categorieId] : []), ...SUBFILTERS.alles]
   const gekozenFilters = (adres.get('subfilters') ?? '').split(',')
@@ -96,6 +98,7 @@ const SpotsPagina = () => {
       const waarde = adres.get(naam)
       if (waarde) vraag.set(naam, waarde)
     }
+    if (adres.get('favorieteSpotters') === 'true') vraag.set('spotterIds', favorieteSpotters.join(',') || '!')
     const [sorteer, richting] = (adres.get('sorteer') ?? 'datum-desc').split('-')
     vraag.set('sorteer', sorteer)
     vraag.set('oplopend', String(richting === 'asc'))
@@ -145,6 +148,12 @@ const SpotsPagina = () => {
     })
   }
 
+  const wisselSpotter = (id: string) => setFavorieteSpotters((huidig) => {
+    const nieuw = wisselFavorieteSpotter(huidig, id)
+    schrijfFavorieteSpotters(nieuw)
+    return nieuw
+  })
+
   return (
     <div className="content-wrapper">
       <PageMeta title={gekozen?.naam ?? 'Spots'} />
@@ -160,6 +169,7 @@ const SpotsPagina = () => {
 
       <FilterBalk
         subfilters={subfilters}
+        favorieteSpotters={adres.get('favorieteSpotters') === 'true'}
         indeling={weergave.indeling}
         zetIndeling={(indeling) => {
           const nieuw = { ...weergave, indeling }
@@ -178,11 +188,11 @@ const SpotsPagina = () => {
       {!bezig && !fout && zichtbaar.length === 0 && <Card body>Geen spots gevonden.</Card>}
 
       {weergave.indeling === 'lijst' ? (
-        zichtbaar.length > 0 && <SpotTabel spots={zichtbaar} info={info} bewaard={bewaard} sab={sab} wisselBewaard={wisselBewaard} weergave={weergave} zetWeergave={(nieuw) => { schrijfWeergave(nieuw); setWeergave(nieuw) }} />
+        zichtbaar.length > 0 && <SpotTabel spots={zichtbaar} info={info} bewaard={bewaard} favorieteSpotters={favorieteSpotters} sab={sab} wisselBewaard={wisselBewaard} wisselSpotter={wisselSpotter} weergave={weergave} zetWeergave={(nieuw) => { schrijfWeergave(nieuw); setWeergave(nieuw) }} />
       ) : (
         <div className="spotwand" style={{ '--hoogte': '22rem' } as CSSProperties}>
           {zichtbaar.map((spot) => (
-            <SpotKaart key={spot.messageId} velden={weergave.kaartvelden} verborgenKnoppen={weergave.verborgenKnoppen} spot={spot} info={info[spot.messageId] ?? null} bewaard={bewaard.has(spot.messageId)} sab={sab} wisselBewaard={wisselBewaard} />
+            <SpotKaart key={spot.messageId} velden={weergave.kaartvelden} verborgenKnoppen={weergave.verborgenKnoppen} spot={spot} info={info[spot.messageId] ?? null} bewaard={bewaard.has(spot.messageId)} favorieteSpotter={spot.spotterId !== null && favorieteSpotters.includes(spot.spotterId)} sab={sab} wisselBewaard={wisselBewaard} wisselSpotter={wisselSpotter} />
           ))}
         </div>
       )}

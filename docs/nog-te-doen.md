@@ -39,7 +39,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 
 Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst of het echt ontbreekt.
 
-- [ ] Achtergebleven bij de nieuwe opmaak (stond in de oude schermen): favoriete spotters (markeren en filteren).
+- [x] Favoriete spotters: markeren en filteren op sleutel-id; voorkeur staat lokaal in de browser.
 - [ ] Steam-score, link en screenshots bij spellen (alleen in de oude schermen; de server lijkt niets van Steam te leveren).
 - [ ] Filteren op minimale score en op beginletter.
 - [ ] Bladeren door spots met Page Up/Down.

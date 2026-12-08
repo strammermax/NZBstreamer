@@ -1060,10 +1060,11 @@ inst.MapPost("/test", async (VerbindingenWijziging w, InstellingenOpslag opslag,
 });
 
 // Spots (2.1–2.3): elke 5 minuten nieuwe koppen ophalen; zoeken in SQLite/FTS5.
-app.MapGet("/api/spots", (string? q, int? categorie, string? sub, string? poster, int? pagina, int? perPagina, bool? gegroepeerd, string? groep, string? veld, string? jaar, string? sorteer, bool? oplopend, bool? bewaard, DateTimeOffset? sinds, double? minimumCijfer, HttpContext ctx, SpotIndex index, GebruikersOpslag gebruikers) =>
+app.MapGet("/api/spots", (string? q, int? categorie, string? sub, string? poster, int? pagina, int? perPagina, bool? gegroepeerd, string? groep, string? veld, string? jaar, string? sorteer, bool? oplopend, bool? bewaard, DateTimeOffset? sinds, double? minimumCijfer, string? spotterIds, HttpContext ctx, SpotIndex index, GebruikersOpslag gebruikers) =>
     index.Zoek(new SpotZoekVraag(q, categorie, sub?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
         poster, pagina ?? 1, perPagina ?? 50, gegroepeerd ?? false, groep, veld, jaar, sorteer, oplopend, bewaard ?? false,     // zonder accounts geldt de gedeelde lijst
-        bewaard == true && ctx.Items[GebruikersOpslag.ContextSleutel] is GebruikerSessie gs && gebruikers.AccountsAan ? gebruikers.BewaardeIds(gs.Gebruiker.Id) : null, sinds, minimumCijfer)));
+        bewaard == true && ctx.Items[GebruikersOpslag.ContextSleutel] is GebruikerSessie gs && gebruikers.AccountsAan ? gebruikers.BewaardeIds(gs.Gebruiker.Id) : null, sinds, minimumCijfer,
+        spotterIds is null ? null : spotterIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(100).ToArray())));
 app.MapGet("/api/spots/sync", (SpotSync sync) => sync.Status);
 // Menu en bovenbalk: nieuwe spots per categorie (standaard 24 uur) en actiefste spotters (standaard 72 uur).
 app.MapGet("/api/spots/aantallen", (int? uren, int? spotterUren, SpotIndex index) =>

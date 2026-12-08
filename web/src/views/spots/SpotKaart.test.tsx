@@ -9,7 +9,7 @@ import type { Spot } from './types'
 
 vi.mock('@/api/client', () => ({ api: { spotNzb: vi.fn() }, haal: vi.fn() }))
 
-const spot = { messageId: 'a@test', titel: 'Proeffilm 1080p', poster: 'x', datum: '2026-01-01T00:00:00Z', grootte: 1000, categorie: 0, subCats: ['z0'] } as unknown as Spot
+const spot = { messageId: 'a@test', titel: 'Proeffilm 1080p', poster: 'x', spotterId: 'S1', datum: '2026-01-01T00:00:00Z', grootte: 1000, categorie: 0, subCats: ['z0'] } as unknown as Spot
 const Speler = () => <p>speler {useLocation().pathname}</p>
 
 const toon = (velden = STANDAARD_WEERGAVE.kaartvelden, verborgen: string[] = []) => {
@@ -19,7 +19,7 @@ const toon = (velden = STANDAARD_WEERGAVE.kaartvelden, verborgen: string[] = [])
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <Routes>
-          <Route path="/" element={<SpotKaart spot={spot} info={null} bewaard={false} sab={false} wisselBewaard={() => {}} velden={velden} verborgenKnoppen={verborgen} />} />
+          <Route path="/" element={<SpotKaart spot={spot} info={null} bewaard={false} favorieteSpotter={false} sab={false} wisselBewaard={() => {}} wisselSpotter={() => {}} velden={velden} verborgenKnoppen={verborgen} />} />
           <Route path="/afspelen/:id" element={<Speler />} />
         </Routes>
       </MemoryRouter>
@@ -39,6 +39,15 @@ describe('Spotkaart', () => {
   it('toont de knop van een plugin', async () => {
     toon()
     expect(await screen.findByRole('button', { name: 'Emby' })).toBeInTheDocument()
+  })
+
+  it('kan een spotter als favoriet markeren', () => {
+    const wisselSpotter = vi.fn()
+    vi.mocked(haal).mockResolvedValue([])
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<QueryClientProvider client={client}><MemoryRouter><SpotKaart spot={spot} info={null} bewaard={false} favorieteSpotter={false} sab={false} wisselBewaard={() => {}} wisselSpotter={wisselSpotter} velden={STANDAARD_WEERGAVE.kaartvelden} /></MemoryRouter></QueryClientProvider>)
+    fireEvent.click(screen.getByRole('button', { name: 'Spotter als favoriet markeren: x' }))
+    expect(wisselSpotter).toHaveBeenCalledWith('S1')
   })
 
   it('verbergt uitgezette knoppen', async () => {

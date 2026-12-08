@@ -34,7 +34,7 @@ public class SpotIndexTests
             Kop("1@s", "Spider-Man No Way Home 2021 2160p", subs: ["a9", "b4", "d15"], dagen: 3),
             Kop("2@s", "Spider-Man Homecoming 1080p", dagen: 1),
             Kop("3@s", "Top Gear S01E01", cat: 0, subs: ["a1", "z1"]),
-            Kop("4@s", "Muziekalbum", cat: 1, poster: "Ander"),
+            Kop("4@s", "Muziekalbum", cat: 1, poster: "Ander", spotter: "S2"),
             Kop("1@s", "dubbel wordt genegeerd"),
         ], []);
         Assert.Multiple(() =>
@@ -48,6 +48,8 @@ public class SpotIndexTests
             Assert.That(index.Zoek(new SpotZoekVraag(SubCats: ["z1"])).Spots.Single().MessageId, Is.EqualTo("3@s"));
             Assert.That(index.Zoek(new SpotZoekVraag(SubCats: ["a9", "d15"])).Spots.Single().MessageId, Is.EqualTo("1@s"));
             Assert.That(index.Zoek(new SpotZoekVraag(Poster: "Ander")).Totaal, Is.EqualTo(1));
+            Assert.That(index.Zoek(new SpotZoekVraag(SpotterIds: ["S1"])).Totaal, Is.EqualTo(3), "favoriete spotter filtert op sleutel-id");
+            Assert.That(index.Zoek(new SpotZoekVraag(SpotterIds: [])).Totaal, Is.Zero, "lege favorietenlijst geeft geen resultaten");
             Assert.That(index.Zoek(new SpotZoekVraag(PerPagina: 2, Pagina: 2)).Spots, Has.Count.EqualTo(2));
             Assert.That(index.Zoek(new SpotZoekVraag("\" OR 1=1 --")).Totaal, Is.Zero, "geen FTS-injectie");
         });

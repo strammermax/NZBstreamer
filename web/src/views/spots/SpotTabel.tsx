@@ -36,13 +36,13 @@ function cel(kolom: string, spot: Spot, info: FilmInfo | null): ReactNode {
 }
 const celKlasse = (kolom: string) => (kolom === 'reacties' || kolom === 'grootte' ? 'text-end text-nowrap' : kolom === 'afzender' ? 'text-break' : 'text-nowrap')
 
-type RijProps = { kolommen: string[]; spot: Spot; info: FilmInfo | null; bewaard: boolean; sab: boolean; wisselBewaard: (id: string) => void }
+type RijProps = { kolommen: string[]; spot: Spot; info: FilmInfo | null; bewaard: boolean; favorieteSpotter: boolean; sab: boolean; wisselBewaard: (id: string) => void; wisselSpotter: (id: string) => void }
 
 const Icoon = ({ naam, kleur }: { naam: string; kleur?: string }) => (
   <svg className="sa-icon kaart-icoon" style={kleur ? { color: kleur, stroke: kleur } : undefined} aria-hidden="true"><use href={`/icons/sprite.svg#${naam}`}></use></svg>
 )
 
-const Rij = ({ spot, info, bewaard, sab, wisselBewaard, kolommen }: RijProps) => {
+const Rij = ({ spot, info, bewaard, favorieteSpotter, sab, wisselBewaard, wisselSpotter, kolommen }: RijProps) => {
   const { doe, bezig, melding } = useNzbActie(spot.messageId)
   const s = soort(spot)
   const video = ['Films', 'Series', 'Erotiek'].includes(s.naam)
@@ -67,12 +67,13 @@ const Rij = ({ spot, info, bewaard, sab, wisselBewaard, kolommen }: RijProps) =>
         <PluginActieKnoppen messageId={spot.messageId} categorie={spot.categorie} className="me-1" variant="success" />
         <Button size="sm" className="me-1" variant="outline-primary" disabled={bezig} title="NZB-bestand downloaden" onClick={() => void doe('nzb')}>NZB</Button>
         <Button size="sm" variant={bewaard ? 'warning' : 'outline-secondary'} aria-pressed={bewaard} title={bewaard ? 'Niet meer bewaren' : 'Bewaren'} onClick={() => wisselBewaard(spot.messageId)}>★</Button>
+        {spot.spotterId && <Button size="sm" className="ms-1" variant={favorieteSpotter ? 'warning' : 'outline-secondary'} aria-pressed={favorieteSpotter} title={favorieteSpotter ? 'Spotter niet meer volgen' : 'Spotter als favoriet markeren'} aria-label={`${favorieteSpotter ? 'Spotter niet meer volgen' : 'Spotter als favoriet markeren'}: ${spot.poster}`} onClick={() => { if (spot.spotterId) wisselSpotter(spot.spotterId) }}>☆</Button>}
       </td>
     </tr>
   )
 }
 
-type Props = { weergave: SpotWeergaveInstellingen; zetWeergave: (nieuw: SpotWeergaveInstellingen) => void; spots: Spot[]; info: Record<string, FilmInfo | null>; bewaard: Set<string>; sab: boolean; wisselBewaard: (id: string) => void }
+type Props = { weergave: SpotWeergaveInstellingen; zetWeergave: (nieuw: SpotWeergaveInstellingen) => void; spots: Spot[]; info: Record<string, FilmInfo | null>; bewaard: Set<string>; favorieteSpotters: string[]; sab: boolean; wisselBewaard: (id: string) => void; wisselSpotter: (id: string) => void }
 
 // Klikbare kolomkop: sorteert alle spots op de server; nog eens klikken keert de volgorde om.
 const Kop = ({ veld, kolom, eerst = 'asc', rechts, children }: { kolom?: string; veld: string; eerst?: 'asc' | 'desc'; rechts?: boolean; children: string }) => {
@@ -93,7 +94,7 @@ const Kop = ({ veld, kolom, eerst = 'asc', rechts, children }: { kolom?: string;
   )
 }
 
-const SpotTabel = ({ spots, info, bewaard, sab, wisselBewaard, weergave, zetWeergave }: Props) => {
+const SpotTabel = ({ spots, info, bewaard, favorieteSpotters, sab, wisselBewaard, wisselSpotter, weergave, zetWeergave }: Props) => {
   const velden = weergave.kaartvelden
   const gekozen = weergave.lijstkolommen ?? []
   const bewaardeVolgorde = weergave.kolomvolgorde ?? []
@@ -151,7 +152,7 @@ const SpotTabel = ({ spots, info, bewaard, sab, wisselBewaard, weergave, zetWeer
         </tr>
       </thead>
       <tbody>
-        {spots.map((spot) => <Rij key={spot.messageId} spot={spot} info={info[spot.messageId] ?? null} bewaard={bewaard.has(spot.messageId)} sab={sab} wisselBewaard={wisselBewaard} kolommen={kolommen} />)}
+        {spots.map((spot) => <Rij key={spot.messageId} spot={spot} info={info[spot.messageId] ?? null} bewaard={bewaard.has(spot.messageId)} favorieteSpotter={spot.spotterId !== null && favorieteSpotters.includes(spot.spotterId)} sab={sab} wisselBewaard={wisselBewaard} wisselSpotter={wisselSpotter} kolommen={kolommen} />)}
       </tbody>
     </Table>
   </Card>

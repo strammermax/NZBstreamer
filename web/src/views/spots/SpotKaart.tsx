@@ -20,13 +20,15 @@ type Props = {
   spot: Spot
   info: FilmInfo | null
   bewaard: boolean
+  favorieteSpotter: boolean
   sab: boolean
   wisselBewaard: (id: string) => void
+  wisselSpotter: (id: string) => void
   velden: SpotWeergaveInstellingen['kaartvelden']
   verborgenKnoppen?: string[]
 }
 
-const SpotKaart = ({ spot, info, bewaard, sab, wisselBewaard, velden, verborgenKnoppen }: Props) => {
+const SpotKaart = ({ spot, info, bewaard, favorieteSpotter, sab, wisselBewaard, wisselSpotter, velden, verborgenKnoppen }: Props) => {
   // De kaart volgt de verhouding van de afbeelding, zodat elke rij vol staat.
   const [verhouding, setVerhouding] = useState(0.7)
   const [geenBeeld, setGeenBeeld] = useState(false)
@@ -82,6 +84,7 @@ const SpotKaart = ({ spot, info, bewaard, sab, wisselBewaard, velden, verborgenK
         <Card.Title as="h2" className="spotkaart-titel mb-1" title={spot.titel}>{spot.titel}</Card.Title>
         <div className="d-flex align-items-center gap-1 flex-wrap spotkaart-knoppen">
           <span className="text-truncate me-auto small">{velden.afzender && <><Icoon naam="user" /> {spot.poster}</>}</span>
+          {velden.afzender && spot.spotterId && <Button size="sm" className="kaart-rond" variant={favorieteSpotter ? 'warning' : 'light'} aria-pressed={favorieteSpotter} title={favorieteSpotter ? 'Spotter niet meer volgen' : 'Spotter als favoriet markeren'} aria-label={`${favorieteSpotter ? 'Spotter niet meer volgen' : 'Spotter als favoriet markeren'}: ${spot.poster}`} onClick={() => { if (spot.spotterId) wisselSpotter(spot.spotterId) }}>★</Button>}
           {velden.ster && <Button size="sm" className="kaart-rond" variant={bewaard ? 'warning' : 'light'} aria-pressed={bewaard} title={bewaard ? 'Niet meer bewaren' : 'Bewaren'} onClick={() => wisselBewaard(spot.messageId)}><Icoon naam="star" /></Button>}
           {velden.speel && video && <Button size="sm" className="kaart-pil" variant="success" disabled={openen} title="Afspelen in de browser" onClick={() => void speel()}>▶ Speel</Button>}
           {velden.ddl && <SpotDownloadKnoppen kaart spot={spot} info={info} video={false} meld={(tekst) => waarschuw(spot.titel, tekst)} />}
