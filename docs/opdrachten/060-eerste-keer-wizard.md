@@ -45,3 +45,16 @@ Later opnieuw te starten; bestaande waarden en geheimen blijven staan als je nie
 
 Tests voor: eerste keer tegenover bestaande installatie, installatiecode, opnieuw starten zonder gegevensverlies en de
 consoleversie met nagebootste invoer. Webchecks groen. Niets op deze machine installeren.
+
+## Inrichting uit een bestand (wens eigenaar, voorrang: testen zonder 5x per dag de wizard)
+
+- Staat er bij een open inrichting een `test.json` **naast de exe** (of is een pad opgegeven met `--inrichting <bestand>`
+  of `NZBSTREAMER_INRICHTING`), lees die in, sla alles op zoals de wizard zou doen en sluit de wizard af.
+- Inhoud: gebruikersmodus (en beheerder), nieuwsserver, TMDB/MDBList-sleutel, downloadmap, SABnzbd, aantal dagen spots,
+  gekozen plugins met hun instellingen. Lever `test.voorbeeld.json` met nepwaarden en uitleg mee.
+- Alleen bij een nog niet ingerichte installatie; bestaande instellingen worden nooit overschreven.
+- Het bestand bevat wachtwoorden: zet `test.json` in `.gitignore` en `.dockerignore`, neem hem nooit op in een pakket,
+  log geen waarden en zeg in de uitleg dat de gebruiker het bestand zelf veilig bewaart. Het wordt niet verwijderd.
+- Ongeldige inhoud: begrijpelijke melding met de veldnaam (zonder de waarde); de wizard blijft dan gewoon beschikbaar.
+- Onderzoek ook waarom bij de eigenaar `installatie-wizard-open` bleef staan en er in
+  `%LOCALAPPDATA%\NZBstreamer\data` geen `settings.json` was na het doorlopen van de wizard.

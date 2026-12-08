@@ -32,3 +32,6 @@ graphify-out/
 # WinRAR-pakketten zijn niet vrij te verspreiden
 tools/rar/
 tools/windows/WinRAR/
+
+# lokale testinrichting met wachtwoorden
+test.json
