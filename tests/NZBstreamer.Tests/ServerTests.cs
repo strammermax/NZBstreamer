@@ -65,6 +65,32 @@ public class ServerTests
     }
 
     [Test]
+    public async Task DownloadOverzicht_IsBeheerderOnlyMaarIndividueleDownloadRouteBlijftGedeeld()
+    {
+        var data=Directory.CreateTempSubdirectory("download-overzicht-auth-").FullName;
+        try
+        {
+            var users=new GebruikersOpslag(data);
+            users.EersteGebruiker("beheer","beheer-test-wachtwoord",IPAddress.Loopback,null,[],new ReleaseVoorkeur());
+            users.VoegToe("kijker","kijker-test-wachtwoord","gebruiker");
+            await using var fabriek=new WebApplicationFactory<Program>().WithWebHostBuilder(b=>b.UseSetting("Data",data).UseSetting("SpotSyncMinuten","0"));
+            using var admin=fabriek.CreateClient();using var kijker=fabriek.CreateClient();
+            await admin.PostAsJsonAsync("/api/aanmelden",new{naam="beheer",wachtwoord="beheer-test-wachtwoord"});
+            await kijker.PostAsJsonAsync("/api/aanmelden",new{naam="kijker",wachtwoord="kijker-test-wachtwoord"});
+            using var adminOverzicht=await admin.GetAsync("/api/download");
+            using var kijkerOverzicht=await kijker.GetAsync("/api/download");
+            using var eigenDownload=await kijker.GetAsync("/api/download/not-a-valid-id");
+            Assert.Multiple(() =>
+            {
+                Assert.That(adminOverzicht.StatusCode,Is.EqualTo(HttpStatusCode.OK));
+                Assert.That(kijkerOverzicht.StatusCode,Is.EqualTo(HttpStatusCode.Forbidden));
+                Assert.That(eigenDownload.StatusCode,Is.EqualTo(HttpStatusCode.NotFound));
+            });
+        }
+        finally{Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();Directory.Delete(data,true);}
+    }
+
+    [Test]
     public async Task Health_GeeftOk()
     {
         await using var fabriek = new WebApplicationFactory<Program>();

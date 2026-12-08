@@ -4,6 +4,7 @@ import AppMenu from '@/layouts/components/sidenav/components/AppMenu'
 import { menuItems } from '@/layouts/components/data'
 import SimplebarClient from '@/components/client-wrappers/SimplebarClient'
 import { basePath } from '@/helpers'
+import { menuVoorRol } from './menuFilter'
 import type { MenuItemType } from '@/types/layout.ts'
 import type { Categorie } from '@/api/typen'
 import { useAanmelding } from '@/onderdelen/aanmelding'
@@ -43,8 +44,7 @@ const Sidenav = () => {
     const verborgen = new Set<string>(CATEGORIEEN.filter((c) => !zichtbareCategorie(c.id as Categorie, weergave)).map((c) => c.id))
     const tellers: Record<string, number> = { ...aantallen }
     if (Object.keys(aantallen).length) tellers.alles = Object.entries(aantallen).reduce((som, [naam, n]) => (verborgen.has(naam) ? som : som + n), 0)
-    return menuItems
-      .filter((item) => !verborgen.has(item.key) && !(gewoon && item.key === 'gebruikers'))
+    return menuVoorRol(menuItems.filter((item) => !verborgen.has(item.key)), gewoon)
       .map((item) => (item.teller && item.teller in tellers ? { ...item, badge: { variant: 'secondary' as const, text: String(tellers[item.teller]) } } : item))
   }, [aantallen, weergave, gewoon])
   const { filtered, openKeys } = useMemo<{ filtered: MenuItemType[]; openKeys: Set<string> }>(() => {

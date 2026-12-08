@@ -56,7 +56,7 @@ Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst 
 - [x] Rest van 051: meldingen via Telegram of e-mail, wensen automatisch downloaden, betere versie ophalen en afleveringen volgen.
 - [x] PlexStreamer: vereiste libfuse/WinFsp en Plex-voorwaarden staan in het verslag; echte host en exacte distributiepakketten moeten nog worden gecontroleerd.
 - [x] Belmenu: tabblad "Agenda" vervangen door "Spots" met de nieuwste spots.
-- [ ] 067: downloadoverzicht alleen voor beheerders — besloten: ja. Zie `opdrachten/067-downloadoverzicht-beheerder.md`.
+- [x] 067: het gedeelde downloadoverzicht is serverzijdig en in de navigatie beperkt tot beheerders; eigen downloadroutes blijven bereikbaar.
 - [x] Bibliotheekpagina voor streamerplugins: items tonen, streamadressen herstellen, verbinding testen en items verwijderen.
 - [x] Persoonlijke filterprofielen zijn gebouwd. Batch-download, ranglijst, categorievolgorde, thema's en meertaligheid blijven buiten scope.
 - [x] Database/cache wissen vanuit de webclient (beheerder, bevestiging).

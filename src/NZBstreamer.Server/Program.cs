@@ -168,12 +168,13 @@ app.Use(async (ctx, next) =>
     {
         var actiesRoute = pad == "/api/plugins/acties" || pad.StartsWith("/api/plugins/acties/", StringComparison.Ordinal);
         var pluginGebruikerRoute = PluginGebruikerPad(pad, ctx.Request.Method);
+        var downloadOverzichtRoute = pad == "/api/download" && HttpMethods.IsGet(ctx.Request.Method);
         var gebruikerRoute = pad.StartsWith("/api/gebruikers", StringComparison.Ordinal) || pad.StartsWith("/api/plugins", StringComparison.Ordinal) && !actiesRoute && !pluginGebruikerRoute
             || pad.StartsWith("/api/instellingen", StringComparison.Ordinal) || pad.StartsWith("/api/wachtwoorden", StringComparison.Ordinal)
             || pad.StartsWith("/api/verbruik", StringComparison.Ordinal) || pad.StartsWith("/api/logboek", StringComparison.Ordinal)
             || pad.StartsWith("/api/spots/geblokkeerd", StringComparison.Ordinal) || pad == "/api/spots/sync" && !HttpMethods.IsGet(ctx.Request.Method)
             || pad.StartsWith("/api/plugin/", StringComparison.Ordinal) && !pluginGebruikerRoute;
-        gebruikerRoute |= pad == "/api/bibliotheek/herstellen";
+        gebruikerRoute |= pad == "/api/bibliotheek/herstellen" || downloadOverzichtRoute;
         var eigenRoute = pad.StartsWith("/api/ik/", StringComparison.Ordinal) || pad.StartsWith("/api/sleutels", StringComparison.Ordinal) || pad.StartsWith("/api/meldingen", StringComparison.Ordinal);
         var gedeeld = pad.StartsWith("/api/spots", StringComparison.Ordinal) || pad.StartsWith("/api/nzb", StringComparison.Ordinal)
             || pad.StartsWith("/api/stream", StringComparison.Ordinal) || pad.StartsWith("/api/download", StringComparison.Ordinal)
