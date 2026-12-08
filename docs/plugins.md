@@ -123,3 +123,15 @@ resolutie en taal zonder TMDB. Een passende bestaande spot bij toevoegen of een 
 /api/meldingen/stroom` is een SSE-stroom die bij een wijziging `event: meldingen` met dezelfde paginavorm uitstuurt.
 `POST /api/meldingen/test` maakt lokaal een testbericht. De opslag is per gebruiker, ruimt meldingen na 90 dagen op en
 verwijdert de wensen en meldingen van verwijderde gebruikers.
+
+## Film- en seriepagina (057)
+`GET /api/plugin/wensenlijst/titel/{soort}/{tmdbId}` geeft TMDB-metadata, maximaal 20 castleden, maximaal 20 exacte
+spotmatches, `wensId` en `cijfers: { imdb, critici, publiek }`. TMDB-gegevens worden 30 dagen gecachet;
+MDBList-cijfers 1 dag. De beheerder stelt de geheime `cijferSleutel` in via `/api/instellingen/metadata`.
+
+MDBList wordt gelezen via `GET https://api.mdblist.com/tmdb/{movie|show}/{id}/` met een API-sleutel. De officiële schema
+definieert `ratings` als een lijst objecten, maar documenteert de velden daarbinnen niet. De code leest daarom bekende
+`source`/`value`/`score`-velden defensief en laat niet-herkende cijfers leeg. De officiële documentatie vermeldt 1.000
+requests per dag op het gratis account (hoger per supporter-tier) en 1.000 read-requests per vijf minuten voor alle
+tiers; `429` levert `Retry-After`. MDBList-voorwaarden verbieden misbruik en verwijzen naar toepasselijke wetgeving en
+voorwaarden van derden; ze geven geen expliciete licentie voor verdere verspreiding van ratings.

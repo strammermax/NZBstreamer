@@ -92,6 +92,7 @@ public sealed class PluginPlatformTests
             (string Pad, bool Post)[] routes =
             [
                 ("/api/kern/instellingen", false), ("/api/kern/spots", false), ("/api/kern/spots/beste?groep=x", false),
+                ("/api/kern/tmdb/film/123", false),
                 ("/api/kern/spots/missing@spot.net", false), ("/api/kern/spots/missing@spot.net/nzb", true),
                 ("/api/kern/nzb/0000000000000000/bestand", false), ("/api/kern/nzb/0000000000000000/streamadres", true)
             ];

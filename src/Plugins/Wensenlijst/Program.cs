@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Net;
+using NZBstreamer.Core.Metadata;
 using NZBstreamer.Core.Spotnet;
 using NZBstreamer.PluginSdk;
 using NZBstreamer.Plugins.Wensenlijst;
@@ -33,6 +35,33 @@ app.MapGet("/zoeken", async (string tekst, string? soort, HttpContext ctx, Cance
 ).WithName("WensenlijstZoeken");
 
 app.MapGet("/wensen", (HttpContext ctx) => Results.Ok(opslag.Lijst(Gebruiker(ctx))));
+app.MapGet("/titel/{soort}/{tmdbId:long}", async (string soort,long tmdbId,HttpContext ctx,CancellationToken ct) =>
+{
+    if(soort is not ("film" or "serie")||tmdbId<=0)return Results.BadRequest(new {melding="Ongeldig TMDB-id of soort."});
+    TmdbTitelGegevens info;
+    try
+    {
+        var json=await kern.GetAsync($"tmdb/{soort}/{tmdbId}",ct);
+        info=json.Deserialize(WensenJson.Default.TmdbTitelGegevens)??throw new InvalidDataException("TMDB gaf geen titelgegevens.");
+    }
+    catch(HttpRequestException e) when(e.StatusCode==HttpStatusCode.Conflict){return Results.Json(new PluginMelding("Posters en een TMDB-sleutel zijn nodig voor de filmpagina."),WensenJson.Default.PluginMelding,statusCode:409);}
+    catch(HttpRequestException e) when(e.StatusCode==HttpStatusCode.NotFound){return Results.NotFound(new {melding="Titel niet gevonden."});}
+    catch(HttpRequestException){return Results.Json(new PluginMelding("TMDB is niet bereikbaar."),WensenJson.Default.PluginMelding,statusCode:502);}
+
+    var wens=opslag.PerTmdb(Gebruiker(ctx),tmdbId,soort);
+    List<SpotMatch> spots=[];
+    try
+    {
+        var gevonden=await SpotsAsync(info.Titel,ct);
+        spots=gevonden.Where(s=>wens is not null?WensMatch.Past(wens,s.Title):WensMatch.Past(s.Title,soort,info.Titel,info.Jaar))
+            .OrderByDescending(s=>s.Date).Take(20).ToList();
+    }
+    catch(HttpRequestException) { }
+    var dto=new WensTitelPagina(info.TmdbId,info.Soort,info.Titel,info.Jaar,info.Poster,info.Achtergrond,info.Omschrijving??"",
+        info.ReleaseDatum,info.Duur,info.Genres,info.Regie,info.Leeftijd,info.Cijfer,info.ImdbId,info.Trailer,info.Cast,wens?.Id,
+        spots.Select(s=>new WensSpot(s.Id,s.Title,s.Size,s.Date)).ToArray(),info.Cijfers??new(null,null,null));
+    return Results.Ok(dto);
+});
 app.MapPost("/wensen", async (WensAanmaken w, HttpContext ctx, CancellationToken ct) =>
 {
     long id;
@@ -74,7 +103,7 @@ async Task<List<SpotMatch>> SpotsAsync(string? tekst,CancellationToken ct,DateTi
     var json=await kern.GetAsync(q,ct);
     if(!json.TryGetProperty("spots",out var rows)||rows.ValueKind!=JsonValueKind.Array)return [];
     return rows.EnumerateArray().Select(x=>new SpotMatch(x.GetProperty("messageId").GetString()??"",x.GetProperty("titel").GetString()??"",
-        x.GetProperty("datum").GetDateTimeOffset(), ReleaseNaam.Lees(x.GetProperty("titel").GetString()??"").Jaar,
+        x.TryGetProperty("grootte",out var size)&&size.TryGetInt64(out var bytes)?bytes:0,x.GetProperty("datum").GetDateTimeOffset(), ReleaseNaam.Lees(x.GetProperty("titel").GetString()??"").Jaar,
         ReleaseNaam.Lees(x.GetProperty("titel").GetString()??"").Seizoen)).ToList();
 }
 
@@ -86,7 +115,11 @@ async Task MeldGevondenAsync(Wens wens,string spotId,CancellationToken ct)
 }
 
 static string? NullableString(JsonElement e,string k)=>e.TryGetProperty(k,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString():null;
-sealed record SpotMatch(string Id,string Title,DateTimeOffset Date,int? Year,int? Season);
+sealed record SpotMatch(string Id,string Title,long Size,DateTimeOffset Date,int? Year,int? Season);
+sealed record WensSpot(string MessageId,string Titel,long Grootte,DateTimeOffset Datum);
+sealed record WensTitelPagina(long TmdbId,string Soort,string Titel,int? Jaar,string? Poster,string? Achtergrond,string Omschrijving,
+    string? ReleaseDatum,int? Duur,string[] Genres,string[] Regie,string? Leeftijd,double? Cijfer,string? ImdbId,string? Trailer,
+    IReadOnlyList<TmdbCastlid> Cast,long? WensId,IReadOnlyList<WensSpot> Spots,MdbListCijfers Cijfers);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(Wens))]
@@ -95,4 +128,10 @@ sealed record SpotMatch(string Id,string Title,DateTimeOffset Date,int? Year,int
 [JsonSerializable(typeof(ZoekTreffer))]
 [JsonSerializable(typeof(ZoekAntwoord))]
 [JsonSerializable(typeof(PluginMeldingAanmaken))]
+[JsonSerializable(typeof(PluginMelding))]
+[JsonSerializable(typeof(TmdbTitelGegevens))]
+[JsonSerializable(typeof(TmdbCastlid))]
+[JsonSerializable(typeof(MdbListCijfers))]
+[JsonSerializable(typeof(WensTitelPagina))]
+[JsonSerializable(typeof(WensSpot))]
 internal sealed partial class WensenJson : JsonSerializerContext;

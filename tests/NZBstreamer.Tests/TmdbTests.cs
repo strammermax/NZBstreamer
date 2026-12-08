@@ -161,15 +161,19 @@ public class TmdbTests
     {
         await using var fabriek = new WebApplicationFactory<Program>().WithWebHostBuilder(b => { b.UseSetting("Data", map); b.UseSetting("SpotSyncMinuten", "0"); });
         using var client = fabriek.CreateClient();
-        var r = await client.PutAsJsonAsync("/api/instellingen/metadata", new { aan = true, taal = "en-US", sleutel = "geheim123" });
+        var r = await client.PutAsJsonAsync("/api/instellingen/metadata", new { aan = true, taal = "en-US", sleutel = "geheim123", cijferSleutel = "geheim-mdblist" });
         Assert.That(r.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
         var tekst = await client.GetStringAsync("/api/instellingen/metadata");
-        Assert.That(tekst, Does.Contain("\"sleutelIngesteld\":true").And.Contain("en-US").And.Not.Contain("geheim123"));
+        Assert.That(tekst, Does.Contain("\"sleutelIngesteld\":true").And.Contain("\"cijferSleutelIngesteld\":true").And.Contain("en-US").And.Not.Contain("geheim123").And.Not.Contain("geheim-mdblist"));
+        Assert.That(File.ReadAllText(Path.Combine(map,"secrets.json")),Does.Contain("geheim-mdblist"));
         // Zonder sleutel-veld blijft de sleutel staan; met "" gaat hij weg.
         await client.PutAsJsonAsync("/api/instellingen/metadata", new { aan = false, taal = "nl-NL" });
-        Assert.That(await client.GetStringAsync("/api/instellingen/metadata"), Does.Contain("\"sleutelIngesteld\":true"));
+        var held=await client.GetStringAsync("/api/instellingen/metadata");
+        Assert.That(held, Does.Contain("\"sleutelIngesteld\":true").And.Contain("\"cijferSleutelIngesteld\":true"));
         await client.PutAsJsonAsync("/api/instellingen/metadata", new { aan = true, taal = "nl-NL", sleutel = "" });
         Assert.That(await client.GetStringAsync("/api/instellingen/metadata"), Does.Contain("\"sleutelIngesteld\":false"));
+        await client.PutAsJsonAsync("/api/instellingen/metadata", new { aan = true, taal = "nl-NL", sleutel = (string?)null, cijferSleutel = "" });
+        Assert.That(await client.GetStringAsync("/api/instellingen/metadata"), Does.Contain("\"cijferSleutelIngesteld\":false"));
         Assert.That((await client.PutAsJsonAsync("/api/instellingen/metadata", new { aan = true, taal = "x; drop" })).StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That((await client.PostAsJsonAsync("/api/spots/info", new { ids = new[] { "a@b" } })).StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
     }

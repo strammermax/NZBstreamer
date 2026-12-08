@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Net;
 using NZBstreamer.Core.Downloaden;
 using NZBstreamer.Core.Instellingen;
 using NZBstreamer.Core.Nntp;
@@ -57,6 +58,7 @@ builder.Services.AddSingleton(sp => new SpotVoorlader(sp.GetRequiredService<Spot
 
 builder.Services.AddSingleton(sp => new NZBstreamer.Core.Metadata.Tmdb(data, () => sp.GetRequiredService<InstellingenOpslag>().LeesGeheimen().TmdbSleutel,
     () => sp.GetRequiredService<InstellingenOpslag>().LeesInstellingen().MetadataOfStandaard.Taal));
+builder.Services.AddSingleton(sp => new MdbListRatings(data, () => sp.GetRequiredService<InstellingenOpslag>().LeesGeheimen().CijferSleutel));
 builder.Services.AddSingleton(_ => new NZBstreamer.Core.Controle.Beschikbaarheid(data));
 builder.Services.AddSingleton(sp =>
 {
@@ -502,6 +504,24 @@ app.MapGet("/api/kern/tmdb/zoeken", async (HttpRequest req, PluginBeheer beheer,
     catch (HttpRequestException) { return Results.Json(new Melding("TMDB zoeken is niet beschikbaar."), ServerJson.Default.Melding, statusCode: 502); }
     catch (ArgumentException) { return Results.BadRequest(new Melding("Ongeldige zoeksoort.")); }
 });
+app.MapGet("/api/kern/tmdb/{soort}/{id:long}", async (string soort,long id,HttpRequest req,PluginBeheer beheer,InstellingenOpslag settings,
+    NZBstreamer.Core.Metadata.Tmdb tmdb,MdbListRatings ratings,CancellationToken ct) =>
+{
+    if(KernPlugin(req,beheer) is null)return Results.Unauthorized();
+    if(soort is not("film" or "serie")||id<=0)return Results.BadRequest(new Melding("Ongeldig TMDB-id of soort."));
+    if(!settings.LeesInstellingen().MetadataOfStandaard.Aan||!tmdb.Ingesteld)return Results.Conflict(new Melding("Stel Posters en een TMDB-sleutel in."));
+    try
+    {
+        var info=await tmdb.TitelAsync(soort,id,ct);
+        if(info is null)return Results.NotFound(new Melding("Titel niet gevonden."));
+        var cijfer=await ratings.LeesAsync(soort,id,ct);
+        return Results.Json(info with { Cijfers=cijfer },ServerJson.Default.TmdbTitelGegevens);
+    }
+    catch(NZBstreamer.Core.Metadata.TmdbFout e) when(e.Status==HttpStatusCode.NotFound){return Results.NotFound(new Melding("Titel niet gevonden."));}
+    catch(NZBstreamer.Core.Metadata.TmdbFout e) when(e.Status==HttpStatusCode.Unauthorized){return Results.Conflict(new Melding("TMDB-sleutel ontbreekt of is ongeldig."));}
+    catch(Exception e) when(e is NZBstreamer.Core.Metadata.TmdbFout or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+    { return Results.Json(new Melding("TMDB is niet bereikbaar."),ServerJson.Default.Melding,statusCode:502); }
+});
 app.MapGet("/api/kern/spots/beste", (HttpRequest req, PluginBeheer beheer, SpotIndex index, string? groep, InstellingenOpslag instellingen) =>
     KernPlugin(req, beheer) is null ? Results.Unauthorized() : string.IsNullOrEmpty(groep) ? Results.BadRequest() : ReleaseKeuze.Kies(index.Zoek(new SpotZoekVraag(Groep: groep, PerPagina: 200)).Spots, instellingen.LeesInstellingen().ReleaseOfStandaard) is { } beste ? Results.Ok(beste) : Results.NotFound());
 app.MapGet("/api/kern/spots/{messageId}", async (string messageId, HttpRequest req, PluginBeheer beheer, Verbindingen verbindingen, SpotVoorlader voorlader, CancellationToken ct) =>
@@ -662,15 +682,18 @@ app.MapGet("/api/spots/beste", (string groep, SpotIndex index, InstellingenOpsla
 app.MapGet("/api/instellingen/metadata", (InstellingenOpslag opslag) =>
 {
     var m = opslag.LeesInstellingen().MetadataOfStandaard;
-    return new MetadataDto(m.Aan, m.Taal, !string.IsNullOrEmpty(opslag.LeesGeheimen().TmdbSleutel));
+    var g=opslag.LeesGeheimen();
+    return new MetadataDto(m.Aan, m.Taal, !string.IsNullOrEmpty(g.TmdbSleutel),!string.IsNullOrEmpty(g.CijferSleutel));
 });
 app.MapPut("/api/instellingen/metadata", (MetadataWijziging w, InstellingenOpslag opslag) =>
 {
     if (w.Taal is not { Length: >= 2 and <= 10 } || !w.Taal.All(ch => char.IsAsciiLetter(ch) || ch == '-'))
         return Results.BadRequest(new Fouten(new() { ["taal"] = "Taal als nl-NL of en-US." }));
     if (w.Sleutel is { Length: > 1000 }) return Results.BadRequest(new Fouten(new() { ["sleutel"] = "Sleutel is te lang." }));
+    if (w.CijferSleutel is { Length: > 1000 }) return Results.BadRequest(new Fouten(new() { ["cijferSleutel"] = "Sleutel is te lang." }));
     var geheimen = opslag.LeesGeheimen();
     if (w.Sleutel is not null) geheimen = geheimen with { TmdbSleutel = w.Sleutel.Trim().Length == 0 ? null : w.Sleutel.Trim() };
+    if (w.CijferSleutel is not null) geheimen = geheimen with { CijferSleutel = w.CijferSleutel.Trim().Length == 0 ? null : w.CijferSleutel.Trim() };
     opslag.Bewaar(opslag.LeesInstellingen() with { Metadata = new MetadataInstellingen(w.Aan, w.Taal) }, geheimen);
     return Results.NoContent();
 });
@@ -1238,8 +1261,8 @@ public sealed record BeschikbaarheidDto(string NzbId, int Getest, int Ontbrekend
 }
 public sealed record BibliotheekVerzoek(string? NzbId);
 public sealed record BibliotheekHerstel(int Bijgewerkt);
-public sealed record MetadataDto(bool Aan, string Taal, bool SleutelIngesteld);
-public sealed record MetadataWijziging(bool Aan, string? Taal, string? Sleutel);
+public sealed record MetadataDto(bool Aan, string Taal, bool SleutelIngesteld, bool CijferSleutelIngesteld = false);
+public sealed record MetadataWijziging(bool Aan, string? Taal, string? Sleutel, string? CijferSleutel = null);
 public sealed record BlacklistDto(string Url, int Aantal, DateTimeOffset? Bijgewerkt);
 public sealed record BlacklistWijziging(string? Url);
 public sealed record SabnzbdDto(string Url, bool SleutelIngesteld, bool Aan);
@@ -1319,6 +1342,8 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(List<BekendWachtwoord>))]
 [JsonSerializable(typeof(GeenRuimte))]
 [JsonSerializable(typeof(MetadataDto))]
+[JsonSerializable(typeof(NZBstreamer.Core.Metadata.TmdbTitelGegevens))]
+[JsonSerializable(typeof(NZBstreamer.Core.Metadata.MdbListCijfers))]
 [JsonSerializable(typeof(BlacklistDto))]
 [JsonSerializable(typeof(BlacklistWijziging))]
 [JsonSerializable(typeof(SabnzbdDto))]

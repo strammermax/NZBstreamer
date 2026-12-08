@@ -46,6 +46,7 @@ public sealed partial class Tmdb
         cmd.CommandText = """
             PRAGMA journal_mode=WAL;
             CREATE TABLE IF NOT EXISTS tmdb (sleutel TEXT PRIMARY KEY, json TEXT, opgehaald INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS tmdb_detail (sleutel TEXT PRIMARY KEY, json TEXT NOT NULL, opgehaald INTEGER NOT NULL);
             """;
         cmd.ExecuteNonQuery();
     }
