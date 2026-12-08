@@ -6,20 +6,28 @@ GitHub gaat openbaar zodra er een werkende versie is. Geen code van Start (Loek)
 Wie: **C** = Claude (ontwerp, kern, review) · **X** = Codex (opdrachten in `docs/opdrachten/`) ·
 **A** = Aider/Ollama (kleine klussen: extra tests, documentatie) · **E** = eigenaar (keuzes, testen, publiceren)
 
-## Stand 7 december 2026
+## Stand 8 december 2026
 | Onderdeel | Stand |
 |---|---|
-| Fase 1 streamen | Gebouwd. Open: echte release van begin tot eind afspelen (1.10), RAR4 met wachtwoord |
+| Fase 1 streamen | Gebouwd, inclusief RAR4-wachtwoord en doorspoelen. Open: echte release van begin tot eind afspelen (1.10) door de eigenaar |
 | Fase 2 spots | ✔ |
-| Fase 3 clients en plugins | Deels. Open: Jellyfin (3.2), Kodi (3.3), Plex (3.4), desktop (3.5) |
-| Fase 4 openbaar | Release-pijplijn ✔ (nog niet met een tag geprobeerd). Open: licentie, bijdragegids, opruimen, openbaar zetten |
+| Fase 3 clients en plugins | Serverplugins voor Jellyfin/Emby/Kodi/Plex en desktop-tray zijn gebouwd; echte mediaservers en Plex/FUSE zijn nog niet getest. |
+| Fase 4 openbaar | Lokale release `2026.12.08.7` gebouwd en rookgetest; tag/release niet gemaakt. Eigenaar koos AGPL-3.0; LICENSE, compatibiliteitscontrole, bijdragegids, opruimen en openbaar zetten staan open. |
 | Fase 8 must-haves | ✔ |
 | Fase 9 opmaak | ✔ |
-| Plugins (5.x) | Open: bioscooptrailers (5.3), lezer (5.10), publiceren (5.11), updater (5.13), Plex (5.14), Jellyfin (5.15). Ook ondertitels voor de volgende aflevering vooraf en VobSub-OCR (5.6) |
+| Plugins (5.x) | Trailerplugin en webweergave (5.3) klaar; CBR-lezerplugin en webscherm (5.10) gedeeltelijk; PlexStreamer (5.14) gebouwd, hosttest open. Spot publiceren (5.11) valt buiten opdracht; updater (5.13) en Jellyfin-plugin (5.15) hebben voorstellen met open keuzes. Ondertitels zijn deels gebouwd; ingebedde sporen, Bazarr/login, volgende aflevering en VobSub-OCR staan open. |
 
 **Eerst doen:** 1.10 (eigenaar). Dat is het doel van het project en is nog niet bevestigd.
-Nog niet echt getest: SABnzbd, online ondertitels met eigen sleutel, TMDB-trailers, centrale blacklist.
+Nog niet met echte diensten getest: SABnzbd, online ondertitels met eigen sleutel, TMDB/KinoCheck-trailers, Jellyfin, Emby, Kodi en Plex. Centrale blacklist is niet gebouwd.
 Vóór openbaar maken: zie `docs/OVERDRACHT.md`, onderdeel 5.
+
+## Voortgang opdracht 058 en vergeten punten — 8 december 2026
+
+- 051, 057 en 056 zijn gebouwd en getest; 051-afleveringen, upgrades, automatisch downloaden en Telegram/e-mail zijn ook gebouwd.
+- 053 trailerplugin en webspeler zijn klaar. Ingebedde/uitgepakte ondertitels en Bazarr/login blijven open. 055 levert tracks en audio; artiest-/duur-tags wachten op een gekozen metadatareader. 054 leest CBR; PDF/EPUB/CBZ blijven via de webclient.
+- 059, 060 en 063 zijn grotendeels gebouwd. De opdrachten 059/063-verslagen noemen de nog ontbrekende MSI-installatiemodi en de Linux/LXC/Docker-praktijktests; er wordt niets op de Proxmox van de eigenaar geïnstalleerd.
+- Lokale release `2026.12.08.7` is gebouwd vanaf `28ca8d1`: 10 plugin-ZIP's, Windows-zip, MSI, losse exe en Linux x64/arm64 tarballs. Lint (0 fouten), 29 webtests, webbuild, 464 servertests, uitgepakte zip, losse exe en browserrooktest slaagden. Geen tag of push.
+- Overige blokkers: eigenaar kiest plugin-catalogusbron/handtekening en OCR-/metadata-afhankelijkheden; externe accounts/hosts zijn niet beschikbaar voor praktijktests. Steam heeft geen gekozen echte gegevensbron. De actieve schermen in `web/src/schermen` vragen een migratieplan voordat oude bestanden verwijderd kunnen worden.
 
 ## Klaar
 - [x] Opzet: .NET 10 Native AOT, NUnit, CI (Linux x64/arm64, Windows, Docker), lokale `build.ps1`
@@ -91,19 +99,19 @@ Regel: rekenwerk, Usenet, opslag en geheimen op de server; tonen en kiezen in de
 |---|---|---|---|---|---|
 | 5.1 | Streamen + releasekeuze (MovieSeriesStreamer) (server ✔: `GET/PUT /api/instellingen/release`, `GET /api/spots/beste?groep=`) | Kern: stream met Range, RAR, releasekeuze op max. resolutie, codec, grootte | Instellingen voor de voorkeuren ✔ (Codex 017) | C | 1 |
 | 5.2 | Webspeler (MovieSeriesWebSpeler) | Kern: FFmpeg-omzetting naar MP4 (video kopiëren, geluid AAC) als de browser het niet kan | Speler in pagina/pop-up/venster/tabblad, VLC/PotPlayer; client klaar (Codex 020) | C/X | 1 |
-| 5.3 | Bioscooptrailers tijdens voorbereiden | Kern: trailer-cache | Trailer tonen, uitfaden naar de film. Deel: trailerlink uit TMDB ✔ server, knop = opdracht 040 | C/X | 3 |
+| 5.3 | Bioscooptrailers tijdens voorbereiden | Plugin `trailer`: TMDB/KinoCheck, genre-/taalvoorkeur, cache en max. drie trailers | Webspeler toont trailer vanaf twee minuten resterende wachttijd en laat hem afmaken vóór de film | C/X ✔ | 3 |
 | 5.4 | Streamingbibliotheek (server ✔: `.strm` in Films/Series, `/api/bibliotheek`, `/api/instellingen/bibliotheek`; automatische ronde en terugkijkperiode ✔) | Plugin "bibliotheek": automatisch toevoegen, terugkijkperiode, `.strm` voor Jellyfin/Kodi/Emby | Bibliotheekscherm, automatische opties en filter ✔ (Codex 023/025) | C/X | 3 |
 | 5.5 | Ontdubbelaar (server ✔: `/api/spots?gegroepeerd=true`, `?groep=`) | Kern (zoekindex): releases van dezelfde film groeperen (titel+jaar) | Eén poster per film, versie kiezen (resolutie, grootte, afzender) ✔ (Codex 017) | C/X | 2 |
-| 5.6 | Ondertitels | Kern: losse .srt/.vtt uit de release als WebVTT ✔. Plugin "ondertitels": OpenSubtitles, Subdl en SubSource; Bazarr niet passend bij streamen; cache + "niets gevonden" 12 u, volgende aflevering vooraf, VobSub → SRT (OCR); API-sleutels alleen hier | Ondertitels uit release ✔ (Codex 028); online zoeken ✔ (Codex 029); volgorde en sleutels via de plugininstellingen ✔ | X (+C contract) | 3 |
+| 5.6 | Ondertitels | Losse .srt/.vtt en online plugin aanwezig. Nog open: MKV/MP4-tekstsporen, ondertitels na uitpakken, uitgebreide dienstvolgorde/login/Bazarr, volgende aflevering en VobSub-OCR | Speler kan losse en online ondertitels kiezen; samenvoegen van alle bronnen is nog open | X (+C contract) | 3 |
 | 5.7 | Wachtwoorden (PasswordGrabber) (server ✔: wachtwoordboek, `/api/wachtwoorden`, `/api/instellingen/wachtwoorden`) | Kern: kandidaten in volgorde NZB → spottekst → zelfde afzender+soort → zelfde afzender → eigen lijst → vaakst gezien (max. instelbaar); tabel met tellingen; streamen probeert de hele lijst | Wachtwoordvraag als niets past; tabel bekijken; instellingen (aan/uit, aantal) ✔ (Codex 018) | C/X | 1 (NZB+tekst ✔), 2 (tabel) |
 | 5.8 | ✔ Usenet-beschikbaarheid (server ✔: STAT-steekproef, nachtelijke controle, uitslagen/API; scherm klaar: Codex 022) | Kern (taak): steekproef op compleetheid, kapotte vervangen, 's nachts | Status, handmatige controle en alternatief | C/X | 2 |
 | 5.9 | UsenetTurbo | Kern: snelle yEnc ✔; snelheidstest per aantal verbindingen | Knop "snelheidstest" bij Verbindingen | C/X ✔ (Codex 010) | 2 |
-| 5.10 | Lezer PDF/CBR/CBZ (PdfCbrLezer) | Plugin "lezer": pagina's als afbeelding leveren | Lezerscherm | A/X | 3 |
-| 5.11 | Spot publiceren (SpotToevoegen) | Plugin "publiceren": RAR/7z, PAR2, posten via eigen postserver; geheimen alleen hier | Formulier (NZB of bestanden, categorie, afbeelding) | C/X | 3 |
+| 5.10 | Lezer PDF/CBR/CBZ (PdfCbrLezer) | Plugin `boekenlezer` inventariseert downloads en levert CBR-pagina's | Bestaande webclient leest PDF/EPUB/CBZ; CBR-pluginroute en leesscherm aanwezig | A/X gedeeltelijk | 3 |
+| 5.11 | Spot publiceren (SpotToevoegen) | Niet gebouwd: publiceren naar Spotnet is buiten scope en vereist een uitdrukkelijk besluit van de eigenaar | Geen publicatiescherm | C/X — bewust niet | 3 |
 | 5.12 | Pluginbeheer | Kern: ZIP installeren/up-/downgraden ✔, verwijderen met behoud van instellingen ✔, versleuteld export/import ✔ | Pluginscherm status/schema, installeren, verwijderen en export/import ✔ (Codex 024/027) | C/X | 3 |
-| 5.13 | Plugin-updater | Kern: ondertekende releases controleren en installeren | Melding + knop "bijwerken", auto aan/uit | C/X | 3 |
-| 5.14 | Plex (StartPlexStreamer) | Plugin "plex": virtuele map (FUSE/WinFsp), exacte grootte meten | Status + instellingen; Plex is de speler | C | 3 |
-| 5.15 | Jellyfin (StartJellyfinStreamer) | Plugin "jellyfin" (server-API) | Jellyfin-plugin (C#): zoeken, trailers, intro, opslaan | C | 3 |
+| 5.13 | Plugin-updater | Alleen voorstel; ondertekening/rotatie en installatieplan beschreven; uitvoering wacht op open keuzes | Geen updater-scherm | C/X — voorstel | 3 |
+| 5.14 | Plex (StartPlexStreamer) | `PlexStreamer` gebouwd; gebruikt FUSE op Linux en wordt apart getest op de doelhost | Status/instellingen aanwezig; geen echte Plex-hosttest | C/X gedeeltelijk | 3 |
+| 5.15 | Jellyfin (StartJellyfinStreamer) | Alleen voorstel; serverplugin uit de 048-reeks bestaat voor Jellyfin-streaming, maar eigen Jellyfin-plugin met zoeken/trailers/intro/opslaan niet | Geen eigen Jellyfin-plugin-scherm | C/X — voorstel | 3 |
 | 5.16 | Te weinig schijfruimte (server ✔: download → 507 met beste versie die past) | Kern: andere release van dezelfde film proberen | Melding met alternatief; client klaar (Codex 019) | C/X | 2 |
 | 5.17 | Series herkennen/samenvoegen (server ✔: SxxEyy in groep) | Kern (zoekindex) | Serieweergave ✔ (Codex 017) | C/X | 2 |
 | 5.18 | Pluginvoorbeeld + uitlegpagina's (_voorbeeld, uitleg.html) | Voorbeeldplugin + `plugin.json`-documentatie | Uitleg per instelling in de client | A | 3 |

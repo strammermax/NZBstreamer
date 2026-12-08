@@ -17,23 +17,23 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 
 ## Codex (server en plugins) — zie `opdrachten/058-nachtlijst.md`
 
-- [ ] 051 herstellen volgens `051-api-vormen.md`.
-- [ ] 057 film- en seriepagina met cijfers.
+- [x] 051 API-contract hersteld; wensenlijst, afleveringvolgen, upgrade, automatisch downloaden en Telegram/e-mail gebouwd.
+- [x] 057 film- en seriepagina met cijfers.
 - [ ] 053 meer ondertitels (ook in het videobestand); trailerplugin en webweergave tijdens het wachten zijn klaar. Ingebouwde sporen, archiefondertitels en Bazarr/login zijn nog open.
-- [ ] 055 muziek.
-- [ ] 054 lezer: nu vooral CBR (PDF, EPUB en CBZ werken al in de webclient).
-- [ ] 056 API-beschrijving (Swagger).
-- [ ] Voorstellen: plugin-updater (5.13), zoeken op acteur.
+- [ ] 055 muziekplugin en scherm zijn aanwezig; tagmetadata en duur wachten op een gekozen multi-format metadatareader.
+- [ ] 054 CBR-plugin en scherm zijn aanwezig; PDF, EPUB en CBZ werken in de webclient. Verdere formaten van serverdownloads zijn niet gebouwd.
+- [x] 056 API-beschrijving (Swagger), AOT-routes gecontroleerd.
+- [x] Voorstellen voor plugin-updater (5.13) en zoeken op acteur staan in docs; uitvoering wacht op open keuzes.
 
 ## Claude (webclient, controle, uitrol)
 
 - [x] RAR4 met wachtwoord streamen (412 tests groen).
-- [ ] 051 en 057 controleren, testen en de server bijwerken.
-- [ ] Schermen bij 053, 054 en 055.
-- [ ] Browsermelding bij een gevonden wens.
-- [ ] `PVA-verolg.md` en `funct-verschillend.md` bijwerken.
+- [x] 051 en 057 API's gecontroleerd met tests; server en schermen bijgewerkt.
+- [ ] Schermen bij 053, 054 en 055: trailers, CBR-lezer en muziektracks zijn aanwezig; ontbrekende ondertitelbronnen en muziekmetadata staan hierboven.
+- [x] Browsermelding bij een gevonden wens (browserpolling zolang de webclient open is).
+- [x] `PVA-verolg.md` en `funct-verschillend.md` bijgewerkt op 8 december.
 
-- [ ] Wizard bij de eerste keer, als webversie en als consoleversie (LXC-script): `opdrachten/060-eerste-keer-wizard.md`.
+- [x] Wizard bij de eerste keer, als webversie en consoleversie (LXC-script): `opdrachten/060-eerste-keer-wizard.md`. Providerkeuzelijst en catalogusbron/ondertekening blijven open.
 
 ## Vergeten (gevonden bij het nalopen van `funct-verschillend.md`)
 
@@ -53,15 +53,15 @@ Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst 
 
 ## Later
 
-- [ ] Rest van 051: meldingen via Telegram of e-mail, wensen automatisch downloaden, betere versie ophalen, afleveringen volgen.
-- [ ] PlexStreamer: licenties van WinFsp/libfuse en Plex op een andere machine beschrijven.
+- [x] Rest van 051: meldingen via Telegram of e-mail, wensen automatisch downloaden, betere versie ophalen en afleveringen volgen.
+- [x] PlexStreamer: vereiste libfuse/WinFsp en Plex-voorwaarden staan in het verslag; echte host en exacte distributiepakketten moeten nog worden gecontroleerd.
 - [ ] Belmenu: tabblad "Agenda" vervangen door "Spots" (nieuwe spots per categorie).
 - [ ] Downloadoverzicht alleen voor beheerders als accounts aan staan (nog te besluiten).
 - [ ] Bibliotheekpagina voor de streamerplugins.
-- [ ] Persoonlijke filterprofielen, batch-download, ranglijst, volgorde van categorieën, thema's, meertaligheid.
-- [ ] Database/cache wissen vanuit de webclient.
+- [x] Persoonlijke filterprofielen zijn gebouwd. Batch-download, ranglijst, categorievolgorde, thema's en meertaligheid blijven buiten scope.
+- [x] Database/cache wissen vanuit de webclient (beheerder, bevestiging).
 - [ ] Eigen plugin in Jellyfin (zoeken, trailers; PvA 5.15), desktop-client (3.5).
-- [ ] VobSub-ondertitels via OCR.
+- [x] Voorstel voor VobSub-OCR staat in `docs/voorstel-vobsub-en-jellyfinplugin.md`; bouwen wacht op OCR-engine, talen en licentie-keuzes.
 - [ ] Spot publiceren en reacties plaatsen (alleen na uitdrukkelijk besluit van de eigenaar).
 
 ## Release-pijplijn
