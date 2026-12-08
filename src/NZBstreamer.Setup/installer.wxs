@@ -5,11 +5,14 @@
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="NZBstreamer">
         <Component Id="StartMenuShortcut" Guid="*">
-          <Shortcut Id="AppShortcut" Directory="ProgramMenuFolder" Name="NZBstreamer" Target="[INSTALLFOLDER]nzbstreamer.exe" WorkingDirectory="INSTALLFOLDER" />
-          <RemoveFolder Id="RemoveProgramMenuFolder" Directory="ProgramMenuFolder" On="uninstall" />
+          <Shortcut Id="AppShortcut" Directory="AppProgramsFolder" Name="NZBstreamer" Target="[INSTALLFOLDER]nzbstreamer.exe" WorkingDirectory="INSTALLFOLDER" />
+          <RemoveFolder Id="RemoveProgramMenuFolder" Directory="AppProgramsFolder" On="uninstall" />
           <RegistryValue Root="HKCU" Key="Software\NZBstreamer" Name="Shortcut" Type="integer" Value="1" KeyPath="yes" />
         </Component>
       </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="AppProgramsFolder" Name="NZBstreamer" />
     </StandardDirectory>
     <Feature Id="Main" Title="NZBstreamer" Level="1">
       <ComponentGroupRef Id="AppFiles" />
