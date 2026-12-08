@@ -104,7 +104,6 @@ a.detail-persoon[target]:not(.btn) { text-decoration: none !important; font-weig
 .detail .badge svg.sa-icon.knop-icoon { width: .85em; height: .85em; vertical-align: 0; }
 /* reacties links en cijfer rechts op dezelfde hoogte, direct onder de bovenste rij */
 .spotkaart-cijfers .badge { display: inline-flex; align-items: center; gap: .25rem; height: 1.6rem; padding-block: 0; }
-.filter-jaar { width: 6rem; }
 .filter-menu { max-height: 60vh; overflow-y: auto; }
 .filter-menu-breed.show { display: grid; grid-template-columns: repeat(3, minmax(9rem, 1fr)); width: max-content; max-width: 90vw; }
 @media (max-width: 700px) { .filter-menu-breed.show { grid-template-columns: repeat(2, minmax(8rem, 1fr)); } }

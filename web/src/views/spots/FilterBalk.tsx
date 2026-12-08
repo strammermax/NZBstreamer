@@ -1,7 +1,7 @@
 // Filterbalk boven de posterwand. Alles staat in het adres, dus terugbladeren houdt de keuze vast.
-import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Badge, Button, Dropdown, Form } from 'react-bootstrap'
+import JaarKiezer from './JaarKiezer'
 import { filterGroep, filterLabel, type SubFilter } from './filters'
 
 const SORTERINGEN: [string, string][] = [
@@ -22,8 +22,6 @@ type Props = {
 const FilterBalk = ({ subfilters, gegroepeerd, zetGegroepeerd, indeling, zetIndeling }: Props) => {
   const [adres, zetAdres] = useSearchParams()
   const jaarInAdres = adres.get('jaar') ?? ''
-  const [jaar, setJaar] = useState(jaarInAdres)
-  useEffect(() => setJaar(jaarInAdres), [jaarInAdres])
 
   const zet = (naam: string, waarde: string) => {
     const nieuw = new URLSearchParams(adres)
@@ -70,10 +68,7 @@ const FilterBalk = ({ subfilters, gegroepeerd, zetGegroepeerd, indeling, zetInde
           <option value="titel">In titel</option>
           <option value="spotter">In spotter</option>
         </Form.Select>
-        <Form onSubmit={(e) => { e.preventDefault(); zet('jaar', jaar.trim()) }}>
-          <Form.Control size="sm" className="filter-jaar" aria-label="Jaar of jaarbereik" placeholder="Jaar" title="Jaar of bereik, bijvoorbeeld 2005-2010" value={jaar}
-            onChange={(e) => setJaar(e.target.value)} onBlur={() => jaar.trim() !== jaarInAdres && zet('jaar', jaar.trim())} />
-        </Form>
+        <JaarKiezer waarde={jaarInAdres} kies={(jaar) => zet('jaar', jaar)} />
         <Button size="sm" variant={bewaard ? 'warning' : 'outline-secondary'} aria-pressed={bewaard} onClick={() => zet('bewaard', bewaard ? '' : 'true')}>★ Bewaard</Button>
         <Form.Check type="switch" id="filter-versies" className="mb-0" label="Samenvoegen" title="Versies van dezelfde titel samenvoegen" checked={gegroepeerd} onChange={(e) => zetGegroepeerd(e.target.checked)} />
         {/* het pictogram toont waar je naartoe wisselt */}
