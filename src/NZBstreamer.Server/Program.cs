@@ -640,6 +640,15 @@ app.MapGet("/api/kern/tmdb/{soort}/{id:long}", async (string soort,long id,HttpR
     catch(Exception e) when(e is NZBstreamer.Core.Metadata.TmdbFout or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
     { return Results.Json(new Melding("TMDB is niet bereikbaar."),ServerJson.Default.Melding,statusCode:502); }
 });
+app.MapGet("/api/kern/tmdb/bioscoop", async (long? tmdb,HttpRequest req,PluginBeheer beheer,InstellingenOpslag settings,NZBstreamer.Core.Metadata.Tmdb metadata,CancellationToken ct) =>
+{
+    if(KernPlugin(req,beheer) is null)return Results.Unauthorized();
+    if(tmdb is <=0)return Results.BadRequest(new Melding("Ongeldig TMDB-id."));
+    if(!settings.LeesInstellingen().MetadataOfStandaard.Aan||!metadata.Ingesteld)return Results.Conflict(new Melding("TMDB is niet ingesteld."));
+    try{return Results.Json(await metadata.BioscoopTrailersAsync(tmdb,ct),ServerJson.Default.IReadOnlyListBioscoopTrailer);}
+    catch(Exception e) when(e is NZBstreamer.Core.Metadata.TmdbFout or HttpRequestException or TaskCanceledException)
+    {return Results.Json(new Melding("Bioscooptrailers zijn niet beschikbaar."),ServerJson.Default.Melding,statusCode:502);}
+});
 app.MapGet("/api/kern/spots/beste", (HttpRequest req, PluginBeheer beheer, SpotIndex index, string? groep, InstellingenOpslag instellingen) =>
     KernPlugin(req, beheer) is null ? Results.Unauthorized() : string.IsNullOrEmpty(groep) ? Results.BadRequest() : ReleaseKeuze.Kies(index.Zoek(new SpotZoekVraag(Groep: groep, PerPagina: 200)).Spots, instellingen.LeesInstellingen().ReleaseOfStandaard) is { } beste ? Results.Ok(beste) : Results.NotFound());
 app.MapGet("/api/kern/spots/{messageId}", async (string messageId, HttpRequest req, PluginBeheer beheer, Verbindingen verbindingen, SpotVoorlader voorlader, CancellationToken ct) =>
@@ -1645,6 +1654,8 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(MeldingAanmaken))]
 [JsonSerializable(typeof(NZBstreamer.Core.Metadata.TmdbTreffer))]
 [JsonSerializable(typeof(IReadOnlyList<NZBstreamer.Core.Metadata.TmdbTreffer>))]
+[JsonSerializable(typeof(NZBstreamer.Core.Metadata.BioscoopTrailer))]
+[JsonSerializable(typeof(IReadOnlyList<NZBstreamer.Core.Metadata.BioscoopTrailer>))]
 internal sealed partial class ServerJson : JsonSerializerContext;
 
 public partial class Program;

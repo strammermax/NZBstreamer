@@ -14,6 +14,7 @@
     <Project Path="src/Plugins/KodiStreamer/KodiStreamer.csproj" />
     <Project Path="src/Plugins/PlexStreamer/PlexStreamer.csproj" />
     <Project Path="src/Plugins/Wensenlijst/Wensenlijst.csproj" />
+    <Project Path="src/Plugins/Trailer/Trailer.csproj" />
     <Project Path="src/Plugins/Muziek/Muziek.csproj" />
     <Project Path="src/Plugins/Boekenlezer/Boekenlezer.csproj" />
   </Folder>

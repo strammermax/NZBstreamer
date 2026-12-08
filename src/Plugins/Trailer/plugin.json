@@ -1,0 +1,13 @@
+{
+  "id": "trailer",
+  "naam": "Bioscooptrailers",
+  "versie": "1.0.0",
+  "programma": "trailer",
+  "omschrijving": "Toont trailers van films die nu of binnenkort in Nederland draaien.",
+  "gebruikersRoutes": [
+    { "methode": "GET", "pad": "/trailers" }
+  ],
+  "instellingen": [
+    { "sleutel": "aan", "soort": "aan", "label": "Bioscooptrailers tonen", "standaard": true, "uitleg": "Maakt verbinding met TMDB of KinoCheck en YouTube om trailers op te halen." }
+  ]
+}
