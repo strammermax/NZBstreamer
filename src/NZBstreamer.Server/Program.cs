@@ -542,6 +542,15 @@ app.MapPost("/api/kern/spots/{messageId}/nzb", async (string messageId, HttpRequ
     catch (Exception e) when (e is NntpFout or ArtikelNietGevonden or InvalidDataException or NzbFout) { return Results.NotFound(); }
 });
 app.MapGet("/api/kern/nzb/{id}/bestand", (string id, HttpRequest req, PluginBeheer beheer, NzbOpslag nzbs) => KernPlugin(req, beheer) is null ? Results.Unauthorized() : nzbs.LeesBytes(id) is { } bytes ? Results.File(bytes, "application/x-nzb", id + ".nzb") : Results.NotFound());
+app.MapGet("/api/kern/nzb/{id}/inhoud", async (string id,HttpRequest req,PluginBeheer beheer,NzbOpslag nzbs,Verbindingen verbindingen,StreamSessies sessies,SpotVoorlader spots,BekendeWachtwoorden bekend,CancellationToken ct) =>
+{
+    if(KernPlugin(req,beheer) is null)return Results.Unauthorized();
+    if(nzbs.Lees(id) is not { } nzb)return Results.NotFound();
+    if(!verbindingen.Ingesteld)return Results.StatusCode(503);
+    try{return Results.Ok(new ArchiefInhoud(await sessies.InhoudAsync(nzb,null,ct,spots.WachtwoordTekst(id),bekend.Voor(id),bekend.Max)));}
+    catch(Exception e) when(e is GeenVideo or NotSupportedException or RarWachtwoordNodig){return Results.Conflict(new Melding(e.Message));}
+    catch(Exception e) when(e is NntpFout or IOException or InvalidDataException){return Results.Json(new Melding("Archiefinhoud kon niet worden gelezen."),ServerJson.Default.Melding,statusCode:502);}
+});
 app.MapGet("/api/kern/bibliotheek", (HttpRequest req, PluginBeheer beheer, NZBstreamer.Core.Bibliotheek.StrmBibliotheek bib) =>
     KernPlugin(req, beheer) is null ? Results.Unauthorized() : Results.Json(bib.Lijst(), ServerJson.Default.ListBibliotheekItem));
 app.MapPost("/api/kern/nzb/{id}/streamadres", (string id, HttpRequest req, PluginBeheer beheer, PluginInstellingen pluginInstellingen, NzbOpslag nzbs, GebruikersOpslag users, InstellingenOpslag settings) =>

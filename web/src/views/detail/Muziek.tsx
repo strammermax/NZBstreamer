@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, ListGroup } from 'react-bootstrap'
 import { grootte } from '@/onderdelen/opmaak'
 import type { NzbInfo } from '@/api/typen'
+import { haal } from '@/api/client'
 import { inArchief, kort, opVolgorde } from './archief'
 import { useMuziekspeler } from '@/onderdelen/muziek/context'
 import DownloadBestandKnop from '@/onderdelen/DownloadBestandKnop'
@@ -10,14 +11,27 @@ import { streamAdres } from '@/onderdelen/uitpakken'
 
 
 const AUDIO = /\.(mp3|flac|m4a|aac|ogg|opus|wav)$/i
+type MuziekAntwoord = { nummers: { nr: number; schijf: string | null; bestand: string; titel: string; artiest: string | null; duurSec: number | null; bytes: number; afspeelbaar: boolean; url: string }[]; hoes: string | null; downloadNodig: boolean }
 const Hoes = ({ src }: { src: string }) => <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" width={40} height={40} className="rounded flex-shrink-0" style={{ objectFit: 'cover' }} onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
 
 const Post = ({ nzb, hoes }: { nzb: NzbInfo; hoes: string }) => {
+  const plugin = useQuery({ queryKey: ['muziek-plugin', nzb.id], queryFn: () => haal<MuziekAntwoord>(`/api/plugin/muziek/nummers/${encodeURIComponent(nzb.id)}`), retry: false, staleTime: Infinity })
+  const { huidig, speel } = useMuziekspeler()
+  if (plugin.data) {
+    const cover = plugin.data.hoes ?? hoes
+    const sporen = plugin.data.nummers.filter((n) => n.afspeelbaar).map((n) => ({ id: n.url, src: n.url, nzbId: nzb.id, bestand: n.bestand, titel: n.titel, hoes: cover }))
+    return plugin.data.nummers.length ? <>
+      <div className="d-flex flex-wrap align-items-center gap-2 mb-2"><span className="fw-bold me-auto">{plugin.data.nummers.length} {plugin.data.nummers.length === 1 ? 'nummer' : 'nummers'}</span><Button size="sm" variant="success" disabled={!sporen.length} onClick={() => speel(sporen, 0)}>▶ Alles afspelen</Button></div>
+      <ListGroup>{plugin.data.nummers.map((n) => <ListGroup.Item key={`${n.nr}-${n.bestand}`} active={huidig?.bestand === n.bestand} className="d-flex align-items-center gap-2 py-1">
+        <button type="button" className="btn btn-link text-reset text-decoration-none text-start d-flex align-items-center gap-3 flex-grow-1 p-0" disabled={!n.afspeelbaar} onClick={() => { const at = sporen.findIndex(s => s.bestand === n.bestand); if (at >= 0) speel(sporen, at) }}><span style={{ minWidth: '2rem' }}>{n.nr}</span><Hoes src={cover} /><span className="text-break me-auto"><span className="d-block fw-bold">{n.titel}</span><span className="small opacity-75">{[n.schijf,n.bytes ? grootte(n.bytes) : '',!n.afspeelbaar && 'Niet afspeelbaar in browser'].filter(Boolean).join(' · ')}</span></span></button>
+        <DownloadBestandKnop nzbId={nzb.id} naam={n.bestand} label={n.titel} />
+      </ListGroup.Item>)}</ListGroup>
+    </> : <p className="mb-0">{plugin.data.downloadNodig ? 'Download de release met DDL om de muziek uit te pakken.' : 'Geen audiobestanden gevonden.'}</p>
+  }
   const los = nzb.bestanden.filter((b) => AUDIO.test(b.naam)).map((b) => ({ naam: b.naam, bytes: b.grootte }))
   const ingepakt = !los.length && nzb.bestanden.some((b) => /\.(rar|r\d{2,3})$/i.test(b.naam))
   const archief = useQuery({ queryKey: ['muziek-inhoud', nzb.id], queryFn: () => inArchief(nzb.id), enabled: ingepakt, retry: false, staleTime: Infinity })
   const nummers = (ingepakt ? (archief.data ?? []).filter((b) => AUDIO.test(b.naam)) : los).sort(opVolgorde)
-  const { huidig, speel } = useMuziekspeler()
   const adres = (naam: string) => streamAdres(nzb.id, naam)
   const sporen = nummers.map((n) => ({ id: adres(n.naam), src: adres(n.naam), nzbId: nzb.id, bestand: n.naam, titel: kort(n.naam).replace(AUDIO, ''), hoes }))
 

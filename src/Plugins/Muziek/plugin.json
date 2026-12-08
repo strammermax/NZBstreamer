@@ -1,0 +1,11 @@
+{
+  "id": "muziek",
+  "naam": "Muziek",
+  "versie": "1.0.0",
+  "programma": "muziek",
+  "omschrijving": "Maakt een afspeellijst van audiobestanden in een release.",
+  "gebruikersRoutes": [
+    { "methode": "GET", "pad": "/nummers/{id}" }
+  ],
+  "instellingen": []
+}
