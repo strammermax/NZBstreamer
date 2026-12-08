@@ -43,6 +43,19 @@ public sealed class MdbListRatings : IDisposable
         catch(Exception e) when(e is HttpRequestException or TaskCanceledException or JsonException or IOException){return Leeg;}
     }
 
+    public async Task<bool> TestSleutelAsync(string? kandidaat,CancellationToken ct=default)
+    {
+        var key=string.IsNullOrWhiteSpace(kandidaat)?sleutel()?.Trim():kandidaat.Trim();
+        if(string.IsNullOrEmpty(key))return false;
+        try
+        {
+            using var response=await http.GetAsync($"https://api.mdblist.com/tmdb/movie/550/?apikey={Uri.EscapeDataString(key)}",ct).ConfigureAwait(false);
+            return response.StatusCode==HttpStatusCode.OK;
+        }
+        catch(HttpRequestException){return false;}
+        catch(TaskCanceledException) when(!ct.IsCancellationRequested){return false;}
+    }
+
     internal static MdbListCijfers Parse(JsonElement ratings)
     {
         double? imdb=null,critici=null,publiek=null;

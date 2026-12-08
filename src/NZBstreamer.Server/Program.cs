@@ -839,15 +839,19 @@ app.MapPut("/api/instellingen/metadata", (MetadataWijziging w, InstellingenOpsla
     opslag.Bewaar(opslag.LeesInstellingen() with { Metadata = new MetadataInstellingen(w.Aan, w.Taal) }, geheimen);
     return Results.NoContent();
 });
-app.MapPost("/api/instellingen/metadata/test", async (NZBstreamer.Core.Metadata.Tmdb tmdb, CancellationToken ct) =>
+app.MapPost("/api/instellingen/metadata/test", async (MetadataTestVerzoek? w, NZBstreamer.Core.Metadata.Tmdb tmdb, CancellationToken ct) =>
 {
-    if (!tmdb.Ingesteld) return Results.Json(new Melding("Vul eerst een TMDB-sleutel in."), ServerJson.Default.Melding, statusCode: 400);
-    try { await tmdb.TestAsync(ct); return Results.Ok(new Melding("TMDB-sleutel werkt.")); }
+    if (string.IsNullOrWhiteSpace(w?.Sleutel) && !tmdb.Ingesteld) return Results.Json(new Melding("Vul eerst een TMDB-sleutel in."), ServerJson.Default.Melding, statusCode: 400);
+    try { await tmdb.TestAsync(w?.Sleutel, ct); return Results.Json(new Melding("TMDB-sleutel werkt."), ServerJson.Default.Melding); }
     catch (NZBstreamer.Core.Metadata.TmdbFout e) when (e.Status == System.Net.HttpStatusCode.Unauthorized)
     { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 400); }
     catch (Exception e) when (e is NZBstreamer.Core.Metadata.TmdbFout or HttpRequestException or TaskCanceledException)
     { return Results.Json(new Melding("TMDB niet bereikbaar."), ServerJson.Default.Melding, statusCode: 502); }
 });
+app.MapPost("/api/instellingen/metadata/cijfer-test", async (MetadataTestVerzoek? w, MdbListRatings ratings, CancellationToken ct) =>
+    await ratings.TestSleutelAsync(w?.Sleutel, ct)
+        ? Results.Json(new Melding("MDBList-sleutel werkt."), ServerJson.Default.Melding)
+        : Results.Json(new Melding("MDBList-sleutel is ongeldig of MDBList is niet bereikbaar."), ServerJson.Default.Melding, statusCode: 400));
 // Info per spot (alleen beeld, categorie 0). Meerdere tegelijk voor de posterwand: POST met ids (max 50), 4 tegelijk.
 app.MapPost("/api/spots/info", async (InfoVerzoek v, SpotIndex index, InstellingenOpslag opslag, NZBstreamer.Core.Metadata.Tmdb tmdb, CancellationToken ct) =>
 {
@@ -1415,6 +1419,7 @@ public sealed record BibliotheekVerzoek(string? NzbId);
 public sealed record BibliotheekHerstel(int Bijgewerkt);
 public sealed record MetadataDto(bool Aan, string Taal, bool SleutelIngesteld, bool CijferSleutelIngesteld = false);
 public sealed record MetadataWijziging(bool Aan, string? Taal, string? Sleutel, string? CijferSleutel = null);
+public sealed record MetadataTestVerzoek(string? Sleutel);
 public sealed record BlacklistDto(string Url, int Aantal, DateTimeOffset? Bijgewerkt);
 public sealed record BlacklistWijziging(string? Url);
 public sealed record SabnzbdDto(string Url, bool SleutelIngesteld, bool Aan);
@@ -1567,6 +1572,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(List<NZBstreamer.Core.Controle.Uitslag>))]
 [JsonSerializable(typeof(ControleInstellingen))]
 [JsonSerializable(typeof(MetadataWijziging))]
+[JsonSerializable(typeof(MetadataTestVerzoek))]
 [JsonSerializable(typeof(InfoVerzoek))]
 [JsonSerializable(typeof(ArchiefInhoud))]
 [JsonSerializable(typeof(SpotExtra))]

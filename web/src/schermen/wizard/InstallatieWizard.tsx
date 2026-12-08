@@ -19,6 +19,9 @@ const InstallatieWizard = () => {
   const [verbindingen, zetVerbindingen] = useState(8)
   const [dagen, zetDagen] = useState('30')
   const [tmdb, zetTmdb] = useState('')
+  const [mdbListSleutel, zetMdbListSleutel] = useState('')
+  const [tmdbTestOk, zetTmdbTestOk] = useState(false)
+  const [mdbListTestOk, zetMdbListTestOk] = useState(false)
   const [sabUrl, zetSabUrl] = useState('')
   const [sabSleutel, zetSabSleutel] = useState('')
   const [downloadMap, zetDownloadMap] = useState('')
@@ -48,9 +51,12 @@ const InstallatieWizard = () => {
         zetNewsWachtwoord('')
       }
       if (stap === 3) {
+        if (tmdb.trim() && !tmdbTestOk) throw new Error('Test eerst de TMDB-sleutel of sla deze stap over.')
+        if (mdbListSleutel.trim() && !mdbListTestOk) throw new Error('Test eerst de MDBList-sleutel of sla deze stap over.')
         await haal<void>('/api/instellingen/achtergrond', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ periodeDagen: dagen.trim() ? Math.max(1, Number(dagen)) : null, afbeeldingen: false, beschrijvingen: false, reacties: false, syncMinuten: 5 }) })
-        if (tmdb.trim()) await haal<void>('/api/instellingen/metadata', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aan: true, taal: 'nl-NL', sleutel: tmdb.trim() }) })
+        if (tmdb.trim() || mdbListSleutel.trim()) await haal<void>('/api/instellingen/metadata', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aan: true, taal: 'nl-NL', sleutel: tmdb.trim() || null, cijferSleutel: mdbListSleutel.trim() || null }) })
         zetTmdb('')
+        zetMdbListSleutel('')
       }
       if (stap === 4 && sabUrl.trim()) {
         if (!sabTestOk) throw new Error('Test eerst de SABnzbd-verbinding.')
@@ -89,8 +95,32 @@ const InstallatieWizard = () => {
     finally { zetBezig(false) }
   }
 
+  const testMetaSleutel = async (soort: 'tmdb' | 'mdblist') => {
+    zetMelding('')
+    zetBezig(true)
+    const waarde = soort === 'tmdb' ? tmdb.trim() : mdbListSleutel.trim()
+    try {
+      const pad = soort === 'tmdb' ? '/api/instellingen/metadata/test' : '/api/instellingen/metadata/cijfer-test'
+      const antwoord = await haal<{ melding: string }>(pad, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sleutel: waarde }) })
+      if (soort === 'tmdb') zetTmdbTestOk(true); else zetMdbListTestOk(true)
+      zetMelding(antwoord.melding)
+    } catch (fout) {
+      if (soort === 'tmdb') zetTmdbTestOk(false); else zetMdbListTestOk(false)
+      zetMelding(fout instanceof Error ? fout.message : 'Sleuteltest is mislukt.')
+    } finally { zetBezig(false) }
+  }
+
   const overslaan = async () => {
-    if (stap === 3) { await verder(); return }
+    if (stap === 3) {
+      zetBezig(true)
+      zetMelding('')
+      try {
+        await haal<void>('/api/instellingen/achtergrond', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ periodeDagen: dagen.trim() ? Math.max(1, Number(dagen)) : null, afbeeldingen: false, beschrijvingen: false, reacties: false, syncMinuten: 5 }) })
+        zetStap(4)
+      } catch (fout) { zetMelding(fout instanceof Error ? fout.message : 'Opslaan is mislukt.') }
+      finally { zetBezig(false) }
+      return
+    }
     if (stap === 4) {
       zetBezig(true)
       zetMelding('')
@@ -126,7 +156,8 @@ const InstallatieWizard = () => {
       <button className="btn btn-outline-primary" type="button" disabled={bezig || !host.trim()} onClick={() => void test()}>Test verbinding</button>
     </>}
     {stap === 3 && <><h2 className="h5">Spots en cijfers</h2><label className="form-label" htmlFor="wizard-dagen">Spots ophalen van de afgelopen dagen (leeg = alles)</label><input id="wizard-dagen" className={velden} type="number" min="1" value={dagen} onChange={e => zetDagen(e.target.value)} />
-      <label className="form-label" htmlFor="wizard-tmdb">TMDB-sleutel (optioneel)</label><input id="wizard-tmdb" className={velden} type="password" autoComplete="new-password" value={tmdb} onChange={e => zetTmdb(e.target.value)} /><small>Een TMDB-sleutel is nodig voor filmposters en uitgebreide filminformatie. Je kunt dit later instellen.</small></>}
+      <label className="form-label" htmlFor="wizard-tmdb">TMDB-sleutel (optioneel)</label><input id="wizard-tmdb" className={velden} type="password" autoComplete="new-password" value={tmdb} onChange={e => { zetTmdb(e.target.value); zetTmdbTestOk(false) }} /><small>TMDB levert filmposters en filminformatie. Een sleutel kun je gratis aanvragen bij themoviedb.org.</small><div className="mb-3"><button className="btn btn-outline-primary" type="button" disabled={bezig || !tmdb.trim()} onClick={() => void testMetaSleutel('tmdb')}>TMDB-sleutel testen</button></div>
+      <label className="form-label" htmlFor="wizard-mdblist">MDBList-sleutel (optioneel)</label><input id="wizard-mdblist" className={velden} type="password" autoComplete="new-password" value={mdbListSleutel} onChange={e => { zetMdbListSleutel(e.target.value); zetMdbListTestOk(false) }} /><small>MDBList levert aanvullende filmscores. Je kunt dit later instellen bij Posters.</small><div className="mt-2"><button className="btn btn-outline-primary" type="button" disabled={bezig || !mdbListSleutel.trim()} onClick={() => void testMetaSleutel('mdblist')}>MDBList-sleutel testen</button></div></>}
     {stap === 4 && <><h2 className="h5">Downloaden</h2><p>Leeg laten gebruikt de datamap van NZBstreamer. Je kunt SABnzbd optioneel koppelen.</p>
       <label className="form-label" htmlFor="wizard-downloadmap">Downloadmap (optioneel)</label><input id="wizard-downloadmap" className={velden} value={downloadMap} onChange={e => zetDownloadMap(e.target.value)} />
       <label className="form-label" htmlFor="wizard-sab-url">SABnzbd-adres</label><input id="wizard-sab-url" className={velden} type="url" placeholder="http://localhost:8080" value={sabUrl} onChange={e => { zetSabUrl(e.target.value); zetSabTestOk(false) }} />

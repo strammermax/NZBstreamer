@@ -53,4 +53,20 @@ public sealed class MdbListRatingsTests
         }
         finally{Directory.Delete(map,true);}
     }
+
+    [Test]
+    public async Task TestSleutel_GebruiktTijdelijkeSleutelZonderCache()
+    {
+        var map=Directory.CreateTempSubdirectory("mdblist-test-key-").FullName;
+        try
+        {
+            var service=new MdbListRatings(map,()=>"opgeslagen",new Handler(req=>
+            {
+                Assert.That(req.RequestUri!.Query,Does.Contain("apikey=tijdelijk-geheim").And.Not.Contain("opgeslagen"));
+                return Json("{}");
+            }));
+            Assert.That(await service.TestSleutelAsync("tijdelijk-geheim"),Is.True);
+        }
+        finally{Directory.Delete(map,true);}
+    }
 }

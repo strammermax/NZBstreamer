@@ -80,6 +80,7 @@ public sealed partial class Tmdb
 
     /// <summary>Controleert de sleutel (voor de testknop).</summary>
     public async Task TestAsync(CancellationToken ct = default) => (await HaalAsync("configuration", [], ct)).Dispose();
+    public async Task TestAsync(string? testSleutel, CancellationToken ct = default) => (await HaalAsync("configuration", [], ct, testSleutel)).Dispose();
 
     private async Task<FilmInfo?> ZoekSoortAsync(string soort, string titel, int? jaar, string t, CancellationToken ct)
     {
@@ -125,9 +126,9 @@ public sealed partial class Tmdb
         return sleutel is null ? null : "https://www.youtube.com/watch?v=" + sleutel;
     }
 
-    private async Task<JsonDocument> HaalAsync(string pad, List<(string Naam, string Waarde)> vraag, CancellationToken ct)
+    private async Task<JsonDocument> HaalAsync(string pad, List<(string Naam, string Waarde)> vraag, CancellationToken ct, string? sleutelOverride = null)
     {
-        var s = sleutel()?.Trim();
+        var s = (sleutelOverride ?? sleutel())?.Trim();
         if (string.IsNullOrEmpty(s)) throw new TmdbFout(HttpStatusCode.Unauthorized, "Geen TMDB-sleutel ingesteld.");
         var token = s.StartsWith("eyJ", StringComparison.Ordinal);          // v4-leestoken (JWT); anders v3-sleutel
         if (!token) vraag = [.. vraag, ("api_key", s)];

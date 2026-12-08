@@ -44,6 +44,17 @@ public class TmdbTests
     }
 
     [Test]
+    public async Task TestSleutel_GebruiktTijdelijkeWaardeZonderDieTerugTeGeven()
+    {
+        var nep = new NepTmdb(r => (HttpStatusCode.OK, "{}"));
+        var tmdb = new Tmdb(map, () => "opgeslagen", () => "nl-NL", nep);
+
+        await tmdb.TestAsync("tijdelijk-geheim");
+
+        Assert.That(nep.Verzoeken.Single().RequestUri!.Query, Does.Contain("api_key=tijdelijk-geheim").And.Not.Contain("opgeslagen"));
+    }
+
+    [Test]
     public async Task Film_LeestAllesEnBewaartInCache()
     {
         var nep = new NepTmdb(Standaard);
