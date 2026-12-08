@@ -34,6 +34,22 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 - [x] `PVA-verolg.md` en `funct-verschillend.md` bijgewerkt op 8 december.
 
 - [x] Wizard bij de eerste keer, als webversie en consoleversie (LXC-script): `opdrachten/060-eerste-keer-wizard.md`. Providerkeuzelijst en catalogusbron/ondertekening blijven open.
+- [ ] Schakelaars "Nieuwe spots"/"Gevonden wensen" onder Bureaubladmeldingen (meldingen-belletje, `NotificationDropdown.tsx`) bewegen niet in de UI. Vermoeden: `vraagBrowserMeldingToestemming()` verliest de user-gesture-context doordat hij in een async handler na een `await` wordt aangeroepen, waardoor de controlled checkbox nooit van state wisselt.
+- [ ] Titelpagina "Cast en regie" (`CastEnMeer.tsx`?): layout/plaatsing klopt niet, zie screenshot van de eigenaar (8 december) — nader te bekijken wat er precies mis is.
+- [ ] Detailpagina: de poster bovenin moet versleepbaar zijn zoals de andere panelen (eigenaar, 8 december).
+- [ ] Detailpagina: geen witruimte tussen het posterpaneel en "Reacties"-paneel eronder; vermoedelijk de footer van het poster-paneel (eigenaar, 8 december).
+- [ ] Alle panelen op de hele site versleepbaar maken, niet alleen op specifieke schermen (eigenaar, 8 december).
+- [ ] Versleepte panelposities worden per scherm bewaard (eigenaar, 8 december).
+- [ ] Bug (lijkt incidenteel): detailpagina van een Boeken-spot toonde bij tabblad "Boeken" soms de melding "De NZB kon niet worden opgehaald.", bij een volgende keer werkte het gewoon (zelfde spot "Computer Idee - 2026 alle HQ-versies", 8 december) — uitzoeken waarom het soms faalt.
+- [ ] Extra icoon in de bovenbalk (naast instellingen/helderheid/schermvullend/bel/help, screenshot 8 december) om spots geforceerd opnieuw op te halen ("force get spots"); elders (taakbalk-knop) bestaat al zoiets als "Verversen & Nieuwe spots ophalen", zie tweede screenshot — daar qua naam/gedrag bij aansluiten.
+- [ ] "Compleet · 100% / Nu controleren" op de detailpagina (screenshot 8 december): er een instelling (aan/uit) van maken, standaard uit.
+- [ ] Panelen (de ⊖/▢-knoppen rechtsboven, screenshot 8 december): schermvullend-knop (▢) standaard niet beschikbaar, instelbaar aan/uit (standaard uit). Minimaliseer-knop (⊖) standaard wél aan, ook instelbaar aan/uit.
+- [ ] "Wordt voorbereid…"-laadscherm van de speler (screenshot 8 december, Mufasa-voorbeeld): achtergrond half-transparant maken, met de mate van transparantie instelbaar in de instellingen.
+- [ ] Melding "Stel eerst de bibliotheekmap en het serveradres in. Naar Instellingen → Bibliotheek" (knoppenbalk detailpagina, screenshot 8 december) staat er lelijk bij — moet een echte popover worden (zweeft boven de knop), zoals SmartAdmin's "Dismissible popover" (zie https://getwebora.com/smartadmin/html/ui-popovers.html en het tweede screenshot).
+- [ ] Thema's/kleuren uitbreiden en verbeteren (eigenaar, 8 december, screenshots: huidig themapalet "Default/Nebula/Olive/Solar/Lunar/Night/Aurora/Earth/Flare/Storm" kan beter). Kijken of de kleuren van https://smartadmin-react.firebaseapp.com/#/dashboard/analytics (de officiële SmartAdmin-stylesheet/Layout Options → SmartAdmin Skins) te matchen zijn.
+- [ ] Veld "Map op de server" (bibliotheek/downloadmap-instellingen, screenshot 8 december): moet **beide** kunnen, niet het een in plaats van het ander — zelf typen (bijv. een netwerkpad zoals `\\nas\...`) én een map kiezen via een folder-picker. Qua stijl in de buurt van SmartAdmin's "File Browser"-veld (knop "Browse..." + padveld, zie tweede screenshot).
+- [ ] "Centrale blacklist"-instelling (screenshot 8 december): standaardadres `https://spotlist.store/spotnet/blacklist.xml` invullen/instellen, en automatisch verversen bij elke serverstart (naast de bestaande handmatige "Nu bijwerken"-knop).
+- [ ] Omschrijving van de film/serie tonen in de spots-lijstweergave (zoals titel, screenshot). Vraag van de eigenaar: kost dit per spot een aparte TMDB-aanroep (en dus veel API-requests), of kan dit mee met de bestaande `/api/spots/info`-aanroep (al gebruikt voor cijfers)? Eerst uitzoeken of de server de TMDB-respons al lokaal cachet (zodat je niet telkens opnieuw bij TMDB hoeft aan te kloppen), dan pas bouwen.
 
 ## Vergeten (gevonden bij het nalopen van `funct-verschillend.md`)
 
@@ -60,7 +76,7 @@ Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst 
 - [x] Bibliotheekpagina voor streamerplugins: items tonen, streamadressen herstellen, verbinding testen en items verwijderen.
 - [x] Persoonlijke filterprofielen zijn gebouwd. Batch-download, ranglijst, categorievolgorde, thema's en meertaligheid blijven buiten scope.
 - [x] Database/cache wissen vanuit de webclient (beheerder, bevestiging).
-- [ ] Eigen plugin in Jellyfin (zoeken, trailers; PvA 5.15), desktop-client (3.5).
+- [ ] Eigen plugin in Jellyfin (zoeken, trailers; PvA 5.15), desktop-client (3.5). Patroon bestaat al voor Start: losse pluginrepo `strammermax/StartJellyfinStreamer` (private) + distributiemanifest `strammermax/jellyfin-plugins` (public). Voor NZBstreamer komt er een **nieuwe, aparte repo `JellyfinNZBReciever`** (gebaseerd op/omgebouwd uit `StartJellyfinStreamer`, niet die repo zelf hernoemen), met eigen README enz., gekoppeld aan dezelfde of een eigen manifest-repo — niet in de NZBstreamer-monorepo zelf. **Niet API-compatibel**: `StartJellyfinStreamer` praat met Start's eigen Python-API (`/api/video/zoek`, `/api/video/toevoegen`, `/api/video/serie_toevoegen`, `/api/poster`, `/api/video/eigen`) en werkt via `.strm`-bestanden + Jellyfin-bibliotheekscan; NZBstreamer heeft een heel ander model (`/api/spots`, directe RAR/NZB-streaming, geen `.strm`). Het Jellyfin-pluginskelet (SDK-gebruik, instellingenscherm, buildscripts) is herbruikbaar, maar de hele laag die de backend aanspreekt moet herschreven worden tegen NZBstreamer's eigen API. Zodra `JellyfinNZBReciever` werkt, mag `StartJellyfinStreamer` weg (archiveren, zie de regel hieronder over alle Start-repo's).
 - [x] Voorstel voor VobSub-OCR staat in `docs/voorstel-vobsub-en-jellyfinplugin.md`; bouwen wacht op OCR-engine, talen en licentie-keuzes.
 - [x] Spot publiceren en reacties plaatsen — besloten: nee, buiten scope (8 december). Niet bouwen.
 
@@ -72,6 +88,7 @@ voor Linux x64/arm64 en Windows (zip), de plugins als losse ZIP's, en een Docker
 - [x] Docker: server + client lokaal als Linux/amd64-image gebouwd en gestart; `/api/health`, webclient en hulpprogramma's gecontroleerd. De localhost-poortbinding met `TrustLoopbackProxy=true` werkt; een vreemde Host-header blijft 403.
 - [x] Docker: serverimage lokaal als Linux/amd64-image gebouwd en gestart; `/api/health` en hulpprogramma's gecontroleerd, vreemde Host-header blijft 403.
 - [ ] LXC: server + client, met (optioneel) installatiescript (script zit in pakketten; echte LXC-test nodig). Geen LXC-runtime op deze Windows-werkplek.
+- [ ] LXC echt uitproberen op de Proxmox-hosts van de eigenaar (192.168.1.97/.98/.99, alle drie bereikbaar via de webinterface, getest 8 december). `deploy/lxc/install.sh` + `deploy/lxc/nzbstreamer.service` bestaan al (opdracht 063) maar zijn nog nooit op een echte LXC gedraaid. Ontbreekt: een host-script zoals `D:\Project\Start-plugin\src\Start\deploy\lxc\maak-lxc.sh` (`pct create` + code naar de container pushen + `install.sh` aanroepen) — dat patroon is 1:1 over te nemen/aan te passen voor NZBstreamer. Eigenaar wil het script later ook indienen bij community-scripts.org/scripts (ProxmoxVE Community Scripts) — dus qua vorm/stijl op hun bestaande scripts aansluiten.
 - [ ] Per plugin (losse ZIP's zitten in workflowartefacten/release; eigen versies en releases blijven open).
 - [ ] Linux: server (x64/arm64 workflow aanwezig; echte tagrun en hosttest nodig). Alleen Docker Linux/amd64 getest; geen aparte Linux-host of arm64.
 - [ ] Linux: alleen de webclient, op een andere machine dan de server (archive bestaat; reverse-proxyconfiguratie naar instelbaar serveradres en Range/aanmelden nog afmaken en testen).
@@ -85,3 +102,4 @@ voor Linux x64/arm64 en Windows (zip), de plugins als losse ZIP's, en een Docker
 - [ ] Licentie, bijdragegids, opruimen.
 - [ ] Privé-e-mailadres uit de commitgeschiedenis.
 - [ ] Release-pijplijn proberen met een versietag.
+- [ ] Als allerlaatste: alle Start-repo's (`Start`, `StartJellyfinStreamer`, `start-lxc`, `START-NZB-Private`, en verwante) op GitHub archiveren, zodra NZBstreamer het overneemt en Start niet meer nodig is.

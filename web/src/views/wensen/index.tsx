@@ -6,7 +6,6 @@ import { Alert, Badge, Button, Card, Form, ListGroup } from 'react-bootstrap'
 import PageMeta from '@/components/PageMeta'
 import { ApiFout, haal } from '@/api/client'
 import Treffers, { WENSEN, wensToevoegen } from './Treffers'
-import TmdbSleutel from './TmdbSleutel'
 
 type Wens = { id: number; titel: string; jaar: number | null; soort: 'film' | 'serie'; tmdbId: number | null; poster: string | null; minResolutie: number | null; status: 'gezocht' | 'gevonden'; spot: string | null; toegevoegd: string }
 type Automatisch = { aan: boolean; minimumResolutie: number | null }
@@ -41,7 +40,6 @@ const WensenPagina = () => {
     <div className="content-wrapper">
       <PageMeta title="Wensenlijst" />
       <h1 className="subheader-title">Wensenlijst</h1>
-      <TmdbSleutel />
       {ontbreekt ? (
         <Alert variant="info">De plugin Wensenlijst is niet geïnstalleerd of draait niet. <Link to="/plugins">Naar Plugins</Link></Alert>
       ) : (

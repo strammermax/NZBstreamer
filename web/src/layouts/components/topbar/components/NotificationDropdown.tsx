@@ -21,10 +21,13 @@ const Lijst = ({ meldingen, leeg, gelezen }: { meldingen: Melding[]; leeg: strin
   return (
     <div className="list-group list-group-flush" style={{ maxHeight: '22rem', overflowY: 'auto' }}>
       {meldingen.map((m) => (
-        <Dropdown.Item key={m.id} as={Link} to={m.link ?? '/meldingen'} className="list-group-item text-wrap" onClick={() => { if (!m.gelezen) gelezen(m.id) }}>
-          <span className={`d-block ${m.gelezen ? '' : 'fw-bold'}`}><span className={`badge bg-${ERNST[m.ernst] ?? 'secondary'} me-2`}>&nbsp;</span>{m.titel}</span>
-          <span className="d-block small">{m.tekst}</span>
-          <span className="d-block small text-muted">{new Date(m.tijd).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })}</span>
+        <Dropdown.Item key={m.id} as={Link} to={m.link ?? '/meldingen'} className="list-group-item text-wrap d-flex align-items-start gap-2" onClick={() => { if (!m.gelezen) gelezen(m.id) }}>
+          {m.poster && <img src={m.poster} alt="" width={32} referrerPolicy="no-referrer" className="rounded flex-shrink-0" />}
+          <span className="flex-grow-1">
+            <span className={`d-block ${m.gelezen ? '' : 'fw-bold'}`}><span className={`badge bg-${ERNST[m.ernst] ?? 'secondary'} me-2`}>&nbsp;</span>{m.titel}</span>
+            <span className="d-block small">{m.tekst}</span>
+            <span className="d-block small text-muted">{new Date(m.tijd).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })}</span>
+          </span>
         </Dropdown.Item>
       ))}
     </div>
