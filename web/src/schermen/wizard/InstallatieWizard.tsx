@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { haal } from '@/api/client'
+import { api, haal } from '@/api/client'
 import type { AchtergrondInstellingen } from '@/api/typen'
 import { verbindingenApi, type VerbindingenWijziging } from '@/api/verbindingen'
 import { aanmelden, eersteAccount } from '@/onderdelen/aanmelding'
@@ -29,6 +29,7 @@ const InstallatieWizard = () => {
   const [sabSleutel, zetSabSleutel] = useState('')
   const [downloadMap, zetDownloadMap] = useState('')
   const [sabTestOk, zetSabTestOk] = useState(false)
+  const [pluginPakketten, zetPluginPakketten] = useState<File[]>([])
   const [melding, zetMelding] = useState('')
   const [bezig, zetBezig] = useState(false)
   const [testOk, zetTestOk] = useState(false)
@@ -41,6 +42,11 @@ const InstallatieWizard = () => {
       zetAchtergrond(instellingen)
       zetDagen(instellingen.periodeDagen === null ? '' : String(instellingen.periodeDagen))
     }).catch(() => undefined).finally(() => zetAchtergrondGereed(true))
+  }, [])
+  useEffect(() => {
+    void haal<{ nodig: boolean; accountsAan: boolean }>('/api/instellen/status').then(status => {
+      if (status.accountsAan) { zetModus('meerdere'); zetAdminGemaakt(true) }
+    }).catch(() => undefined)
   }, [])
 
   const bewaarSpots = () => haal<void>('/api/instellingen/achtergrond', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...achtergrond, periodeDagen: dagen.trim() ? Math.max(1, Number(dagen)) : null }) })
@@ -93,6 +99,13 @@ const InstallatieWizard = () => {
       if (stap === 4 && sabUrl.trim()) {
         await haal<void>('/api/instellingen/sabnzbd', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: sabUrl.trim(), apiSleutel: sabSleutel || null, sleutelWissen: false, aan: true }) })
         zetSabSleutel('')
+      }
+      if (stap === 5 && pluginPakketten.length) {
+        for (const pakket of pluginPakketten) {
+          zetMelding(`${pakket.name} installeren…`)
+          await api.pluginInstalleren(pakket)
+        }
+        zetPluginPakketten([])
       }
       zetStap(s => Math.min(s + 1, 6))
     } catch (fout) { zetMelding(fout instanceof Error ? fout.message : 'Opslaan is mislukt.') }
@@ -169,8 +182,9 @@ const InstallatieWizard = () => {
     {stap === 1 && <><h2 className="h5">Eén of meerdere gebruikers</h2>
       <label className="form-label" htmlFor="wizard-modus">Wie gebruikt NZBstreamer?</label>
       <select id="wizard-modus" className={velden} value={modus} disabled={adminGemaakt} onChange={e => zetModus(e.target.value as 'een' | 'meerdere')}><option value="een">Eén gebruiker, alleen op deze computer</option><option value="meerdere">Meerdere gebruikers, met aanmelden</option></select>
-      {modus === 'meerdere' && <><label className="form-label" htmlFor="wizard-naam">Beheerdersnaam</label><input id="wizard-naam" className={velden} autoComplete="username" value={naam} onChange={e => zetNaam(e.target.value)} />
-        <label className="form-label" htmlFor="wizard-wachtwoord">Beheerderswachtwoord (minimaal 10 tekens)</label><input id="wizard-wachtwoord" className={velden} type="password" autoComplete="new-password" value={wachtwoord} onChange={e => zetWachtwoord(e.target.value)} />
+      {modus === 'meerdere' && adminGemaakt && <p role="status">Het beheerdersaccount bestaat al; de opgeslagen accounts blijven staan.</p>}
+      {modus === 'meerdere' && !adminGemaakt && <><label className="form-label" htmlFor="wizard-naam">Beheerdersnaam</label><input id="wizard-naam" className={velden} autoComplete="username" value={naam} onChange={e => zetNaam(e.target.value)} />
+        <label className="form-label" htmlFor="wizard-wachtwoord">Beheerderswachtwoord (minimaal 10 tekens)</label><input id="wizard-wachtwoord" className={velden} type="password" autoComplete="current-password" value={wachtwoord} onChange={e => zetWachtwoord(e.target.value)} /><small>Bestaat het account al, voer dan het huidige wachtwoord in. Anders maakt NZBstreamer het eerste beheerdersaccount aan.</small>
         <label className="form-label" htmlFor="wizard-code">Installatiecode (alleen nodig vanaf een andere computer)</label><input id="wizard-code" className={velden} autoComplete="off" value={code} onChange={e => zetCode(e.target.value)} /></>}
     </>}
     {stap === 2 && <><h2 className="h5">Nieuwsserver</h2><p>De servergegevens zijn nodig om spots te laden en bestanden af te spelen.</p>
@@ -189,10 +203,10 @@ const InstallatieWizard = () => {
       <label className="form-label" htmlFor="wizard-sab-url">SABnzbd-adres</label><input id="wizard-sab-url" className={velden} type="url" placeholder="http://localhost:8080" value={sabUrl} onChange={e => { zetSabUrl(e.target.value); zetSabTestOk(false) }} />
       <label className="form-label" htmlFor="wizard-sab-sleutel">SABnzbd API-sleutel</label><input id="wizard-sab-sleutel" className={velden} type="password" autoComplete="new-password" value={sabSleutel} onChange={e => { zetSabSleutel(e.target.value); zetSabTestOk(false) }} />
       <button className="btn btn-outline-primary" type="button" disabled={bezig || !sabUrl.trim() || !sabSleutel.trim()} onClick={() => void testSab()}>Test SABnzbd</button></>}
-    {stap === 5 && <><h2 className="h5">Plugins</h2><p>Pluginpakketten worden apart meegeleverd. Installeer en stel ze na de wizard in via Plugins; de geselecteerde plugins zijn daar te controleren.</p></>}
+    {stap === 5 && <><h2 className="h5">Plugins</h2><p>Kies optioneel plugin-ZIP-bestanden. Je vindt ze naast de server-ZIP in het releasepakket. Instellingen per plugin kun je na de wizard invullen.</p><label className="form-label" htmlFor="wizard-plugins">Pluginpakketten (.zip)</label><input id="wizard-plugins" className={velden} type="file" accept=".zip,application/zip" multiple onChange={e => zetPluginPakketten(Array.from(e.target.files ?? []))} /><ul>{pluginPakketten.map(p => <li key={`${p.name}-${p.size}`}>{p.name}</li>)}</ul></>}
     {stap === 6 && <><h2 className="h5">Klaar</h2><p>De ingevulde basis is opgeslagen. Bibliotheek en plugins kun je later bij Instellingen en Plugins invullen.</p><button className="btn btn-primary" type="button" disabled={bezig} onClick={() => void afronden()}>{bezig ? 'Even wachten…' : 'Naar NZBstreamer'}</button></>}
     {stap === 3 && !achtergrondGereed && <p role="status">Bestaande spotinstellingen laden…</p>}
-    {stap < 6 && <div className="d-flex gap-2 mt-4">{stap > 0 && <button className="btn btn-outline-secondary" type="button" disabled={bezig} onClick={() => zetStap(s => s - 1)}>Terug</button>}<button className="btn btn-primary" type="button" disabled={bezig || (stap === 1 && modus === 'meerdere' && !adminGemaakt && (!naam.trim() || wachtwoord.length < 10)) || (stap === 3 && !achtergrondGereed) || (stap === 4 && Boolean(sabUrl.trim()) && !sabTestOk)} onClick={() => void verder()}>{bezig ? 'Even wachten…' : stap === 1 && modus === 'meerdere' && !adminGemaakt ? 'Account maken en verder' : 'Verder'}</button>{stap >= 2 && stap < 6 && <button className="btn btn-outline-secondary" type="button" disabled={bezig || (stap === 3 && !achtergrondGereed)} onClick={() => void overslaan()}>Overslaan</button>}</div>}
+    {stap < 6 && <div className="d-flex gap-2 mt-4">{stap > 0 && <button className="btn btn-outline-secondary" type="button" disabled={bezig} onClick={() => zetStap(s => s - 1)}>Terug</button>}<button className="btn btn-primary" type="button" disabled={bezig || (stap === 1 && modus === 'meerdere' && !adminGemaakt && (!naam.trim() || wachtwoord.length < 10)) || (stap === 3 && !achtergrondGereed) || (stap === 4 && Boolean(sabUrl.trim()) && !sabTestOk)} onClick={() => void verder()}>{bezig ? 'Even wachten…' : stap === 1 && modus === 'meerdere' && !adminGemaakt ? 'Beheerder instellen en verder' : 'Verder'}</button>{stap >= 2 && stap < 6 && <button className="btn btn-outline-secondary" type="button" disabled={bezig || (stap === 3 && !achtergrondGereed)} onClick={() => void overslaan()}>Overslaan</button>}</div>}
   </main>
 }
 

@@ -172,6 +172,54 @@ public class ServerTests
     }
 
     [Test]
+    public async Task Gebruikersmodus_SluitNetwerkEnSchakeltTerugMetBewaardBeheerderaccount()
+    {
+        var data = Directory.CreateTempSubdirectory("account-mode-api-").FullName;
+        try
+        {
+            var users = new GebruikersOpslag(data);
+            users.EersteGebruiker("beheer", "beheer-wachtwoord-lang", IPAddress.Loopback, null, [], new ReleaseVoorkeur());
+            users.VoegToe("kijker", "kijker-wachtwoord-lang", "gebruiker");
+            await using var fabriek = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("Data", data).UseSetting("SpotSyncMinuten", "0")
+                .ConfigureServices(services => services.AddSingleton<IStartupFilter>(new TestRemoteIpFilter())));
+            using var admin = fabriek.CreateClient();
+            using var kijker = fabriek.CreateClient();
+            await admin.PostAsJsonAsync("/api/aanmelden", new { naam = "beheer", wachtwoord = "beheer-wachtwoord-lang" });
+            await kijker.PostAsJsonAsync("/api/aanmelden", new { naam = "kijker", wachtwoord = "kijker-wachtwoord-lang" });
+
+            using var userWijziging = await kijker.PutAsJsonAsync("/api/instellingen/modus", new { modus = "een", bevestiging = "EEN GEBRUIKER" });
+            using var nietBevestigd = await admin.PutAsJsonAsync("/api/instellingen/modus", new { modus = "een" });
+            using var een = await admin.PutAsJsonAsync("/api/instellingen/modus", new { modus = "een", bevestiging = "EEN GEBRUIKER" });
+            var statusEen = await admin.GetFromJsonAsync<GebruikersStatus>("/api/aanmelden/status");
+            using var externVerzoek = new HttpRequestMessage(HttpMethod.Get, "/api/health");
+            externVerzoek.Headers.Host = "streamer.example";
+            externVerzoek.Headers.TryAddWithoutValidation("X-Test-Remote", "192.0.2.10");
+            using var netwerk = await admin.SendAsync(externVerzoek);
+            using var meerdere = await admin.PutAsJsonAsync("/api/instellingen/modus", new { modus = "meerdere", naam = "beheer", wachtwoord = "beheer-wachtwoord-lang" });
+            var statusMeerdere = await admin.GetFromJsonAsync<GebruikersStatus>("/api/aanmelden/status");
+            var statusKijker = await kijker.GetFromJsonAsync<GebruikersStatus>("/api/aanmelden/status");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(userWijziging.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+                Assert.That(nietBevestigd.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+                Assert.That(een.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+                Assert.That(statusEen?.AccountsAan, Is.False);
+                Assert.That(netwerk.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+                Assert.That(meerdere.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+                Assert.That(statusMeerdere?.Aangemeld, Is.True);
+                Assert.That(statusKijker?.Aangemeld, Is.False, "oude sessies zijn ingetrokken bij de moduswissel");
+                Assert.That(users.LijstGebruikers(), Has.Count.EqualTo(2));
+            });
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(data, true);
+        }
+    }
+
+    [Test]
     public async Task EersteGebruiker_OpAfstandVereistInstallatiecodeInHeader()
     {
         var data = Directory.CreateTempSubdirectory("wizard-code-remote-").FullName;

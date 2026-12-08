@@ -304,6 +304,40 @@ app.MapPost("/api/aanmelden", (AanmeldVerzoek v, HttpContext ctx, GebruikersOpsl
     ctx.Response.Cookies.Append(GebruikersOpslag.SessieCookie, r.Token, new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict, Secure = ctx.Request.IsHttps, Path = "/", MaxAge = TimeSpan.FromDays(30) });
     return Results.Ok(new GebruikersStatus(true, true, r.Gebruiker.Naam, r.Gebruiker.Rol));
 });
+app.MapPut("/api/instellingen/modus", (AccountModusWijziging v, HttpContext ctx, GebruikersOpslag opslag, SpotIndex index, InstellingenOpslag instellingen) =>
+{
+    if (v.Modus == "een")
+    {
+        if (opslag.AccountsAan && v.Bevestiging != "EEN GEBRUIKER") return Results.BadRequest(new Melding("Typ EEN GEBRUIKER om accounts uit te schakelen."));
+        opslag.SluitAlleSessies();
+        try { opslag.ZetAccountsAan(false); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return Results.Problem("De gebruikersmodus kon niet worden opgeslagen.", statusCode: 500); }
+        ctx.Response.Cookies.Delete(GebruikersOpslag.SessieCookie, new CookieOptions { Path = "/", SameSite = SameSiteMode.Strict, Secure = ctx.Request.IsHttps });
+        return Results.Json(new GebruikersStatus(false, false, null, null), ServerJson.Default.GebruikersStatus);
+    }
+    if (v.Modus != "meerdere") return Results.BadRequest(new Melding("Kies één gebruiker of meerdere gebruikers."));
+    if (opslag.AccountsAan) return Results.Ok(new GebruikersStatus(true, true, ((GebruikerSessie?)ctx.Items[GebruikersOpslag.ContextSleutel])?.Gebruiker.Naam, "beheerder"));
+
+    AanmeldResultaat login;
+    var bestaandeGebruikers = opslag.LijstGebruikers();
+    if (bestaandeGebruikers.Count == 0)
+    {
+        var eerste = opslag.EersteGebruiker(v.Naam ?? "", v.Wachtwoord ?? "", ctx.Connection.RemoteIpAddress, v.Instelcode, index.Bewaard(), instellingen.LeesInstellingen().ReleaseOfStandaard);
+        if (eerste.Gebruiker is null) return Results.BadRequest(new Melding(eerste.Fout ?? "Beheerdersaccount maken is mislukt."));
+        login = opslag.Aanmelden(eerste.Gebruiker.Naam, v.Wachtwoord, ctx.Connection.RemoteIpAddress);
+    }
+    else login = opslag.Aanmelden(v.Naam, v.Wachtwoord, ctx.Connection.RemoteIpAddress);
+    if (login.Gebruiker?.Rol != "beheerder" || login.Token is null)
+    {
+        if (login.Token is { } ongeldigToken && opslag.VerifieerAanvraag(ongeldigToken, null) is { } ongeldigSessie)
+        { opslag.SluitSessie(ongeldigSessie.SessieHash); if (ongeldigSessie.SessieHash is not null) System.Security.Cryptography.CryptographicOperations.ZeroMemory(ongeldigSessie.SessieHash); }
+        return Results.Json(new Melding("Beheerdersnaam of wachtwoord is onjuist."), ServerJson.Default.Melding, statusCode: 401);
+    }
+    try { opslag.ZetAccountsAan(true); }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return Results.Problem("De gebruikersmodus kon niet worden opgeslagen.", statusCode: 500); }
+    ctx.Response.Cookies.Append(GebruikersOpslag.SessieCookie, login.Token, new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict, Secure = ctx.Request.IsHttps, Path = "/", MaxAge = TimeSpan.FromDays(30) });
+    return Results.Ok(new GebruikersStatus(true, true, login.Gebruiker.Naam, login.Gebruiker.Rol));
+});
 app.MapDelete("/api/aanmelden", (HttpContext ctx, GebruikersOpslag opslag) =>
 {
     var g = ctx.Items[GebruikersOpslag.ContextSleutel] as GebruikerSessie;
@@ -1398,6 +1432,7 @@ public sealed record DownloadOverzicht(long Vrij, List<DownloadItem> Items);
 /// <summary>Foutmelding voor de client; <c>wachtwoordNodig</c> = vraag de gebruiker om een (ander) wachtwoord.</summary>
 public sealed record PluginWachtwoord(string? Wachtwoord);
 public sealed record AanmeldVerzoek(string? Naam, string? Wachtwoord);
+public sealed record AccountModusWijziging(string? Modus, string? Naam = null, string? Wachtwoord = null, string? Bevestiging = null, string? Instelcode = null);
 public sealed record EersteGebruikerVerzoek(string? Naam, string? Wachtwoord, string? Instelcode, JsonElement? Weergave = null);
 public sealed record InstallatieStatus(bool Nodig, bool AccountsAan);
 public sealed record PluginStatusWijziging(bool Ingeschakeld);
@@ -1547,6 +1582,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(EersteGebruikerVerzoek))]
 [JsonSerializable(typeof(GebruikersStatus))]
 [JsonSerializable(typeof(InstallatieStatus))]
+[JsonSerializable(typeof(AccountModusWijziging))]
 [JsonSerializable(typeof(DownloadMapDto))]
 [JsonSerializable(typeof(DownloadMapWijziging))]
 [JsonSerializable(typeof(GebruikerAanmaak))]

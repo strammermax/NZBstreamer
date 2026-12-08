@@ -204,7 +204,15 @@ public sealed class PluginBeheer : IAsyncDisposable
         Directory.CreateDirectory(eigen);
         l.Poort = VrijePoort();
 
-        var psi = new ProcessStartInfo(programma) { WorkingDirectory = map, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        var psi = new ProcessStartInfo(programma)
+        {
+            WorkingDirectory = map,
+            UseShellExecute = false,
+            CreateNoWindow = OperatingSystem.IsWindows(),
+            WindowStyle = ProcessWindowStyle.Hidden,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
         psi.Environment["NZBSTREAMER_POORT"] = l.Poort.ToString(System.Globalization.CultureInfo.InvariantCulture);
         psi.Environment["NZBSTREAMER_URL"] = kernUrl();
         psi.Environment["NZBSTREAMER_TOKEN"] = l.Token;

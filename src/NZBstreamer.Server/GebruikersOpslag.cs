@@ -38,6 +38,7 @@ public sealed class GebruikersOpslag
     private const int HashLengte = 32;
     private readonly string verbinding;
     private readonly string instelcodePad;
+    private readonly string modusPad;
     private readonly object eersteSlot = new();
     private volatile bool accountsAan;
     private static readonly byte[] DummyZout = RandomNumberGenerator.GetBytes(16);
@@ -49,6 +50,7 @@ public sealed class GebruikersOpslag
         var db = Path.Combine(dataMap, "gebruikers.db");
         verbinding = new SqliteConnectionStringBuilder { DataSource = db, Mode = SqliteOpenMode.ReadWriteCreate, Pooling = false, ForeignKeys = true }.ToString();
         instelcodePad = Path.Combine(dataMap, "gebruikers-instelcode.txt");
+        modusPad = Path.Combine(dataMap, "gebruikers-modus.txt");
         using (var c = Open())
         using (var cmd = c.CreateCommand())
         {
@@ -98,14 +100,42 @@ public sealed class GebruikersOpslag
                 """;
             cmd.ExecuteNonQuery();
             cmd.CommandText = "SELECT EXISTS(SELECT 1 FROM gebruikers)";
-            accountsAan = Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture) != 0;
+            var heeftGebruikers = Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture) != 0;
+            accountsAan = File.Exists(modusPad)
+                ? File.ReadAllText(modusPad).Trim() switch { "meerdere" => true, "een" => false, _ => heeftGebruikers }
+                : heeftGebruikers;
+            if (!heeftGebruikers) MaakInstelcodeAlsOntbreekt();
+            else VerwijderInstelcode();
         }
-        if (!accountsAan) MaakInstelcodeAlsOntbreekt();
-        else VerwijderInstelcode();
         BeveiligBestand(db);
     }
 
     public bool AccountsAan => accountsAan;
+
+    public void ZetAccountsAan(bool aan)
+    {
+        lock (eersteSlot)
+        {
+            if (aan)
+            {
+                using var c = Open();
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = "SELECT EXISTS(SELECT 1 FROM gebruikers WHERE rol='beheerder')";
+                if (Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture) == 0)
+                    throw new InvalidOperationException("Maak eerst een beheerdersaccount aan.");
+            }
+            BewaarModus(aan);
+            accountsAan = aan;
+        }
+    }
+
+    private void BewaarModus(bool aan)
+    {
+        var tijdelijk = modusPad + ".nieuw";
+        File.WriteAllText(tijdelijk, aan ? "meerdere" : "een");
+        File.Move(tijdelijk, modusPad, overwrite: true);
+        BeveiligBestand(modusPad);
+    }
 
     public SqliteConnection Open()
     {
@@ -166,6 +196,7 @@ public sealed class GebruikersOpslag
             BewaarIds(c, tx, gebruiker.Id, bewaardeSpots);
             tx.Commit();
             accountsAan = true;
+            BewaarModus(true);
             VerwijderInstelcode();
             return new(gebruiker, null);
         }
@@ -400,6 +431,14 @@ public sealed class GebruikersOpslag
         cmd.CommandText = "DELETE FROM sessies WHERE hash=$h"; cmd.Parameters.AddWithValue("$h", hash); cmd.ExecuteNonQuery();
     }
 
+    public void SluitAlleSessies()
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "DELETE FROM sessies";
+        cmd.ExecuteNonQuery();
+    }
+
     public ApiSleutelEenmalig NieuweApiSleutel(long gebruikerId, string? naam, string? scope = null)
     {
         var label = string.IsNullOrWhiteSpace(naam) ? "Externe speler" : naam.Trim();
@@ -620,7 +659,7 @@ public sealed class GebruikersOpslag
             pref.Parameters.AddWithValue("$r", JsonSerializer.Serialize(g.Release, ServerJson.Default.ReleaseVoorkeur)); pref.ExecuteNonQuery();
             BewaarIds(c, tx, g.Id, g.Bewaard ?? []);
         }
-        tx.Commit(); accountsAan = true; VerwijderInstelcode();
+        tx.Commit(); ZetAccountsAan(true); VerwijderInstelcode();
     }
 
     private void MaakInstelcodeAlsOntbreekt()

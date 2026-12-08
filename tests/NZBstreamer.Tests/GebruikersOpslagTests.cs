@@ -172,6 +172,34 @@ public sealed class GebruikersOpslagTests
     }
 
     [Test]
+    public void ModusEenGebruiker_BewaartAccountsEnIsPersistent()
+    {
+        var map = Path.Combine(Path.GetTempPath(), "nzbstreamer-modus-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var opslag = new GebruikersOpslag(map);
+            var admin = opslag.EersteGebruiker("beheer", "een-lang-wachtwoord", IPAddress.Loopback, null, [], new ReleaseVoorkeur()).Gebruiker!;
+            opslag.VoegToe("kijker", "nog-een-lang-wachtwoord", "gebruiker");
+            opslag.ZetAccountsAan(false);
+
+            var opnieuw = new GebruikersOpslag(map);
+            Assert.Multiple(() =>
+            {
+                Assert.That(opnieuw.AccountsAan, Is.False);
+                Assert.That(opnieuw.LijstGebruikers(), Has.Count.EqualTo(2));
+                Assert.That(opnieuw.Aanmelden("beheer", "een-lang-wachtwoord", IPAddress.Loopback).Gebruiker?.Id, Is.EqualTo(admin.Id));
+            });
+            opnieuw.ZetAccountsAan(true);
+            Assert.That(new GebruikersOpslag(map).AccountsAan, Is.True);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            if (Directory.Exists(map)) Directory.Delete(map, true);
+        }
+    }
+
+    [Test]
     public void AccountgegevensKunnenAlleenAlsVersleuteldeExportInhoudWordenOvergedragen()
     {
         var bron = Path.Combine(Path.GetTempPath(), "nzbstreamer-export-bron-" + Guid.NewGuid().ToString("N"));
