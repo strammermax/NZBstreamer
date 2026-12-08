@@ -49,6 +49,7 @@ try {
     Push-Location $werk
     try {
         npm ci --prefix web --no-audit --no-fund
+        npm run lint --prefix web
         npm run build --prefix web
         dotnet test -c Release --nologo
         $app = Join-Path $werk 'uit'

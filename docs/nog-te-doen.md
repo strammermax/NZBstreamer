@@ -72,6 +72,9 @@ voor Linux x64/arm64 en Windows (zip), de plugins als losse ZIP's, en een Docker
 - [ ] Linux: alleen de webclient, op een andere machine dan de server (webbestanden + webserver die `/api` doorstuurt naar het instelbare serveradres; ook streamen met Range en aanmelden moeten werken).
 - [ ] Windows MSI: keuze uit (1) alles in één exe, of (2) server als service met een tray-programma om te starten en stoppen; plus (3) plugins kiezen, of (4) alleen een client-exe voor een server op een andere pc. Zie `opdrachten/059-msi-en-tray.md`.
 
+- [ ] Webtests terugbrengen: sinds de nieuwe opmaak heeft `web/` geen tests meer (eerder ruim 140); daarna in `release.ps1`, CI en `release.yml` meenemen.
+- [ ] `release.yml` draait geen tests vóór het uitbrengen (opdracht 061).
+
 ## Vóór openbaar maken
 
 - [ ] Licentie, bijdragegids, opruimen.
