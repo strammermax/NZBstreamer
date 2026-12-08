@@ -8,7 +8,24 @@ install -d /opt/nzbstreamer
 install -m 755 "$bron/nzbstreamer" /opt/nzbstreamer/nzbstreamer
 install -m 644 "$bron/appsettings.json" /opt/nzbstreamer/appsettings.json
 install -m 644 "$(dirname "$0")/nzbstreamer.service" /etc/systemd/system/nzbstreamer.service
+nieuwe_installatie=0
+if [ ! -f /var/lib/nzbstreamer/settings.json ] && [ ! -f /var/lib/nzbstreamer/gebruikers.db ]; then nieuwe_installatie=1; fi
 systemctl daemon-reload
 systemctl enable --now nzbstreamer
 systemctl restart nzbstreamer
+if [ -t 0 ] && [ "$nieuwe_installatie" -eq 1 ]; then
+  printf "Wil je NZBstreamer nu instellen? [j/N] "
+  IFS= read -r antwoord || antwoord=""
+  case "$antwoord" in
+    j|J|ja|JA)
+      systemctl stop nzbstreamer
+      if runuser -u nzbstreamer -- /opt/nzbstreamer/nzbstreamer --wizard --Data /var/lib/nzbstreamer; then
+        systemctl start nzbstreamer
+      else
+        echo "De wizard is niet afgerond; je kunt hem later uitvoeren met: systemctl stop nzbstreamer && runuser -u nzbstreamer -- /opt/nzbstreamer/nzbstreamer --wizard --Data /var/lib/nzbstreamer && systemctl start nzbstreamer"
+        systemctl start nzbstreamer
+      fi
+      ;;
+  esac
+fi
 echo "NZBstreamer draait op poort 8100"

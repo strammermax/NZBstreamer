@@ -278,7 +278,24 @@ app.MapGet("/api/aanmelden/status", (HttpContext ctx, GebruikersOpslag opslag) =
     return new GebruikersStatus(opslag.AccountsAan, g is not null, g?.Gebruiker.Naam, g?.Gebruiker.Rol);
 });
 app.MapGet("/api/instellen/status", (GebruikersOpslag opslag, InstellingenOpslag instellingen) =>
-    Results.Json(new InstallatieStatus(!opslag.AccountsAan && !instellingen.HeeftBestaandeInstellingen, opslag.AccountsAan), ServerJson.Default.InstallatieStatus));
+{
+    var pad = Path.Combine(data, "installatie-wizard-open");
+    var legeInstallatie = !opslag.AccountsAan && !instellingen.HeeftBestaandeInstellingen;
+    if (legeInstallatie && !File.Exists(pad)) File.WriteAllText(pad, "");
+    return Results.Json(new InstallatieStatus(File.Exists(pad) || legeInstallatie, opslag.AccountsAan), ServerJson.Default.InstallatieStatus);
+});
+app.MapPost("/api/instellen/start", (HttpContext ctx) =>
+{
+    File.WriteAllText(Path.Combine(data, "installatie-wizard-open"), "");
+    return Results.NoContent();
+});
+app.MapPost("/api/instellen/voltooien", (HttpContext ctx, GebruikersOpslag opslag) =>
+{
+    if (opslag.AccountsAan && (ctx.Items[GebruikersOpslag.ContextSleutel] as GebruikerSessie)?.Gebruiker.Rol != "beheerder") return Results.Forbid();
+    try { File.Delete(Path.Combine(data, "installatie-wizard-open")); }
+    catch (IOException) { return Results.Problem("De wizardstatus kon niet worden opgeslagen.", statusCode: 500); }
+    return Results.NoContent();
+});
 app.MapPost("/api/aanmelden", (AanmeldVerzoek v, HttpContext ctx, GebruikersOpslag opslag) =>
 {
     var r = opslag.Aanmelden(v.Naam, v.Wachtwoord, ctx.Connection.RemoteIpAddress);
@@ -776,7 +793,8 @@ app.MapGet("/api/instellingen/downloadmap", (InstellingenOpslag opslag) =>
 });
 app.MapPut("/api/instellingen/downloadmap", (DownloadMapWijziging w, InstellingenOpslag opslag, DownloadBeheer downloads) =>
 {
-    string? pad = null;
+    var huidig = opslag.LeesInstellingen();
+    string? pad = w.Wissen ? null : string.IsNullOrWhiteSpace(w.Map) ? huidig.DownloadMap : null;
     if (!string.IsNullOrWhiteSpace(w.Map))
     {
         try { pad = Path.GetFullPath(w.Map.Trim()); }
@@ -787,7 +805,7 @@ app.MapPut("/api/instellingen/downloadmap", (DownloadMapWijziging w, Instellinge
     try { if (pad is not null) Directory.CreateDirectory(pad); downloads.ZetDownloadMap(pad); }
     catch (InvalidOperationException e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 409); }
     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Results.Json(new Melding("NZBstreamer kan niet naar de gekozen downloadmap schrijven."), ServerJson.Default.Melding, statusCode: 400); }
-    opslag.Bewaar(opslag.LeesInstellingen() with { DownloadMap = pad }, opslag.LeesGeheimen());
+    opslag.Bewaar(huidig with { DownloadMap = pad }, opslag.LeesGeheimen());
     return Results.Json(new DownloadMapDto(pad, pad is not null), ServerJson.Default.DownloadMapDto);
 });
 app.MapPut("/api/instellingen/sabnzbd", (SabnzbdWijziging w, InstellingenOpslag opslag) =>
@@ -1424,7 +1442,7 @@ public sealed record BlacklistDto(string Url, int Aantal, DateTimeOffset? Bijgew
 public sealed record BlacklistWijziging(string? Url);
 public sealed record SabnzbdDto(string Url, bool SleutelIngesteld, bool Aan);
 public sealed record DownloadMapDto(string? Map, bool EigenMap);
-public sealed record DownloadMapWijziging(string? Map);
+public sealed record DownloadMapWijziging(string? Map, bool Wissen = false);
 public sealed record SabnzbdWijziging(string? Url, string? ApiSleutel, bool SleutelWissen = false, bool? Aan = null);
 public sealed record SabnzbdPluginInstellingen(string Url, string ApiSleutel, string Categorie);
 public sealed record InfoVerzoek(List<string>? Ids);
@@ -1530,6 +1548,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(GebruikersStatus))]
 [JsonSerializable(typeof(InstallatieStatus))]
 [JsonSerializable(typeof(DownloadMapDto))]
+[JsonSerializable(typeof(DownloadMapWijziging))]
 [JsonSerializable(typeof(GebruikerAanmaak))]
 [JsonSerializable(typeof(GebruikerWijziging))]
 [JsonSerializable(typeof(GebruikerInfo))]

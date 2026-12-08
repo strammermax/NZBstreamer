@@ -82,21 +82,26 @@ public class ServerTests
     public async Task InstallatieStatus_IsAlleenNodigBijNieuweLegeInstallatie()
     {
         var data = Directory.CreateTempSubdirectory("wizard-status-").FullName;
+        var bestaandData = Directory.CreateTempSubdirectory("wizard-existing-status-").FullName;
         try
         {
             await using var fabriek = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("Data", data).UseSetting("SpotSyncMinuten", "0"));
             using var client = fabriek.CreateClient();
             var leeg = await client.GetFromJsonAsync<InstallatieStatus>("/api/instellen/status");
             Assert.That(leeg?.Nodig, Is.True);
-            var opslag = new InstellingenOpslag(data);
+            Assert.That(File.Exists(Path.Combine(data, "installatie-wizard-open")), Is.True);
+            var opslag = new InstellingenOpslag(bestaandData);
             opslag.Bewaar(Instellingen.Standaard, new Geheimen());
-            var bestaand = await client.GetFromJsonAsync<InstallatieStatus>("/api/instellen/status");
+            await using var bestaandFabriek = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("Data", bestaandData).UseSetting("SpotSyncMinuten", "0"));
+            using var bestaandClient = bestaandFabriek.CreateClient();
+            var bestaand = await bestaandClient.GetFromJsonAsync<InstallatieStatus>("/api/instellen/status");
             Assert.That(bestaand?.Nodig, Is.False);
         }
         finally
         {
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             Directory.Delete(data, true);
+            Directory.Delete(bestaandData, true);
         }
     }
 
@@ -110,15 +115,53 @@ public class ServerTests
             await using var fabriek = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("Data", data).UseSetting("SpotSyncMinuten", "0"));
             using var client = fabriek.CreateClient();
             using var save = await client.PutAsJsonAsync("/api/instellingen/downloadmap", new { map = gekozen });
+            using var leeg = await client.PutAsJsonAsync("/api/instellingen/downloadmap", new { map = (string?)null });
             var status = await client.GetFromJsonAsync<DownloadMapStatus>("/api/instellingen/downloadmap");
             var manager = fabriek.Services.GetRequiredService<DownloadBeheer>();
             Assert.Multiple(() =>
             {
                 Assert.That(save.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+                Assert.That(leeg.StatusCode, Is.EqualTo(HttpStatusCode.OK));
                 Assert.That(status?.EigenMap, Is.True);
                 Assert.That(status?.Map, Is.EqualTo(Path.GetFullPath(gekozen)));
                 Assert.That(Directory.Exists(gekozen), Is.True);
                 Assert.That(manager.DownloadMap, Is.EqualTo(Path.GetFullPath(gekozen)));
+            });
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(data, true);
+        }
+    }
+
+    [Test]
+    public async Task WizardKanAlleenDoorBeheerderOpnieuwGestartEnAfgerondWorden()
+    {
+        var data = Directory.CreateTempSubdirectory("wizard-repeat-").FullName;
+        try
+        {
+            var users = new GebruikersOpslag(data);
+            users.EersteGebruiker("beheer", "beheer-wachtwoord-lang", IPAddress.Loopback, null, [], new ReleaseVoorkeur());
+            users.VoegToe("kijker", "kijker-wachtwoord-lang", "gebruiker");
+            await using var fabriek = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("Data", data).UseSetting("SpotSyncMinuten", "0"));
+            using var admin = fabriek.CreateClient();
+            using var kijker = fabriek.CreateClient();
+            await admin.PostAsJsonAsync("/api/aanmelden", new { naam = "beheer", wachtwoord = "beheer-wachtwoord-lang" });
+            await kijker.PostAsJsonAsync("/api/aanmelden", new { naam = "kijker", wachtwoord = "kijker-wachtwoord-lang" });
+
+            using var geweigerd = await kijker.PostAsync("/api/instellen/start", content: null);
+            using var gestart = await admin.PostAsync("/api/instellen/start", content: null);
+            var status = await admin.GetFromJsonAsync<InstallatieStatus>("/api/instellen/status");
+            using var afgerond = await admin.PostAsync("/api/instellen/voltooien", content: null);
+            var klaar = await admin.GetFromJsonAsync<InstallatieStatus>("/api/instellen/status");
+            Assert.Multiple(() =>
+            {
+                Assert.That(geweigerd.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+                Assert.That(gestart.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+                Assert.That(status?.Nodig, Is.True);
+                Assert.That(afgerond.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+                Assert.That(klaar?.Nodig, Is.False);
             });
         }
         finally

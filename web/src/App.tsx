@@ -29,9 +29,9 @@ const App = () => {
   // Server onbereikbaar: één rustig scherm. Niet terug naar de lader, anders bouwt de pagina zich eindeloos opnieuw op.
   if (!status.data && status.errorUpdateCount > 0) return <GeenServer opnieuw={() => void status.refetch()} />
   if (status.isPending) return <Loader height="100vh" />
-  if (installatie.data?.nodig) return <InstallatieWizard />
   // Zijn er accounts en is niemand aangemeld, dan eerst aanmelden.
   if (status.data?.accountsAan && !status.data.aangemeld) return <Navigate to="/auth/login" replace />
+  if (installatie.data?.nodig) return <InstallatieWizard />
   return scherm
 }
 

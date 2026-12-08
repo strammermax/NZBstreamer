@@ -1,4 +1,3 @@
-using System.Text;
 using NZBstreamer.Core.Instellingen;
 using NZBstreamer.Server;
 
@@ -12,10 +11,11 @@ public class InstallatieWizardTests
         var data = Directory.CreateTempSubdirectory("wizard-console-").FullName;
         try
         {
-            var geheimen = new Queue<string>(["beheer-wachtwoord-lang", "tmdb-geheim"]);
+            var geheimen = new Queue<string>(["beheer-wachtwoord-lang", "tmdb-geheim", ""]);
             var uitvoer = new StringWriter();
             var wizard = new InstallatieWizard(new StringReader("2\nbeheer\n\n\n\n\n\n\n"), uitvoer,
-                () => geheimen.Dequeue(), (_, _) => throw new AssertionException("Lege nieuwsserver mag geen verbindingstest doen."));
+                () => geheimen.Dequeue(), (_, _) => throw new AssertionException("Lege nieuwsserver mag geen verbindingstest doen."),
+                (_, _) => Task.FromResult(true), (_, _) => Task.FromResult(true));
 
             Assert.That(await wizard.UitvoerenAsync(data), Is.Zero);
             Assert.Multiple(() =>
@@ -48,5 +48,30 @@ public class InstallatieWizardTests
             Assert.That(opslag.LeesGeheimen().NewsWachtwoord, Is.EqualTo("bewaard"));
         }
         finally { Directory.Delete(data, true); }
+    }
+
+    [Test]
+    public async Task ConsoleWizard_SlaatGeenOngeldigeMetadatasleutelOp()
+    {
+        var data = Directory.CreateTempSubdirectory("wizard-invalid-key-").FullName;
+        try
+        {
+            var uitvoer = new StringWriter();
+            var wizard = new InstallatieWizard(new StringReader("1\n\n\n\n\n\n\n"), uitvoer,
+                () => "geheim-test", (_, _) => throw new AssertionException("Lege nieuwsserver mag geen verbindingstest doen."),
+                (_, _) => Task.FromResult(false));
+
+            Assert.That(await wizard.UitvoerenAsync(data), Is.EqualTo(3));
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.Exists(Path.Combine(data, "settings.json")), Is.False);
+                Assert.That(uitvoer.ToString(), Does.Not.Contain("geheim-test"));
+            });
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(data, true);
+        }
     }
 }

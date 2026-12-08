@@ -16,6 +16,7 @@ import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur } from '../../onderdel
 import Filterprofielen from './Filterprofielen'
 import Onderhoud from './Onderhoud'
 import WensMeldingen from './WensMeldingen'
+import { useAanmelding } from '../../onderdelen/aanmelding'
 
 const queryKey = ['instellingen', 'verbindingen'] as const
 const getalvelden = [
@@ -94,6 +95,16 @@ const naam = (tab: InstellingenTab) => INSTELLINGEN_TABS.find(([id]) => id === t
 
 export function Instellingen() {
   const cache = useQueryClient()
+  const aanmelding = useAanmelding()
+  const wizardStart = useMutation({
+    mutationFn: api.installatieWizardStarten,
+    onSuccess: () => {
+      sessionStorage.removeItem('nzbstreamer-wizard-step')
+      sessionStorage.removeItem('nzbstreamer-wizard-modus')
+      cache.setQueryData(['installatie-status'], { nodig: true, accountsAan: aanmelding.data?.accountsAan ?? false })
+      window.location.hash = '#/'
+    },
+  })
   const tab = useSyncExternalStore(abonneer, gekozenTab)
   const query = useQuery({
     queryKey,
@@ -140,6 +151,7 @@ export function Instellingen() {
       <div className={`alert alert-success border-0 border-start border-4 border-success bg-success bg-opacity-10 text-body ${styles.intro}`}>
         <p className="mb-1">{INTRO[tab][0]}</p>
         <p className="mb-0"><strong>Waarom:</strong> {INTRO[tab][1]}</p>
+        {(aanmelding.data?.rol === 'beheerder' || aanmelding.data?.accountsAan === false) && <div className="mt-3"><button className="btn btn-sm btn-outline-primary" type="button" disabled={wizardStart.isPending} onClick={() => wizardStart.mutate()}>{wizardStart.isPending ? 'Wizard starten…' : 'Wizard opnieuw starten'}</button>{wizardStart.error && <p className="small text-danger mt-2 mb-0" role="alert">{wizardStart.error instanceof Error ? wizardStart.error.message : 'Wizard starten is mislukt.'}</p>}</div>}
       </div>
       {tab === 'verbindingen' && <section id="verbindingen-paneel" aria-label={naam('verbindingen')} className={styles.paneel}>
         {query.isPending && <p role="status">Verbindingen laden…</p>}

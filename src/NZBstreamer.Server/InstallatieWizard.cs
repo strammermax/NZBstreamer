@@ -10,14 +10,20 @@ public sealed class InstallatieWizard
     private readonly TextWriter uitvoer;
     private readonly Func<string> leesGeheim;
     private readonly Func<VerbindingInstellingen, string?, Task<TestUitslag>> testVerbinding;
+    private readonly Func<string, string?, Task<bool>> testTmdbSleutel;
+    private readonly Func<string, string?, Task<bool>> testMdbListSleutel;
 
     public InstallatieWizard(TextReader invoer, TextWriter uitvoer, Func<string>? leesGeheim = null,
-        Func<VerbindingInstellingen, string?, Task<TestUitslag>>? testVerbinding = null)
+        Func<VerbindingInstellingen, string?, Task<TestUitslag>>? testVerbinding = null,
+        Func<string, string?, Task<bool>>? testTmdbSleutel = null,
+        Func<string, string?, Task<bool>>? testMdbListSleutel = null)
     {
         this.invoer = invoer;
         this.uitvoer = uitvoer;
         this.leesGeheim = leesGeheim ?? LeesGeheimVanConsole;
         this.testVerbinding = testVerbinding ?? ((v, w) => Verbindingen.TestAsync(v, w));
+        this.testTmdbSleutel = testTmdbSleutel ?? TestTmdbSleutelAsync;
+        this.testMdbListSleutel = testMdbListSleutel ?? TestMdbListSleutelAsync;
     }
 
     public async Task<int> UitvoerenAsync(string dataMap)
@@ -66,11 +72,20 @@ public sealed class InstallatieWizard
         var dagenTekst = Vraag("Hoeveel dagen spots ophalen? [30, leeg = providerretentie]: ");
         int? dagen = int.TryParse(dagenTekst, out var dagGetal) && dagGetal > 0 ? Math.Clamp(dagGetal, 1, 3650) : null;
         var tmdb = LeegNaarNull(VraagGeheim("TMDB-sleutel (optioneel, invoer wordt verborgen): "));
-        uitvoer.WriteLine("Downloads en plugins kunnen na de eerste start bij Instellingen en Plugins worden ingesteld.");
-        uitvoer.WriteLine("Downloads komen standaard in de datamap; SABnzbd en plugins stel je na de start in.");
+        if (tmdb is not null && !await testTmdbSleutel(dataMap, tmdb)) { uitvoer.WriteLine("TMDB-sleuteltest mislukt; de wizard heeft niets opgeslagen."); return 3; }
+        var mdbList = LeegNaarNull(VraagGeheim("MDBList-sleutel (optioneel, invoer wordt verborgen): "));
+        if (mdbList is not null && !await testMdbListSleutel(dataMap, mdbList)) { uitvoer.WriteLine("MDBList-sleuteltest mislukt; de wizard heeft niets opgeslagen."); return 3; }
+        var mapInvoer = Vraag("Downloadmap [leeg = map in de datamap]: ");
+        string? downloadMap = null;
+        if (!string.IsNullOrWhiteSpace(mapInvoer))
+        {
+            downloadMap = Path.GetFullPath(mapInvoer.Trim());
+            Directory.CreateDirectory(downloadMap);
+        }
+        uitvoer.WriteLine("Pluginpakketten kun je na de eerste start via Plugins installeren.");
 
         opslag.Bewaar(new Instellingen(verbinding, Achtergrond: new AchtergrondInstellingen(dagen),
-            Sabnzbd: new SabnzbdInstellingen(), Bijnaam: "Anoniem"), geheimen with { TmdbSleutel = tmdb });
+            Sabnzbd: new SabnzbdInstellingen(), Bijnaam: "Anoniem", DownloadMap: downloadMap), geheimen with { TmdbSleutel = tmdb, CijferSleutel = mdbList });
         if (meerdere)
         {
             var resultaat = gebruikers.EersteGebruiker(naam!, wachtwoord!, System.Net.IPAddress.Loopback, null, [], new ReleaseVoorkeur());
@@ -107,4 +122,17 @@ public sealed class InstallatieWizard
 
     private static int Getal(string tekst, int standaard) => int.TryParse(tekst, out var waarde) ? waarde : standaard;
     private static string? LeegNaarNull(string tekst) => string.IsNullOrWhiteSpace(tekst) ? null : tekst.Trim();
+
+    private static async Task<bool> TestTmdbSleutelAsync(string dataMap, string? sleutel)
+    {
+        using var tmdb = new NZBstreamer.Core.Metadata.Tmdb(Path.Combine(dataMap, "metadata"), () => sleutel, () => "nl-NL");
+        try { await tmdb.TestAsync(); return true; }
+        catch (Exception e) when (e is NZBstreamer.Core.Metadata.TmdbFout or HttpRequestException or TaskCanceledException) { return false; }
+    }
+
+    private static async Task<bool> TestMdbListSleutelAsync(string dataMap, string? sleutel)
+    {
+        using var ratings = new MdbListRatings(Path.Combine(dataMap, "metadata"), () => sleutel);
+        return await ratings.TestSleutelAsync(sleutel);
+    }
 }

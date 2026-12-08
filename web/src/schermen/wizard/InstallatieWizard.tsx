@@ -1,13 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { haal } from '@/api/client'
+import type { AchtergrondInstellingen } from '@/api/typen'
 import { verbindingenApi, type VerbindingenWijziging } from '@/api/verbindingen'
 import { aanmelden, eersteAccount } from '@/onderdelen/aanmelding'
 
 const InstallatieWizard = () => {
   const cache = useQueryClient()
-  const [stap, zetStap] = useState(0)
-  const [modus, zetModus] = useState<'een' | 'meerdere'>('een')
+  const [stap, zetStap] = useState(() => Math.min(6, Math.max(0, Number(sessionStorage.getItem('nzbstreamer-wizard-step')) || 0)))
+  const [modus, zetModus] = useState<'een' | 'meerdere'>(() => sessionStorage.getItem('nzbstreamer-wizard-modus') === 'meerdere' ? 'meerdere' : 'een')
   const [naam, zetNaam] = useState('')
   const [wachtwoord, zetWachtwoord] = useState('')
   const [code, zetCode] = useState('')
@@ -18,6 +19,8 @@ const InstallatieWizard = () => {
   const [newsWachtwoord, zetNewsWachtwoord] = useState('')
   const [verbindingen, zetVerbindingen] = useState(8)
   const [dagen, zetDagen] = useState('30')
+  const [achtergrond, zetAchtergrond] = useState<AchtergrondInstellingen>({ periodeDagen: 30, afbeeldingen: false, beschrijvingen: false, reacties: false, syncMinuten: 5 })
+  const [achtergrondGereed, zetAchtergrondGereed] = useState(false)
   const [tmdb, zetTmdb] = useState('')
   const [mdbListSleutel, zetMdbListSleutel] = useState('')
   const [tmdbTestOk, zetTmdbTestOk] = useState(false)
@@ -30,6 +33,29 @@ const InstallatieWizard = () => {
   const [bezig, zetBezig] = useState(false)
   const [testOk, zetTestOk] = useState(false)
   const [adminGemaakt, zetAdminGemaakt] = useState(false)
+
+  useEffect(() => { sessionStorage.setItem('nzbstreamer-wizard-step', String(stap)) }, [stap])
+  useEffect(() => { sessionStorage.setItem('nzbstreamer-wizard-modus', modus) }, [modus])
+  useEffect(() => {
+    void haal<AchtergrondInstellingen>('/api/instellingen/achtergrond').then(instellingen => {
+      zetAchtergrond(instellingen)
+      zetDagen(instellingen.periodeDagen === null ? '' : String(instellingen.periodeDagen))
+    }).catch(() => undefined).finally(() => zetAchtergrondGereed(true))
+  }, [])
+
+  const bewaarSpots = () => haal<void>('/api/instellingen/achtergrond', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...achtergrond, periodeDagen: dagen.trim() ? Math.max(1, Number(dagen)) : null }) })
+
+  const afronden = async () => {
+    zetBezig(true)
+    try {
+      await haal<void>('/api/instellen/voltooien', { method: 'POST' })
+      sessionStorage.removeItem('nzbstreamer-wizard-step')
+      sessionStorage.removeItem('nzbstreamer-wizard-modus')
+      cache.setQueryData(['installatie-status'], { nodig: false, accountsAan: modus === 'meerdere' })
+      window.location.hash = '#/'
+    } catch (fout) { zetMelding(fout instanceof Error ? fout.message : 'Afronden is mislukt.') }
+    finally { zetBezig(false) }
+  }
 
   const verder = async () => {
     zetMelding('')
@@ -53,7 +79,7 @@ const InstallatieWizard = () => {
       if (stap === 3) {
         if (tmdb.trim() && !tmdbTestOk) throw new Error('Test eerst de TMDB-sleutel of sla deze stap over.')
         if (mdbListSleutel.trim() && !mdbListTestOk) throw new Error('Test eerst de MDBList-sleutel of sla deze stap over.')
-        await haal<void>('/api/instellingen/achtergrond', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ periodeDagen: dagen.trim() ? Math.max(1, Number(dagen)) : null, afbeeldingen: false, beschrijvingen: false, reacties: false, syncMinuten: 5 }) })
+        await bewaarSpots()
         if (tmdb.trim() || mdbListSleutel.trim()) await haal<void>('/api/instellingen/metadata', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aan: true, taal: 'nl-NL', sleutel: tmdb.trim() || null, cijferSleutel: mdbListSleutel.trim() || null }) })
         zetTmdb('')
         zetMdbListSleutel('')
@@ -115,7 +141,7 @@ const InstallatieWizard = () => {
       zetBezig(true)
       zetMelding('')
       try {
-        await haal<void>('/api/instellingen/achtergrond', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ periodeDagen: dagen.trim() ? Math.max(1, Number(dagen)) : null, afbeeldingen: false, beschrijvingen: false, reacties: false, syncMinuten: 5 }) })
+        await bewaarSpots()
         zetStap(4)
       } catch (fout) { zetMelding(fout instanceof Error ? fout.message : 'Opslaan is mislukt.') }
       finally { zetBezig(false) }
@@ -164,8 +190,9 @@ const InstallatieWizard = () => {
       <label className="form-label" htmlFor="wizard-sab-sleutel">SABnzbd API-sleutel</label><input id="wizard-sab-sleutel" className={velden} type="password" autoComplete="new-password" value={sabSleutel} onChange={e => { zetSabSleutel(e.target.value); zetSabTestOk(false) }} />
       <button className="btn btn-outline-primary" type="button" disabled={bezig || !sabUrl.trim() || !sabSleutel.trim()} onClick={() => void testSab()}>Test SABnzbd</button></>}
     {stap === 5 && <><h2 className="h5">Plugins</h2><p>Pluginpakketten worden apart meegeleverd. Installeer en stel ze na de wizard in via Plugins; de geselecteerde plugins zijn daar te controleren.</p></>}
-    {stap === 6 && <><h2 className="h5">Klaar</h2><p>De ingevulde basis is opgeslagen. Bibliotheek, downloadmap en plugins kun je later bij Instellingen en Plugins invullen.</p><button className="btn btn-primary" type="button" onClick={() => { cache.setQueryData(['installatie-status'], { nodig: false, accountsAan: modus === 'meerdere' }); window.location.hash = '#/' }}>Naar NZBstreamer</button></>}
-    {stap < 6 && <div className="d-flex gap-2 mt-4">{stap > 0 && <button className="btn btn-outline-secondary" type="button" disabled={bezig} onClick={() => zetStap(s => s - 1)}>Terug</button>}<button className="btn btn-primary" type="button" disabled={bezig || (stap === 1 && modus === 'meerdere' && !adminGemaakt && (!naam.trim() || wachtwoord.length < 10)) || (stap === 4 && Boolean(sabUrl.trim()) && !sabTestOk)} onClick={() => void verder()}>{bezig ? 'Even wachten…' : stap === 1 && modus === 'meerdere' && !adminGemaakt ? 'Account maken en verder' : 'Verder'}</button>{stap >= 2 && stap < 6 && <button className="btn btn-outline-secondary" type="button" disabled={bezig} onClick={() => void overslaan()}>Overslaan</button>}</div>}
+    {stap === 6 && <><h2 className="h5">Klaar</h2><p>De ingevulde basis is opgeslagen. Bibliotheek en plugins kun je later bij Instellingen en Plugins invullen.</p><button className="btn btn-primary" type="button" disabled={bezig} onClick={() => void afronden()}>{bezig ? 'Even wachten…' : 'Naar NZBstreamer'}</button></>}
+    {stap === 3 && !achtergrondGereed && <p role="status">Bestaande spotinstellingen laden…</p>}
+    {stap < 6 && <div className="d-flex gap-2 mt-4">{stap > 0 && <button className="btn btn-outline-secondary" type="button" disabled={bezig} onClick={() => zetStap(s => s - 1)}>Terug</button>}<button className="btn btn-primary" type="button" disabled={bezig || (stap === 1 && modus === 'meerdere' && !adminGemaakt && (!naam.trim() || wachtwoord.length < 10)) || (stap === 3 && !achtergrondGereed) || (stap === 4 && Boolean(sabUrl.trim()) && !sabTestOk)} onClick={() => void verder()}>{bezig ? 'Even wachten…' : stap === 1 && modus === 'meerdere' && !adminGemaakt ? 'Account maken en verder' : 'Verder'}</button>{stap >= 2 && stap < 6 && <button className="btn btn-outline-secondary" type="button" disabled={bezig || (stap === 3 && !achtergrondGereed)} onClick={() => void overslaan()}>Overslaan</button>}</div>}
   </main>
 }
 
