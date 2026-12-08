@@ -23,8 +23,8 @@ ZO BEGIN JE
      bijvoorbeeld  C:\NZBstreamer. (Niet in "Program Files".)
   2. Dubbelklik op  nzbstreamer.exe. Er opent een zwart venster. Laat dat open
      staan: sluit je het, dan stopt NZBstreamer.
-  3. Open je browser en ga naar  http://localhost:5000
-     (staat er in het zwarte venster een ander adres, gebruik dan dat).
+  3. Open je browser en ga naar  http://localhost:8100
+     (in het zwarte venster staat "0.0.0.0:8100"; typ in je browser altijd localhost).
   4. Ga naar Instellingen, vul de gegevens van je nieuwsserver in en klik op Testen.
   5. Haal de spots op. Daarna kun je zoeken en kijken.
 
