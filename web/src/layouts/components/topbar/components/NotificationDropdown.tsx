@@ -63,12 +63,18 @@ const NotificationDropdown = () => {
     }
     vorigeMeldingen.current = new Set([...alle.map(m => m.id), ...(vorig ?? [])].slice(0, 100))
   }, [q.data, instellingen.wensen, alle])
-  const zetInstelling = async (sleutel: 'nieuweSpots' | 'wensen', aan: boolean) => {
-    try { if (aan && !await vraagBrowserMeldingToestemming()) return } catch { return }
+  const bewaarInstelling = (sleutel: 'nieuweSpots' | 'wensen', aan: boolean) => {
     setInstellingen(huidig => {
       const nieuw = { ...huidig, [sleutel]: aan }
       schrijfBrowserMeldingInstellingen(nieuw)
       return nieuw
+    })
+  }
+  const zetInstelling = (sleutel: 'nieuweSpots' | 'wensen', aan: boolean) => {
+    if (!aan) { bewaarInstelling(sleutel, false); return }
+    // Roep requestPermission direct vanuit de click-handler aan: browsers eisen een user gesture.
+    void vraagBrowserMeldingToestemming().then(toegestaan => {
+      if (toegestaan) bewaarInstelling(sleutel, true)
     })
   }
   return (

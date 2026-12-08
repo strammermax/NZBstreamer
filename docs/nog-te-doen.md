@@ -34,7 +34,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 - [x] `PVA-verolg.md` en `funct-verschillend.md` bijgewerkt op 8 december.
 
 - [x] Wizard bij de eerste keer, als webversie en consoleversie (LXC-script): `opdrachten/060-eerste-keer-wizard.md`. Providerkeuzelijst en catalogusbron/ondertekening blijven open.
-- [ ] Schakelaars "Nieuwe spots"/"Gevonden wensen" onder Bureaubladmeldingen (meldingen-belletje, `NotificationDropdown.tsx`) bewegen niet in de UI. Vermoeden: `vraagBrowserMeldingToestemming()` verliest de user-gesture-context doordat hij in een async handler na een `await` wordt aangeroepen, waardoor de controlled checkbox nooit van state wisselt.
+- [x] Schakelaars "Nieuwe spots"/"Gevonden wensen" werken: uitzetten slaat direct op; inschakelen vraagt toestemming rechtstreeks vanuit de klik-handler.
 - [ ] Titelpagina "Cast en regie" (`CastEnMeer.tsx`?): layout/plaatsing klopt niet, zie screenshot van de eigenaar (8 december) — nader te bekijken wat er precies mis is.
 - [ ] Detailpagina: de poster bovenin moet versleepbaar zijn zoals de andere panelen (eigenaar, 8 december).
 - [ ] Detailpagina: geen witruimte tussen het posterpaneel en "Reacties"-paneel eronder; vermoedelijk de footer van het poster-paneel (eigenaar, 8 december).
