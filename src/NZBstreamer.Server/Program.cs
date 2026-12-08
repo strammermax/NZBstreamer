@@ -152,6 +152,16 @@ app.Use(async (ctx, next) =>
     finally { if (sessie.SessieHash is not null) System.Security.Cryptography.CryptographicOperations.ZeroMemory(sessie.SessieHash); }
 });
 
+app.UseSwaggerUI(o =>
+{
+    o.RoutePrefix = "api/docs";
+    o.SwaggerEndpoint("/api/openapi.json", "NZBstreamer API");
+    o.DocumentTitle = "NZBstreamer API";
+    o.IndexStream = () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""
+        <!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NZBstreamer API</title><link rel="stylesheet" href="./swagger-ui.css"></head><body><div id="swagger-ui"></div><script src="./swagger-ui-bundle.js"></script><script src="./swagger-ui-standalone-preset.js"></script><script>window.onload=()=>{window.ui=SwaggerUIBundle({url:"/api/openapi.json",dom_id:"#swagger-ui",deepLinking:true,presets:[SwaggerUIBundle.presets.apis,SwaggerUIStandalonePreset],plugins:[SwaggerUIBundle.plugins.DownloadUrl],layout:"StandaloneLayout",validatorUrl:null})}</script></body></html>
+        """));
+});
+
 app.Use(async (ctx, next) =>
 {
     var path = ctx.Request.Path.Value ?? "";
