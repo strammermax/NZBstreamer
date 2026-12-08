@@ -30,6 +30,10 @@ hersteld is. Spotdetailacties, boekinteractie, ingepakte releases in de speler e
 Productiebuild slaagt;
 ESLint slaagt na verwijdering van één overbodige suppressie. De build meldt bestaande grote chunks. `npm install` meldde
 23 auditmeldingen (1 laag, 4 gemiddeld, 15 hoog, 3 kritiek); er is geen automatische dependency-upgrade uitgevoerd.
+Een proef met typebewuste `recommendedTypeChecked`-regels gaf 232 fouten en 11 waarschuwingen in 46 bestanden, vooral
+onveilige `any`-data in `api/client.ts` en nog meegebouwde SmartAdmin-demodata. De bestaande lintconfig blijft daarom
+actief; dit onderdeel is nog niet klaar. De oorspronkelijke lintmeting was 0 fouten en 0 waarschuwingen na het
+verwijderen van de ongebruikte suppressie.
 
 ## Releasepakketcontrole
 
