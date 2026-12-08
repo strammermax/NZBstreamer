@@ -15,6 +15,10 @@ ontbrekende sleutel of dienst), noteer dat in het verslag en ga door met het vol
 - Niets publiceren of posten. Geen geheimen lezen of loggen. Niets uit Start (Loek) overnemen.
 - Native AOT: alle DTO's registreren en de routes echt aanroepen.
 
+**Na elke opdracht (elk genummerd punt) direct een eigen commit**, ook voor voorstellen en documentatie, met het
+bijgewerkte verslag erbij. Begin pas aan het volgende punt als dat is gedaan. Is een punt maar half klaar, commit dan
+alleen wat bouwt en getest is en beschrijf de rest in het verslag.
+
 ## Volgorde
 
 1. **051 herstellen** volgens `051-api-vormen.md`: `/zoeken` geeft `{ treffers }` met `releaseDatum`, `wensId`, `spot`;
