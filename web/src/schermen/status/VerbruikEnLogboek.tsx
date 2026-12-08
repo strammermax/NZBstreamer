@@ -113,10 +113,12 @@ export function Logboek() {
   const [gekopieerd, setGekopieerd] = useState('')
   const [niveau, setNiveau] = useState('')
   const [zoek, setZoek] = useState('')
+  const [minuten, setMinuten] = useState('')
   const vraag = new URLSearchParams()
   if (niveau) vraag.set('niveau', niveau)
   if (zoek.trim()) vraag.set('zoek', zoek.trim())
-  const log = useQuery({ queryKey: ['logboek', niveau, zoek.trim()], queryFn: () => haal<Melding[]>(`/api/logboek?aantal=200&${vraag}`), ...opties })
+  if (minuten) vraag.set('minuten', minuten)
+  const log = useQuery({ queryKey: ['logboek', niveau, zoek.trim(), minuten], queryFn: () => haal<Melding[]>(`/api/logboek?aantal=200&${vraag}`), ...opties })
 
   const kopieer = async () => {
     try {
@@ -137,6 +139,13 @@ export function Logboek() {
         <option value="Information">Info</option>
         <option value="Warning">Waarschuwingen</option>
         <option value="Error">Fouten</option>
+      </Form.Select>
+      <Form.Select size="sm" className="w-auto" aria-label="Periode" value={minuten} onChange={e => setMinuten(e.target.value)}>
+        <option value="">Alle tijden</option>
+        <option value="15">Laatste 15 minuten</option>
+        <option value="30">Laatste 30 minuten</option>
+        <option value="60">Laatste uur</option>
+        <option value="360">Laatste 6 uur</option>
       </Form.Select>
       <Form.Control size="sm" className="w-auto" type="search" placeholder="Zoeken…" aria-label="Zoeken in het logboek" value={zoek} onChange={e => setZoek(e.target.value)} />
       <a className="btn btn-sm btn-outline-primary" href={`/api/logboek/bestand?${vraag}`} download="nzbstreamer-logboek.txt">Downloaden</a>

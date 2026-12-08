@@ -175,8 +175,8 @@ app.Use(async (ctx, next) =>
 
 app.MapGet("/api/verbruik/totalen", (string? per, VerbruikOpslag v) => Results.Ok(v.Totalen(per is "week" or "maand" ? per : "dag")));
 app.MapGet("/api/verbruik", (int? pagina, int? perPagina, VerbruikOpslag v) => Results.Ok(v.Pagina(Math.Clamp(pagina ?? 1,1,100000),Math.Clamp(perPagina ?? 50,1,200))));
-app.MapGet("/api/logboek", (string? niveau,string? zoek,int? aantal,VerbruikOpslag v) => Results.Ok(v.Logs(niveau,zoek,Math.Clamp(aantal ?? 200,1,1000))));
-app.MapGet("/api/logboek/bestand", (string? niveau,string? zoek,int? aantal,VerbruikOpslag v) => Results.Text(string.Join(Environment.NewLine,v.Logs(niveau,zoek,Math.Clamp(aantal ?? 1000,1,1000)).Select(x=>$"{DateTimeOffset.FromUnixTimeMilliseconds(x.Tijd):O} [{x.Niveau}] {x.Bron}: {x.Tekst}")),"text/plain; charset=utf-8"));
+app.MapGet("/api/logboek", (string? niveau,string? zoek,int? aantal,int? minuten,VerbruikOpslag v) => Results.Ok(v.Logs(niveau,zoek,Math.Clamp(aantal ?? 200,1,1000),minuten)));
+app.MapGet("/api/logboek/bestand", (string? niveau,string? zoek,int? aantal,int? minuten,VerbruikOpslag v) => Results.Text(string.Join(Environment.NewLine,v.Logs(niveau,zoek,Math.Clamp(aantal ?? 1000,1,1000),minuten).Select(x=>$"{DateTimeOffset.FromUnixTimeMilliseconds(x.Tijd):O} [{x.Niveau}] {x.Bron}: {x.Tekst}")),"text/plain; charset=utf-8"));
 
 app.MapGet("/api/aanmelden/status", (HttpContext ctx, GebruikersOpslag opslag) =>
 {
