@@ -81,13 +81,16 @@ export interface MetadataInstellingen {
   taal: string
   sleutelIngesteld: boolean
   cijferSleutelIngesteld?: boolean
+  steamSleutelIngesteld?: boolean
 }
 export interface MetadataWijziging {
   aan: boolean
   taal: string
   sleutel?: string | null   // weglaten/null = houden, "" = wissen
   cijferSleutel?: string | null
+  steamSleutel?: string | null
 }
+export interface SteamSpelInfo { appId: number; naam: string; score: number | null; stemmen: number | null; url: string; screenshots: string[] }
 export interface FilmInfo {
   tmdbId: number
   soort: 'film' | 'serie'

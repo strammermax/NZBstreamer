@@ -9,6 +9,7 @@ using NZBstreamer.Core.Plugins;
 using NZBstreamer.Core.Rar;
 using NZBstreamer.Core.Spotnet;
 using NZBstreamer.Core.Streamen;
+using NZBstreamer.Core.Metadata;
 using NZBstreamer.Server;
 
 if (args.Contains("--wizard", StringComparer.OrdinalIgnoreCase))
@@ -74,6 +75,7 @@ builder.Services.AddSingleton(sp => new SpotVoorlader(sp.GetRequiredService<Spot
 builder.Services.AddSingleton(sp => new NZBstreamer.Core.Metadata.Tmdb(data, () => sp.GetRequiredService<InstellingenOpslag>().LeesGeheimen().TmdbSleutel,
     () => sp.GetRequiredService<InstellingenOpslag>().LeesInstellingen().MetadataOfStandaard.Taal));
 builder.Services.AddSingleton(sp => new MdbListRatings(data, () => sp.GetRequiredService<InstellingenOpslag>().LeesGeheimen().CijferSleutel));
+builder.Services.AddSingleton<ISteamApi>(_ => new SteamApi(data));
 builder.Services.AddSingleton(_ => new NZBstreamer.Core.Controle.Beschikbaarheid(data));
 builder.Services.AddSingleton(sp =>
 {
@@ -891,7 +893,7 @@ app.MapGet("/api/instellingen/metadata", (InstellingenOpslag opslag) =>
 {
     var m = opslag.LeesInstellingen().MetadataOfStandaard;
     var g=opslag.LeesGeheimen();
-    return new MetadataDto(m.Aan, m.Taal, !string.IsNullOrEmpty(g.TmdbSleutel),!string.IsNullOrEmpty(g.CijferSleutel));
+    return new MetadataDto(m.Aan, m.Taal, !string.IsNullOrEmpty(g.TmdbSleutel),!string.IsNullOrEmpty(g.CijferSleutel),!string.IsNullOrEmpty(g.SteamSleutel));
 });
 app.MapPut("/api/instellingen/metadata", (MetadataWijziging w, InstellingenOpslag opslag) =>
 {
@@ -899,9 +901,11 @@ app.MapPut("/api/instellingen/metadata", (MetadataWijziging w, InstellingenOpsla
         return Results.BadRequest(new Fouten(new() { ["taal"] = "Taal als nl-NL of en-US." }));
     if (w.Sleutel is { Length: > 1000 }) return Results.BadRequest(new Fouten(new() { ["sleutel"] = "Sleutel is te lang." }));
     if (w.CijferSleutel is { Length: > 1000 }) return Results.BadRequest(new Fouten(new() { ["cijferSleutel"] = "Sleutel is te lang." }));
+    if (w.SteamSleutel is { Length: > 200 }) return Results.BadRequest(new Fouten(new() { ["steamSleutel"] = "Steam-sleutel is te lang." }));
     var geheimen = opslag.LeesGeheimen();
     if (w.Sleutel is not null) geheimen = geheimen with { TmdbSleutel = w.Sleutel.Trim().Length == 0 ? null : w.Sleutel.Trim() };
     if (w.CijferSleutel is not null) geheimen = geheimen with { CijferSleutel = w.CijferSleutel.Trim().Length == 0 ? null : w.CijferSleutel.Trim() };
+    if (w.SteamSleutel is not null) geheimen = geheimen with { SteamSleutel = w.SteamSleutel.Trim().Length == 0 ? null : w.SteamSleutel.Trim() };
     opslag.Bewaar(opslag.LeesInstellingen() with { Metadata = new MetadataInstellingen(w.Aan, w.Taal) }, geheimen);
     return Results.NoContent();
 });
@@ -952,6 +956,16 @@ app.MapGet("/api/spots/{messageId}/extra", async (string messageId, SpotIndex in
     { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 503); }
     catch (Exception e) when (e is NZBstreamer.Core.Metadata.TmdbFout or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
     { return Results.Json(new Melding("TMDB niet bereikbaar."), ServerJson.Default.Melding, statusCode: 502); }
+});
+app.MapGet("/api/spots/{messageId}/steam", async (string messageId,int? appid,SpotIndex index,InstellingenOpslag opslag,ISteamApi steam,CancellationToken ct) =>
+{
+    var spot=index.TitelVan(messageId);
+    if(spot is null||spot.Value.Categorie!=2)return Results.NotFound();
+    var key=opslag.LeesGeheimen().SteamSleutel;
+    if(string.IsNullOrWhiteSpace(key))return Results.NoContent();
+    try { return await steam.ZoekAsync(spot.Value.Titel,appid,key,ct) is { } result?Results.Ok(result):Results.NotFound(); }
+    catch(SteamApiFout e) when(e.Status is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized){return Results.BadRequest(new Melding("Steam AppID of API-sleutel is ongeldig."));}
+    catch(SteamApiFout){return Results.Json(new Melding("Steam is tijdelijk niet bereikbaar."),ServerJson.Default.Melding,statusCode:502);}
 });
 // Usenet-beschikbaarheid (5.8): uitslagen, nu controleren, en bij gaten de beste andere versie van dezelfde film.
 app.MapGet("/api/beschikbaarheid", (NZBstreamer.Core.Controle.Beschikbaarheid controle) => controle.Lijst());
@@ -1530,8 +1544,8 @@ public sealed record BeschikbaarheidDto(string NzbId, int Getest, int Ontbrekend
 }
 public sealed record BibliotheekVerzoek(string? NzbId);
 public sealed record BibliotheekHerstel(int Bijgewerkt);
-public sealed record MetadataDto(bool Aan, string Taal, bool SleutelIngesteld, bool CijferSleutelIngesteld = false);
-public sealed record MetadataWijziging(bool Aan, string? Taal, string? Sleutel, string? CijferSleutel = null);
+public sealed record MetadataDto(bool Aan, string Taal, bool SleutelIngesteld, bool CijferSleutelIngesteld = false,bool SteamSleutelIngesteld=false);
+public sealed record MetadataWijziging(bool Aan, string? Taal, string? Sleutel, string? CijferSleutel = null,string? SteamSleutel=null);
 public sealed record MetadataTestVerzoek(string? Sleutel);
 public sealed record BlacklistDto(string Url, int Aantal, DateTimeOffset? Bijgewerkt);
 public sealed record BlacklistWijziging(string? Url);
@@ -1621,6 +1635,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(MetadataDto))]
 [JsonSerializable(typeof(NZBstreamer.Core.Metadata.TmdbTitelGegevens))]
 [JsonSerializable(typeof(NZBstreamer.Core.Metadata.MdbListCijfers))]
+[JsonSerializable(typeof(NZBstreamer.Core.Metadata.SteamSpelInfo))]
 [JsonSerializable(typeof(BlacklistDto))]
 [JsonSerializable(typeof(BlacklistWijziging))]
 [JsonSerializable(typeof(WensMeldingenWijziging))]

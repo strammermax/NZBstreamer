@@ -1,6 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blacklist, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, GevondenOndertitel, MetadataInstellingen, MetadataWijziging, MovieHash, NzbInfo, Ondertitel, PluginImport, PluginInstallatie, PluginManifest, PluginStatus, PluginWaarden, ReleaseVoorkeur, SabnzbdInstellingen, SabnzbdToevoeging, SabnzbdWachtrij, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, TestUitslag, Uitslag, WachtwoordInstellingen } from './typen'
+import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blacklist, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, GevondenOndertitel, MetadataInstellingen, MetadataWijziging, MovieHash, NzbInfo, Ondertitel, PluginImport, PluginInstallatie, PluginManifest, PluginStatus, PluginWaarden, ReleaseVoorkeur, SabnzbdInstellingen, SabnzbdToevoeging, SabnzbdWachtrij, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, SteamSpelInfo, TestUitslag, Uitslag, WachtwoordInstellingen } from './typen'
 
 type ApiErrorBody = { melding?: string; detail?: string; fouten?: Record<string, string> }
 
@@ -104,6 +104,7 @@ export const api = {
       throw new ApiFout(r.status, melding, fouten)
     }
   },
+  steamInfo: (id: string, appid?: number) => haal<SteamSpelInfo>(`/api/spots/${encodeURIComponent(id)}/steam${appid ? `?appid=${appid}` : ''}`),
   metadataTesten: () => haal<{ melding: string }>('/api/instellingen/metadata/test', { method: 'POST' }),
   spotsInfo: (ids: string[]) => haal<SpotInfo[]>('/api/spots/info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) }),
   releaseVoorkeur: () => haal<ReleaseVoorkeur>('/api/instellingen/release'),

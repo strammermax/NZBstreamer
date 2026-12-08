@@ -91,6 +91,22 @@ public class ServerTests
     }
 
     [Test]
+    public async Task SteamSleutel_WordtAlleenAlsIngesteldTeruggegeven()
+    {
+        var data=Directory.CreateTempSubdirectory("steam-secret-").FullName;
+        try
+        {
+            await using var fabriek=new WebApplicationFactory<Program>().WithWebHostBuilder(b=>b.UseSetting("Data",data).UseSetting("SpotSyncMinuten","0"));
+            using var client=fabriek.CreateClient();
+            using var save=await client.PutAsJsonAsync("/api/instellingen/metadata",new{aan=true,taal="nl-NL",steamSleutel="steam-test-geheim"});
+            using var get=await client.GetAsync("/api/instellingen/metadata");var body=await get.Content.ReadAsStringAsync();
+            Assert.Multiple(()=>{Assert.That(save.StatusCode,Is.EqualTo(HttpStatusCode.NoContent));Assert.That(get.StatusCode,Is.EqualTo(HttpStatusCode.OK));Assert.That(body,Does.Contain("steamSleutelIngesteld").And.Contain("true"));Assert.That(body,Does.Not.Contain("steam-test-geheim"));});
+            Assert.That(await File.ReadAllTextAsync(Path.Combine(data,"secrets.json")),Does.Contain("steam-test-geheim"));
+        }
+        finally{Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();Directory.Delete(data,true);}
+    }
+
+    [Test]
     public async Task Health_GeeftOk()
     {
         await using var fabriek = new WebApplicationFactory<Program>();

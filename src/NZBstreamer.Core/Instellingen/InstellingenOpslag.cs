@@ -74,7 +74,7 @@ public sealed record Instellingen(VerbindingInstellingen Verbindingen, Achtergro
 }
 
 /// <summary>Geheimen apart (secrets.json, op Linux rechten 600). Nooit in API-antwoorden of logs.</summary>
-public sealed record Geheimen(string? NewsWachtwoord = null, string? TmdbSleutel = null, string? SabnzbdApiSleutel = null, string? CijferSleutel = null, string? SmtpWachtwoord = null, string? TelegramBotToken = null, string? TelegramChatId = null)
+public sealed record Geheimen(string? NewsWachtwoord = null, string? TmdbSleutel = null, string? SabnzbdApiSleutel = null, string? CijferSleutel = null, string? SmtpWachtwoord = null, string? TelegramBotToken = null, string? TelegramChatId = null, string? SteamSleutel = null)
 {
     public override string ToString() => "Geheimen { *** }";
 }

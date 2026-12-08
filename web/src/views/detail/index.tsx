@@ -12,6 +12,7 @@ import { grootte } from '@/onderdelen/opmaak'
 import { UsenetBeschikbaarheid } from '@/onderdelen/UsenetBeschikbaarheid'
 import { BibliotheekKnop } from '@/onderdelen/BibliotheekKnop'
 import CastEnMeer from './CastEnMeer'
+import Steam from './Steam'
 import Bestanden from './Bestanden'
 import PluginActieKnoppen from '@/onderdelen/PluginActieKnoppen'
 import { useSabIngebouwd } from '@/onderdelen/pluginActies'
@@ -226,6 +227,7 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
           </div>
         </Card.Body>
       </Card>
+      {f.categorie === 2 && <Steam id={id} />}
 
       {actie.isPending && <p role="status">NZB ophalen…</p>}
       {actie.isError && <Alert variant="danger">{actie.error.message || 'De NZB kon niet worden opgehaald.'}</Alert>}
