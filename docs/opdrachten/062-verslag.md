@@ -1,0 +1,21 @@
+# Verslag opdracht 062
+
+## 1. Dekkingsmeting
+
+Meting op Windows x64, Debug, na `dotnet test tests/NZBstreamer.Tests --no-restore --collect:"XPlat Code Coverage"`.
+454 tests geslaagd; totaal 74.958 executable lines, waarvan 43.668 geraakt (58,25%). Branch coverage: 8.876/19.587
+(45,31%). Cobertura: `tests/NZBstreamer.Tests/TestResults/599e76b1-5fd9-445b-ae00-698b37a060f8/coverage.cobertura.xml`.
+
+| Onderdeel | Line coverage | Branch coverage | Bevinding |
+|---|---:|---:|---|
+| `NZBstreamer.Core` | 82,8% | 67,7% | Beste dekking; NNTP-foutpaden, metadatafouten en sommige herstel-/RAR-paden blijven achter. |
+| `NZBstreamer.Server` | 62,2% | 40,6% | Routes hebben veel tests, maar niet elke statuscode, fouttak en AOT-JSON-vorm is geraakt. |
+| `NZBstreamer.Streamer` | 7,2% | 17,4% | Generieke streamer heeft nauwelijks directe tests. |
+| `Wensenlijst` | 1,3% | 11,2% | Het losse pluginproces en zijn routes worden niet echt getest. |
+| `Muziek` | 1,1% | 4,0% | Routegedrag en fouten van het losse proces nauwelijks getest. |
+| `Boekenlezer` | 0,3% | 7,7% | Pluginproces en routepaden vrijwel ongetest. |
+| `PlexStreamer` | 37,4% | 36,2% | Windows/FUSE-specifieke paden ontbreken deels op deze omgeving. |
+| Jelly/Emby/Kodi | 66–75% | 50–100% | Vooral foutafhandeling en integratie met echte diensten ontbreken. |
+| Source-generated JSON-contexten | laag of 0% | n.v.t. | Veel gegenereerde serialisatiecode wordt niet direct uitgevoerd; totaalpercentage onderschat daardoor gewone bronlogica deels. |
+
+Belangrijkste testgaten volgens deze meting: generieke `StreamerApp`, de pluginprocessen voor wensenlijst/muziek/boeken, fouttakken in routes en netwerk-/streamfouten. De hele-ketenstream- en browserrooktests zijn aparte volgende punten; deze dekkingsmeting bewijst ze niet.
