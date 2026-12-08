@@ -42,6 +42,16 @@ Menu: **Openen** (standaard, ook bij dubbelklik), **Openen in browser**, **Termi
 Bij keuze 2 ook **Server starten**, **Server stoppen** en **Server herstarten**, met zichtbaar of de server draait.
 "Sluiten" stopt bij keuze 1 de server, bij keuze 2 alleen het tray-icoon.
 
+## Geen zwart venster (eigenaar, na de eerste test)
+
+- Een gewone gebruiker ziet **nooit een consolevenster**: niet bij de desktop-exe, de service, de client-exe of de
+  plugins en hulpprogramma's die de server start.
+- Starten toont alleen het tray-icoon en opent de webpagina in de browser (nogmaals starten opent alleen de pagina,
+  geen tweede server). Het adres hoeft de gebruiker niet te kennen.
+- Meekijken kan via **Terminal** in het tray-menu; fouten bij het starten komen als gewone melding in beeld.
+- De zip zonder installer krijgt hetzelfde: een programma om op te dubbelklikken zonder venster. De consoleversie blijft
+  voor Linux, Docker en LXC.
+
 ## Eisen
 
 - Starten en stoppen werkt zonder telkens beheerdersrechten te vragen; geef alleen rechten op deze ene service en
