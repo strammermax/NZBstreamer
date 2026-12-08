@@ -61,7 +61,7 @@ Leg voor 11 en 12 eerst de API-vormen vast in een nieuw document, zodat Claude d
 ## Als laatste: een lokale releaseversie
 
 Maak na al het andere een releaseversie in `dist/release/<versie>/` (staat buiten git): Windows x64 AOT met server en
-webclient als zip, alle plugins als ZIP, SHA256SUMS en een korte `LEESMIJ.txt` (starten, bijwerken, wat niet getest is).
+webclient als zip, alle plugins als ZIP, SHA256SUMS en `LEESMIJ.txt` op basis van `deploy/windows/LEESMIJ.txt`: geschreven voor gewone gebruikers, zonder techniek; werk de inhoud bij (plugins, installer, beperkingen) maar houd de toon.
 Neem de MSI mee als die klaar is. Geen debugbestanden, geheimen, datamap, `HTML-template/` of WinRAR. Pak de zip uit in
 een tijdelijke map, start de server daar op een eigen poort en datamap en controleer de webclient en `/api/health`.
 **Geen tag, niet pushen, geen GitHub-release.**
