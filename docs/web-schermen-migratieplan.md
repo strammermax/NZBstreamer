@@ -6,9 +6,9 @@ Verwijder verouderde schermen pas nadat elk actief scherm en elke import een ver
 
 ## Huidige aanpak
 
-- `web/src/schermen/instellingen/Instellingen.tsx` bevat het huidige instellingenoverzicht en wordt nog als route gebruikt. Dit is geen oud scherm en mag niet worden verwijderd.
-- Bestanden onder `web/src/schermen/speler` bevatten de speler die nog in detailweergaven wordt gebruikt. Dit is eveneens actieve code.
-- `web/src/views` bevat de huidige routeweergaven; `web/src/views/oud` bestaat niet.
+- `web/src/views/oud/index.tsx` bestaat en laadt nog `SpotDetail`, `Instellingen`, `Plugins`, `Bibliotheek` en `ServerStatus` uit `schermen`.
+- Andere actieve oude schermen: `Downloads` (SABnzbd-wachtrij), `Speler` en `InstallatieWizard`.
+- Gedeelde voorkeurhelpers in `schermen/posters` en `schermen/speler` worden door de huidige spots- en detailweergaven gebruikt.
 - Voorafgaand aan een verwijdering moeten alle imports, routeverwijzingen, dynamische imports en tests worden nagezocht; mapnamen alleen bewijzen niet dat code verouderd is.
 
 ## Uitvoering in kleine stappen
@@ -19,6 +19,6 @@ Verwijder verouderde schermen pas nadat elk actief scherm en elke import een ver
 4. Controleer na iedere groep `npm run build`, `npm test` en `npm run lint`; controleer ook `git diff --check`.
 5. Verwijder de tijdelijke archiefmap pas na een aparte controle dat geen route, test of plugin ernaar verwijst.
 
-## Huidige conclusie
+## Uitgevoerde inventaris en conclusie
 
-De instellingen- en spelerbestanden zijn actief. Op basis van deze inventaris is er nog geen onderbouwde groep die veilig verwijderd kan worden. De volgende stap is de bestandsgewijze importinventaris; er wordt nu geen schermcode verwijderd.
+`Posters.tsx` had geen productie-import meer; de huidige spotweergave bevat het zoeken en de filters. De oude component, zijn test en stylesheet zijn daarom verwijderd. De rest van de bestanden heeft nog route- of helperimports en blijft staan tot die schermen één voor één naar `views` zijn gemigreerd. `web/src/schermen/nzb` bevat geen bestanden.
