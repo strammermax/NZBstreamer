@@ -73,8 +73,8 @@ public sealed partial class StreamSessies(Func<IArtikelBron> bron, TimeSpan? hou
                 : inhoud.Items.FirstOrDefault(i => i.Naam == bestand || Path.GetFileName(i.Naam) == bestand))
             ?? throw new GeenVideo("Geen videobestand in het RAR-archief.");
         if (item.Versleuteld && wachtwoord is null && kandidaten.Count > 0)
-            (_, wachtwoord) = await ProbeerAsync(kandidaten, k => { using (RarStream.Open(item, volumes, k)) { } return Task.FromResult(true); }).ConfigureAwait(false);
-        using (RarStream.Open(item, volumes, wachtwoord)) { }      // controleert store/versleuteld; gooit NotSupportedException
+            (_, wachtwoord) = await ProbeerAsync(kandidaten, async k => { await RarStream.ControleerWachtwoordAsync(item, volumes, k, ct).ConfigureAwait(false); return true; }).ConfigureAwait(false);
+        else await RarStream.ControleerWachtwoordAsync(item, volumes, wachtwoord, ct).ConfigureAwait(false);   // ook: store/versleuteld, gooit NotSupportedException
         return new Sessie(new(Path.GetFileName(item.Naam), item.Grootte, true, wachtwoord), () => Task.FromResult(RarStream.Open(item, volumes, wachtwoord)));
     }
 

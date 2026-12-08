@@ -18,7 +18,8 @@ internal readonly record struct RarBlok(
     bool Meerdelig = false,
     long? VolumeNummer = null,
     bool VolgendVolume = false,
-    RarVersleuteling? Crypto = null);
+    RarVersleuteling? Crypto = null,
+    bool HeadersVersleuteld = false);
 
 internal static class RarHeaders
 {
@@ -185,6 +186,29 @@ internal static class RarHeaders
         return new RarVersleuteling(kdf, zout, iv, controle);
     }
 
+    /// <summary>Versleutelde RAR4-header (-hp): 8 bytes zout, daarna AES-128-CBC over de header, aangevuld tot 16 bytes.</summary>
+    public static async ValueTask<RarBlok> LeesVersleuteldRar4Async(Stream volume, string wachtwoord, CancellationToken ct)
+    {
+        var zout = new byte[8];
+        await volume.ReadExactlyAsync(zout, ct).ConfigureAwait(false);
+        var (sleutel, iv) = RarSleutel.Rar4(wachtwoord, zout);
+        using var aes = System.Security.Cryptography.Aes.Create();
+        aes.Key = sleutel;
+        var eerste = new byte[16];
+        await volume.ReadExactlyAsync(eerste, ct).ConfigureAwait(false);
+        var begin = aes.DecryptCbc(eerste, iv, System.Security.Cryptography.PaddingMode.None);
+        var lengte = BinaryPrimitives.ReadUInt16LittleEndian(begin.AsSpan(5));
+        var opgevuld = (lengte + 15) / 16 * 16;
+        // Onzinnige uitkomsten betekenen bijna altijd een fout wachtwoord.
+        if (lengte < 7 || opgevuld - 16 > volume.Length - volume.Position) throw new RarWachtwoordFout();
+        var alles = new byte[opgevuld];
+        eerste.CopyTo(alles, 0);
+        await volume.ReadExactlyAsync(alles.AsMemory(16), ct).ConfigureAwait(false);
+        var klaar = aes.DecryptCbc(alles, iv, System.Security.Cryptography.PaddingMode.None);
+        try { return ParseerRar4(klaar.AsSpan(0, 7), klaar.AsSpan(7, lengte - 7), BinaryPrimitives.ReadUInt16LittleEndian(klaar.AsSpan(3))); }
+        catch (InvalidDataException) { throw new RarWachtwoordFout(); }
+    }
+
     private static async ValueTask<RarBlok> LeesRar4Async(Stream volume, CancellationToken ct)
     {
         var voorstuk = new byte[7];
@@ -209,10 +233,8 @@ internal static class RarHeaders
         {
             case 0x73:
                 lezer.Neem(6);
-                if ((vlaggen & 0x80) != 0)
-                    throw new NotSupportedException("Dit RAR-archief heeft versleutelde headers en vereist een wachtwoord.");
                 return new(RarBlokSoort.Hoofd, Meerdelig: (vlaggen & 1) != 0,
-                    VolumeNummer: (vlaggen & 0x100) != 0 ? 0 : null);
+                    VolumeNummer: (vlaggen & 0x100) != 0 ? 0 : null, HeadersVersleuteld: (vlaggen & 0x80) != 0);
             case 0x74:
             case 0x7a:
                 return ParseerRar4Bestand(lezer, vlaggen, type == 0x7a);
@@ -245,8 +267,10 @@ internal static class RarHeaders
             return new(RarBlokSoort.Overig, dataLengte);
 
         var naam = (vlaggen & 0x200) == 0 ? Encoding.Latin1.GetString(naamveld) : Rar4Naam.Decodeer(naamveld);
+        // Zonder zout is het de oude RAR 2-versleuteling; die ondersteunen we niet.
+        var crypto = (vlaggen & 0x404) == 0x404 ? new RarVersleuteling(0, lezer.Neem(8).ToArray(), null, null) { Rar4 = true } : null;
         return new(RarBlokSoort.Bestand, dataLengte, Normaliseer(naam), NaarLengte(lengte),
-            methode == 0x30, (vlaggen & 4) != 0, (vlaggen & 1) != 0, (vlaggen & 2) != 0);
+            methode == 0x30, (vlaggen & 4) != 0, (vlaggen & 1) != 0, (vlaggen & 2) != 0, Crypto: crypto);
     }
 
     private static async ValueTask<byte[]> LeesHeaderAsync(Stream volume, int lengte, CancellationToken ct)

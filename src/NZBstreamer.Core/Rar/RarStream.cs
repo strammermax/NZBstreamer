@@ -9,19 +9,20 @@ public static class RarStream
     /// <summary>Opent een leesvenster over de opgegeven volumes. De aanroeper blijft eigenaar van de volumes.</summary>
     public static Stream Open(RarItem item, IReadOnlyList<Stream> volumes) => Open(item, volumes, null);
 
-    /// <summary>Als <see cref="Open(RarItem, IReadOnlyList{Stream})"/>; ontsleutelt RAR5-data (AES-256-CBC) met <paramref name="wachtwoord"/>.</summary>
+    /// <summary>Als <see cref="Open(RarItem, IReadOnlyList{Stream})"/>; ontsleutelt RAR5-data (AES-256-CBC) en RAR4-data (AES-128-CBC) met <paramref name="wachtwoord"/>.</summary>
     public static Stream Open(RarItem item, IReadOnlyList<Stream> volumes, string? wachtwoord)
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(volumes);
-        byte[]? sleutel = null;
+        byte[]? sleutel = null, iv = null;
         if (item.Versleuteld)
         {
-            if (item.Versleuteling is not { Iv: { } } crypto)
-                throw new NotSupportedException("Dit RAR-bestand is versleuteld met RAR4; dat kan nog niet gestreamd worden. Download het eerst.");
+            if (item.Versleuteling is not { } crypto || (!crypto.Rar4 && crypto.Iv is null))
+                throw new NotSupportedException("Deze oude RAR-versleuteling kan niet gestreamd worden. Download het eerst.");
             if (string.IsNullOrEmpty(wachtwoord))
                 throw new RarWachtwoordNodig("Dit RAR-bestand is versleuteld en vereist een wachtwoord.");
-            sleutel = RarSleutel.Afleiden(wachtwoord, crypto);
+            if (crypto.Rar4) (sleutel, iv) = RarSleutel.Rar4(wachtwoord, crypto.Zout);
+            else (sleutel, iv) = (RarSleutel.Afleiden(wachtwoord, crypto), crypto.Iv);
         }
         if (!item.Opgeslagen)
             throw new NotSupportedException("Dit RAR-bestand is gecomprimeerd. Download het eerst.");
@@ -45,11 +46,41 @@ public static class RarStream
         }
 
         if (sleutel is not null)
-            return new AesLeesStream(new BestandStream(delen.ToArray(), einde), sleutel, item.Versleuteling!.Iv!, item.Grootte);
+            return new AesLeesStream(new BestandStream(delen.ToArray(), einde), sleutel, iv!, item.Grootte);
         if (einde != item.Grootte)
             throw new InvalidDataException("De grootte van het RAR-bestand komt niet overeen met de delen.");
 
         return new BestandStream(delen.ToArray(), einde);
+    }
+
+    /// <summary>
+    /// Opent en controleert het wachtwoord. RAR5 heeft een controlewaarde; RAR4 niet, daar kijken we of het begin van
+    /// het bestand past bij de extensie. Bij een onbekende extensie kan dat niet en geloven we het wachtwoord.
+    /// </summary>
+    public static async Task ControleerWachtwoordAsync(RarItem item, IReadOnlyList<Stream> volumes, string? wachtwoord, CancellationToken ct = default)
+    {
+        await using var stream = Open(item, volumes, wachtwoord);
+        if (item.Versleuteling is not { Rar4: true }) return;
+        var begin = new byte[(int)Math.Min(item.Grootte, 200)];
+        await stream.ReadExactlyAsync(begin, ct).ConfigureAwait(false);
+        if (!PastBijExtensie(Path.GetExtension(item.Naam).ToLowerInvariant(), begin)) throw new RarWachtwoordFout();
+    }
+
+    private static bool PastBijExtensie(string extensie, ReadOnlySpan<byte> b)
+    {
+        bool Op(int waar, ReadOnlySpan<byte> teken, ReadOnlySpan<byte> data) => data.Length >= waar + teken.Length && data.Slice(waar, teken.Length).SequenceEqual(teken);
+        return extensie switch
+        {
+            ".mkv" or ".webm" => Op(0, [0x1A, 0x45, 0xDF, 0xA3], b),
+            ".mp4" or ".m4v" or ".mov" => Op(4, "ftyp"u8, b) || Op(4, "moov"u8, b) || Op(4, "mdat"u8, b) || Op(4, "wide"u8, b),
+            ".avi" or ".wav" => Op(0, "RIFF"u8, b),
+            ".ts" => Op(0, [0x47], b) && (b.Length <= 188 || b[188] == 0x47),
+            ".m2ts" => Op(4, [0x47], b),
+            ".mpg" or ".mpeg" or ".vob" => Op(0, [0, 0, 1], b),
+            ".wmv" => Op(0, [0x30, 0x26, 0xB2, 0x75], b),
+            ".flac" => Op(0, "fLaC"u8, b),
+            _ => true,
+        };
     }
 
     internal static void ControleerVolume(Stream bron)

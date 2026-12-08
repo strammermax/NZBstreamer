@@ -28,3 +28,7 @@ web/.idea/
 web/yarn.lock
 web/bun.lock
 graphify-out/
+
+# WinRAR-pakketten zijn niet vrij te verspreiden
+tools/rar/
+tools/windows/WinRAR/

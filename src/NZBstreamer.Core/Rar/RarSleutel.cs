@@ -4,8 +4,12 @@ using System.Text;
 
 namespace NZBstreamer.Core.Rar;
 
-/// <summary>Versleutelingsgegevens uit een RAR5-header (archiefversleuteling of bestandsversleuteling).</summary>
-public sealed record RarVersleuteling(int KdfLog, byte[] Zout, byte[]? Iv, byte[]? Controle);
+/// <summary>Versleutelingsgegevens uit een header (archiefversleuteling of bestandsversleuteling).</summary>
+public sealed record RarVersleuteling(int KdfLog, byte[] Zout, byte[]? Iv, byte[]? Controle)
+{
+    /// <summary>RAR 3/4: AES-128 met 8 bytes zout; sleutel en IV komen allebei uit het wachtwoord.</summary>
+    public bool Rar4 { get; init; }
+}
 
 public class RarWachtwoordNodig(string melding) : NotSupportedException(melding);
 public sealed class RarWachtwoordFout() : RarWachtwoordNodig("Het wachtwoord voor dit RAR-archief klopt niet.");
@@ -31,6 +35,63 @@ public static class RarSleutel
             throw new RarWachtwoordFout();
         Cache[cachesleutel] = sleutel;
         return sleutel;
+    }
+
+    private static readonly ConcurrentDictionary<string, (byte[], byte[])> CacheRar4 = new();
+
+    /// <summary>
+    /// RAR 3/4-sleutelafleiding: SHA-1 over 2^18 keer (wachtwoord in UTF-16LE + zout + 3 bytes rondenummer).
+    /// Het formaat kent geen wachtwoordcontrole; een fout wachtwoord geeft gewoon onzin.
+    /// </summary>
+    public static (byte[] Sleutel, byte[] Iv) Rar4(string wachtwoord, ReadOnlySpan<byte> zout)
+    {
+        var cachesleutel = $"{Convert.ToHexString(zout)}|{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(wachtwoord)))}";
+        if (CacheRar4.TryGetValue(cachesleutel, out var bekend)) return bekend;
+
+        const int rondes = 0x40000, perStap = rondes / 16;
+        byte[] ruw = [.. Encoding.Unicode.GetBytes(wachtwoord.Length > 127 ? wachtwoord[..127] : wachtwoord), .. zout];
+        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
+        var buffer = new byte[perStap * (ruw.Length + 3)];
+        var iv = new byte[16];
+        var vulling = 0;
+        long totaal = 0;
+        for (var i = 0; i < rondes; i++)
+        {
+            ruw.CopyTo(buffer, vulling);
+            vulling += ruw.Length;
+            Rar29Eigenaardigheid(ruw, (int)(totaal & 63));
+            buffer[vulling++] = (byte)i;
+            buffer[vulling++] = (byte)(i >> 8);
+            buffer[vulling++] = (byte)(i >> 16);
+            totaal += ruw.Length + 3;
+            if (i % perStap != 0 && i % perStap != perStap - 1) continue;
+            sha.AppendData(buffer, 0, vulling);
+            vulling = 0;
+            if (i % perStap == 0) iv[i / perStap] = sha.GetCurrentHash()[19];
+        }
+        var hash = sha.GetHashAndReset();
+        var sleutel = new byte[16];
+        for (var i = 0; i < 16; i++) sleutel[i] = hash[i / 4 * 4 + 3 - i % 4];
+        if (CacheRar4.Count > 200) CacheRar4.Clear();
+        return CacheRar4[cachesleutel] = (sleutel, iv);
+    }
+
+    /// <summary>
+    /// RAR 2.9 overschrijft bij lange wachtwoorden (vanaf 29 tekens) zijn eigen invoer: elk blok van 64 bytes dat
+    /// rechtstreeks uit de invoer is verwerkt, wordt de laatste 16 woorden van het SHA-1-schema. Zonder dit na te
+    /// doen klopt de sleutel niet. (Gedrag zoals in de vrije UnRAR-broncode beschreven.)
+    /// </summary>
+    private static void Rar29Eigenaardigheid(byte[] data, int alInBlok)
+    {
+        if (alInBlok + data.Length <= 63) return;
+        Span<uint> w = stackalloc uint[80];
+        for (var begin = 64 - alInBlok; begin + 63 < data.Length; begin += 64)
+        {
+            var blok = data.AsSpan(begin, 64);
+            for (var t = 0; t < 16; t++) w[t] = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(blok[(t * 4)..]);
+            for (var t = 16; t < 80; t++) w[t] = System.Numerics.BitOperations.RotateLeft(w[t - 3] ^ w[t - 8] ^ w[t - 14] ^ w[t - 16], 1);
+            for (var t = 0; t < 16; t++) System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(blok[(t * 4)..], w[64 + t]);
+        }
     }
 
     internal static (byte[] Sleutel, byte[] Controle) Pbkdf2(byte[] wachtwoord, byte[] zout, int rondes)

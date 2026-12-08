@@ -5,18 +5,20 @@ public sealed record RarInhoud(IReadOnlyList<RarItem> Items);
 public sealed record RarNaam(string Naam, long? Grootte, bool Versleuteld);
 public sealed record RarItem(string Naam, long Grootte, bool Opgeslagen, bool Versleuteld, IReadOnlyList<RarStuk> Stukken)
 {
-    /// <summary>RAR5-versleuteling van de bestandsdata (zout, IV, controle); null bij RAR4 of onversleuteld.</summary>
+    /// <summary>Versleuteling van de bestandsdata; null als onversleuteld (of bij de oude RAR 2-versleuteling).</summary>
     public RarVersleuteling? Versleuteling { get; init; }
 }
 public readonly record struct RarStuk(int Volume, long Positie, long Lengte);
 
 public static class RarArchief
 {
+    private const string HeadersMelding = "Dit RAR-archief heeft versleutelde headers en vereist een wachtwoord.";
+
     /// <summary>Leest de headers. De aanroeper blijft eigenaar van de volumes.</summary>
     public static Task<RarInhoud> LeesAsync(IReadOnlyList<Stream> volumes, CancellationToken ct = default)
         => LeesAsync(volumes, null, ct);
 
-    /// <summary>Leest de headers; <paramref name="wachtwoord"/> is nodig als de headers versleuteld zijn (RAR5 -hp).</summary>
+    /// <summary>Leest de headers; <paramref name="wachtwoord"/> is nodig als de headers versleuteld zijn (-hp).</summary>
     public static async Task<RarInhoud> LeesAsync(IReadOnlyList<Stream> volumes, string? wachtwoord, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(volumes);
@@ -45,9 +47,12 @@ public static class RarArchief
                 var meerdelig = false;
                 var vervolgVerwacht = bestand is not null;
                 byte[]? headerSleutel = null;                    // per volume: elk volume heeft een eigen versleutelingsheader
+                var rar4Versleuteld = false;
                 while (true)
                 {
-                    var blok = await RarHeaders.LeesBlokAsync(volume, versie, headerSleutel, ct).ConfigureAwait(false);
+                    var blok = rar4Versleuteld
+                        ? await RarHeaders.LeesVersleuteldRar4Async(volume, wachtwoord!, ct).ConfigureAwait(false)
+                        : await RarHeaders.LeesBlokAsync(volume, versie, headerSleutel, ct).ConfigureAwait(false);
                     var positie = volume.Position;
                     if (blok.DataLengte > volume.Length - positie)
                         throw new InvalidDataException("Een RAR-datablok is afgekapt.");
@@ -68,6 +73,11 @@ public static class RarArchief
                             throw new InvalidDataException("De hoofdheader van het RAR-volume ontbreekt.");
 
                         hoofdGelezen = true;
+                        if (blok.HeadersVersleuteld)
+                        {
+                            if (string.IsNullOrEmpty(wachtwoord)) throw new RarWachtwoordNodig(HeadersMelding);
+                            rar4Versleuteld = true;
+                        }
                         meerdelig = blok.Meerdelig;
                         if ((!meerdelig && volumes.Count > 1) ||
                             (blok.VolumeNummer is long index && index != nummer))
@@ -135,10 +145,18 @@ public static class RarArchief
             volume.Seek(0, SeekOrigin.Begin);
             var versie = await RarHeaders.LeesVersieAsync(volume, ct).ConfigureAwait(false);
             byte[]? headerSleutel = null;
+            var rar4Versleuteld = false;
             while (namen.Count < maximum && volume.Position < volume.Length)
             {
-                var blok = await RarHeaders.LeesBlokAsync(volume, versie, headerSleutel, ct).ConfigureAwait(false);
+                var blok = rar4Versleuteld
+                    ? await RarHeaders.LeesVersleuteldRar4Async(volume, wachtwoord!, ct).ConfigureAwait(false)
+                    : await RarHeaders.LeesBlokAsync(volume, versie, headerSleutel, ct).ConfigureAwait(false);
                 if (blok.Soort == RarBlokSoort.Einde) break;
+                if (blok.HeadersVersleuteld)
+                {
+                    if (string.IsNullOrEmpty(wachtwoord)) throw new RarWachtwoordNodig(HeadersMelding);
+                    rar4Versleuteld = true;
+                }
                 if (blok.Soort == RarBlokSoort.Versleuteling)
                 {
                     if (headerSleutel is not null) throw new InvalidDataException("Onverwachte versleutelingsheader in het RAR-volume.");
