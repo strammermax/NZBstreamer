@@ -81,3 +81,5 @@ Nog niet reproduceerbaar vanaf deze werkplek: punt 2 (het eigenaarsscreenshot on
 ## Volledige lokale browserrooktest
 
 `deploy/browser-smoke.mjs` doorloopt nu de eerste-startwizard, opent een geïntercepteerde testfilmspot en navigeert via Afspelen naar de webspeler. AOT-publish toonde dat `/api/health` eerst crashte omdat `SteamSleutelWijziging` niet in de JSON-sourcegenerator stond; registratie toegevoegd en OpenAPI-test uitgebreid. De nieuwe Windows x64 AOT-build start, `/api/health` antwoordt en de rooktest slaagt tot de speler (er wordt geen echte video van Usenet gestreamd). `dotnet test`: 490 geslaagd.
+
+De browserrooktest verwijdert na afloop zijn unieke data- en browserprofielen uit de tijdelijke map; eenmalige setupcodes blijven daardoor niet liggen.

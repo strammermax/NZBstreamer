@@ -1,8 +1,8 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:net'
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve, sep } from 'node:path'
 
 const argument = process.argv[2]
 if (!argument) throw new Error('Gebruik: node deploy/browser-smoke.mjs <uitgepakte-map>')
@@ -41,6 +41,11 @@ function stop(child) {
     setTimeout(resolve, 5_000).unref()
   })
 }
+function ruimTijdelijkeMap(pad, voorvoegsel) {
+  const doel = resolve(pad)
+  const wortel = resolve(tmpdir()) + sep
+  if (doel.startsWith(wortel) && basename(doel).startsWith(voorvoegsel)) rmSync(doel, { recursive: true, force: true })
+}
 
 const appPort = await vrijePoort()
 const debugPort = await vrijePoort()
@@ -50,9 +55,10 @@ const server = spawn(serverPath, ['--urls', `http://127.0.0.1:${appPort}`, '--Da
 let serverLog = ''
 server.stdout.on('data', data => { serverLog += data.toString() })
 server.stderr.on('data', data => { serverLog += data.toString() })
+const browserDataMap = mkdtempSync(join(tmpdir(), 'nzbstreamer-chrome-smoke-'))
 const browser = spawn(chromePath, [
   '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-gpu',
-  `--remote-debugging-port=${debugPort}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'nzbstreamer-chrome-smoke-'))}`,
+  `--remote-debugging-port=${debugPort}`, `--user-data-dir=${browserDataMap}`,
   'about:blank',
 ], { windowsHide: true, stdio: 'ignore' })
 
@@ -139,4 +145,6 @@ try {
 } finally {
   socket?.close()
   await Promise.all([stop(browser), stop(server)])
+  ruimTijdelijkeMap(dataMap, 'nzbstreamer-browser-smoke-')
+  ruimTijdelijkeMap(browserDataMap, 'nzbstreamer-chrome-smoke-')
 }
