@@ -61,6 +61,7 @@ const Rij = ({ spot, info, bewaard, favorieteSpotter, sab, wisselBewaard, wissel
           {(spot.versies ?? 0) > 1 && <Badge bg="secondary" className="ms-2">{spot.versies} versies</Badge>}
           {melding && <span role="status" className="ms-2">{melding}</span>}
         </div>
+        {info?.overview && <div className="small text-muted spotlijst-omschrijving">{info.overview}</div>}
       </td>
       {kolommen.map((k) => <td key={k} className={celKlasse(k)}>{cel(k, spot, info)}</td>)}
       <td className="text-end text-nowrap">
