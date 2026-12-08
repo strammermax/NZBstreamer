@@ -48,3 +48,14 @@ Sleutels en wachtwoorden nooit in een antwoord, log, foutmelding of URL in een f
 
 Per plugin tests met een nagebootste mediaserver: toevoegen, verwijderen, verversen, fout adres of sleutel, en niets
 schrijven buiten de map. Pakketten via `plugins.ps1` en de release. Vermeld welke webonderdelen Claude moet aanpassen.
+
+## Webclient voor Claude
+
+- Spotkaarten, spotdetail en NZB-details moeten gebruikersacties uit `GET /api/plugins/acties` tonen en de actieknop
+  naar `POST /api/plugins/acties/{plugin}/{actie}` sturen. De manifestrol bepaalt of een actie voor gewone gebruikers
+  zichtbaar is.
+- De Bibliotheekpagina moet de lijst en beheeracties van de gekozen streamerplugin gebruiken via de kernproxy:
+  `/api/plugin/{plugin}/items`, `/api/plugin/{plugin}/items/{id}`, `/api/plugin/{plugin}/herstellen` en
+  `/api/plugin/{plugin}/test`. De bestaande ingebouwde bibliotheekroutes blijven beschikbaar tot de schermmigratie klaar is.
+- De Plugins-instellingen moeten de pluginvelden uit het manifest laten zien; voor Plex hoort daar ook het koppelpunt bij.
+  De lijst met plugins kan JellyStreamer, EmbyStreamer, KodiStreamer en later PlexStreamer aanbieden.

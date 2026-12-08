@@ -1,0 +1,20 @@
+{
+  "id": "plexstreamer",
+  "naam": "PlexStreamer",
+  "versie": "1.0.0",
+  "programma": "plexstreamer",
+  "omschrijving": "Toont NZBstreamer-films als virtuele videobestanden in Plex.",
+  "gebeurtenissen": ["spots-nieuw"],
+  "instellingen": [
+    { "sleutel": "map", "soort": "tekst", "label": "Bronmap met streambestanden", "standaard": "" },
+    { "sleutel": "serverAdres", "soort": "tekst", "label": "NZBstreamer-adres", "standaard": "" },
+    { "sleutel": "plexKoppelpunt", "soort": "tekst", "label": "Plex-koppelpunt", "standaard": "" },
+    { "sleutel": "plexAdres", "soort": "tekst", "label": "Plex-adres", "standaard": "" },
+    { "sleutel": "plexToken", "soort": "geheim", "label": "Plex-token" },
+    { "sleutel": "plexOnderdeel", "soort": "tekst", "label": "Plex-bibliotheekonderdeel", "standaard": "1" }
+  ],
+  "acties": [
+    { "id": "toevoeg", "label": "Plex", "icoon": "plus", "bij": "spot", "rol": "gebruiker" },
+    { "id": "toevoeg-nzb", "label": "Plex", "icoon": "plus", "bij": "nzb", "rol": "gebruiker" }
+  ]
+}

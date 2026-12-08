@@ -23,6 +23,7 @@ public sealed record StreamerAntwoord(bool Ok,string Melding,int? Aantal=null);
 public interface IStreamerSpeler
 {
     string AdresSleutel { get; }
+    bool VernieuwZonderAdres => false;
     Task TestAsync(StreamerInstellingen instellingen,CancellationToken ct);
     Task VernieuwAsync(StreamerInstellingen instellingen,CancellationToken ct);
 }
@@ -184,7 +185,7 @@ public sealed class StreamerApp
     private async Task<string> NaamUitNzbAsync(string id,CancellationToken ct)
     {var b=await kern.GetBytesAsync("nzb/"+Uri.EscapeDataString(id)+"/bestand",ct);var n=NzbParser.Lees(new MemoryStream(b));return NzbOpslag.KiesVideo(n)?.Bestandsnaam??n.Bestanden.FirstOrDefault()?.Bestandsnaam??id;}
     private async Task VernieuwAlsIngesteldAsync(CancellationToken ct)
-    {var i=await InstellingenAsync(ct);if(!string.IsNullOrWhiteSpace(i.Lees(speler.AdresSleutel)))try{await speler.VernieuwAsync(i,ct);}catch(Exception e)when(e is HttpRequestException or InvalidOperationException or TaskCanceledException){logger.LogError(e,"Verversen van mediaspeler mislukt");}}
+    {var i=await InstellingenAsync(ct);if(speler.VernieuwZonderAdres||!string.IsNullOrWhiteSpace(i.Lees(speler.AdresSleutel)))try{await speler.VernieuwAsync(i,ct);}catch(Exception e)when(e is HttpRequestException or InvalidOperationException or TaskCanceledException or IOException or UnauthorizedAccessException){logger.LogError(e,"Verversen van mediaspeler mislukt");}}
     private static string LeesString(JsonElement e,string key)=>e.ValueKind==JsonValueKind.Object&&e.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString()??"":"";
 }
 
