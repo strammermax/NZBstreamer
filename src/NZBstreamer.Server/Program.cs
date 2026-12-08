@@ -509,7 +509,7 @@ if (builder.Configuration.GetValue("SpotSyncMinuten", 1) > 0)
                 {
                     if (stop.IsCancellationRequested || DateTime.Now.Hour != c.Uur) break;      // binnen het uur blijven
                     if (!controle.IsAanDeBeurt(id, c.Dagen) || nzbs.Lees(id) is not { } nzb) continue;
-                    try { await controle.ControleerAsync(id, nzb, verbindingen.Sync, stop); }
+                    try { await controle.ControleerAsync(id, nzb, verbindingen.Sync, stop, c.NachtGelijktijdigeControles); }
                     catch (Exception e) when (e is NntpFout or IOException) { break; }                   // morgen verder
                 }
             }
@@ -950,7 +950,7 @@ app.MapPost("/api/nzb/{id}/beschikbaarheid", async (string id, NzbOpslag nzbs, V
 {
     if (nzbs.Lees(id) is not { } nzb) return Results.NotFound();
     if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
-    try { return Results.Ok(BeschikbaarheidDto.Van(await controle.ControleerAsync(id, nzb, verbindingen.Sync, ct), index, opslag)); }
+    try { return Results.Ok(BeschikbaarheidDto.Van(await controle.ControleerAsync(id, nzb, verbindingen.Sync, ct, opslag.LeesInstellingen().ControleOfStandaard.MaxGelijktijdigeControles(DateTime.Now)), index, opslag)); }
     catch (NntpFout e) { return Results.Json(new Melding($"Newsserver: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
 });
 app.MapGet("/api/instellingen/controle", (InstellingenOpslag opslag) => opslag.LeesInstellingen().ControleOfStandaard);
@@ -959,6 +959,8 @@ app.MapPut("/api/instellingen/controle", (ControleInstellingen c, InstellingenOp
     var fouten = new Dictionary<string, string>();
     if (c.Uur is < 0 or > 23) fouten["uur"] = "Kies een uur van 0 tot 23.";
     if (c.Dagen is < 1 or > 365) fouten["dagen"] = "Kies 1 tot 365 dagen.";
+    if (c.DagGelijktijdigeControles is < 1 or > 16) fouten["dagGelijktijdigeControles"] = "Kies 1 tot 16 gelijktijdige controles.";
+    if (c.NachtGelijktijdigeControles is < 1 or > 16) fouten["nachtGelijktijdigeControles"] = "Kies 1 tot 16 gelijktijdige controles.";
     if (fouten.Count > 0) return Results.BadRequest(new Fouten(fouten));
     opslag.Bewaar(opslag.LeesInstellingen() with { Controle = c }, opslag.LeesGeheimen());
     return Results.NoContent();

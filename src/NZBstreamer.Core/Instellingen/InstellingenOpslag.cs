@@ -37,7 +37,10 @@ public sealed record WachtwoordInstellingen(bool Aan = true, int MaxKandidaten =
 public sealed record MetadataInstellingen(bool Aan = true, string Taal = "nl-NL");
 
 /// <summary>Nachtelijke Usenet-controle (5.8): om <c>Uur</c> (lokale tijd) elke opgeslagen NZB die <c>Dagen</c> niet gecontroleerd is.</summary>
-public sealed record ControleInstellingen(bool Aan = true, int Uur = 4, int Dagen = 7);
+public sealed record ControleInstellingen(bool Aan = true, int Uur = 4, int Dagen = 7, int DagGelijktijdigeControles = 4, int NachtGelijktijdigeControles = 2)
+{
+    public int MaxGelijktijdigeControles(DateTime lokaleTijd) => Math.Clamp(lokaleTijd.Hour is >= 1 and < 7 ? NachtGelijktijdigeControles : DagGelijktijdigeControles, 1, 16);
+}
 
 /// <summary>Streamingbibliotheek (5.4): map voor .strm-bestanden en het adres waarop Jellyfin/Kodi deze server bereiken.</summary>
 /// <param name="Automatisch">Nieuwe films/afleveringen van de laatste <c>TerugkijkDagen</c> zelf toevoegen (beste versie volgens de releasevoorkeur).</param>

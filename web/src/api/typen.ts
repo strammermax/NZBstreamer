@@ -125,6 +125,8 @@ export interface ControleInstellingen {
   aan: boolean
   uur: number
   dagen: number
+  dagGelijktijdigeControles: number
+  nachtGelijktijdigeControles: number
 }
 
 // 5.4 Streamingbibliotheek (.strm voor Jellyfin/Kodi/Emby). GET/PUT /api/instellingen/bibliotheek (400 { fouten }: map, basisUrl);

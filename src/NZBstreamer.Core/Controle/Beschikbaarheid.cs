@@ -50,11 +50,11 @@ public sealed class Beschikbaarheid
         return Enumerable.Range(0, n).Select(i => alle[(int)((long)i * (alle.Count - 1) / (n - 1))]).ToList();
     }
 
-    public async Task<Uitslag> ControleerAsync(string nzbId, NzbDocument nzb, IArtikelBron bron, CancellationToken ct = default)
+    public async Task<Uitslag> ControleerAsync(string nzbId, NzbDocument nzb, IArtikelBron bron, CancellationToken ct = default, int maxGelijktijdigeControles = 4)
     {
         var proef = Steekproef(nzb);
         var weg = 0;
-        await Parallel.ForEachAsync(proef, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct }, async (s, c) =>
+        await Parallel.ForEachAsync(proef, new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(maxGelijktijdigeControles, 1, 16), CancellationToken = ct }, async (s, c) =>
         {
             if (!await bron.BestaatAsync(s.MessageId, c).ConfigureAwait(false)) Interlocked.Increment(ref weg);
         }).ConfigureAwait(false);
