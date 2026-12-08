@@ -73,11 +73,14 @@ const Post = ({ nzb, hoes }: { nzb: NzbInfo; hoes: string }) => {
         {boeken.map((b, i) => (
           <ListGroup.Item key={b.naam} className="d-flex align-items-center gap-3 py-1">
             <span style={{ minWidth: '2rem' }}>{i + 1}</span>
-            <img src={hoes} alt="" loading="lazy" referrerPolicy="no-referrer" width={40} height={56} className="rounded flex-shrink-0" style={{ objectFit: 'cover' }} onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
-            <span className="text-break me-auto">
-              <span className="d-block fw-bold">{kort(b.naam).replace(BOEK, '')}</span>
-              <span className="small text-muted">{[BOEK.exec(b.naam)?.[1].toUpperCase(), b.bytes !== null ? grootte(b.bytes) : ''].filter(Boolean).join(' · ')}</span>
-            </span>
+            {/* ook de hoes en de titel openen het boek */}
+            <button type="button" className="btn btn-link text-reset text-decoration-none text-start d-flex align-items-center gap-3 flex-grow-1 p-0" disabled={bezig !== '' || !LEESBAAR.test(b.naam)} title={LEESBAAR.test(b.naam) ? 'Lezen' : undefined} onClick={() => void lees(b.naam)}>
+              <img src={hoes} alt="" loading="lazy" referrerPolicy="no-referrer" width={40} height={56} className="rounded flex-shrink-0" style={{ objectFit: 'cover' }} onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
+              <span className="text-break">
+                <span className="d-block fw-bold">{kort(b.naam).replace(BOEK, '')}</span>
+                <span className="small text-muted">{[BOEK.exec(b.naam)?.[1].toUpperCase(), b.bytes !== null ? grootte(b.bytes) : ''].filter(Boolean).join(' · ')}</span>
+              </span>
+            </button>
             {LEESBAAR.test(b.naam) && <Button size="sm" variant="success" className="text-nowrap" disabled={bezig !== ''} onClick={() => void lees(b.naam)}>{bezig === b.naam ? 'Ophalen…' : 'Lezen'}</Button>}
             <Button size="sm" variant="outline-secondary" disabled={bezig !== ''} aria-label={`${kort(b.naam)} downloaden`} title="Dit boek downloaden" onClick={() => void bewaar(b.naam)}>⬇</Button>
           </ListGroup.Item>
