@@ -14,6 +14,7 @@ const Titel = lazy(() => import('@/views/titel'))
 const Speler = lazy(() => import('@/views/speler'))
 const Gebruikers = lazy(() => import('@/views/gebruikers'))
 const NZBstreamer = lazy(() => import('@/views/nzbstreamer'))
+const BibliotheekPlugins = lazy(() => import('@/views/bibliotheek'))
 
 //auth pages
 const Login = lazy(() => import('@/views/auth/login'))
@@ -43,7 +44,8 @@ const appPages: RouteObject[] = [
       { path: '/meldingen', element: <Meldingen /> },
       { path: '/wensen', element: <Wensen /> },
       { path: '/titel/:soort/:id', element: <Titel /> },
-      ...['/instellingen', '/plugins', '/plugins/:id', '/bibliotheek', '/status'].map((path) => ({ path, element: <OudScherm /> })),
+      ...['/instellingen', '/plugins', '/plugins/:id', '/status'].map((path) => ({ path, element: <OudScherm /> })),
+      { path: '/bibliotheek', element: <BibliotheekPlugins /> },
       { path: '/404', element: <Page404 /> },
     ],
   },
