@@ -71,3 +71,9 @@ Bibliotheekinstellingen en de wizard laten nu zowel vrij typen als Bladeren toe.
 ## Browseropslag zonder beschikbaar localStorage
 
 De volledige webtest ontdekte dat de laadschermvoorkeur in een browser zonder opslag de speler kon laten crashen. Lezen valt nu terug op 45% en schrijven faalt veilig stil; een regressiontest is toegevoegd.
+
+## Eindcontrole en resterende praktijktests
+
+De volledige websuite slaagt (71 tests), `npm run lint` heeft 0 fouten, `npm run build` slaagt en `dotnet test` slaagt (490 tests). De bestaande tien thema's zijn behouden naast de zeven nieuwe varianten.
+
+Nog niet reproduceerbaar vanaf deze werkplek: punt 2 (het eigenaarsscreenshot ontbreekt), de boek-NZB-storing zonder de genoemde concrete release, en volledig afspelen van een echte release zonder newsservergegevens. De `nep.ts`-gegevens horen bij een oudere, niet meer gebruikte API-laag en `InrichtingTestBestand` kan instellingen en secrets importeren maar maakt geen testspots of afspeelbare NZB. LXC/Proxmox, zelfstandige Linux/arm64 en echte Jellyfin/Emby/Kodi/Plex-integratie vragen doelomgevingen. MSI-werk blijft gepauzeerd.
