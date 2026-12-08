@@ -17,9 +17,9 @@ lijst bestaan wanneer externe afleverkanalen uitstaan of niet bereikbaar zijn.
 
 ## Automatisch downloaden
 
-- `GET /api/plugin/wensenlijst/automatisch` → `{ aan, maximumGelijktijdig, minimumResolutie }`; standaard `{ aan:false, ... }`.
-- `PUT /api/plugin/wensenlijst/automatisch` body `{ aan, maximumGelijktijdig, minimumResolutie }`.
-- Uitgeschakeld betekent dat een treffer alleen een melding oplevert. Aan betekent de eigen NZB in de bestaande downloadwachtrij zetten; limieten voorkomen dubbele taken.
+- `GET /api/plugin/wensenlijst/automatisch` → `{ aan, minimumResolutie }`; standaard `{ aan:false, minimumResolutie:null }`.
+- `PUT /api/plugin/wensenlijst/automatisch` body `{ aan, minimumResolutie }`.
+- Uitgeschakeld betekent dat een treffer alleen een melding oplevert. Aan betekent de eigen NZB in de bestaande downloadwachtrij zetten; de instelling is per gebruiker en limieten voorkomen dubbele taken. `minimumResolutie` is optioneel en wordt vergeleken met de releasehoogte.
 
 ## E-mail en Telegram
 

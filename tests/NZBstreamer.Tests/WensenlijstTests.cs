@@ -3,6 +3,7 @@ using Wens = wensenlijst::NZBstreamer.Plugins.Wensenlijst.Wens;
 using WensAanmaken = wensenlijst::NZBstreamer.Plugins.Wensenlijst.WensAanmaken;
 using WensenOpslag = wensenlijst::NZBstreamer.Plugins.Wensenlijst.WensenOpslag;
 using WensMatch = wensenlijst::NZBstreamer.Plugins.Wensenlijst.WensMatch;
+using WensAutomatisch = wensenlijst::NZBstreamer.Plugins.Wensenlijst.WensAutomatisch;
 
 namespace NZBstreamer.Tests;
 
@@ -45,6 +46,21 @@ public sealed class WensenlijstTests
             Assert.That(opslag.Afleveringen(6,id),Is.Empty);
         }
         finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();Directory.Delete(map,true); }
+    }
+
+    [Test]
+    public void AutomatischDownloadenStaatStandaardUitEnIsPerGebruiker()
+    {
+        var map=Directory.CreateTempSubdirectory("wensen-auto-").FullName;
+        try
+        {
+            var opslag=new WensenOpslag(map);Assert.That(opslag.Automatisch(7),Is.EqualTo(new WensAutomatisch(false,null)));
+            Assert.That(opslag.ZetAutomatisch(7,new WensAutomatisch(true,1080)),Is.True);
+            Assert.That(opslag.Automatisch(7),Is.EqualTo(new WensAutomatisch(true,1080)));
+            Assert.That(opslag.Automatisch(8),Is.EqualTo(new WensAutomatisch(false,null)));
+            Assert.That(opslag.ZetAutomatisch(7,new WensAutomatisch(true,100)),Is.False);
+        }
+        finally{Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();Directory.Delete(map,true);}
     }
 
     [Test]

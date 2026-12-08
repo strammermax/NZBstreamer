@@ -37,6 +37,8 @@ app.MapGet("/zoeken", async (string tekst, string? soort, HttpContext ctx, Cance
 ).WithName("WensenlijstZoeken");
 
 app.MapGet("/wensen", (HttpContext ctx) => Results.Ok(opslag.Lijst(Gebruiker(ctx))));
+app.MapGet("/automatisch",(HttpContext ctx)=>Results.Ok(opslag.Automatisch(Gebruiker(ctx))));
+app.MapPut("/automatisch",(WensAutomatisch w,HttpContext ctx)=>opslag.ZetAutomatisch(Gebruiker(ctx),w)?Results.Ok(w):Results.BadRequest(new PluginMelding("Minimumresolutie moet leeg zijn of tussen 240 en 8640 liggen.")));
 app.MapGet("/volgen/{wensId:long}",(long wensId,HttpContext ctx)=>opslag.Haal(Gebruiker(ctx),wensId) is not { Soort:"serie" }?Results.NotFound(new PluginMelding("Serie niet gevonden.")):Results.Ok(new WensVolgen(wensId,opslag.Volgt(wensId),opslag.Afleveringen(Gebruiker(ctx),wensId))));
 app.MapPut("/volgen/{wensId:long}",(long wensId,WensVolgenWijziging wijziging,HttpContext ctx)=>wensId<=0?Results.BadRequest(new PluginMelding("Ongeldig wens-id.")):opslag.ZetVolgen(Gebruiker(ctx),wensId,wijziging.Aan)?Results.Ok(new WensVolgen(wensId,wijziging.Aan,opslag.Afleveringen(Gebruiker(ctx),wensId))):Results.NotFound(new PluginMelding("Serie niet gevonden.")));
 app.MapGet("/titel/{soort}/{tmdbId:long}", async (string soort,long tmdbId,HttpContext ctx,CancellationToken ct) =>
@@ -77,7 +79,7 @@ app.MapPost("/wensen", async (WensAanmaken w, HttpContext ctx, CancellationToken
     {
         var spots=await SpotsAsync(wens.Titel,ct);
         var hit=spots.FirstOrDefault(s=>WensMatch.Past(wens,s.Title));
-        if(hit is not null) await MeldGevondenAsync(wens,hit.Id,ct);
+        if(hit is not null&&await MeldGevondenAsync(wens,hit.Id,ct))await AutomatischeDownloadAsync(wens,hit,ct);
     }
     catch(HttpRequestException) { }
     var antwoord=opslag.Haal(Gebruiker(ctx),id);
@@ -102,11 +104,12 @@ app.MapGebeurtenisMetGebruiker(async (soort, _, userId, ct) =>
                 var melding=new PluginMeldingAanmaken(wens.GebruikerId,"wens-aflevering",$"{wens.Titel} S{spot.Season:00}E{spot.Episode:00} gevonden",spot.Title,"/spots/"+Uri.EscapeDataString(spot.Id),"gelukt",wens.Poster,$"wens:{wens.Id}:s{spot.Season}:e{spot.Episode}");
                 var opgeslagen=await kern.PostAsync("meldingen",JsonSerializer.SerializeToElement(melding,WensenJson.Default.PluginMeldingAanmaken),ct);
                 if(opgeslagen.TryGetProperty("id",out var meldingId))opslag.StelMeldingIn(wens.Id,spot.Season.Value,spot.Episode.Value,meldingId.GetInt64());
+                await AutomatischeDownloadAsync(wens,spot,ct);
             }
             continue;
         }
         var hit=spots.FirstOrDefault(s=>WensMatch.Past(wens,s.Title));
-        if(hit is not null) await MeldGevondenAsync(wens,hit.Id,ct);
+        if(hit is not null&&await MeldGevondenAsync(wens,hit.Id,ct))await AutomatischeDownloadAsync(wens,hit,ct);
     }
     opslag.BewaarSync(spots.Count>0?spots.Max(s=>s.Date).UtcTicks:DateTimeOffset.UtcNow.UtcTicks);
 });
@@ -123,11 +126,25 @@ async Task<List<SpotMatch>> SpotsAsync(string? tekst,CancellationToken ct,DateTi
         x.TryGetProperty("grootte",out var size)&&size.TryGetInt64(out var bytes)?bytes:0,x.GetProperty("datum").GetDateTimeOffset(),release.Jaar,release.Seizoen,release.Aflevering);}).ToList();
 }
 
-async Task MeldGevondenAsync(Wens wens,string spotId,CancellationToken ct)
+async Task<bool> MeldGevondenAsync(Wens wens,string spotId,CancellationToken ct)
 {
-    if(!opslag.MarkeerTreffer(wens.Id,spotId))return;
+    if(!opslag.MarkeerTreffer(wens.Id,spotId))return false;
     var m=new PluginMeldingAanmaken(wens.GebruikerId,"wens",$"{wens.Titel} gevonden","Er is een passende spot gevonden.","/spots/"+Uri.EscapeDataString(spotId),"gelukt",wens.Poster,"wens:"+wens.Id);
     await kern.PostAsync("meldingen",JsonSerializer.SerializeToElement(m,WensenJson.Default.PluginMeldingAanmaken),ct);
+    return true;
+}
+
+async Task AutomatischeDownloadAsync(Wens wens,SpotMatch spot,CancellationToken ct)
+{
+    var voorkeur=opslag.Automatisch(wens.GebruikerId);if(!voorkeur.Aan)return;
+    if(voorkeur.MinimumResolutie is { } minimum&&(!int.TryParse(new string((ReleaseNaam.Lees(spot.Title).Resolutie??"").TakeWhile(char.IsAsciiDigit).ToArray()),out var gevonden)||gevonden<minimum))return;
+    try
+    {
+        var nzb=await kern.PostAsync("spots/"+Uri.EscapeDataString(spot.Id)+"/nzb",null,ct);
+        if(!nzb.TryGetProperty("id",out var id)||id.ValueKind!=JsonValueKind.String)return;
+        await kern.PostAsync("download/"+Uri.EscapeDataString(id.GetString()!)+"?alles=true",null,ct);
+    }
+    catch(HttpRequestException){app.Logger.LogError("Automatische download van wens {WensId} kon niet worden gestart.",wens.Id);}
 }
 
 static string? NullableString(JsonElement e,string k)=>e.TryGetProperty(k,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString():null;
@@ -153,4 +170,5 @@ sealed record WensVolgenWijziging(bool Aan);
 [JsonSerializable(typeof(WensTitelPagina))]
 [JsonSerializable(typeof(WensSpot))]
 [JsonSerializable(typeof(WensVolgen))][JsonSerializable(typeof(WensVolgenWijziging))][JsonSerializable(typeof(WensAflevering))]
+[JsonSerializable(typeof(WensAutomatisch))]
 internal sealed partial class WensenJson : JsonSerializerContext;
