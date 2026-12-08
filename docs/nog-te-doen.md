@@ -84,5 +84,4 @@ voor Linux x64/arm64 en Windows (zip), de plugins als losse ZIP's, en een Docker
 
 - [ ] Licentie, bijdragegids, opruimen.
 - [ ] Privé-e-mailadres uit de commitgeschiedenis.
-- [ ] Aankoopvoorwaarden van SmartAdmin nalopen.
 - [ ] Release-pijplijn proberen met een versietag.
