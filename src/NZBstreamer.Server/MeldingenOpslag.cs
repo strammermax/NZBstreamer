@@ -6,7 +6,7 @@ public sealed record ServerMelding(long Id, string Soort, string Titel, string T
     DateTimeOffset Tijd, bool Gelezen, string Ernst = "info", string? Poster = null);
 public sealed record MeldingenPagina(IReadOnlyList<ServerMelding> Meldingen, int Ongelezen,
     IReadOnlyDictionary<string, int> PerSoort, int Totaal, int Pagina, int PerPagina);
-public sealed record MeldingenWijziging(IReadOnlyList<long>? Ids);
+public sealed record MeldingenWijziging(IReadOnlyList<long>? Ids, bool? Gelezen = null);
 public sealed record MeldingenStatusWijziging(IReadOnlyList<long>? Ids, bool Gelezen);
 public sealed record MeldingAanmaken(long GebruikerId, string Soort, string Titel, string Tekst,
     string? Link = null, string Ernst = "info", string? Poster = null, string? Oorzaak = null);

@@ -15,22 +15,25 @@ var opslag = new WensenOpslag(kern.DataMap);
 long Gebruiker(HttpContext ctx) => long.TryParse(ctx.Request.Headers["X-NZB-Gebruiker-Id"], out var id) ? id : 0;
 app.MapGet("/zoeken", async (string tekst, string? soort, HttpContext ctx, CancellationToken ct) =>
 {
-    if (tekst.Length is 0 or > 200 || soort is not (null or "film" or "serie")) return Results.BadRequest(new { melding = "Zoektekst of soort is ongeldig." });
+    if (tekst.Length is 0 or > 200 || soort is not (null or "film" or "serie")) return Results.Json(new PluginMelding("Zoektekst of soort is ongeldig."),WensenJson.Default.PluginMelding,statusCode:400);
     try
     {
         var tmdb = await kern.GetAsync("tmdb/zoeken?tekst=" + Uri.EscapeDataString(tekst) + (soort is null ? "" : "&soort=" + soort), ct);
-        var spots = await SpotsAsync(tekst, ct);
+        List<SpotMatch> spots=[];
+        try { spots=await SpotsAsync(tekst,ct); } catch(HttpRequestException) { }
         var wensen = opslag.Lijst(Gebruiker(ctx));
         var resultaten = tmdb.EnumerateArray().Select(t =>
         {
             var id = t.GetProperty("tmdbId").GetInt64(); var type = t.GetProperty("soort").GetString() ?? "film";
             var titel = t.GetProperty("titel").GetString() ?? ""; var jaar = t.TryGetProperty("jaar", out var j) && j.ValueKind == JsonValueKind.Number ? j.GetInt32() : (int?)null;
-            var ids = spots.Where(s => WensMatch.Past(s.Title, type, titel, jaar)).Select(s => s.Id).Distinct().ToArray();
-            return new ZoekTreffer(id,type,titel,jaar,NullableString(t,"omschrijving"),NullableString(t,"releasedatum"),NullableString(t,"poster"),wensen.Any(w=>w.TmdbId==id&&w.Soort==type),ids);
+            var spot = spots.Where(s => WensMatch.Past(s.Title, type, titel, jaar)).OrderByDescending(s => s.Date).Select(s => s.Id).FirstOrDefault();
+            return new ZoekTreffer(id,type,titel,jaar,NullableString(t,"poster"),NullableString(t,"omschrijving")??"",NullableString(t,"releaseDatum")??NullableString(t,"releasedatum"),wensen.FirstOrDefault(w=>w.TmdbId==id&&w.Soort==type)?.Id,spot);
         }).ToArray();
-        return Results.Ok(new ZoekAntwoord(true,resultaten));
+        return Results.Ok(new ZoekAntwoord(resultaten));
     }
-    catch (HttpRequestException) { return Results.Ok(new ZoekAntwoord(false,[])); }
+    catch (HttpRequestException e) when(e.StatusCode==HttpStatusCode.Conflict){return Results.Json(new PluginMelding("Stel Posters en een TMDB-sleutel in."),WensenJson.Default.PluginMelding,statusCode:409);}
+    catch (HttpRequestException e) when(e.StatusCode==HttpStatusCode.NotFound){return Results.Json(new PluginMelding("Stel Posters en een TMDB-sleutel in."),WensenJson.Default.PluginMelding,statusCode:409);}
+    catch (HttpRequestException) { return Results.Json(new PluginMelding("TMDB is niet bereikbaar."),WensenJson.Default.PluginMelding,statusCode:502); }
 }
 ).WithName("WensenlijstZoeken");
 
@@ -65,6 +68,7 @@ app.MapGet("/titel/{soort}/{tmdbId:long}", async (string soort,long tmdbId,HttpC
 app.MapPost("/wensen", async (WensAanmaken w, HttpContext ctx, CancellationToken ct) =>
 {
     long id;
+    var nieuw=!opslag.Bestaat(Gebruiker(ctx),w);
     try { id=opslag.VoegToe(Gebruiker(ctx),w); }
     catch (ArgumentException e) { return Results.BadRequest(new { melding=e.Message }); }
     var wens=opslag.Haal(Gebruiker(ctx),id)!;
@@ -75,7 +79,8 @@ app.MapPost("/wensen", async (WensAanmaken w, HttpContext ctx, CancellationToken
         if(hit is not null) await MeldGevondenAsync(wens,hit.Id,ct);
     }
     catch(HttpRequestException) { }
-    return Results.Ok(opslag.Haal(Gebruiker(ctx),id));
+    var antwoord=opslag.Haal(Gebruiker(ctx),id);
+    return nieuw?Results.Created($"/wensen/{id}",antwoord):Results.Ok(antwoord);
 });
 app.MapDelete("/wensen/{id:long}", (long id,HttpContext ctx)=>opslag.Verwijder(Gebruiker(ctx),id)?Results.NoContent():Results.NotFound());
 

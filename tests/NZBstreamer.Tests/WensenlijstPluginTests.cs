@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using NZBstreamer.Core.Plugins;
+using NZBstreamer.Core.Instellingen;
 using NZBstreamer.Server;
 
 namespace NZBstreamer.Tests;
@@ -33,6 +34,9 @@ public sealed class WensenlijstPluginTests
         var plugin=Path.Combine(data,"plugins","wensenlijst");
         Copy(Path.Combine(Root(),"src","Plugins","Wensenlijst","bin",Configuratie,"net10.0"),plugin);
         var factory=new WebApplicationFactory<Program>().WithWebHostBuilder(b=>{b.UseSetting("Data",data);b.UseSetting("SpotSyncMinuten","0");});
+        var instellingen=factory.Services.GetRequiredService<InstellingenOpslag>();
+        instellingen.Bewaar(instellingen.LeesInstellingen(),new Geheimen());
+        Assert.That(string.IsNullOrWhiteSpace(instellingen.LeesGeheimen().TmdbSleutel),Is.True);
         using var client=factory.CreateClient();
         try
         {
@@ -41,14 +45,23 @@ public sealed class WensenlijstPluginTests
             using(health)Assert.That(health?.StatusCode,Is.EqualTo(HttpStatusCode.OK));
 
             using var noTmdb=await client.GetAsync("/api/plugin/wensenlijst/zoeken?tekst=Dune");
-            Assert.That(noTmdb.StatusCode,Is.EqualTo(HttpStatusCode.OK));
-            Assert.That((await noTmdb.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("tmdbBeschikbaar").GetBoolean(),Is.False);
+            Assert.That(noTmdb.StatusCode,Is.EqualTo(HttpStatusCode.Conflict),await noTmdb.Content.ReadAsStringAsync());
+            var ontbrekendeSleutel=await noTmdb.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.That(ontbrekendeSleutel.EnumerateObject().Select(x=>x.Name),Is.EquivalentTo(new[]{"melding"}));
 
             using var add=await client.PostAsJsonAsync("/api/plugin/wensenlijst/wensen",new {tmdbId=(long?)null,titel="Dune",jaar=2021,soort="film"});
-            Assert.That(add.StatusCode,Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(add.StatusCode,Is.EqualTo(HttpStatusCode.Created));
+            var created=await add.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.That(created.GetProperty("status").GetString(),Is.EqualTo("gezocht"));
+            Assert.That(created.GetProperty("spot").ValueKind,Is.EqualTo(JsonValueKind.Null));
+            Assert.That(created.GetProperty("toegevoegd").ValueKind,Is.EqualTo(JsonValueKind.String));
+            Assert.That(created.GetProperty("minResolutie").ValueKind,Is.EqualTo(JsonValueKind.Null));
+            Assert.That(created.TryGetProperty("gevonden",out _),Is.False);
+            using var duplicate=await client.PostAsJsonAsync("/api/plugin/wensenlijst/wensen",new {tmdbId=(long?)null,titel="Dune",jaar=2021,soort="film"});
+            Assert.That(duplicate.StatusCode,Is.EqualTo(HttpStatusCode.OK));
             using var list=await client.GetAsync("/api/plugin/wensenlijst/wensen");
             var wishes=await list.Content.ReadFromJsonAsync<JsonElement>();
-            Assert.That(wishes[0].GetProperty("gevonden").GetBoolean(),Is.False);
+            Assert.That(wishes[0].GetProperty("status").GetString(),Is.EqualTo("gezocht"));
             Assert.That((await client.GetFromJsonAsync<JsonElement>("/api/meldingen")).GetProperty("ongelezen").GetInt32(),Is.Zero);
             using var remove=await client.DeleteAsync("/api/plugin/wensenlijst/wensen/"+wishes[0].GetProperty("id").GetInt64());
             Assert.That(remove.StatusCode,Is.EqualTo(HttpStatusCode.NoContent));

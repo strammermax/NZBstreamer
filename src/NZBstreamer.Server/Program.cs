@@ -201,8 +201,8 @@ app.MapGet("/api/logboek/bestand", (string? niveau,string? zoek,int? aantal,int?
 long MeldingenGebruiker(HttpContext ctx, GebruikersOpslag users) => users.AccountsAan
     ? ((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id : 0;
 app.MapGet("/api/meldingen", (HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag, int? pagina, int? perPagina, string? soort, bool? gelezen, string? zoek, DateTimeOffset? vanaf, DateTimeOffset? tot) =>
-    opslag.Lees(MeldingenGebruiker(ctx, users), Math.Clamp(pagina ?? 1, 1, 100000), Math.Clamp(perPagina ?? 50, 1, 200), soort, gelezen, zoek, vanaf, tot));
-app.MapPut("/api/meldingen/gelezen", (MeldingenWijziging w, HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag) => { opslag.Markeer(MeldingenGebruiker(ctx, users), w.Ids, true); return Results.NoContent(); });
+    opslag.Lees(MeldingenGebruiker(ctx, users), Math.Clamp(pagina ?? 1, 1, 100000), Math.Clamp(perPagina ?? 25, 1, 100), soort, gelezen, zoek, vanaf, tot));
+app.MapPut("/api/meldingen/gelezen", (MeldingenWijziging w, HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag) => { opslag.Markeer(MeldingenGebruiker(ctx, users), w.Ids, w.Gelezen); return Results.NoContent(); });
 app.MapPut("/api/meldingen/status", (MeldingenStatusWijziging w, HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag) => { opslag.Markeer(MeldingenGebruiker(ctx, users), w.Ids, w.Gelezen); return Results.NoContent(); });
 app.MapPut("/api/meldingen/gelezen/alles", (HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag) => { opslag.Markeer(MeldingenGebruiker(ctx, users), null, true); return Results.NoContent(); });
 app.MapDelete("/api/meldingen/gelezen", (HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag) => { opslag.WisGelezen(MeldingenGebruiker(ctx, users)); return Results.NoContent(); });
@@ -498,9 +498,9 @@ app.MapGet("/api/kern/tmdb/zoeken", async (HttpRequest req, PluginBeheer beheer,
     if (KernPlugin(req, beheer) is null) return Results.Unauthorized();
     var tekst=req.Query["tekst"].FirstOrDefault(); var soort=req.Query["soort"].FirstOrDefault();
     if(string.IsNullOrWhiteSpace(tekst))return Results.BadRequest(new Melding("Zoektekst ontbreekt."));
-    if (!settings.LeesInstellingen().MetadataOfStandaard.Aan || !tmdb.Ingesteld) return Results.StatusCode(503);
+    if (!settings.LeesInstellingen().MetadataOfStandaard.Aan || !tmdb.Ingesteld) return Results.Conflict(new Melding("Stel Posters en een TMDB-sleutel in."));
     try { return Results.Json(await tmdb.ZoekLijstAsync(tekst, soort, ct), ServerJson.Default.IReadOnlyListTmdbTreffer); }
-    catch (NZBstreamer.Core.Metadata.TmdbFout e) { return Results.Json(new Melding("TMDB zoeken is niet beschikbaar."), ServerJson.Default.Melding, statusCode: e.Status == System.Net.HttpStatusCode.Unauthorized ? 503 : 502); }
+    catch (NZBstreamer.Core.Metadata.TmdbFout e) { return Results.Json(new Melding("TMDB zoeken is niet beschikbaar."), ServerJson.Default.Melding, statusCode: e.Status == System.Net.HttpStatusCode.Unauthorized ? 409 : 502); }
     catch (HttpRequestException) { return Results.Json(new Melding("TMDB zoeken is niet beschikbaar."), ServerJson.Default.Melding, statusCode: 502); }
     catch (ArgumentException) { return Results.BadRequest(new Melding("Ongeldige zoeksoort.")); }
 });

@@ -162,6 +162,12 @@ public sealed class PluginPlatformTests
             var own=await client.GetFromJsonAsync<JsonElement>("/api/meldingen");
             Assert.That(own.GetProperty("ongelezen").GetInt32(),Is.EqualTo(1));
             Assert.That(own.GetProperty("meldingen").GetArrayLength(),Is.EqualTo(1));
+            using var markRead=await client.PutAsJsonAsync("/api/meldingen/gelezen",new {ids=own.GetProperty("meldingen").EnumerateArray().Select(m=>m.GetProperty("id").GetInt64()).ToArray(),gelezen=true});
+            Assert.That(markRead.StatusCode,Is.EqualTo(HttpStatusCode.NoContent));
+            Assert.That((await client.GetFromJsonAsync<JsonElement>("/api/meldingen")).GetProperty("ongelezen").GetInt32(),Is.Zero);
+            using var markUnread=await client.PutAsJsonAsync("/api/meldingen/gelezen",new {ids=own.GetProperty("meldingen").EnumerateArray().Select(m=>m.GetProperty("id").GetInt64()).ToArray(),gelezen=false});
+            Assert.That(markUnread.StatusCode,Is.EqualTo(HttpStatusCode.NoContent));
+            Assert.That((await client.GetFromJsonAsync<JsonElement>("/api/meldingen")).GetProperty("ongelezen").GetInt32(),Is.EqualTo(1));
             using var forbidden=await client.GetAsync("/api/plugin/probe/health");
             Assert.That(forbidden.StatusCode,Is.EqualTo(HttpStatusCode.Forbidden));
             using var request=new HttpRequestMessage(HttpMethod.Get,"/api/plugin/probe/identiteit");

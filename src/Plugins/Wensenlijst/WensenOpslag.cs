@@ -3,14 +3,21 @@ using System.Text.Json.Serialization;
 
 namespace NZBstreamer.Plugins.Wensenlijst;
 
-public sealed record Wens(long Id, long? TmdbId, string Titel, int? Jaar, string Soort, string? Poster,
-    string? Omschrijving, string? Resolutie, string? Taal, bool Gevonden, string? SpotId, DateTimeOffset Aangemaakt,
-    [property: JsonIgnore] long GebruikerId = 0);
+public sealed record Wens(long Id, [property: JsonIgnore] long? TmdbId, string Titel, int? Jaar, string Soort, string? Poster,
+    [property: JsonIgnore] string? Omschrijving, [property: JsonIgnore] string? Resolutie, [property: JsonIgnore] string? Taal,
+    [property: JsonIgnore] bool Gevonden, [property: JsonIgnore] string? SpotId, [property: JsonIgnore] DateTimeOffset Aangemaakt,
+    [property: JsonIgnore] long GebruikerId = 0)
+{
+    public int? MinResolutie => int.TryParse(new string((Resolutie ?? "").TakeWhile(char.IsDigit).ToArray()), out var n) ? n : null;
+    public string Status => Gevonden ? "gevonden" : "gezocht";
+    public string? Spot => SpotId;
+    public DateTimeOffset Toegevoegd => Aangemaakt;
+}
 public sealed record WensAanmaken(long? TmdbId, string Titel, int? Jaar, string Soort, string? Poster = null,
     string? Omschrijving = null, string? Resolutie = null, string? Taal = null);
-public sealed record ZoekTreffer(long TmdbId, string Soort, string Titel, int? Jaar, string? Omschrijving,
-    string? Releasedatum, string? Poster, bool OpWensenlijst, IReadOnlyList<string> SpotIds);
-public sealed record ZoekAntwoord(bool TmdbBeschikbaar, IReadOnlyList<ZoekTreffer> Resultaten);
+public sealed record ZoekTreffer(long TmdbId, string Soort, string Titel, int? Jaar, string? Poster, string Omschrijving,
+    string? ReleaseDatum, long? WensId, string? Spot);
+public sealed record ZoekAntwoord(IReadOnlyList<ZoekTreffer> Treffers);
 public sealed record PluginMeldingAanmaken(long GebruikerId, string Soort, string Titel, string Tekst,
     string? Link, string Ernst, string? Poster, string? Oorzaak);
 public sealed record PluginMelding(string Melding);
@@ -68,6 +75,7 @@ public sealed class WensenOpslag
     private static Wens Lees(SqliteDataReader r)=>new(r.GetInt64(0),r.IsDBNull(1)?null:r.GetInt64(1),r.GetString(2),r.IsDBNull(3)?null:r.GetInt32(3),r.GetString(4),r.IsDBNull(5)?null:r.GetString(5),r.IsDBNull(6)?null:r.GetString(6),r.IsDBNull(7)?null:r.GetString(7),r.IsDBNull(8)?null:r.GetString(8),r.GetInt32(9)!=0,r.IsDBNull(10)?null:r.GetString(10),new DateTimeOffset(r.GetInt64(11),TimeSpan.Zero),r.GetInt64(12));
     public Wens? Haal(long uid,long id){using var c=Open();using var cmd=c.CreateCommand();cmd.CommandText="SELECT id,tmdb_id,titel,jaar,soort,poster,omschrijving,resolutie,taal,gevonden,spot_id,aangemaakt,gebruiker_id FROM wensen WHERE gebruiker_id=$u AND id=$i";cmd.Parameters.AddWithValue("$u",uid);cmd.Parameters.AddWithValue("$i",id);using var r=cmd.ExecuteReader();return r.Read()?Lees(r):null;}
     public Wens? PerTmdb(long uid,long tmdbId,string soort){using var c=Open();using var cmd=c.CreateCommand();cmd.CommandText="SELECT id,tmdb_id,titel,jaar,soort,poster,omschrijving,resolutie,taal,gevonden,spot_id,aangemaakt,gebruiker_id FROM wensen WHERE gebruiker_id=$u AND tmdb_id=$t AND soort=$s";cmd.Parameters.AddWithValue("$u",uid);cmd.Parameters.AddWithValue("$t",tmdbId);cmd.Parameters.AddWithValue("$s",soort);using var r=cmd.ExecuteReader();return r.Read()?Lees(r):null;}
+    public bool Bestaat(long uid,WensAanmaken w){using var c=Open();using var cmd=c.CreateCommand();cmd.CommandText=w.TmdbId is { } tmdb?"SELECT 1 FROM wensen WHERE gebruiker_id=$u AND tmdb_id=$t AND soort=$s":"SELECT 1 FROM wensen WHERE gebruiker_id=$u AND tmdb_id IS NULL AND titel=$ti COLLATE NOCASE AND jaar IS $j AND soort=$s";cmd.Parameters.AddWithValue("$u",uid);cmd.Parameters.AddWithValue("$s",w.Soort);if(w.TmdbId is { } id)cmd.Parameters.AddWithValue("$t",id);else{cmd.Parameters.AddWithValue("$ti",w.Titel.Trim());cmd.Parameters.AddWithValue("$j",(object?)w.Jaar??DBNull.Value);}return cmd.ExecuteScalar() is not null;}
     public long VoegToe(long uid,WensAanmaken w)
     {
         if(uid<0||string.IsNullOrWhiteSpace(w.Titel)||w.Titel.Length>250||w.Soort is not("film" or "serie")||w.Jaar is <1880 or >2200||w.TmdbId is <=0||w.Resolutie is {Length:>20}||w.Taal is {Length:>80}) throw new ArgumentException("Wens is ongeldig.");
