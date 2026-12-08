@@ -14,6 +14,7 @@ using NZBstreamer.Server;
 var builder = WebApplication.CreateSlimBuilder(args);
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(0, ServerJson.Default));
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(1, PluginJson.Default));
+builder.Services.AddOpenApi();
 
 var data = builder.Configuration["Data"] ?? Path.Combine(AppContext.BaseDirectory, "data");
 builder.Services.AddSingleton(new InstellingenOpslag(data));
@@ -83,6 +84,7 @@ builder.Services.AddSingleton(sp => new PluginBeheer(data, () =>
     return a.Replace("0.0.0.0", "127.0.0.1").Replace("[::]", "127.0.0.1").Replace("://+", "://127.0.0.1").Replace("://*", "://127.0.0.1");
 }, (tekst, fout) => sp.GetRequiredService<ILogger<PluginBeheer>>().LogError(fout, "{PluginFout}", tekst)));
 var app = builder.Build();
+app.MapOpenApi("/api/openapi.json");
 
 bool PluginGebruikerPad(string path, string method)
 {
