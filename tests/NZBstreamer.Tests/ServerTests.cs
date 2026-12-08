@@ -74,4 +74,38 @@ public class ServerTests
             Assert.That(tekst, Does.Contain("\"status\":\"ok\""));
         });
     }
+
+    [Test]
+    public async Task EenGebruiker_WeigertVreemdeHostEnOrigin()
+    {
+        var data = Directory.CreateTempSubdirectory("desktop-host-").FullName;
+        try
+        {
+            await using var fabriek = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("Data", data).UseSetting("SpotSyncMinuten", "0"));
+            using var client = fabriek.CreateClient();
+            using var vreemdeHost = new HttpRequestMessage(HttpMethod.Get, "/api/health");
+            vreemdeHost.Headers.Host = "aanvaller.example";
+            using var hostAntwoord = await client.SendAsync(vreemdeHost);
+            using var lokaal = new HttpRequestMessage(HttpMethod.Get, "/api/health");
+            lokaal.Headers.Host = "localhost";
+            using var lokaalAntwoord = await client.SendAsync(lokaal);
+            using var vreemdeOrigin = new HttpRequestMessage(HttpMethod.Post, "/api/aanmelden")
+            {
+                Content = JsonContent.Create(new { naam = "x", wachtwoord = "ongeldig" })
+            };
+            vreemdeOrigin.Headers.TryAddWithoutValidation("Origin", "https://aanvaller.example");
+            using var originAntwoord = await client.SendAsync(vreemdeOrigin);
+            Assert.Multiple(() =>
+            {
+                Assert.That(hostAntwoord.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+                Assert.That(lokaalAntwoord.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+                Assert.That(originAntwoord.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            });
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(data, true);
+        }
+    }
 }

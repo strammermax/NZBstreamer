@@ -106,8 +106,25 @@ bool PluginGebruikerPad(string path, string method)
 app.Use(async (ctx, next) =>
 {
     var opslag = ctx.RequestServices.GetRequiredService<GebruikersOpslag>();
-    if (!ctx.Request.Path.StartsWithSegments("/api") || !opslag.AccountsAan) { await next(); return; }
+    if (!ctx.Request.Path.StartsWithSegments("/api")) { await next(); return; }
     var pad = ctx.Request.Path.Value ?? "";
+    if (!opslag.AccountsAan)
+    {
+        // De desktopmodus heeft geen login: ook bij een per ongeluk ruimere bind alleen loopback toestaan.
+        var host = ctx.Request.Host.Host;
+        var hostIsLokaal = string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
+            || IPAddress.TryParse(host.Trim('[', ']'), out var hostAdres) && IPAddress.IsLoopback(hostAdres);
+        if (!GebruikersOpslag.IsLokaal(ctx.Connection.RemoteIpAddress) || !hostIsLokaal) { ctx.Response.StatusCode = 403; return; }
+        if ((HttpMethods.IsPost(ctx.Request.Method) || HttpMethods.IsPut(ctx.Request.Method) || HttpMethods.IsDelete(ctx.Request.Method) || HttpMethods.IsPatch(ctx.Request.Method))
+            && ctx.Request.Headers.Origin.Count > 0)
+        {
+            var origin = ctx.Request.Headers.Origin.ToString();
+            var eigen = $"{ctx.Request.Scheme}://{ctx.Request.Host}";
+            if (!string.Equals(origin.TrimEnd('/'), eigen.TrimEnd('/'), StringComparison.OrdinalIgnoreCase)) { ctx.Response.StatusCode = 403; return; }
+        }
+        await next();
+        return;
+    }
     if ((HttpMethods.IsPost(ctx.Request.Method) || HttpMethods.IsPut(ctx.Request.Method) || HttpMethods.IsDelete(ctx.Request.Method) || HttpMethods.IsPatch(ctx.Request.Method))
         && ctx.Request.Headers.Origin.Count > 0)
     {
