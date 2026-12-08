@@ -63,3 +63,7 @@ De wizard heeft een eigen kaart, merkregel, stapvoortgang en een subtiele bewege
 Zeven eigen kleurvarianten toegevoegd met de gevraagde namen: Smart Default, Dark Elegance, Ultra Light, Google Skin, PixelSmash, Glass en MaterialDesign. De bestanden bevatten alleen kleine project-eigen CSS-kleuroverrides; er is geen SmartAdmin-template gekopieerd. ESLint en `npm run build` slagen.
 
 Thema's corrigendum: de zeven nieuwe skins hebben expliciete passende overrides voor zowel de lichte als de donkere modus; de gekozen modus blijft leidend.
+
+## 12. Map op de server kiezen
+
+Bibliotheekinstellingen en de wizard laten nu zowel vrij typen als Bladeren toe. De nieuwe serverroute toont alleen mapnamen, slaat reparse points over en valt onder dezelfde instellingenbeheerrechten; start met schijf-/rootmappen. Gerichte servertest (25 tests) en mapkiezercomponenttest slagen.

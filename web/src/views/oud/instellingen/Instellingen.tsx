@@ -19,6 +19,7 @@ import Onderhoud from './Onderhoud'
 import WensMeldingen from './WensMeldingen'
 import { useAanmelding } from '../../../onderdelen/aanmelding'
 import { bewaarVensterMaten, leesVensterMaten, type VensterMaten } from '../../speler/components/vensterMaat'
+import ServerMapKiezer from '@/onderdelen/ServerMapKiezer'
 
 const queryKey = ['instellingen', 'verbindingen'] as const
 const getalvelden = [
@@ -427,7 +428,7 @@ function BibliotheekFormulier({ bron, bijwerken }: { bron: BibliotheekInstelling
     <h3 className="visually-hidden">Streamingbibliotheek</h3>
     <p>Voeg deze map in Jellyfin toe als bibliotheek (Films en Series apart). Het serveradres moet bereikbaar zijn vanaf Jellyfin; gebruik dus geen localhost als Jellyfin op een ander apparaat draait.</p>
     <label className="form-label" htmlFor="bibliotheek-map">Map op de server<Tip bij="bibliotheek-map" /></label>
-    <div className="input-group"><span className="input-group-text"><Teken naam="folder" /></span><input className="form-control" id="bibliotheek-map" value={map} onChange={e => zetMap(e.target.value)} aria-invalid={Boolean(fouten.map)} /></div>
+    <ServerMapKiezer id="bibliotheek-map" value={map} onChange={zetMap} />
     {fouten.map && <p role="alert">{fouten.map}</p>}
     <label className="form-label" htmlFor="bibliotheek-url">Serveradres<Tip bij="bibliotheek-url" /></label>
     <div className="input-group"><span className="input-group-text"><Teken naam="globe" /></span><input className="form-control" id="bibliotheek-url" type="url" placeholder="http://192.168.1.10:8100" value={basisUrl} onChange={e => zetBasisUrl(e.target.value)} aria-invalid={Boolean(fouten.basisUrl)} /></div>

@@ -52,6 +52,16 @@ public class InstellingenTests
     }
 
     [Test]
+    public async Task ServerMappen_BiedtStartmappenZonderBestandenAan()
+    {
+        using var antwoord = await client.GetAsync("/api/instellingen/mappen");
+        Assert.That(antwoord.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var json = await antwoord.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.That(json.GetProperty("mappen").GetArrayLength(), Is.GreaterThan(0));
+        Assert.That(json.GetProperty("huidig").ValueKind, Is.EqualTo(JsonValueKind.Null));
+    }
+
+    [Test]
     public async Task Opslaan_WachtwoordKomtNooitTerug_EnStaatApart()
     {
         using var put = await client.PutAsJsonAsync("/api/instellingen/verbindingen", Wijziging(ww: "geheim123"));

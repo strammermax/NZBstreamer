@@ -880,6 +880,29 @@ app.MapGet("/api/instellingen/downloadmap", (InstellingenOpslag opslag) =>
     var pad = opslag.LeesInstellingen().DownloadMap;
     return Results.Json(new DownloadMapDto(pad, pad is not null), ServerJson.Default.DownloadMapDto);
 });
+app.MapGet("/api/instellingen/mappen", (string? pad) =>
+{
+    try
+    {
+        if (string.IsNullOrWhiteSpace(pad))
+        {
+            var roots = OperatingSystem.IsWindows()
+                ? DriveInfo.GetDrives().Where(d => d.IsReady).Select(d => d.RootDirectory.FullName).Order(StringComparer.OrdinalIgnoreCase).ToArray()
+                : [Path.GetPathRoot(AppContext.BaseDirectory) ?? Path.DirectorySeparatorChar.ToString()];
+            return Results.Json(new ServerMappenDto(null, null, roots), ServerJson.Default.ServerMappenDto);
+        }
+        var huidig = Path.GetFullPath(pad);
+        if (!Directory.Exists(huidig)) return Results.NotFound(new Melding("Deze map bestaat niet of is niet bereikbaar op de server."));
+        var parent = Directory.GetParent(huidig.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))?.FullName;
+        var mappen = Directory.EnumerateDirectories(huidig)
+            .Select(p => new DirectoryInfo(p))
+            .Where(d => (d.Attributes & FileAttributes.ReparsePoint) == 0)
+            .Select(d => d.FullName).Order(StringComparer.OrdinalIgnoreCase).Take(500).ToArray();
+        return Results.Json(new ServerMappenDto(huidig, parent, mappen), ServerJson.Default.ServerMappenDto);
+    }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+    { return Results.BadRequest(new Melding("De server kan deze map niet lezen.")); }
+});
 app.MapPut("/api/instellingen/downloadmap", (DownloadMapWijziging w, InstellingenOpslag opslag, DownloadBeheer downloads) =>
 {
     var huidig = opslag.LeesInstellingen();
@@ -1595,6 +1618,7 @@ public sealed record BlacklistWijziging(string? Url);
 public sealed record SabnzbdDto(string Url, bool SleutelIngesteld, bool Aan);
 public sealed record DownloadMapDto(string? Map, bool EigenMap);
 public sealed record DownloadMapWijziging(string? Map, bool Wissen = false);
+public sealed record ServerMappenDto(string? Huidig, string? Boven, string[] Mappen);
 public sealed record SabnzbdWijziging(string? Url, string? ApiSleutel, bool SleutelWissen = false, bool? Aan = null);
 public sealed record SabnzbdPluginInstellingen(string Url, string ApiSleutel, string Categorie);
 public sealed record InfoVerzoek(List<string>? Ids);
@@ -1704,6 +1728,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(InstallatieStatus))]
 [JsonSerializable(typeof(AccountModusWijziging))]
 [JsonSerializable(typeof(DownloadMapDto))]
+[JsonSerializable(typeof(ServerMappenDto))]
 [JsonSerializable(typeof(DownloadMapWijziging))]
 [JsonSerializable(typeof(GebruikerAanmaak))]
 [JsonSerializable(typeof(GebruikerWijziging))]

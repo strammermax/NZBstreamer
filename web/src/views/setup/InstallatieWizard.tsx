@@ -4,6 +4,7 @@ import { api, haal } from '@/api/client'
 import type { AchtergrondInstellingen, PluginManifest, PluginWaarden } from '@/api/typen'
 import { verbindingenApi, type VerbindingenWijziging } from '@/api/verbindingen'
 import { aanmelden, eersteAccount, type Aanmelding } from '@/onderdelen/aanmelding'
+import ServerMapKiezer from '@/onderdelen/ServerMapKiezer'
 
 const InstallatieWizard = () => {
   const cache = useQueryClient()
@@ -235,7 +236,7 @@ const InstallatieWizard = () => {
       <label className="form-label" htmlFor="wizard-tmdb">TMDB-sleutel (optioneel)</label><input id="wizard-tmdb" className={velden} type="password" autoComplete="new-password" value={tmdb} onChange={e => { zetTmdb(e.target.value); zetTmdbTestOk(false) }} /><small>TMDB levert filmposters en filminformatie. Een sleutel kun je gratis aanvragen bij themoviedb.org.</small><div className="mb-3"><button className="btn btn-outline-primary" type="button" disabled={bezig || !tmdb.trim()} onClick={() => void testMetaSleutel('tmdb')}>TMDB-sleutel testen</button></div>
       <label className="form-label" htmlFor="wizard-mdblist">MDBList-sleutel (optioneel)</label><input id="wizard-mdblist" className={velden} type="password" autoComplete="new-password" value={mdbListSleutel} onChange={e => { zetMdbListSleutel(e.target.value); zetMdbListTestOk(false) }} /><small>MDBList levert aanvullende filmscores. Je kunt dit later instellen bij Posters.</small><div className="mt-2"><button className="btn btn-outline-primary" type="button" disabled={bezig || !mdbListSleutel.trim()} onClick={() => void testMetaSleutel('mdblist')}>MDBList-sleutel testen</button></div></>}
     {stap === 4 && <><h2 className="h5">Downloaden</h2><p>Leeg laten gebruikt de datamap van NZBstreamer. Je kunt SABnzbd optioneel koppelen.</p>
-      <label className="form-label" htmlFor="wizard-downloadmap">Downloadmap (optioneel)</label><input id="wizard-downloadmap" className={velden} value={downloadMap} onChange={e => zetDownloadMap(e.target.value)} />
+      <label className="form-label" htmlFor="wizard-downloadmap">Downloadmap (optioneel)</label><ServerMapKiezer id="wizard-downloadmap" value={downloadMap} onChange={zetDownloadMap} />
       <label className="form-label" htmlFor="wizard-sab-url">SABnzbd-adres</label><input id="wizard-sab-url" className={velden} type="url" placeholder="http://localhost:8080" value={sabUrl} onChange={e => { zetSabUrl(e.target.value); zetSabTestOk(false) }} />
       <label className="form-label" htmlFor="wizard-sab-sleutel">SABnzbd API-sleutel</label><input id="wizard-sab-sleutel" className={velden} type="password" autoComplete="new-password" value={sabSleutel} onChange={e => { zetSabSleutel(e.target.value); zetSabTestOk(false) }} />
       <button className="btn btn-outline-primary" type="button" disabled={bezig || !sabUrl.trim() || !sabSleutel.trim()} onClick={() => void testSab()}>Test SABnzbd</button></>}
