@@ -13,6 +13,7 @@ Mensen kunnen zelf een account aanvragen, met e-mail en wachtwoord of met Google
 - "Openbaar adres": `https://xxx.domein.nl`. De redirect-URI wordt hieruit gemaakt, nooit uit de Host- of X-Forwarded-header.
 - Google client-ID en client-geheim. Het geheim gaat versleuteld in de opslag (Kluis), komt nooit terug naar de client en staat nooit in het logboek.
 - Toon de redirect-URI die de beheerder bij Google moet invullen, met korte uitleg in gewone taal.
+- De redirect-URI is vast: `<openbaar adres>/api/aanmelden/google/terug`.
 
 ## Aanmeldscherm
 - Tabbladen "Inloggen" en "Aanmelden". "Aanmelden" alleen als zelf aanmelden aan staat.
