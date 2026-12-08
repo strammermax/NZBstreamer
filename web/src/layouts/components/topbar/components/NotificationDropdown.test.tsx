@@ -21,7 +21,7 @@ describe('NotificationDropdown browsermeldingen', () => {
       setItem: (sleutel: string, waarde: string) => waarden.set(sleutel, waarde),
       removeItem: (sleutel: string) => waarden.delete(sleutel),
       clear: () => waarden.clear(),
-    } as Storage)
+    } as unknown as Storage)
     meldingsHooks.useMeldingen.mockReturnValue({ data: { meldingen: [], ongelezen: 0 } })
     meldingsHooks.useMeldingActies.mockReturnValue({ markeer: vi.fn() })
   })
