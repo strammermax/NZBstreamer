@@ -13,3 +13,7 @@ Niet reproduceerbaar met de huidige bronnen: het genoemde eigenaarsscreenshot is
 ## 3. Paneelvolgorde
 
 ComponentCard-panelen zijn nu binnen hun bestaande paneelcontainer versleepbaar via de titelbalk. De volgorde wordt per route en container in lokale opslag bewaard; de detailpagina houdt zijn bestaande multi-kolomsortering. Test: paneelVolgorde.test.ts (herstelvolgorde); npx tsc -b, 3 gerichte tests en ESLint zonder fouten geslaagd.
+
+## 4. Witruimte poster/reacties
+
+Een lege Card.Footer onder de poster kreeg standaard Bootstrap-padding en vormde een lege strook. Die footer wordt nu verborgen zolang hij geen badges bevat; badges blijven zichtbaar zodra ze binnenkomen. CSS-gericht, handmatige screenshotcontrole volgt nog.
