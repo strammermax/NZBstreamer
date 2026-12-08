@@ -46,3 +46,4 @@ installeren, niet pushen of publiceren.
 - Een `docker-compose.yml` met uitleg voor gewone gebruikers. Accounts of alleen lokale toegang: beschrijf het risico.
 - Werkt ook op Windows en macOS via Docker Desktop; beschrijf wat daar anders is (PlexStreamer/FUSE werkt niet zomaar).
 - Bouwen via `release.yml` en lokaal via `release.ps1` als Docker draait. Niets publiceren zonder opdracht.
+- Minimaal **64-bits** (x64 of arm64), besluit eigenaar: 32-bits ARM en x86 worden niet gebouwd of ondersteund; zeg dat in de uitleg.
