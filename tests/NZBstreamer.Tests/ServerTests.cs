@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using NZBstreamer.Server;
 using NZBstreamer.Core.Instellingen;
 
@@ -97,7 +99,58 @@ public class ServerTests
         }
     }
 
+    [Test]
+    public async Task EersteGebruiker_OpAfstandVereistInstallatiecodeInHeader()
+    {
+        var data = Directory.CreateTempSubdirectory("wizard-code-remote-").FullName;
+        try
+        {
+            _ = new GebruikersOpslag(data);
+            var code = File.ReadAllText(Path.Combine(data, "gebruikers-instelcode.txt")).Trim();
+            await using var fabriek = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("Data", data).UseSetting("SpotSyncMinuten", "0")
+                .ConfigureServices(services => services.AddSingleton<IStartupFilter>(new TestRemoteIpFilter())));
+            async Task<HttpResponseMessage> Verstuur(string? installatiecode)
+            {
+                using var client = fabriek.CreateClient();
+                using var request = new HttpRequestMessage(HttpMethod.Post, "/api/gebruikers/eerste")
+                {
+                    Content = JsonContent.Create(new { naam = "beheer", wachtwoord = "een-lang-wachtwoord" })
+                };
+                request.Headers.Host = "streamer.example";
+                request.Headers.TryAddWithoutValidation("X-Test-Remote", "192.0.2.10");
+                if (installatiecode is not null) request.Headers.TryAddWithoutValidation("X-Installatiecode", installatiecode);
+                return await client.SendAsync(request);
+            }
+
+            using var geweigerd = await Verstuur("foute-code");
+            using var toegestaan = await Verstuur(code);
+            Assert.Multiple(() =>
+            {
+                Assert.That(geweigerd.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+                Assert.That(toegestaan.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+            });
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(data, true);
+        }
+    }
+
     private sealed record InstallatieStatus(bool Nodig, bool AccountsAan);
+
+    private sealed class TestRemoteIpFilter : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use(async (ctx, vervolg) =>
+            {
+                if (IPAddress.TryParse(ctx.Request.Headers["X-Test-Remote"], out var adres)) ctx.Connection.RemoteIpAddress = adres;
+                await vervolg();
+            });
+            next(app);
+        };
+    }
 
     [Test]
     public async Task EenGebruiker_WeigertVreemdeHostEnOrigin()
