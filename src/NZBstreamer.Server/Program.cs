@@ -58,7 +58,7 @@ builder.Services.AddSingleton(_ => new WachtwoordBoek(data));
 builder.Services.AddSingleton(sp => new BekendeWachtwoorden(sp.GetRequiredService<WachtwoordBoek>(), sp.GetRequiredService<SpotIndex>(),
     () => sp.GetRequiredService<InstellingenOpslag>().LeesInstellingen().WachtwoordenOfStandaard));
 builder.Services.AddSingleton(sp => new DownloadBeheer(data, () => sp.GetRequiredService<Verbindingen>().Stream, () => zevenZip.Value, () => par2.Value,
-    werkte: (id, ww) => sp.GetRequiredService<BekendeWachtwoorden>().Werkte(id, ww)));
+    werkte: (id, ww) => sp.GetRequiredService<BekendeWachtwoorden>().Werkte(id, ww), downloadMap: sp.GetRequiredService<InstellingenOpslag>().LeesInstellingen().DownloadMap));
 
 builder.Services.AddSingleton(_ => new SpotIndex(data));      // via fabriek: DI ruimt hem op
 builder.Services.AddSingleton(sp => new AfbeeldingCache(Path.Combine(data, "afbeeldingen"), () => sp.GetRequiredService<Verbindingen>().Overzicht,
@@ -769,6 +769,27 @@ app.MapGet("/api/instellingen/sabnzbd", (InstellingenOpslag opslag) =>
     var g = opslag.LeesGeheimen();
     return Results.Json(new SabnzbdDto(i.Url, !string.IsNullOrWhiteSpace(g.SabnzbdApiSleutel), i.Aan), ServerJson.Default.SabnzbdDto);
 });
+app.MapGet("/api/instellingen/downloadmap", (InstellingenOpslag opslag) =>
+{
+    var pad = opslag.LeesInstellingen().DownloadMap;
+    return Results.Json(new DownloadMapDto(pad, pad is not null), ServerJson.Default.DownloadMapDto);
+});
+app.MapPut("/api/instellingen/downloadmap", (DownloadMapWijziging w, InstellingenOpslag opslag, DownloadBeheer downloads) =>
+{
+    string? pad = null;
+    if (!string.IsNullOrWhiteSpace(w.Map))
+    {
+        try { pad = Path.GetFullPath(w.Map.Trim()); }
+        catch (Exception e) when (e is ArgumentException or IOException or NotSupportedException or PathTooLongException)
+        { return Results.Json(new Melding("De downloadmap is ongeldig."), ServerJson.Default.Melding, statusCode: 400); }
+        if (pad.Length > 2048) return Results.Json(new Melding("Het pad van de downloadmap is te lang."), ServerJson.Default.Melding, statusCode: 400);
+    }
+    try { if (pad is not null) Directory.CreateDirectory(pad); downloads.ZetDownloadMap(pad); }
+    catch (InvalidOperationException e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 409); }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Results.Json(new Melding("NZBstreamer kan niet naar de gekozen downloadmap schrijven."), ServerJson.Default.Melding, statusCode: 400); }
+    opslag.Bewaar(opslag.LeesInstellingen() with { DownloadMap = pad }, opslag.LeesGeheimen());
+    return Results.Json(new DownloadMapDto(pad, pad is not null), ServerJson.Default.DownloadMapDto);
+});
 app.MapPut("/api/instellingen/sabnzbd", (SabnzbdWijziging w, InstellingenOpslag opslag) =>
 {
     var url = w.Url?.Trim().TrimEnd('/') ?? "";
@@ -1397,6 +1418,8 @@ public sealed record MetadataWijziging(bool Aan, string? Taal, string? Sleutel, 
 public sealed record BlacklistDto(string Url, int Aantal, DateTimeOffset? Bijgewerkt);
 public sealed record BlacklistWijziging(string? Url);
 public sealed record SabnzbdDto(string Url, bool SleutelIngesteld, bool Aan);
+public sealed record DownloadMapDto(string? Map, bool EigenMap);
+public sealed record DownloadMapWijziging(string? Map);
 public sealed record SabnzbdWijziging(string? Url, string? ApiSleutel, bool SleutelWissen = false, bool? Aan = null);
 public sealed record SabnzbdPluginInstellingen(string Url, string ApiSleutel, string Categorie);
 public sealed record InfoVerzoek(List<string>? Ids);
@@ -1501,6 +1524,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(EersteGebruikerVerzoek))]
 [JsonSerializable(typeof(GebruikersStatus))]
 [JsonSerializable(typeof(InstallatieStatus))]
+[JsonSerializable(typeof(DownloadMapDto))]
 [JsonSerializable(typeof(GebruikerAanmaak))]
 [JsonSerializable(typeof(GebruikerWijziging))]
 [JsonSerializable(typeof(GebruikerInfo))]

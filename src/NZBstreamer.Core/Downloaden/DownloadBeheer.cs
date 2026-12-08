@@ -21,8 +21,9 @@ public sealed record DownloadBestand(int Nr, string Naam, long Grootte);
 /// na een herstart blijft een klare download bruikbaar (bestand <c>video.txt</c>).
 /// </summary>
 /// <param name="werkte">Melding (download-id, wachtwoord) als een wachtwoord het archief opende (wachtwoordboek, 5.7).</param>
-public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, Func<IUitpakker?> uitpakker, Func<IHersteller?> hersteller, int parallel = 8, Action<string, string>? werkte = null)
+public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, Func<IUitpakker?> uitpakker, Func<IHersteller?> hersteller, int parallel = 8, Action<string, string>? werkte = null, string? downloadMap = null)
 {
+    private string? ingesteldeDownloadMap = string.IsNullOrWhiteSpace(downloadMap) ? null : Path.GetFullPath(downloadMap);
     private sealed class Taak
     {
         public volatile DownloadStatus Status = new("wachten", 0);
@@ -37,7 +38,19 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
     private readonly ConcurrentDictionary<string, Taak> taken = new();
 
     /// <summary>Vrije ruimte op de schijf van de downloadmap.</summary>
-    public long VrijeRuimte() => new DriveInfo(Path.GetPathRoot(Path.GetFullPath(map))!).AvailableFreeSpace;
+    public long VrijeRuimte() => new DriveInfo(Path.GetPathRoot(Path.GetFullPath(MapWortel))!).AvailableFreeSpace;
+
+    public string? DownloadMap => Volatile.Read(ref ingesteldeDownloadMap);
+
+    public void ZetDownloadMap(string? pad)
+    {
+        var volledig = string.IsNullOrWhiteSpace(pad) ? null : Path.GetFullPath(pad);
+        if (taken.Values.Any(t => t.Status.Fase is "wachten" or "downloaden" or "herstellen" or "uitpakken"))
+            throw new InvalidOperationException("De downloadmap kan niet worden gewijzigd zolang er downloads lopen.");
+        Volatile.Write(ref ingesteldeDownloadMap, volledig);
+    }
+
+    private string MapWortel => Volatile.Read(ref ingesteldeDownloadMap) ?? Path.Combine(map, "download");
 
     /// <summary>Wat een download ongeveer nodig heeft: archief + uitgepakt + marge (PAR2 telt niet mee).</summary>
     public static long Nodig(NzbDocument nzb) => (long)(Math.Max(1, nzb.Bestanden.Where(b => !IsPar2(b.Bestandsnaam)).Sum(b => b.TotaleGrootte)) * Factor);
@@ -45,7 +58,7 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
     /// <summary>Ruimtefactor: archief (1) + uitgepakt (1) + marge.</summary>
     public const double Factor = 2.2;
 
-    private string Map(string id) => Path.Combine(map, "download", id);
+    private string Map(string id) => Path.Combine(MapWortel, id);
 
     /// <summary>Start (of hergebruikt) de download. Een mislukte download start opnieuw.</summary>
     /// <param name="alles">Ook zonder video geslaagd (boeken, muziek, …); uitvoerbare bestanden blijven geweerd.</param>
@@ -60,7 +73,7 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
             catch (OperationCanceledException) { taak.Status = new("fout", 0, "Gestopt."); }
             catch (Exception e) when (e is IOException or NntpFout or InvalidDataException or UnauthorizedAccessException)
             // Geen paden van de server naar de gebruiker.
-            { taak.Status = new("fout", 0, e.Message.Contains(Path.GetFullPath(map), StringComparison.OrdinalIgnoreCase) ? "Een bestand op de server kon niet worden geschreven of gelezen." : e.Message); }
+            { taak.Status = new("fout", 0, e.Message.Contains(Path.GetFullPath(MapWortel), StringComparison.OrdinalIgnoreCase) ? "Een bestand op de server kon niet worden geschreven of gelezen." : e.Message); }
         });
         return taak.Status;
     }
@@ -110,7 +123,7 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
     /// <summary>Alle downloads: lopend en op schijf.</summary>
     public IEnumerable<string> Ids()
     {
-        var wortel = Path.Combine(map, "download");
+        var wortel = MapWortel;
         var schijf = Directory.Exists(wortel) ? Directory.EnumerateDirectories(wortel).Select(d => Path.GetFileName(d)) : [];
         return schijf.Union(taken.Keys, StringComparer.Ordinal);
     }

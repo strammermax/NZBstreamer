@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using NZBstreamer.Server;
 using NZBstreamer.Core.Instellingen;
+using NZBstreamer.Core.Downloaden;
 
 namespace NZBstreamer.Tests;
 
@@ -100,6 +101,34 @@ public class ServerTests
     }
 
     [Test]
+    public async Task DownloadMap_WeigertNietEnBewaartDeKeuze()
+    {
+        var data = Directory.CreateTempSubdirectory("download-map-").FullName;
+        var gekozen = Path.Combine(data, "eigen-downloads");
+        try
+        {
+            await using var fabriek = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting("Data", data).UseSetting("SpotSyncMinuten", "0"));
+            using var client = fabriek.CreateClient();
+            using var save = await client.PutAsJsonAsync("/api/instellingen/downloadmap", new { map = gekozen });
+            var status = await client.GetFromJsonAsync<DownloadMapStatus>("/api/instellingen/downloadmap");
+            var manager = fabriek.Services.GetRequiredService<DownloadBeheer>();
+            Assert.Multiple(() =>
+            {
+                Assert.That(save.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+                Assert.That(status?.EigenMap, Is.True);
+                Assert.That(status?.Map, Is.EqualTo(Path.GetFullPath(gekozen)));
+                Assert.That(Directory.Exists(gekozen), Is.True);
+                Assert.That(manager.DownloadMap, Is.EqualTo(Path.GetFullPath(gekozen)));
+            });
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(data, true);
+        }
+    }
+
+    [Test]
     public async Task EersteGebruiker_OpAfstandVereistInstallatiecodeInHeader()
     {
         var data = Directory.CreateTempSubdirectory("wizard-code-remote-").FullName;
@@ -138,6 +167,7 @@ public class ServerTests
     }
 
     private sealed record InstallatieStatus(bool Nodig, bool AccountsAan);
+    private sealed record DownloadMapStatus(string? Map, bool EigenMap);
 
     private sealed class TestRemoteIpFilter : IStartupFilter
     {
