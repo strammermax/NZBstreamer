@@ -40,7 +40,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst of het echt ontbreekt.
 
 - [x] Favoriete spotters: markeren en filteren op sleutel-id; voorkeur staat lokaal in de browser.
-- [ ] Steam-score, link en screenshots bij spellen: de huidige detailcomponent toont dit nepdata, maar er is geen echte serverbron; bron/API/licentie eerst kiezen.
+- [ ] 065: Steam-score/link/screenshots — besloten: officiële Steam Web/Storefront API, gebruiker vult eigen API-sleutel in. Zie `opdrachten/065-steam-score.md`.
 - [x] Filteren op minimale score (bestond al) en op beginletter (spotlijst en API).
 - [x] Bladeren door spots met Page Up/Down.
 - [x] Browsermeldingen voor nieuwe spots en gevonden wensen, met toestemmingsschakelaars en testknop (meldingen lopen zolang de webclient open is).
