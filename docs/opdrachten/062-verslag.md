@@ -29,6 +29,14 @@ compleet. Productiebuild slaagt;
 ESLint slaagt na verwijdering van één overbodige suppressie. De build meldt bestaande grote chunks. `npm install` meldde
 23 auditmeldingen (1 laag, 4 gemiddeld, 15 hoog, 3 kritiek); er is geen automatische dependency-upgrade uitgevoerd.
 
+## Releasepakketcontrole
+
+`deploy/smoke-server.ps1` start een programma uit de uitgepakte pakketmap op loopback met een eigen tijdelijke datamap,
+controleert `/api/health` en controleert dat de webclientpagina wordt geserveerd. Dezelfde check zit in `release.yml` en
+`release.ps1`. Getest met de bestaande lokale Windows-zip; beide routes rapporteerden succes. MSI-build is toegevoegd aan
+de Windows-releaseworkflow en lokale release als WiX aanwezig is; de MSI-bouw is lokaal gecontroleerd op een tijdelijke
+uitgepakte kopie. MSI-installatie is niet uitgevoerd.
+
 ## Pluginroute met echte serverlistener
 
 De wensenlijsttest accepteerde eerder HTTP 502 naast de verwachte 409. De oorzaak was dat de test een in-memory

@@ -77,7 +77,14 @@ try {
         Copy-Item README.md, THIRD-PARTY.md $app
         Copy-Item deploy/windows/LEESMIJ.txt $app
         Copy-Item deploy/windows/LEESMIJ.txt $uit
-        Compress-Archive -Path (Join-Path $app '*') -DestinationPath (Join-Path $uit "nzbstreamer-$Versie-win-x64.zip")
+        $zip = Join-Path $uit "nzbstreamer-$Versie-win-x64.zip"
+        Compress-Archive -Path (Join-Path $app '*') -DestinationPath $zip
+        $uitgepakt = Join-Path $werk 'rooktest-uitgepakt'
+        Expand-Archive -LiteralPath $zip -DestinationPath $uitgepakt
+        & (Join-Path $werk 'deploy/smoke-server.ps1') -Map $uitgepakt
+        if (Get-Command wix -ErrorAction SilentlyContinue) {
+            & (Join-Path $werk 'src/NZBstreamer.Setup/build.ps1') -PublishDir $app -OutputPath (Join-Path $uit "nzbstreamer-$Versie-x64.msi") -Version $Versie
+        }
         & ./plugins.ps1 -Aot -Rid win-x64 -Uit $uit
     }
     finally { Pop-Location }

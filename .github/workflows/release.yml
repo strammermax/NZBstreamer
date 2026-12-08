@@ -53,6 +53,17 @@ jobs:
           Move-Item out/nzbstreamer.exe out/nzbstreamer-server.exe
           Copy-Item desktop-out/nzbstreamer.exe out/nzbstreamer.exe
           Copy-Item deploy/windows/LEESMIJ.txt out/LEESMIJ.txt
+      - name: Rooktest server en webclient
+        shell: pwsh
+        run: ./deploy/smoke-server.ps1 -Map out
+      - name: WiX installeren en MSI bouwen
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        run: |
+          dotnet tool install wix --version 5.0.2 --tool-path "$env:RUNNER_TEMP/wix"
+          $env:PATH = "$env:RUNNER_TEMP/wix;$env:PATH"
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          ./src/NZBstreamer.Setup/build.ps1 -PublishDir out -OutputPath "nzbstreamer-$version-x64.msi" -Version $version
       - name: Plugins inpakken
         shell: pwsh
         run: ./plugins.ps1 -Aot -Rid ${{ matrix.rid }}
