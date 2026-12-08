@@ -29,3 +29,7 @@ De bovenbalk heeft nu het icoon met tooltip `Verversen & Nieuwe spots ophalen`. 
 ## 7. Usenet-volledigheidscontrole optioneel
 
 Instellingen → Weergave → Detailpagina bevat nu `Usenet-beschikbaarheid tonen`, standaard uit. De detailpagina verbergt dan ook het automatische ophalen; inschakelen toont `Compleet · 100%` en `Nu controleren`. Eén componenttest en `npx tsc -b` slagen.
+
+## 8. Paneelknoppen instelbaar
+
+Instellingen → Weergave → Paneelknoppen beheert beide acties. Minimaliseren staat standaard aan; volledig scherm standaard uit. `ComponentCard` reageert direct op voorkeurwijzigingen. Componenttest en `npx tsc -b` slagen.

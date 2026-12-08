@@ -6,6 +6,7 @@ import { Collapse, Modal, ModalBody, ModalFooter, ModalHeader, OverlayTrigger, T
 import { basePath } from '@/helpers'
 import { leesKoekje, zetKoekje } from '@/helpers/koekje'
 import { registreerPaneel } from '@/components/paneelVolgorde'
+import { useWeergave } from '@/views/spots/filterState/useWeergave'
 
 type componentCardProps = {
   panelLocked?: boolean
@@ -20,6 +21,7 @@ type componentCardProps = {
 
 const ComponentCard = ({ children, panelLocked, title, containerClass, toolbar, toolbox, isRefreshable, zonderSluiten, onthoud }: componentCardProps) => {
   const paneel = useRef<HTMLDivElement>(null)
+  const weergave = useWeergave()
   const [isCollapsed, setIsCollapsed] = useState(() => Boolean(onthoud) && leesKoekje(onthoud!) === 'dicht')
   const [isVisible, setIsVisible] = useState(true)
   const [showModal, modalToggle] = useToggle(false)
@@ -66,7 +68,7 @@ const ComponentCard = ({ children, panelLocked, title, containerClass, toolbar, 
 
         {toolbox && (
           <div className="panel-toolbar">
-            <OverlayTrigger overlay={<Tooltip>{zonderSluiten ? 'In- of uitklappen' : 'Toggle'}</Tooltip>}>
+            {weergave.toonPaneelMinimaliseren !== false && <OverlayTrigger overlay={<Tooltip>{zonderSluiten ? 'In- of uitklappen' : 'Toggle'}</Tooltip>}>
               <button type="button" onClick={handleToggle} className="btn btn-panel" data-action="panel-collapse">
                 <svg className="sa-icon">
                   {isCollapsed ? (
@@ -76,15 +78,15 @@ const ComponentCard = ({ children, panelLocked, title, containerClass, toolbar, 
                   )}
                 </svg>
               </button>
-            </OverlayTrigger>
+            </OverlayTrigger>}
 
-            <OverlayTrigger overlay={<Tooltip>{zonderSluiten ? 'Volledig scherm' : 'Fullscreen'}</Tooltip>}>
+            {weergave.toonPaneelVolledigScherm === true && <OverlayTrigger overlay={<Tooltip>{zonderSluiten ? 'Volledig scherm' : 'Fullscreen'}</Tooltip>}>
               <button type="button" onClick={fullToggle} className="btn btn-panel" data-action="panel-fullscreen">
                 <svg className="sa-icon">
                   <use href={`${basePath}/icons/sprite.svg#stop-circle`} />
                 </svg>
               </button>
-            </OverlayTrigger>
+            </OverlayTrigger>}
             {!zonderSluiten && <OverlayTrigger overlay={<Tooltip>Close</Tooltip>}>
               <button type="button" onClick={modalToggle} className="btn btn-panel" data-action="panel-close">
                 <svg className="sa-icon">

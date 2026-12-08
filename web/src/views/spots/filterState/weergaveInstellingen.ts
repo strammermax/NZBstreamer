@@ -13,6 +13,8 @@ export type SpotWeergaveInstellingen = {
   gegroepeerd: boolean
   autoLaden: boolean
   toonBeschikbaarheid?: boolean
+  toonPaneelMinimaliseren?: boolean
+  toonPaneelVolledigScherm?: boolean
   kaartvelden: { imdb: boolean; reacties: boolean; grootte: boolean; afzender: boolean; datum: boolean; ster: boolean; nzb: boolean; ddl: boolean; speel: boolean; sab: boolean }
   verborgenKnoppen?: string[] // pluginknoppen (plugin/actie) die niet op de kaart staan
   lijstkolommen?: string[] // extra kolommen in de lijstweergave
@@ -28,6 +30,8 @@ export const STANDAARD_WEERGAVE: SpotWeergaveInstellingen = {
   gegroepeerd: true,
   autoLaden: true,
   toonBeschikbaarheid: false,
+  toonPaneelMinimaliseren: true,
+  toonPaneelVolledigScherm: false,
   kaartvelden: { imdb: true, reacties: true, grootte: true, afzender: true, datum: true, ster: true, nzb: true, ddl: true, speel: true, sab: true },
 }
 
@@ -46,6 +50,8 @@ export function leesWeergave(): SpotWeergaveInstellingen {
         gegroepeerd: typeof waarde.gegroepeerd === 'boolean' ? waarde.gegroepeerd : true,
         autoLaden: typeof waarde.autoLaden === 'boolean' ? waarde.autoLaden : true,
         toonBeschikbaarheid: waarde.toonBeschikbaarheid === true,
+        toonPaneelMinimaliseren: waarde.toonPaneelMinimaliseren !== false,
+        toonPaneelVolledigScherm: waarde.toonPaneelVolledigScherm === true,
         kaartvelden: { ...STANDAARD_WEERGAVE.kaartvelden, ...waarde.kaartvelden },
         verborgenKnoppen: Array.isArray(waarde.verborgenKnoppen) ? waarde.verborgenKnoppen : [],
         lijstkolommen: Array.isArray(waarde.lijstkolommen) ? waarde.lijstkolommen : [],
