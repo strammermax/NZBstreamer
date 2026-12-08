@@ -1,10 +1,11 @@
 // Het wachtscherm vóór het afspelen, 1 op 1 naar onze eigen webspeler-plugin voor Start (movieserieswebspeler/speler.js).
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { DownloadStatus } from '../../../api/typen'
 import { haal } from '../../../api/client'
 import { bewaarGezieneTrailer, leesGezieneTrailers, magTrailerStarten, type BioscoopTrailer } from './trailers'
 import { YouTubeTrailer } from './YouTubeTrailer'
 import styles from './Speler.module.css'
+import { leesLaadschermTransparantie } from './spelerWeergave'
 
 const STAPPEN = ['downloaden', 'herstellen', 'uitpakken', 'klaar'] as const
 const NAMEN = { downloaden: 'Downloaden', herstellen: 'Repareren', uitpakken: 'Uitpakken', klaar: 'Afspelen' }
@@ -81,7 +82,8 @@ export function Voorbereiden({ titel, poster, status, reden, laden, stil, releas
     return stap === 'uitpakken' && plek === nu ? meting(gedaan) : ''
   }
 
-  return <section className={styles.wacht}>
+  const transparantie = leesLaadschermTransparantie()
+  return <section className={styles.wacht} style={{ '--wacht-achtergrond-alpha': 1 - transparantie / 100 } as CSSProperties}>
     {poster && <img className={styles.achtergrond} src={poster} alt="" />}
     <div className={styles.inhoud}>
       {poster && <img className={styles.poster} src={poster} alt="" onError={e => { e.currentTarget.style.display = 'none' }} />}

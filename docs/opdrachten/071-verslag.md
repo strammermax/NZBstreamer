@@ -33,3 +33,7 @@ Instellingen → Weergave → Detailpagina bevat nu `Usenet-beschikbaarheid tone
 ## 8. Paneelknoppen instelbaar
 
 Instellingen → Weergave → Paneelknoppen beheert beide acties. Minimaliseren staat standaard aan; volledig scherm standaard uit. `ComponentCard` reageert direct op voorkeurwijzigingen. Componenttest en `npx tsc -b` slagen.
+
+## 9. Speler-laadschermtransparantie
+
+Instellingen → Speler heeft nu een transparantieschuif van 0–85%, standaard 45%. Het laadscherm gebruikt de ingestelde dekking voor de achtergrondlaag; de tekst blijft volledig leesbaar. Twee opslagtests en `npx tsc -b` slagen.

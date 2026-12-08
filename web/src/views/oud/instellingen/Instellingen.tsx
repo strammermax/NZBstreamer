@@ -9,7 +9,7 @@ import { leesRecenteNzbs, type RecenteNzb } from '../../../api/recenteNzbs'
 import { api, ApiFout } from '../../../api/client'
 import type { AchtergrondInstellingen, BibliotheekInstellingen, Blacklist, ControleInstellingen, MetadataInstellingen, ReleaseVoorkeur, SabnzbdInstellingen, WachtwoordInstellingen } from '../../../api/typen'
 import styles from './Instellingen.module.css'
-import { bewaarSpelerWeergave, leesSpelerWeergave } from '../../speler/components/spelerWeergave'
+import { bewaarLaadschermTransparantie, bewaarSpelerWeergave, leesLaadschermTransparantie, leesSpelerWeergave } from '../../speler/components/spelerWeergave'
 import { externeSpelers, useSpelerKeuze, systeem, SYSTEMEN } from '../../speler/components/externeSpelers'
 import { CATEGORIEEN } from '../../spots/filterState/categorieen'
 import { CATEGORIE_SUBCODE, STANDAARD_WEERGAVE, leesWeergave, schrijfWeergave, type Hoofdcategorie, type SpotWeergaveInstellingen } from '../../spots/filterState/weergaveInstellingen'
@@ -276,6 +276,7 @@ function bestandNaarBase64(bestand: File): Promise<string> {
 
 function SpelerVoorkeur() {
   const [weergave, zetWeergave] = useState(leesSpelerWeergave)
+  const [laadTransparantie, zetLaadTransparantie] = useState(leesLaadschermTransparantie)
   const [maten, zetMaten] = useState(leesVensterMaten)
   const { keuze, zet: zetKeuze, fout: keuzeFout } = useSpelerKeuze()
   const spelers = externeSpelers(keuze)
@@ -296,6 +297,8 @@ function SpelerVoorkeur() {
         <input id="speler-formaat" className="form-range" type="range" min="50" max="100" step="5" value={maten.speler} onChange={e => wijzigMaat('speler', Number(e.target.value))} />
         <label className="form-label" htmlFor="lezer-formaat">Boekenlezer: {maten.lezer}% van het scherm</label>
         <input id="lezer-formaat" className="form-range" type="range" min="50" max="100" step="5" value={maten.lezer} onChange={e => wijzigMaat('lezer', Number(e.target.value))} />
+        <label className="form-label" htmlFor="speler-laadscherm-transparantie">Transparantie laadscherm: {laadTransparantie}%</label>
+        <input id="speler-laadscherm-transparantie" className="form-range" type="range" min="0" max="85" step="5" value={laadTransparantie} onChange={e => { const waarde = Number(e.target.value); zetLaadTransparantie(waarde); bewaarLaadschermTransparantie(waarde) }} />
         <p>Wijzigingen gelden bij de volgende keer openen. 100% gebruikt het hele scherm.</p>
       </div></Paneel>
       <Paneel titel="Ondertitels"><div className={styles.formulier}><h3 className="visually-hidden">Ondertitels</h3>

@@ -8,7 +8,7 @@ button.knop, select.knop { width: auto; max-width: 12rem; padding: 6px 14px; bor
 .resultaten { max-height: 30vh; overflow-y: auto; flex: none; }
 .vlak { position: relative; flex: none; aspect-ratio: 16 / 9; max-height: 76vh; }
 .video { display: block; width: 100%; height: 100%; background: #000; border-radius: 10px; }
-.wacht { position: absolute; inset: 0; overflow: hidden; border-radius: 10px; background: #0f172a; isolation: isolate; }
+.wacht { position: absolute; inset: 0; overflow: hidden; border-radius: 10px; background: rgb(15 23 42 / var(--wacht-achtergrond-alpha, .55)); isolation: isolate; }
 .achtergrond { position: absolute; inset: -40px; z-index: -1; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(28px) brightness(.45); }
 .inhoud { display: flex; align-items: center; gap: 4%; height: 100%; padding: 0 6%; }
 .poster { height: 78%; max-width: 34%; object-fit: contain; border-radius: 8px; box-shadow: 0 10px 40px rgba(0, 0, 0, .6); }
