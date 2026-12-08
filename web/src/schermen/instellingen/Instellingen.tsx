@@ -13,6 +13,8 @@ import { externeSpelers, useSpelerKeuze, systeem, SYSTEMEN } from '../speler/ext
 import { CATEGORIEEN } from '../posters/categorieen'
 import { CATEGORIE_SUBCODE, STANDAARD_WEERGAVE, leesWeergave, schrijfWeergave, type Hoofdcategorie, type SpotWeergaveInstellingen } from '../posters/weergaveInstellingen'
 import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur } from '../../onderdelen/voorkeuren'
+import Filterprofielen from './Filterprofielen'
+import Onderhoud from './Onderhoud'
 
 const queryKey = ['instellingen', 'verbindingen'] as const
 const getalvelden = [
@@ -65,6 +67,7 @@ function Teken({ naam }: { naam: string }) {
 const ICONEN: Record<InstellingenTab, string> = {
   verbindingen: 'server', achtergrond: 'clock', geblokkeerd: 'user-x', release: 'sliders', wachtwoorden: 'key', speler: 'play-circle',
   posters: 'image', controle: 'check-circle', bibliotheek: 'archive', weergave: 'layout', sabnzbd: 'download', meenemen: 'package',
+  filters: 'sliders', onderhoud: 'trash-2',
 }
 
 // Per tabblad: wat kun je hier, en waarom zou je dat doen.
@@ -81,6 +84,8 @@ const INTRO: Record<InstellingenTab, [wat: string, waarom: string]> = {
   weergave: ['Hier kies je welke categorieën je ziet, of je kaarten of een lijst wilt en wat er per spot wordt getoond.', 'Zo houd je het overzicht rustig en zie je alleen wat jou interesseert. Dit geldt per apparaat.'],
   sabnzbd: ['Hier koppel je een eigen SABnzbd-installatie met het adres en de API-sleutel.', 'Alleen nodig als je downloads door SABnzbd wilt laten doen; NZBstreamer heeft ook een eigen downloader (DDL).'],
   meenemen: ['Hier sla je je instellingen op in een versleuteld bestand en zet je ze weer terug.', 'Handig als reservekopie of bij een verhuizing naar een andere computer.'],
+  filters: ['Hier bewaar je persoonlijke zoekcombinaties en pas je ze toe op de spotlijst.', 'Zo kun je met één klik terug naar je vaste zoekfilters.'],
+  onderhoud: ['Hier wis je gekozen delen van de spotdatabase of afbeeldingcache.', 'Je ziet eerst hoeveel ruimte en items worden geraakt; accounts en downloads blijven staan.'],
 }
 
 const naam = (tab: InstellingenTab) => INSTELLINGEN_TABS.find(([id]) => id === tab)![1]
@@ -183,6 +188,8 @@ export function Instellingen() {
       </section>}
       {tab === 'weergave' && <section id="weergave-paneel" aria-label={naam('weergave')} className={styles.paneel}><WeergaveInstellingenFormulier /></section>}
       {tab === 'meenemen' && <section id="meenemen-paneel" aria-label={naam('meenemen')} className={styles.paneel}><InstellingenMeenemen /></section>}
+      {tab === 'filters' && <section id="filters-paneel" aria-label={naam('filters')} className={styles.paneel}><Filterprofielen /></section>}
+      {tab === 'onderhoud' && <section id="onderhoud-paneel" aria-label={naam('onderhoud')} className={styles.paneel}><Onderhoud /></section>}
         </div>
       </div>
       </ComponentCard>

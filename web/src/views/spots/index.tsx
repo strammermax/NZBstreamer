@@ -92,7 +92,7 @@ const SpotsPagina = () => {
     const sub = [...(gekozen?.sub ? [gekozen.sub] : []), ...[...codes.values()].map((c) => c.join('|'))]
     if (sub.length) vraag.set('sub', sub.join(','))
     if (q) vraag.set('q', q)
-    for (const naam of ['veld', 'jaar', 'bewaard', 'poster']) {
+    for (const naam of ['veld', 'jaar', 'bewaard', 'poster', 'minimumCijfer']) {
       const waarde = adres.get(naam)
       if (waarde) vraag.set(naam, waarde)
     }
