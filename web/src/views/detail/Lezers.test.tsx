@@ -29,7 +29,7 @@ describe('boek- en muziekreleases', () => {
 
   it('start het hele album en schakelt door naar het volgende nummer', async () => {
     vi.mocked(haal).mockResolvedValue({ nummers: [
-      { nr: 1, schijf: '1', bestand: '01.mp3', titel: 'Eerste', artiest: null, duurSec: 120, bytes: 100, afspeelbaar: true, url: '/stream/01' },
+      { nr: 1, schijf: '1', bestand: '01.mp3', titel: 'Eerste', artiest: 'Voorbeeldartiest', album: 'Testalbum', jaar: 2024, duurSec: 120, bytes: 100, afspeelbaar: true, url: '/stream/01' },
       { nr: 2, schijf: '1', bestand: '02.mp3', titel: 'Tweede', artiest: null, duurSec: 130, bytes: 100, afspeelbaar: true, url: '/stream/02' },
     ], hoes: null, downloadNodig: false, fase: null, procent: null })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -37,6 +37,7 @@ describe('boek- en muziekreleases', () => {
     fireEvent.click(await screen.findByRole('button', { name: '▶ Alles afspelen' }))
     await waitFor(() => expect(document.querySelector('audio')).toHaveAttribute('src', '/stream/01'))
     expect(screen.getAllByText('Eerste')).toHaveLength(2)
+    expect(screen.getByText(/Voorbeeldartiest · Testalbum · 2024 · 1 · 2:00/)).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Volgend nummer' }))
     expect(document.querySelector('audio')).toHaveAttribute('src', '/stream/02')
     expect(screen.getAllByText('Tweede')).toHaveLength(2)

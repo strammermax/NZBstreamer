@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using System.Net;
+using TagLib;
 using NZBstreamer.Core.Nzb;
 using NZBstreamer.PluginSdk;
 
@@ -8,6 +10,7 @@ var builder=Plugin.Bouwer(args);
 builder.Services.ConfigureHttpJsonOptions(o=>o.SerializerOptions.TypeInfoResolverChain.Insert(0,MuziekJson.Default));
 var app=builder.Build().MetHealth();
 var kern=app.Services.GetRequiredService<Kern>();
+var http=new HttpClient { Timeout=TimeSpan.FromSeconds(4) };
 app.MapGet("/nummers/{id}",async (string id,CancellationToken ct)=>
 {
     if(id.Length is 0 or > 200||id.Any(char.IsControl))return Results.BadRequest(new MuziekFout("Ongeldig release-id."));
@@ -40,7 +43,13 @@ app.MapGet("/nummers/{id}",async (string id,CancellationToken ct)=>
         }
         var streamInfo=await kern.PostAsync($"nzb/{Uri.EscapeDataString(id)}/streamadres",null,ct);
         var basis=streamInfo.GetProperty("url").GetString()??throw new InvalidDataException("Streamadres ontbreekt.");
-        var nummers=MuziekLijst.Bouw(bestanden).Select((b,i)=>new Nummer(i+1,MuziekLijst.Schijf(b.Naam),b.Naam,MuziekLijst.Titel(b.Naam),null,null,b.Bytes,MuziekLijst.Afspeelbaar(b.Naam),gedownload&&b.Nr is { } nr?DownloadUrl(basis,nr):basis+(basis.Contains('?')?"&":"?")+"bestand="+Uri.EscapeDataString(b.Naam))).ToArray();
+        var nummers=new List<Nummer>();
+        foreach(var (b,i) in MuziekLijst.Bouw(bestanden).Select((b,i)=>(b,i)))
+        {
+            var url=gedownload&&b.Nr is { } nr?DownloadUrl(basis,nr):basis+(basis.Contains('?')?"&":"?")+"bestand="+Uri.EscapeDataString(b.Naam);
+            var meta=MuziekMetadata.Lees(http,url,MuziekLijst.Titel(b.Naam),b.Naam);
+            nummers.Add(new Nummer(i+1,MuziekLijst.Schijf(b.Naam),b.Naam,meta.Titel,meta.Artiest,meta.DuurSec,b.Bytes,MuziekLijst.Afspeelbaar(b.Naam),url,meta.Album,meta.Jaar));
+        }
         var hoes=bestanden.FirstOrDefault(b=>MuziekLijst.Hoes(b.Naam));
         var hoesUrl=hoes is null?null:gedownload&&hoes.Nr is { } coverNr?DownloadUrl(basis,coverNr):basis+(basis.Contains('?')?"&":"?")+"bestand="+Uri.EscapeDataString(hoes.Naam);
         return Results.Ok(new Antwoord(nummers,hoesUrl,downloadNodig,fase,procent));
@@ -60,7 +69,7 @@ app.Run();
 static string DownloadUrl(string basis,int nr){var uri=new Uri(basis);return uri.GetLeftPart(UriPartial.Path)+"/download/"+nr+uri.Query;}
 
 public sealed record Bestand(string Naam,long Bytes,int? Nr=null);
-sealed record Nummer(int Nr,string? Schijf,string Bestand,string Titel,string? Artiest,int? DuurSec,long Bytes,bool Afspeelbaar,string Url);
+sealed record Nummer(int Nr,string? Schijf,string Bestand,string Titel,string? Artiest,int? DuurSec,long Bytes,bool Afspeelbaar,string Url,string? Album,int? Jaar);
 sealed record Antwoord(IReadOnlyList<Nummer> Nummers,string? Hoes,bool DownloadNodig,string? Fase=null,int? Procent=null);
 sealed record MuziekFout(string Melding);
 
@@ -84,6 +93,60 @@ public static partial class MuziekLijst
             return a.Length.CompareTo(b.Length);
         }
     }
+}
+
+public sealed record MuziekTags(string Titel,string? Artiest,int? DuurSec,string? Album,int? Jaar);
+public static class MuziekMetadata
+{
+ public static MuziekTags Lees(HttpClient http,string url,string fallback,string bestandsnaam="track.mp3")
+ {
+  try
+  {
+    using var stream=new BereikStream(http,url);
+    using var file=TagLib.File.Create(new StreamBestand(bestandsnaam,stream),ReadStyle.Average);
+    var tag=file.Tag;var t=tag.Title?.Trim();
+    return new MuziekTags(string.IsNullOrWhiteSpace(t)?fallback:t,tag.FirstPerformer,file.Properties.Duration.TotalSeconds>0?(int)Math.Round(file.Properties.Duration.TotalSeconds):null,tag.Album,tag.Year>0?(int)tag.Year:null);
+  }
+  catch(Exception)
+  { return new MuziekTags(fallback,null,null,null,null); }
+ }
+}
+
+sealed class StreamBestand(string naam,Stream stream):TagLib.File.IFileAbstraction
+{
+    public string Name { get; }=naam;
+    public Stream ReadStream=>stream;
+    public Stream WriteStream=>throw new NotSupportedException();
+    public void CloseStream(Stream s)=>s.Dispose();
+}
+
+sealed class BereikStream(HttpClient http,string adres):Stream
+{
+    const int Blok=64*1024; readonly Dictionary<long,byte[]> cache=[]; long? lengte; long positie;
+    public override bool CanRead=>true; public override bool CanSeek=>true; public override bool CanWrite=>false;
+    public override long Length { get { ZorgLengte();return lengte!.Value; } }
+    public override long Position { get=>positie;set=>Seek(value,SeekOrigin.Begin); }
+    void ZorgLengte(){if(lengte is not null)return;_ = Haal(0,0);if(lengte is null)throw new IOException("Bereikgrootte ontbreekt.");}
+    byte[] Haal(long start,long eind)
+    {
+        using var req=new HttpRequestMessage(HttpMethod.Get,adres);req.Headers.Range=new System.Net.Http.Headers.RangeHeaderValue(start,eind);
+        using var res=http.Send(req);if(res.StatusCode!=HttpStatusCode.PartialContent)throw new IOException("De streamserver ondersteunt geen bytebereiken.");
+        lengte=res.Content.Headers.ContentRange?.Length??lengte;return res.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
+    }
+    public override int Read(byte[] buffer,int offset,int count)
+    {
+        ZorgLengte();if(positie>=lengte)return 0;var gelezen=0;
+        while(count>0&&positie<lengte)
+        {
+            var blokNr=positie/Blok;var start=blokNr*Blok;
+            if(!cache.TryGetValue(blokNr,out var data)){data=Haal(start,Math.Min(lengte!.Value-1,start+Blok-1));cache[blokNr]=data;}
+            var inBlok=(int)(positie-start);var n=Math.Min(count,data.Length-inBlok);if(n<=0)break;
+            Array.Copy(data,inBlok,buffer,offset,n);positie+=n;offset+=n;count-=n;gelezen+=n;
+        }
+        return gelezen;
+    }
+    public override long Seek(long offset,SeekOrigin origin){positie=origin switch{SeekOrigin.Begin=>offset,SeekOrigin.Current=>positie+offset,SeekOrigin.End=>Length+offset,_=>throw new ArgumentOutOfRangeException(nameof(origin))};if(positie<0)throw new IOException("Ongeldige positie.");return positie;}
+    public override void Flush(){} public override void SetLength(long value)=>throw new NotSupportedException(); public override void Write(byte[] buffer,int offset,int count)=>throw new NotSupportedException();
 }
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(Nummer))][JsonSerializable(typeof(Antwoord))][JsonSerializable(typeof(MuziekFout))][JsonSerializable(typeof(JsonElement))]
