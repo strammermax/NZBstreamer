@@ -25,8 +25,13 @@ if (-not $Versie) {
     # Al gebruikt: op GitHub, of lokaal al eens gebouwd.
     $gebruikt = @($tags -replace '^pc-v') + @(Get-ChildItem (Join-Path $PSScriptRoot 'dist/release') -Directory -ErrorAction SilentlyContinue | ForEach-Object Name)
     $vandaag = Get-Date -Format 'yyyy.MM.dd'
-    $Versie = $vandaag
-    for ($nr = 2; $gebruikt -contains $Versie; $nr++) { $Versie = "$vandaag.$nr" }
+    $volgnummers = @(
+        foreach ($naam in $gebruikt) {
+            if ($naam -eq $vandaag) { 1 }
+            elseif ($naam -match "^$([regex]::Escape($vandaag))\.(\d+)$") { [int]$Matches[1] }
+        }
+    )
+    $Versie = if ($volgnummers.Count -eq 0) { $vandaag } else { "$vandaag.$(($volgnummers | Measure-Object -Maximum).Maximum + 1)" }
 }
 if ($Versie -notmatch '^[0-9]+([.][0-9]+){2,3}$') { throw "Ongeldig versienummer: $Versie" }
 $tag = "pc-v$Versie"
