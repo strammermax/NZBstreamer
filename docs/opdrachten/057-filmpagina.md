@@ -20,6 +20,16 @@ Klikt de gebruiker op een TMDB-zoekresultaat, dan opent een pagina met poster, g
 - Zonder sleutel: 409 `{ melding }`. Onbekende titel: 404 `{ melding }`. TMDB onbereikbaar: 502 `{ melding }`.
 - `spots` gebruikt dezelfde vergelijking als de wensen (`WensMatch`).
 
+## Cijfers van IMDb en Rotten Tomatoes
+
+Het antwoord krijgt ook `cijfers: { imdb: number|null (0-10), critici: number|null (0-100), publiek: number|null (0-100) }`
+(het TMDB-cijfer blijft `cijfer`). Bron: MDBList met een eigen sleutel van de beheerder. Controleer eerst in de officiële
+documentatie welke velden die dienst echt levert, wat de limiet is en of de voorwaarden dit gebruik toestaan; meld dat.
+Bewaar de cijfers een dag. Zonder sleutel of bij een fout: de velden `null`, de pagina blijft werken.
+
+De sleutel hoort bij `/api/instellingen/metadata`: GET geeft `cijferSleutelIngesteld: boolean`; PUT accepteert
+`cijferSleutel` (weglaten/null = houden, "" = wissen). De sleutel wordt nooit teruggegeven of gelogd.
+
 ## Klaar wanneer
 
 Tests met een nagebootste TMDB voor film, serie, ontbrekende velden en de foutgevallen. Niet in `web/` werken.
