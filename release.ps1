@@ -126,6 +126,7 @@ try {
         }
         if (Get-Command wix -ErrorAction SilentlyContinue) {
             & (Join-Path $werk 'src/NZBstreamer.Setup/build.ps1') -PublishDir $app -OutputPath (Join-Path $uit "nzbstreamer-$Versie-x64.msi") -Version $Versie
+            Get-ChildItem -LiteralPath $uit -Filter '*.wixpdb' -File | Remove-Item
         }
     }
     finally { Pop-Location }
