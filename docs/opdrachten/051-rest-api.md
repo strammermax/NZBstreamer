@@ -25,8 +25,8 @@ lijst bestaan wanneer externe afleverkanalen uitstaan of niet bereikbaar zijn.
 
 Beheerders beheren kanaalinstellingen onder `/api/instellingen/wensen-meldingen`.
 
-- `GET` → `{ email: { aan, host, poort, gebruiker, afzender, geadresseerde, tls, sleutelIngesteld }, telegram: { aan, botTokenIngesteld, chatIdIngesteld } }`.
-- `PUT` accepteert dezelfde velden plus `smtpWachtwoord`, `telegramBotToken`, `telegramChatId` en `wisSmtpWachtwoord`/`wisTelegramGegevens`. Geheimen worden nooit teruggestuurd of gelogd; lege geheime velden behouden de huidige waarde.
+- `GET /api/instellingen/wensen-meldingen` → `{ email: { aan, host, poort, gebruiker, afzender, geadresseerde, tls, sleutelIngesteld }, telegram: { aan, botTokenIngesteld, chatIdIngesteld } }`.
+- `PUT` accepteert `{ email: { aan, host, poort, gebruiker, afzender, geadresseerde, tls }, telegram: { aan }, smtpWachtwoord, telegramBotToken, telegramChatId, wisSmtpWachtwoord, wisTelegramGegevens }`. Geheimen worden in `secrets.json` bewaard, nooit teruggestuurd of gelogd; lege geheime velden behouden de huidige waarde.
 - `POST /api/instellingen/wensen-meldingen/test` body `{ kanaal:"email"|"telegram" }` verstuurt een expliciete testmelding. In tests wordt de transportlaag vervangen door een fake; er gaat nooit een echt bericht uit.
 - Alle kanalen staan standaard uit. Een mislukte externe verzending wordt gemaskeerd in het logboek en verandert de interne wensenmelding niet.
 

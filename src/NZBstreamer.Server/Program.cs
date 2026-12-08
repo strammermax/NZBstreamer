@@ -35,6 +35,7 @@ builder.Services.AddSingleton(_ =>
 builder.Services.AddSingleton<Verbindingen>();
 builder.Services.AddSingleton(sp => new VerbruikOpslag(data));
 builder.Services.AddSingleton(new MeldingenOpslag(data));
+builder.Services.AddSingleton<WensMeldingenVerzender>();
 builder.Services.AddSingleton<NZBstreamer.Core.Nntp.IUsenetVerbruik>(sp => sp.GetRequiredService<VerbruikOpslag>());
 builder.Services.AddHostedService<VerbruikFlusher>();
 builder.Logging.Services.AddSingleton<ILoggerProvider>(sp => new PersistentLoggerProvider(sp.GetRequiredService<VerbruikOpslag>()));
@@ -502,11 +503,18 @@ app.MapDelete("/api/plugins/{id}", async (string id, bool? gegevens, PluginBehee
 app.MapGet("/api/kern/instellingen", (HttpRequest req, PluginBeheer beheer, PluginInstellingen opslag) =>
     beheer.VanToken(req.Headers["X-Plugin-Token"].FirstOrDefault()) is { } m ? Results.Ok(opslag.VoorPlugin(m)) : Results.Unauthorized());
 PluginManifest? KernPlugin(HttpRequest req, PluginBeheer beheer) => beheer.VanToken(req.Headers["X-Plugin-Token"].FirstOrDefault());
-app.MapPost("/api/kern/meldingen", async (HttpRequest req, PluginBeheer beheer, MeldingenOpslag opslag, CancellationToken ct) =>
+app.MapPost("/api/kern/meldingen", async (HttpRequest req, PluginBeheer beheer, MeldingenOpslag opslag, WensMeldingenVerzender verzender, CancellationToken ct) =>
 {
     if (KernPlugin(req, beheer) is null) return Results.Unauthorized();
     var m = await req.ReadFromJsonAsync(ServerJson.Default.MeldingAanmaken, ct);
-    return m is null ? Results.BadRequest() : Results.Ok(new { id = opslag.VoegToe(m) });
+    if (m is null) return Results.BadRequest();
+    var id = opslag.VoegToe(m);
+    if (m.Soort is "wens" or "wens-aflevering")
+    {
+        await verzender.VerstuurAsync("email", m.Titel, m.Tekst, ct);
+        await verzender.VerstuurAsync("telegram", m.Titel, m.Tekst, ct);
+    }
+    return Results.Ok(new { id });
 });
 app.MapGet("/api/kern/spots", (HttpRequest req, PluginBeheer beheer, SpotIndex index, string? tekst, string? categorie, string? groep, string? sinds, int? pagina, int? perPagina) =>
 {
@@ -658,6 +666,33 @@ app.MapPut("/api/plugins/{id}/instellingen", (string id, Dictionary<string, Json
 });
 
 // Releasekeuze (5.1): voorkeuren en de beste versie van een groep.
+app.MapGet("/api/instellingen/wensen-meldingen", (InstellingenOpslag opslag) =>
+{
+    var i = opslag.LeesInstellingen().WensMeldingenOfStandaard; var g = opslag.LeesGeheimen();
+    return Results.Ok(new WensMeldingenClient(new(i.EmailAan, i.Host, i.Poort, i.Gebruiker, i.Afzender, i.Geadresseerde, i.Tls, !string.IsNullOrEmpty(g.SmtpWachtwoord)), new(i.TelegramAan, !string.IsNullOrEmpty(g.TelegramBotToken), !string.IsNullOrEmpty(g.TelegramChatId))));
+});
+app.MapPut("/api/instellingen/wensen-meldingen", (WensMeldingenWijziging w, InstellingenOpslag opslag) =>
+{
+    if (w.Email.Poort is < 1 or > 65535 || w.Email.Host is null || w.Email.Host.Length > 255 || w.Email.Gebruiker?.Length > 255 || w.Email.Afzender?.Length > 320 || w.Email.Geadresseerde?.Length > 320 || w.SmtpWachtwoord?.Length > 4096 || w.TelegramBotToken?.Length > 512 || w.TelegramChatId?.Length > 128)
+        return Results.BadRequest(new Melding("Een of meer meldingsinstellingen zijn ongeldig."));
+    if (w.Email.Aan && (string.IsNullOrWhiteSpace(w.Email.Host) || !System.Net.Mail.MailAddress.TryCreate(w.Email.Afzender, out _) || !System.Net.Mail.MailAddress.TryCreate(w.Email.Geadresseerde, out _)))
+        return Results.BadRequest(new Melding("Voor e-mail zijn host, afzender en ontvanger nodig."));
+    var oud = opslag.LeesGeheimen();
+    var nieuw = oud with { SmtpWachtwoord = w.WisSmtpWachtwoord ? null : string.IsNullOrEmpty(w.SmtpWachtwoord) ? oud.SmtpWachtwoord : w.SmtpWachtwoord,
+        TelegramBotToken = w.WisTelegramGegevens ? null : string.IsNullOrEmpty(w.TelegramBotToken) ? oud.TelegramBotToken : w.TelegramBotToken,
+        TelegramChatId = w.WisTelegramGegevens ? null : string.IsNullOrEmpty(w.TelegramChatId) ? oud.TelegramChatId : w.TelegramChatId };
+    if (w.Telegram.Aan && (string.IsNullOrEmpty(nieuw.TelegramBotToken) || string.IsNullOrEmpty(nieuw.TelegramChatId))) return Results.BadRequest(new Melding("Voor Telegram zijn bot-token en chat-id nodig."));
+    opslag.Bewaar(opslag.LeesInstellingen() with { WensMeldingen = new WensMeldingenInstellingen(w.Email.Aan, w.Email.Host, w.Email.Poort, w.Email.Gebruiker, w.Email.Afzender, w.Email.Geadresseerde, w.Email.Tls, w.Telegram.Aan) }, nieuw);
+    return Results.NoContent();
+});
+app.MapPost("/api/instellingen/wensen-meldingen/test", async (WensMeldingTest v, InstellingenOpslag opslag, WensMeldingenVerzender verzender, CancellationToken ct) =>
+{
+    if (v.Kanaal is not ("email" or "telegram")) return Results.BadRequest(new Melding("Kies email of telegram."));
+    var i = opslag.LeesInstellingen().WensMeldingenOfStandaard; var g = opslag.LeesGeheimen();
+    if (v.Kanaal == "email" && (!i.EmailAan || string.IsNullOrEmpty(i.Afzender) || string.IsNullOrEmpty(i.Geadresseerde))) return Results.Conflict(new Melding("E-mail is uit of niet volledig ingesteld."));
+    if (v.Kanaal == "telegram" && (!i.TelegramAan || string.IsNullOrEmpty(g.TelegramBotToken) || string.IsNullOrEmpty(g.TelegramChatId))) return Results.Conflict(new Melding("Telegram is uit of niet volledig ingesteld."));
+    return await verzender.VerstuurAsync(v.Kanaal, "NZBstreamer testmelding", "De meldingsverbinding werkt.", ct) ? Results.Ok(new Melding("Testmelding verzonden.")) : Results.Json(new Melding("Testmelding kon niet worden verzonden."), ServerJson.Default.Melding, statusCode: 502);
+});
 app.MapGet("/api/instellingen/release", (InstellingenOpslag opslag) => opslag.LeesInstellingen().ReleaseOfStandaard);
 app.MapPut("/api/instellingen/release", (ReleaseVoorkeur r, InstellingenOpslag opslag) =>
 {
@@ -1291,6 +1326,13 @@ public sealed record ActieAntwoord(string Melding);
 public sealed record PluginImport(string? Wachtwoord, string? Bestand);
 public sealed record MovieHashAntwoord(string Hash, long Grootte);
 public sealed record Melding(string melding, bool WachtwoordNodig = false);
+public sealed record WensMeldingenEmailWijziging(bool Aan, string Host, int Poort, string? Gebruiker, string? Afzender, string? Geadresseerde, bool Tls);
+public sealed record WensMeldingenTelegramWijziging(bool Aan);
+public sealed record WensMeldingenWijziging(WensMeldingenEmailWijziging Email, WensMeldingenTelegramWijziging Telegram, string? SmtpWachtwoord = null, string? TelegramBotToken = null, string? TelegramChatId = null, bool WisSmtpWachtwoord = false, bool WisTelegramGegevens = false);
+public sealed record WensEmailClient(bool Aan, string Host, int Poort, string? Gebruiker, string? Afzender, string? Geadresseerde, bool Tls, bool SleutelIngesteld);
+public sealed record WensTelegramClient(bool Aan, bool BotTokenIngesteld, bool ChatIdIngesteld);
+public sealed record WensMeldingenClient(WensEmailClient Email, WensTelegramClient Telegram);
+public sealed record WensMeldingTest(string Kanaal);
 public sealed record NzbBestandInfo(string Naam, long Grootte, int Segmenten, int Ontbrekend);
 /// <summary><c>Wachtwoord</c> = de NZB bevat een wachtwoord (de waarde zelf wordt niet teruggestuurd).</summary>
 /// <summary>507: download past niet; <c>Alternatief</c> = beste andere versie die wel past (of null).</summary>
@@ -1399,6 +1441,11 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(NZBstreamer.Core.Metadata.MdbListCijfers))]
 [JsonSerializable(typeof(BlacklistDto))]
 [JsonSerializable(typeof(BlacklistWijziging))]
+[JsonSerializable(typeof(WensMeldingenWijziging))]
+[JsonSerializable(typeof(WensMeldingenClient))]
+[JsonSerializable(typeof(WensEmailClient))]
+[JsonSerializable(typeof(WensTelegramClient))]
+[JsonSerializable(typeof(WensMeldingTest))]
 [JsonSerializable(typeof(SabnzbdDto))]
 [JsonSerializable(typeof(SabnzbdWijziging))]
 [JsonSerializable(typeof(SabnzbdPluginInstellingen))]

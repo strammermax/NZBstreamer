@@ -15,6 +15,7 @@ import { CATEGORIE_SUBCODE, STANDAARD_WEERGAVE, leesWeergave, schrijfWeergave, t
 import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur } from '../../onderdelen/voorkeuren'
 import Filterprofielen from './Filterprofielen'
 import Onderhoud from './Onderhoud'
+import WensMeldingen from './WensMeldingen'
 
 const queryKey = ['instellingen', 'verbindingen'] as const
 const getalvelden = [
@@ -67,7 +68,7 @@ function Teken({ naam }: { naam: string }) {
 const ICONEN: Record<InstellingenTab, string> = {
   verbindingen: 'server', achtergrond: 'clock', geblokkeerd: 'user-x', release: 'sliders', wachtwoorden: 'key', speler: 'play-circle',
   posters: 'image', controle: 'check-circle', bibliotheek: 'archive', weergave: 'layout', sabnzbd: 'download', meenemen: 'package',
-  filters: 'sliders', onderhoud: 'trash-2',
+  filters: 'sliders', onderhoud: 'trash-2', wensmeldingen: 'bell',
 }
 
 // Per tabblad: wat kun je hier, en waarom zou je dat doen.
@@ -86,6 +87,7 @@ const INTRO: Record<InstellingenTab, [wat: string, waarom: string]> = {
   meenemen: ['Hier sla je je instellingen op in een versleuteld bestand en zet je ze weer terug.', 'Handig als reservekopie of bij een verhuizing naar een andere computer.'],
   filters: ['Hier bewaar je persoonlijke zoekcombinaties en pas je ze toe op de spotlijst.', 'Zo kun je met één klik terug naar je vaste zoekfilters.'],
   onderhoud: ['Hier wis je gekozen delen van de spotdatabase of afbeeldingcache.', 'Je ziet eerst hoeveel ruimte en items worden geraakt; accounts en downloads blijven staan.'],
+  wensmeldingen: ['Stel optionele e-mail- en Telegrammeldingen voor gevonden wensen in.', 'Deze kanalen staan standaard uit; geheimen worden op de server bewaard.'],
 }
 
 const naam = (tab: InstellingenTab) => INSTELLINGEN_TABS.find(([id]) => id === tab)![1]
@@ -190,6 +192,7 @@ export function Instellingen() {
       {tab === 'meenemen' && <section id="meenemen-paneel" aria-label={naam('meenemen')} className={styles.paneel}><InstellingenMeenemen /></section>}
       {tab === 'filters' && <section id="filters-paneel" aria-label={naam('filters')} className={styles.paneel}><Filterprofielen /></section>}
       {tab === 'onderhoud' && <section id="onderhoud-paneel" aria-label={naam('onderhoud')} className={styles.paneel}><Onderhoud /></section>}
+      {tab === 'wensmeldingen' && <section id="wensmeldingen-paneel" aria-label={naam('wensmeldingen')} className={styles.paneel}><WensMeldingen /></section>}
         </div>
       </div>
       </ComponentCard>
