@@ -22,7 +22,7 @@ Belangrijkste testgaten volgens deze meting: generieke `StreamerApp`, de pluginp
 
 ## Webtests (in uitvoering)
 
-Vitest, jsdom en Testing Library zijn toegevoegd met `npm test`; veertien componenttests dekken spotzoeken, de foutweergave
+Vitest, jsdom en Testing Library zijn toegevoegd met `npm test`; zeventien componenttests dekken spotzoeken, de foutweergave
 van spotdetail, aanmelden/eerste-accountregistratie, wensenlijst zoeken en toevoegen, meldingen zoeken/filteren, de
 SABnzbd-wachtrij, lege geheimvelden behouden, lege-bestandsmeldingen voor boeken en muziek, speler afspelen/doorspoelen,
 en een muziekalbum starten/doorsturen. Die tests slagen. Ze vonden een hook-volgordefout in de muziekweergave die nu
@@ -30,7 +30,7 @@ hersteld is. Spotdetailacties, boekinteractie, ingepakte releases in de speler e
 Productiebuild slaagt;
 ESLint slaagt na verwijdering van één overbodige suppressie. De build meldt bestaande grote chunks. `npm install` meldde
 23 auditmeldingen (1 laag, 4 gemiddeld, 15 hoog, 3 kritiek); er is geen automatische dependency-upgrade uitgevoerd.
-Een proef met typebewuste `recommendedTypeChecked`-regels gaf 232 fouten en 11 waarschuwingen in 46 bestanden, vooral
+Een proef met typebewuste `recommendedTypeChecked`-regels gaf 232 fouten en 11 waarschuwingen in 46 bestanden; na opschoning 159 fouten en 10 waarschuwingen in 35 bestanden, vooral
 onveilige `any`-data in `api/client.ts` en nog meegebouwde SmartAdmin-demodata. De bestaande lintconfig blijft daarom
 actief; dit onderdeel is nog niet klaar. De oorspronkelijke lintmeting was 0 fouten en 0 waarschuwingen na het
 verwijderen van de ongebruikte suppressie.
@@ -65,4 +65,4 @@ analyzerinstellingen zijn daarom niet aangezet en 062 blijft open.
 
 ### Strenge ESLint-opschoning (tussenstand)
 
-De niet gebruikte SmartAdmin-demopagina's zijn uit de routes en navigatie verwijderd en uitgesloten van lint: dashboards, profiel, iconen, tabellen, landing, vergeten-wachtwoord, lockscreen, 2FA, extra foutpagina's en lege templatepagina. Met `recommendedTypeChecked` en de React-hooksregels actief zijn er nu 159 fouten en 10 waarschuwingen in 35 gebruikte bestanden (voorheen 232 fouten en 11 waarschuwingen in 46 bestanden). Dit voldoet nog niet aan nul meldingen; vooral `api/client.ts` bevat onveilige typen. De tijdelijke configuratiewijziging is niet als voltooide lintverbetering aangemerkt.
+De niet gebruikte SmartAdmin-demopagina's zijn uit de routes en navigatie verwijderd en uitgesloten van lint: dashboards, profiel, iconen, tabellen, landing, vergeten-wachtwoord, lockscreen, 2FA, extra foutpagina's en lege templatepagina. Met `recommendedTypeChecked` en de React-hooksregels actief zijn er nu 159 fouten en 10 waarschuwingen in 35 gebruikte bestanden (voorheen 232 fouten en 11 waarschuwingen in 46 bestanden; na opschoning 159 fouten en 10 waarschuwingen in 35 bestanden). Dit voldoet nog niet aan nul meldingen; vooral `api/client.ts` bevat onveilige typen. De tijdelijke configuratiewijziging is niet als voltooide lintverbetering aangemerkt.
