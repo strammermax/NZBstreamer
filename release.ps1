@@ -3,7 +3,9 @@ Release vanaf de eigen PC: vorige versie op GitHub opzoeken, changelog maken, bo
 
   pwsh release.ps1                    alleen bouwen in dist/release/<versie>; er gaat niets naar GitHub
   pwsh release.ps1 -Publiceer         ook main pushen en een pre-release met alle bestanden maken (vraagt eerst "ja")
-  pwsh release.ps1 -Versie 0.3.0      zelf een versienummer kiezen (anders de vorige + 1 achteraan)
+  pwsh release.ps1 -Versie 2026.12.08.5   zelf een versienummer kiezen
+
+Versienummer: jjjj.mm.dd; een tweede of latere release op dezelfde dag krijgt .2, .3, enzovoort.
 
 Gebouwd wordt de laatste commit, in een schone tijdelijke map: niet-gecommitte bestanden gaan niet mee.
 De tag heet pc-v<versie>, zodat de workflow op GitHub (tags v*) niet ook start.
@@ -17,12 +19,16 @@ $installer = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer"
 if (Test-Path $installer) { $env:PATH = "$installer;$env:PATH" }
 
 # 1. Vorige versie van GitHub
-$tags = @(gh release list --limit 100 --json tagName --jq '.[].tagName' | Where-Object { $_ -match '^pc-v\d+\.\d+\.\d+$' })
+$tags = @(gh release list --limit 100 --json tagName --jq '.[].tagName' | Where-Object { $_ -match '^pc-v[0-9]+([.][0-9]+){2,3}$' })
 $vorige = $tags | Sort-Object { [version]($_ -replace '^pc-v') } | Select-Object -Last 1
 if (-not $Versie) {
-    $Versie = if ($vorige) { $v = [version]($vorige -replace '^pc-v'); "$($v.Major).$($v.Minor).$($v.Build + 1)" } else { '0.1.0' }
+    # Al gebruikt: op GitHub, of lokaal al eens gebouwd.
+    $gebruikt = @($tags -replace '^pc-v') + @(Get-ChildItem (Join-Path $PSScriptRoot 'dist/release') -Directory -ErrorAction SilentlyContinue | ForEach-Object Name)
+    $vandaag = Get-Date -Format 'yyyy.MM.dd'
+    $Versie = $vandaag
+    for ($nr = 2; $gebruikt -contains $Versie; $nr++) { $Versie = "$vandaag.$nr" }
 }
-if ($Versie -notmatch '^\d+\.\d+\.\d+$') { throw "Ongeldig versienummer: $Versie" }
+if ($Versie -notmatch '^[0-9]+([.][0-9]+){2,3}$') { throw "Ongeldig versienummer: $Versie" }
 $tag = "pc-v$Versie"
 if ($tags -contains $tag) { throw "$tag bestaat al op GitHub." }
 $commit = git rev-parse HEAD
