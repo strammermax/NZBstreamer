@@ -110,7 +110,7 @@ public sealed class TrailerTests
         });
         var data = Directory.CreateTempSubdirectory("trailer-plugin-").FullName;
         var port = Port();
-        var dll = Path.Combine(RepoRoot(), "src", "Plugins", "Trailer", "bin", "Debug", "net10.0", "trailer.dll");
+        var dll = Path.Combine(RepoRoot(), "src", "Plugins", "Trailer", "bin", Configuratie, "net10.0", "trailer.dll");
         using var process = new Process
         {
             StartInfo = new ProcessStartInfo("dotnet")
@@ -157,6 +157,8 @@ public sealed class TrailerTests
         while (d is not null && !File.Exists(Path.Combine(d.FullName, "NZBstreamer.slnx"))) d = d.Parent;
         return d!.FullName;
     }
+
+    private static string Configuratie => new DirectoryInfo(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory)).Parent!.Name;
 
     private static async Task<(WebApplication App, string Url)> StartApiAsync(Action<WebApplication> routes)
     {

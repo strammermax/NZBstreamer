@@ -26,7 +26,7 @@ public sealed class BoekenlezerPluginRouteTests
         });
         var data = Directory.CreateTempSubdirectory("boeken-plugin-").FullName;
         var port = Port();
-        var dll = Path.Combine(RepoRoot(), "src", "Plugins", "Boekenlezer", "bin", "Debug", "net10.0", "boekenlezer.dll");
+        var dll = Path.Combine(RepoRoot(), "src", "Plugins", "Boekenlezer", "bin", Configuratie, "net10.0", "boekenlezer.dll");
         using var process = new Process
         {
             StartInfo = new ProcessStartInfo("dotnet")
@@ -70,6 +70,8 @@ public sealed class BoekenlezerPluginRouteTests
         while (d is not null && !File.Exists(Path.Combine(d.FullName, "NZBstreamer.slnx"))) d = d.Parent;
         return d!.FullName;
     }
+
+    private static string Configuratie => new DirectoryInfo(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory)).Parent!.Name;
 
     private static async Task<(WebApplication App, string Url)> StartApiAsync(Action<WebApplication> routes)
     {
