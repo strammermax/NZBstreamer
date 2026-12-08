@@ -6,6 +6,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>nzbstreamer</AssemblyName>
     <RootNamespace>NZBstreamer.Desktop</RootNamespace>
+    <ApplicationIcon>..\NZBstreamer.Setup\icoon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup Condition="'$(BundleArchive)' != ''">
     <EmbeddedResource Include="$(BundleArchive)" LogicalName="NZBstreamer.bundle.zip" />

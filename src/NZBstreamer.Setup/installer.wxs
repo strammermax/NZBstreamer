@@ -1,11 +1,12 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="NZBstreamer" Manufacturer="NZBstreamer" Version="$(var.Version)" UpgradeCode="6D95E9B2-4A31-4A6F-B5E7-EAB7CE2E6D02" Scope="perMachine">
+    <Property Id="ARPPRODUCTICON" Value="ProductIcon" />
     <MajorUpgrade DowngradeErrorMessage="Een nieuwere versie van NZBstreamer is al geïnstalleerd." />
     <MediaTemplate EmbedCab="yes" />
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="NZBstreamer">
         <Component Id="StartMenuShortcut" Guid="*">
-          <Shortcut Id="AppShortcut" Directory="AppProgramsFolder" Name="NZBstreamer" Target="[INSTALLFOLDER]nzbstreamer.exe" WorkingDirectory="INSTALLFOLDER" />
+          <Shortcut Id="AppShortcut" Directory="AppProgramsFolder" Name="NZBstreamer" Target="[INSTALLFOLDER]nzbstreamer.exe" WorkingDirectory="INSTALLFOLDER" Icon="ProductIcon" />
           <RemoveFolder Id="RemoveProgramMenuFolder" Directory="AppProgramsFolder" On="uninstall" />
           <RegistryValue Root="HKCU" Key="Software\NZBstreamer" Name="Shortcut" Type="integer" Value="1" KeyPath="yes" />
         </Component>
@@ -20,6 +21,7 @@
     </Feature>
   </Package>
   <Fragment>
+    <Icon Id="ProductIcon" SourceFile="$(var.IconPath)" />
     <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
       <Files Include="$(var.PublishDir)\**" />
     </ComponentGroup>

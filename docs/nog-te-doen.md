@@ -49,7 +49,7 @@ Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst 
 - [x] Vensterformaat van speler en lezer instelbaar in Instellingen → Speler (50–100%).
 - [x] Usenet-controle: instelbaar aantal gelijktijdige steekproefcontroles overdag en 's nachts (01:00–07:00).
 - [x] Windows-tray: optie voor automatisch starten bij aanmelden en snelkoppelingen op bureaublad en Start-menu (standaard uit).
-- [ ] Oude schermen opruimen: `web/src/schermen` bevat nog actieve instellingen- en spelercomponenten; `web/src/views/oud` bestaat niet. Eerst migratieplan nodig.
+- [ ] Oude schermen opruimen: migratieplan staat in `docs/web-schermen-migratieplan.md`; pas na controle van die inventaris actieve instellingen- en spelercomponenten verplaatsen of verwijderen.
 
 ## Later
 
@@ -75,7 +75,7 @@ voor Linux x64/arm64 en Windows (zip), de plugins als losse ZIP's, en een Docker
 - [ ] Per plugin (losse ZIP's zitten in workflowartefacten/release; eigen versies en releases blijven open).
 - [ ] Linux: server (x64/arm64 workflow aanwezig; echte tagrun en hosttest nodig).
 - [ ] Linux: alleen de webclient, op een andere machine dan de server (archive bestaat; reverse-proxyconfiguratie naar instelbaar serveradres en Range/aanmelden nog afmaken en testen).
-- [ ] 068: Windows MSI krijgt een echte wizard (installatietype, service/tray, plugins, client-only) en NZBstreamer krijgt een eigen icoon. Zie `opdrachten/068-msi-wizard-en-icoon.md` (bouwt voort op `opdrachten/059-msi-en-tray.md`).
+- [ ] 068: eigen SVG/ICO en favicon gebouwd, icoon aan desktop, server en MSI-snelkoppeling gekoppeld; WiX compileert. MSI-wizard blijft open (installatietype, gebruikersmodus, plugins en opstartkeuzes). Zie `opdrachten/068-msi-wizard-en-icoon.md`.
 
 - [x] Webtests aanwezig en automatisch uitgevoerd: 30 tests; CI en `release.yml` draaiden ze al, en `release.ps1` is hierop bijgewerkt.
 - [x] `release.yml` draait tests en webbuild vóór het uitbrengen; handmatige artefacten verlopen na één dag en tagruns ruimen interne artefacten op. Doelomgeving en echte tagrun blijven te controleren (opdracht 061).

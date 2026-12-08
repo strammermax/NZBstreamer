@@ -4,6 +4,7 @@
     <PublishAot>true</PublishAot>
     <AssemblyName>nzbstreamer</AssemblyName>
     <RootNamespace>NZBstreamer.Server</RootNamespace>
+    <ApplicationIcon>..\NZBstreamer.Setup\icoon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <!-- Gepatchte AOT-compiler (10.0.10 uit de SDK heeft GHSA-p3jp-9v83-76w9) -->

@@ -34,7 +34,9 @@ try {
     }
     New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
     $wxs = Join-Path $PSScriptRoot 'installer.wxs'
-    & $wix.Source build -arch x64 -d "PublishDir=$stage" -d "Version=$productVersion" $wxs -o $destination
+    & (Join-Path $PSScriptRoot 'genereer-icoon.ps1')
+    $icon = Join-Path $PSScriptRoot 'icoon.ico'
+    & $wix.Source build -arch x64 -d "PublishDir=$stage" -d "IconPath=$icon" -d "Version=$productVersion" $wxs -o $destination
     if ($LASTEXITCODE -ne 0) { throw "WiX bouwen is mislukt (exitcode $LASTEXITCODE)." }
 } finally {
     $resolvedStage = [IO.Path]::GetFullPath($stage)
