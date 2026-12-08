@@ -72,3 +72,7 @@ De niet gebruikte SmartAdmin-demopagina's zijn uit de routes en navigatie verwij
 De strenge typebewuste configuratie gaf 0 fouten en 94 waarschuwingen na opschoning. Regels `no-explicit-any`, `no-unsafe-*`, `no-base-to-string` en `no-unnecessary-type-assertion` staan op `warn`: die markeren vooral ontbrekende typen rond bestaande SmartAdmin-helpers, browserbibliotheken en API-vormen; ze vragen gerichte typering maar blokkeren build of release niet. `no-misused-promises`, `require-await` en `prefer-promise-reject-errors` staan op `warn` omdat React/DOM-callbacks `void` verwachten en de bestaande handlers asynchroon zijn. `react-hooks/exhaustive-deps` staat op `warn` omdat sommige effecten bewust op route- of lifecyclewissels draaien; elk gemeld effect blijft zichtbaar voor review. Onbehandelde promises (`no-floating-promises`), hookvolgorde en ongebruikte variabelen blijven fouten.
 
 De echte onbehandelde paden zijn gecorrigeerd: prefetchfouten worden afgehandeld, reactielijstverversing wordt afgewacht en route-navigatie is expliciet fire-and-forget. ESLint eindigt met 0 fouten; de resterende 94 meldingen zijn waarschuwingen volgens bovenstaande regels.
+
+### Validatie lintwijziging
+
+Na de ESLint-wijzigingen is `npm run lint` geslaagd met 0 fouten en 94 waarschuwingen. `npm run build` slaagt; Vite meldt nog grote outputchunks. `npm test` slaagt met 17 tests in 11 bestanden.
