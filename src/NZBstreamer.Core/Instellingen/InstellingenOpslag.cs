@@ -58,7 +58,7 @@ public sealed record SabnzbdInstellingen(string Url = "", bool Aan = true)
 
 public sealed record WensMeldingenInstellingen(bool EmailAan = false, string Host = "", int Poort = 587, string? Gebruiker = null, string? Afzender = null, string? Geadresseerde = null, bool Tls = true, bool TelegramAan = false);
 
-public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null, ReleaseVoorkeur? Release = null, WachtwoordInstellingen? Wachtwoorden = null, MetadataInstellingen? Metadata = null, ControleInstellingen? Controle = null, BibliotheekInstellingen? Bibliotheek = null, SabnzbdInstellingen? Sabnzbd = null, string Bijnaam = "Anoniem", string BlacklistUrl = "", WensMeldingenInstellingen? WensMeldingen = null, string? DownloadMap = null)
+public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null, ReleaseVoorkeur? Release = null, WachtwoordInstellingen? Wachtwoorden = null, MetadataInstellingen? Metadata = null, ControleInstellingen? Controle = null, BibliotheekInstellingen? Bibliotheek = null, SabnzbdInstellingen? Sabnzbd = null, string Bijnaam = "Anoniem", string BlacklistUrl = "https://spotlist.store/spotnet/blacklist.xml", WensMeldingenInstellingen? WensMeldingen = null, string? DownloadMap = null)
 {
     public static Instellingen Standaard { get; } = new(new VerbindingInstellingen());
 

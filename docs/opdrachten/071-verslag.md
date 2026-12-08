@@ -41,3 +41,7 @@ Instellingen → Speler heeft nu een transparantieschuif van 0–85%, standaard 
 ## 10. Bibliotheekinstelling als popover
 
 De ontbrekende-bibliotheekmelding zweeft nu boven de knop, heeft een sluitknop en linkt naar Instellingen → Bibliotheek. Geen inline tekst meer die de knoppenrij uitrekt. Componenttest en `npx tsc -b` slagen.
+
+## 13. Centrale blacklist
+
+Nieuwe instellingen krijgen standaard `https://spotlist.store/spotnet/blacklist.xml`. De server probeert de lijst 30 seconden na startup bij te werken en daarna dagelijks; de handmatige knop blijft beschikbaar. Lege URL blijft een expliciete uitschakeling. `InstellingenTests` (24 tests) geslaagd.

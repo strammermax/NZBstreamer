@@ -515,13 +515,12 @@ if (builder.Configuration.GetValue("SpotSyncMinuten", 1) > 0)
     }));
 
 // Centrale blacklist: eens per dag vernieuwen als er een adres is ingesteld.
-if (builder.Configuration.GetValue("SpotSyncMinuten", 1) > 0)
-    app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
     {
         var stop = app.Lifetime.ApplicationStopping;
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(30), stop);                         // eerst de server laten starten
+            await Task.Delay(TimeSpan.FromSeconds(30), stop);                         // laat de server eerst opstarten
             while (!stop.IsCancellationRequested)
             {
                 var url = app.Services.GetRequiredService<InstellingenOpslag>().LeesInstellingen().BlacklistUrl;
@@ -529,7 +528,7 @@ if (builder.Configuration.GetValue("SpotSyncMinuten", 1) > 0)
                     && (bron != url || wanneer is null || DateTimeOffset.UtcNow - wanneer > TimeSpan.FromHours(24)))
                     try { await app.Services.GetRequiredService<CentraleBlacklist>().BijwerkenAsync(url, stop); }
                     catch (BlacklistFout) { }                                          // oude lijst blijft; straks opnieuw
-                await Task.Delay(TimeSpan.FromHours(1), stop);
+                await Task.Delay(TimeSpan.FromHours(24), stop);
             }
         }
         catch (OperationCanceledException) { }

@@ -44,6 +44,14 @@ public class InstellingenTests
     }
 
     [Test]
+    public async Task CentraleBlacklist_HeeftStandaardadres()
+    {
+        using var antwoord = await client.GetAsync("/api/instellingen/blacklist");
+        var json = await antwoord.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.That(json.GetProperty("url").GetString(), Is.EqualTo("https://spotlist.store/spotnet/blacklist.xml"));
+    }
+
+    [Test]
     public async Task Opslaan_WachtwoordKomtNooitTerug_EnStaatApart()
     {
         using var put = await client.PutAsJsonAsync("/api/instellingen/verbindingen", Wijziging(ww: "geheim123"));
