@@ -11,3 +11,5 @@ script, elke plugin als eigen ZIP, `SHA256SUMS` en `LEESMIJ.txt` (op basis van `
 - Bij een openbaar pakket mag SmartAdmin-bron niet mee; alleen de gebouwde webclient. Meld licentievragen.
 - De repo is privé en Actions-minuten zijn beperkt (Windows telt dubbel): bouw niet bij elke push alle platforms.
 - Geen tag maken, niet pushen en de workflow niet zelf starten. Meld wat pas na de eerste echte run zeker is.
+- Besluit eigenaar: **artefacten na de build weggooien**. Verwijder ze in een laatste stap (ook na een fout) zodra de release of de handmatige download ze niet meer nodig heeft; bij een handmatige run hooguit 1 dag bewaren.
+- De GitHub-betaling wordt voorlopig niet opgelost: niets mag van GitHub Actions afhangen. Overweeg `ci.yml` alleen handmatig te starten, zodat een push geen mislukte run geeft; meld dat in het verslag.
