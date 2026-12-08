@@ -25,7 +25,7 @@ public class InstallatieWizardTests
             }
             geheimen.Enqueue("plugin-geheim");
             var uitvoer = new StringWriter();
-            var invoer = string.Join(Environment.NewLine, "2", "beheer", "", "", "", "", "", "30", "", zipPad, "Jan", "") + Environment.NewLine;
+            var invoer = string.Join(Environment.NewLine, "2", "beheer", "", "", "", "", "", "30", "", "", zipPad, "Jan", "") + Environment.NewLine;
             var wizard = new InstallatieWizard(new StringReader(invoer), uitvoer,
                 () => geheimen.Dequeue(), (_, _) => throw new AssertionException("Lege nieuwsserver mag geen verbindingstest doen."),
                 (_, _) => Task.FromResult(true), (_, _) => Task.FromResult(true));
@@ -49,6 +49,31 @@ public class InstallatieWizardTests
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             Directory.Delete(data, true);
         }
+    }
+
+    [Test]
+    public async Task ConsoleWizard_TestEnBewaartOptioneleSabnzbdSleutelAlsGeheim()
+    {
+        var data = Directory.CreateTempSubdirectory("wizard-sab-").FullName;
+        try
+        {
+            var geheimen = new Queue<string>(["", "", "sab-geheim"]);
+            var uitvoer = new StringWriter();
+            var wizard = new InstallatieWizard(new StringReader(string.Join(Environment.NewLine, "1", "", "", "", "", "", "30", "", "http://sab.local", "") + Environment.NewLine), uitvoer,
+                () => geheimen.Dequeue(), (_, _) => throw new AssertionException("Lege nieuwsserver mag geen verbindingstest doen."),
+                (_, _) => Task.FromResult(true), (_, _) => Task.FromResult(true),
+                (url, sleutel) => Task.FromResult(url == "http://sab.local" && sleutel == "sab-geheim"));
+
+            Assert.That(await wizard.UitvoerenAsync(data), Is.Zero);
+            var opslag = new InstellingenOpslag(data);
+            Assert.Multiple(() =>
+            {
+                Assert.That(opslag.LeesInstellingen().SabnzbdOfStandaard.Url, Is.EqualTo("http://sab.local"));
+                Assert.That(opslag.LeesGeheimen().SabnzbdApiSleutel, Is.EqualTo("sab-geheim"));
+                Assert.That(uitvoer.ToString(), Does.Not.Contain("sab-geheim"));
+            });
+        }
+        finally { Directory.Delete(data, true); }
     }
 
     [Test]

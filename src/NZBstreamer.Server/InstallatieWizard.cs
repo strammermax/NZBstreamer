@@ -15,11 +15,13 @@ public sealed class InstallatieWizard
     private readonly Func<VerbindingInstellingen, string?, Task<TestUitslag>> testVerbinding;
     private readonly Func<string, string?, Task<bool>> testTmdbSleutel;
     private readonly Func<string, string?, Task<bool>> testMdbListSleutel;
+    private readonly Func<string, string?, Task<bool>> testSabnzbd;
 
     public InstallatieWizard(TextReader invoer, TextWriter uitvoer, Func<string>? leesGeheim = null,
         Func<VerbindingInstellingen, string?, Task<TestUitslag>>? testVerbinding = null,
         Func<string, string?, Task<bool>>? testTmdbSleutel = null,
-        Func<string, string?, Task<bool>>? testMdbListSleutel = null)
+        Func<string, string?, Task<bool>>? testMdbListSleutel = null,
+        Func<string, string?, Task<bool>>? testSabnzbd = null)
     {
         this.invoer = invoer;
         this.uitvoer = uitvoer;
@@ -27,6 +29,7 @@ public sealed class InstallatieWizard
         this.testVerbinding = testVerbinding ?? ((v, w) => Verbindingen.TestAsync(v, w));
         this.testTmdbSleutel = testTmdbSleutel ?? TestTmdbSleutelAsync;
         this.testMdbListSleutel = testMdbListSleutel ?? TestMdbListSleutelAsync;
+        this.testSabnzbd = testSabnzbd ?? TestSabnzbdAsync;
     }
 
     public async Task<int> UitvoerenAsync(string dataMap)
@@ -85,10 +88,22 @@ public sealed class InstallatieWizard
             downloadMap = Path.GetFullPath(mapInvoer.Trim());
             Directory.CreateDirectory(downloadMap);
         }
+        var sabUrl = Vraag("SABnzbd-adres (optioneel): ").Trim();
+        string? sabSleutel = null;
+        if (sabUrl.Length > 0)
+        {
+            sabSleutel = LeegNaarNull(VraagGeheim("SABnzbd API-sleutel (invoer wordt verborgen): "));
+            if (!await testSabnzbd(sabUrl, sabSleutel))
+            {
+                uitvoer.WriteLine("SABnzbd-test mislukt; de wizard heeft niets opgeslagen.");
+                return 4;
+            }
+            uitvoer.WriteLine("SABnzbd-verbinding geslaagd.");
+        }
         await ConfigureerPluginsAsync(dataMap);
 
         opslag.Bewaar(new Instellingen(verbinding, Achtergrond: new AchtergrondInstellingen(dagen),
-            Sabnzbd: new SabnzbdInstellingen(), Bijnaam: "Anoniem", DownloadMap: downloadMap), geheimen with { TmdbSleutel = tmdb, CijferSleutel = mdbList });
+            Sabnzbd: new SabnzbdInstellingen(sabUrl, sabUrl.Length > 0), Bijnaam: "Anoniem", DownloadMap: downloadMap), geheimen with { TmdbSleutel = tmdb, CijferSleutel = mdbList, SabnzbdApiSleutel = sabSleutel });
         if (meerdere)
         {
             var resultaat = gebruikers.EersteGebruiker(naam!, wachtwoord!, System.Net.IPAddress.Loopback, null, [], new ReleaseVoorkeur());
@@ -205,5 +220,11 @@ public sealed class InstallatieWizard
     {
         using var ratings = new MdbListRatings(Path.Combine(dataMap, "metadata"), () => sleutel);
         return await ratings.TestSleutelAsync(sleutel);
+    }
+
+    private static async Task<bool> TestSabnzbdAsync(string url, string? sleutel)
+    {
+        try { await NZBstreamer.Core.Downloaden.SabnzbdApi.WachtrijAsync(url, sleutel ?? ""); return true; }
+        catch (Exception e) when (e is NZBstreamer.Core.Downloaden.SabnzbdFout or HttpRequestException or TaskCanceledException or UriFormatException) { return false; }
     }
 }
