@@ -66,6 +66,12 @@ public sealed class WensenlijstPluginTests
             using var remove=await client.DeleteAsync("/api/plugin/wensenlijst/wensen/"+wishes[0].GetProperty("id").GetInt64());
             Assert.That(remove.StatusCode,Is.EqualTo(HttpStatusCode.NoContent));
             Assert.That((await client.GetFromJsonAsync<JsonElement[]>("/api/plugin/wensenlijst/wensen")),Is.Empty);
+            using var serie=await client.PostAsJsonAsync("/api/plugin/wensenlijst/wensen",new {tmdbId=(long?)null,titel="The Show",soort="serie"});
+            var serieJson=await serie.Content.ReadFromJsonAsync<JsonElement>();var serieId=serieJson.GetProperty("id").GetInt64();
+            using var volgen=await client.PutAsJsonAsync($"/api/plugin/wensenlijst/volgen/{serieId}",new { aan=true });
+            Assert.That(volgen.StatusCode,Is.EqualTo(HttpStatusCode.OK));
+            Assert.That((await volgen.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("aan").GetBoolean(),Is.True);
+            Assert.That((await client.GetFromJsonAsync<JsonElement>($"/api/plugin/wensenlijst/volgen/{serieId}")).GetProperty("afleveringen").GetArrayLength(),Is.Zero);
         }
         finally
         {

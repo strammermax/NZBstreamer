@@ -9,6 +9,8 @@
     { "methode": "GET", "pad": "/wensen" },
     { "methode": "POST", "pad": "/wensen" },
     { "methode": "DELETE", "pad": "/wensen/{id}" },
+    { "methode": "GET", "pad": "/volgen/{wensId}" },
+    { "methode": "PUT", "pad": "/volgen/{wensId}" },
     { "methode": "GET", "pad": "/titel/{soort}/{tmdbId}" }
   ],
   "gebeurtenissen": ["spots-nieuw", "gebruiker-verwijderd"],

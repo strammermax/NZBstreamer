@@ -6,7 +6,7 @@ lijst bestaan wanneer externe afleverkanalen uitstaan of niet bereikbaar zijn.
 ## Volgen en afleveringen
 
 - `GET /api/plugin/wensenlijst/volgen/{wensId}` → `{ wensId, aan, afleveringen: [{ seizoen, aflevering, titel, status, spot, meldingId }] }`.
-- `PUT /api/plugin/wensenlijst/volgen/{wensId}` body `{ aan, afleveringen: [{ seizoen, aflevering }] }` → bijgewerkte vorm; afleveringnummer is positief en seizoen is `0..99`.
+- `PUT /api/plugin/wensenlijst/volgen/{wensId}` body `{ aan }` → bijgewerkte vorm; afleveringen worden door de plugin herkend uit nieuwe spotreleases.
 - Volgen is per gebruiker en serie. Een nieuwe episode wordt alleen één keer als melding toegevoegd.
 
 ## Versie upgraden

@@ -31,6 +31,23 @@ public sealed class WensenlijstTests
     }
 
     [Test]
+    public void SerieVolgenSlaatElkeAfleveringEenmaalOp()
+    {
+        var map=Directory.CreateTempSubdirectory("wensen-volgen-").FullName;
+        try
+        {
+            var opslag=new WensenOpslag(map);var id=opslag.VoegToe(5,new WensAanmaken(null,"The Show",null,"serie"));
+            Assert.That(opslag.ZetVolgen(6,id,true),Is.False);
+            Assert.That(opslag.ZetVolgen(5,id,true),Is.True);
+            Assert.That(opslag.MarkeerAflevering(id,1,2,"s02","The Show S01E02"),Is.True);
+            Assert.That(opslag.MarkeerAflevering(id,1,2,"s02","The Show S01E02"),Is.False);
+            Assert.That(opslag.Afleveringen(5,id).Single().Aflevering,Is.EqualTo(2));
+            Assert.That(opslag.Afleveringen(6,id),Is.Empty);
+        }
+        finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();Directory.Delete(map,true); }
+    }
+
+    [Test]
     public void SpotMatchtNietOpVervolgtitelOfVerkeerdJaar()
     {
         Assert.That(WensMatch.Past("Dune Part Two 2024 1080p", "film", "Dune", 2024), Is.False);

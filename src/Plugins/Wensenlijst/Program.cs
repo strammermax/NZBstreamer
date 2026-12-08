@@ -37,6 +37,8 @@ app.MapGet("/zoeken", async (string tekst, string? soort, HttpContext ctx, Cance
 ).WithName("WensenlijstZoeken");
 
 app.MapGet("/wensen", (HttpContext ctx) => Results.Ok(opslag.Lijst(Gebruiker(ctx))));
+app.MapGet("/volgen/{wensId:long}",(long wensId,HttpContext ctx)=>opslag.Haal(Gebruiker(ctx),wensId) is not { Soort:"serie" }?Results.NotFound(new PluginMelding("Serie niet gevonden.")):Results.Ok(new WensVolgen(wensId,opslag.Volgt(wensId),opslag.Afleveringen(Gebruiker(ctx),wensId))));
+app.MapPut("/volgen/{wensId:long}",(long wensId,WensVolgenWijziging wijziging,HttpContext ctx)=>wensId<=0?Results.BadRequest(new PluginMelding("Ongeldig wens-id.")):opslag.ZetVolgen(Gebruiker(ctx),wensId,wijziging.Aan)?Results.Ok(new WensVolgen(wensId,wijziging.Aan,opslag.Afleveringen(Gebruiker(ctx),wensId))):Results.NotFound(new PluginMelding("Serie niet gevonden.")));
 app.MapGet("/titel/{soort}/{tmdbId:long}", async (string soort,long tmdbId,HttpContext ctx,CancellationToken ct) =>
 {
     if(soort is not ("film" or "serie")||tmdbId<=0)return Results.BadRequest(new {melding="Ongeldig TMDB-id of soort."});
@@ -92,6 +94,17 @@ app.MapGebeurtenisMetGebruiker(async (soort, _, userId, ct) =>
     var spots=await SpotsAsync(null,ct,vanaf);
     foreach(var wens in wensen)
     {
+        if(wens.Soort=="serie"&&opslag.Volgt(wens.Id))
+        {
+            foreach(var spot in spots.Where(s=>s.Season is not null&&s.Episode is not null&&WensMatch.Past(wens,s.Title)))
+            {
+                if(!opslag.MarkeerAflevering(wens.Id,spot.Season!.Value,spot.Episode!.Value,spot.Id,spot.Title))continue;
+                var melding=new PluginMeldingAanmaken(wens.GebruikerId,"wens-aflevering",$"{wens.Titel} S{spot.Season:00}E{spot.Episode:00} gevonden",spot.Title,"/spots/"+Uri.EscapeDataString(spot.Id),"gelukt",wens.Poster,$"wens:{wens.Id}:s{spot.Season}:e{spot.Episode}");
+                var opgeslagen=await kern.PostAsync("meldingen",JsonSerializer.SerializeToElement(melding,WensenJson.Default.PluginMeldingAanmaken),ct);
+                if(opgeslagen.TryGetProperty("id",out var meldingId))opslag.StelMeldingIn(wens.Id,spot.Season.Value,spot.Episode.Value,meldingId.GetInt64());
+            }
+            continue;
+        }
         var hit=spots.FirstOrDefault(s=>WensMatch.Past(wens,s.Title));
         if(hit is not null) await MeldGevondenAsync(wens,hit.Id,ct);
     }
@@ -106,9 +119,8 @@ async Task<List<SpotMatch>> SpotsAsync(string? tekst,CancellationToken ct,DateTi
     var q="spots?categorie=0&perPagina=200"+(tekst is null?"":"&tekst="+Uri.EscapeDataString(tekst))+(sinds is null?"":"&sinds="+Uri.EscapeDataString(sinds.Value.ToString("O")));
     var json=await kern.GetAsync(q,ct);
     if(!json.TryGetProperty("spots",out var rows)||rows.ValueKind!=JsonValueKind.Array)return [];
-    return rows.EnumerateArray().Select(x=>new SpotMatch(x.GetProperty("messageId").GetString()??"",x.GetProperty("titel").GetString()??"",
-        x.TryGetProperty("grootte",out var size)&&size.TryGetInt64(out var bytes)?bytes:0,x.GetProperty("datum").GetDateTimeOffset(), ReleaseNaam.Lees(x.GetProperty("titel").GetString()??"").Jaar,
-        ReleaseNaam.Lees(x.GetProperty("titel").GetString()??"").Seizoen)).ToList();
+    return rows.EnumerateArray().Select(x=>{var titel=x.GetProperty("titel").GetString()??"";var release=ReleaseNaam.Lees(titel);return new SpotMatch(x.GetProperty("messageId").GetString()??"",titel,
+        x.TryGetProperty("grootte",out var size)&&size.TryGetInt64(out var bytes)?bytes:0,x.GetProperty("datum").GetDateTimeOffset(),release.Jaar,release.Seizoen,release.Aflevering);}).ToList();
 }
 
 async Task MeldGevondenAsync(Wens wens,string spotId,CancellationToken ct)
@@ -119,11 +131,13 @@ async Task MeldGevondenAsync(Wens wens,string spotId,CancellationToken ct)
 }
 
 static string? NullableString(JsonElement e,string k)=>e.TryGetProperty(k,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString():null;
-sealed record SpotMatch(string Id,string Title,long Size,DateTimeOffset Date,int? Year,int? Season);
+sealed record SpotMatch(string Id,string Title,long Size,DateTimeOffset Date,int? Year,int? Season,int? Episode);
 sealed record WensSpot(string MessageId,string Titel,long Grootte,DateTimeOffset Datum);
 sealed record WensTitelPagina(long TmdbId,string Soort,string Titel,int? Jaar,string? Poster,string? Achtergrond,string Omschrijving,
     string? ReleaseDatum,int? Duur,string[] Genres,string[] Regie,string? Leeftijd,double? Cijfer,string? ImdbId,string? Trailer,
     IReadOnlyList<TmdbCastlid> Cast,long? WensId,IReadOnlyList<WensSpot> Spots,MdbListCijfers Cijfers);
+sealed record WensVolgen(long WensId,bool Aan,IReadOnlyList<WensAflevering> Afleveringen);
+sealed record WensVolgenWijziging(bool Aan);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(Wens))]
@@ -138,4 +152,5 @@ sealed record WensTitelPagina(long TmdbId,string Soort,string Titel,int? Jaar,st
 [JsonSerializable(typeof(MdbListCijfers))]
 [JsonSerializable(typeof(WensTitelPagina))]
 [JsonSerializable(typeof(WensSpot))]
+[JsonSerializable(typeof(WensVolgen))][JsonSerializable(typeof(WensVolgenWijziging))][JsonSerializable(typeof(WensAflevering))]
 internal sealed partial class WensenJson : JsonSerializerContext;
