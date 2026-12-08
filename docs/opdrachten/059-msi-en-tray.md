@@ -9,6 +9,9 @@ Wens van de eigenaar. Eigen code; niets uit Start (Loek) overnemen, alleen de be
 2. **Service + tray** (aanbevolen): de server draait als Windows-service (ook zonder aangemelde gebruiker); een los
    tray-programma bedient hem.
 3. **Plugins** (bij 1 en 2): per plugin aanvinken welke mee geïnstalleerd worden.
+4. **Alleen client**: een exe zonder server, voor een server op een andere pc. Het adres van die server vul je in (en is
+   later te wijzigen); tray-menu zonder serverknoppen. De exe toont de webclient van die server of van zichzelf; kies de
+   eenvoudigste veilige manier, en controleer aanmelden, streamen en doorspoelen.
 
 ## Tray-icoon
 

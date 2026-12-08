@@ -52,7 +52,7 @@ voor Linux x64/arm64 en Windows (zip), de plugins als losse ZIP's, en een Docker
 - [ ] Per plugin (eigen versie en release; nu gaan ze samen mee).
 - [ ] Linux: server.
 - [ ] Linux: alleen de webclient, op een andere machine dan de server (webbestanden + webserver die `/api` doorstuurt naar het instelbare serveradres; ook streamen met Range en aanmelden moeten werken).
-- [ ] Windows MSI: keuze uit (1) alles in één exe, of (2) server als service met een tray-programma om te starten en stoppen; plus (3) plugins kiezen. Zie `opdrachten/059-msi-en-tray.md`.
+- [ ] Windows MSI: keuze uit (1) alles in één exe, of (2) server als service met een tray-programma om te starten en stoppen; plus (3) plugins kiezen, of (4) alleen een client-exe voor een server op een andere pc. Zie `opdrachten/059-msi-en-tray.md`.
 
 ## Vóór openbaar maken
 
