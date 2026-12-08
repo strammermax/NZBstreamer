@@ -36,6 +36,7 @@
     <ProjectReference Include="..\..\src\Plugins\PlexStreamer\PlexStreamer.csproj" Aliases="plex" />
     <ProjectReference Include="..\..\src\Plugins\Wensenlijst\Wensenlijst.csproj" Aliases="wensenlijst" />
     <ProjectReference Include="..\..\src\Plugins\Muziek\Muziek.csproj" Aliases="muziek" />
+    <ProjectReference Include="..\..\src\Plugins\Boekenlezer\Boekenlezer.csproj" Aliases="boeken" />
   </ItemGroup>
 
 </Project>

@@ -1,7 +1,7 @@
 // Maakt van een opgehaald bestand iets dat het leesvenster kan tonen.
 import { openBoek, type Boek } from './epub'
 
-export const LEESBAAR = /\.(pdf|epub|cbz)$/i
+export const LEESBAAR = /\.(pdf|epub|cbr|cbz)$/i
 export type Open = { titel: string; url?: string; boek?: Boek }
 
 export async function maakLeesbaar(naam: string, data: Blob): Promise<Open> {

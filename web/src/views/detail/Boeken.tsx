@@ -42,7 +42,25 @@ const Post = ({ nzb, hoes }: { nzb: NzbInfo; hoes: string }) => {
   }
 
   // Eerst helemaal ophalen; daarna toont de browser de PDF, of pakken we de EPUB of CBZ zelf uit.
-  const lees = (naam: string) => doe(naam, async (data) => { setOpen(await maakLeesbaar(naam, data)) })
+  const lees = (naam: string) => doe(naam, async (data) => {
+    if (/\.cbr$/i.test(naam)) {
+      const response = await fetch(`/api/plugin/boekenlezer/boeken/${encodeURIComponent(nzb.id)}`)
+      if (!response.ok) throw new Error('De CBR-lezer kon dit boek niet openen.')
+      const antwoord = await response.json() as { fase: string; procent: number; boeken: { id: number; naam: string; soort: string; paginas: number | null }[] }
+      if (antwoord.fase !== 'klaar') throw new Error(`Boek voorbereiden: ${antwoord.fase} (${antwoord.procent}%). Probeer het zo opnieuw.`)
+      const boek = antwoord.boeken.find((b) => b.naam.toLowerCase() === naam.toLowerCase() && b.soort === 'cbr')
+      if (!boek?.paginas) throw new Error('Dit CBR-bestand bevat geen leesbare pagina’s.')
+      setOpen({ titel: naam, boek: { aantal: boek.paginas, hoofdstuk: async (pagina) => {
+        const image = await fetch(`/api/plugin/boekenlezer/boek/${encodeURIComponent(nzb.id)}/${boek.id}/pagina/${pagina}`)
+        if (!image.ok) throw new Error('CBR-pagina kon niet worden geladen.')
+        const blob = await image.blob()
+        const data = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error('Afbeelding kon niet worden gelezen.')); reader.readAsDataURL(blob) })
+        return `<img src="${data}" alt="Pagina ${pagina + 1}" style="max-width:100%;height:auto"/>`
+      } } })
+      return
+    }
+    setOpen(await maakLeesbaar(naam, data))
+  })
 
   const bewaar = (naam: string) => doe(naam, (data) => {
     const link = document.createElement('a')

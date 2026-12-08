@@ -1,0 +1,14 @@
+{
+  "id": "boekenlezer",
+  "naam": "Boekenlezer",
+  "versie": "1.0.0",
+  "programma": "boekenlezer",
+  "omschrijving": "Leest PDF, CBR en CBZ uit afgeronde downloads.",
+  "gebruikersRoutes": [
+    { "methode": "GET", "pad": "/boeken/{id}" },
+    { "methode": "GET", "pad": "/boek/{id}/{nr}/pagina/{pagina}" }
+  ],
+  "instellingen": [
+    { "sleutel": "lezenAan", "soort": "schakelaar", "label": "Knop Lezen tonen", "standaard": true }
+  ]
+}
