@@ -18,6 +18,7 @@ import Filterprofielen from './Filterprofielen'
 import Onderhoud from './Onderhoud'
 import WensMeldingen from './WensMeldingen'
 import { useAanmelding } from '../../onderdelen/aanmelding'
+import { bewaarVensterMaten, leesVensterMaten, type VensterMaten } from '../speler/vensterMaat'
 
 const queryKey = ['instellingen', 'verbindingen'] as const
 const getalvelden = [
@@ -275,10 +276,12 @@ function bestandNaarBase64(bestand: File): Promise<string> {
 
 function SpelerVoorkeur() {
   const [weergave, zetWeergave] = useState(leesSpelerWeergave)
+  const [maten, zetMaten] = useState(leesVensterMaten)
   const { keuze, zet: zetKeuze, fout: keuzeFout } = useSpelerKeuze()
   const spelers = externeSpelers(keuze)
   const [ondertitels, zetOndertitels] = useState(leesOndertitelVoorkeur)
   const wijzigOndertitels = (nieuw: ReturnType<typeof leesOndertitelVoorkeur>) => { zetOndertitels(nieuw); bewaarOndertitelVoorkeur(nieuw) }
+  const wijzigMaat = (naam: keyof VensterMaten, waarde: number) => zetMaten(huidig => { const nieuw = { ...huidig, [naam]: waarde }; bewaarVensterMaten(nieuw); return nieuw })
   return <div className={styles.kolommen}>
     <Paneel titel="Waar speelt de film?"><div className={styles.formulier}>
     <h3 className="visually-hidden">Waar speelt de film?</h3>
@@ -288,6 +291,13 @@ function SpelerVoorkeur() {
     </select>
     <p>Je keuze wordt op dit apparaat bewaard.</p>
     </div></Paneel>
+      <Paneel titel="Formaat speler en lezer"><div className={styles.formulier}>
+        <label className="form-label" htmlFor="speler-formaat">Videospeler: {maten.speler}% van het scherm</label>
+        <input id="speler-formaat" className="form-range" type="range" min="50" max="100" step="5" value={maten.speler} onChange={e => wijzigMaat('speler', Number(e.target.value))} />
+        <label className="form-label" htmlFor="lezer-formaat">Boekenlezer: {maten.lezer}% van het scherm</label>
+        <input id="lezer-formaat" className="form-range" type="range" min="50" max="100" step="5" value={maten.lezer} onChange={e => wijzigMaat('lezer', Number(e.target.value))} />
+        <p>Wijzigingen gelden bij de volgende keer openen. 100% gebruikt het hele scherm.</p>
+      </div></Paneel>
       <Paneel titel="Ondertitels"><div className={styles.formulier}><h3 className="visually-hidden">Ondertitels</h3>
     <label><span className="form-check form-switch d-inline-block mb-0 me-2 align-middle"><input role="switch" className="form-check-input" type="checkbox" checked={ondertitels.aan} onChange={e => wijzigOndertitels({ aan: e.target.checked, taal: e.target.checked ? ondertitels.taal === 'uit' ? 'nl' : ondertitels.taal : 'uit' })} /></span> Ondertitels standaard aan<Tip bij="ondertitels-aan" /></label>
     <label className="form-label" htmlFor="ondertitel-standaardtaal">Standaardtaal ondertitels<Tip bij="ondertitel-standaardtaal" /></label>

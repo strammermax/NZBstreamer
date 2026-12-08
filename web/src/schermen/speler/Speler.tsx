@@ -9,6 +9,7 @@ import type { GeenRuimte, GevondenOndertitel, NzbInfo, Ondertitel, StreamMelding
 import type { SpelerContext } from '../../onderdelen/route'
 import { Voorbereiden } from './Voorbereiden'
 import { verschuifOndertitels } from './verschuifOndertitels'
+import { leesVensterMaten } from './vensterMaat'
 import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur, type OndertitelVoorkeur } from '../../onderdelen/voorkeuren'
 import { bouwOndertitelZoekvraag } from './onlineOndertitelZoekvraag'
 import styles from './Speler.module.css'
@@ -18,6 +19,7 @@ const GEEN_ONDERTITELS: Ondertitel[] = []
 
 export function Speler({ releaseId, standalone = false, context, bestand, poster, naam }: { releaseId: string; standalone?: boolean; poster?: string; naam?: string; context?: SpelerContext; bestand?: string }) {
   const cache = useQueryClient()
+  const [vensterMaten] = useState(leesVensterMaten)
   const [laden, setLaden] = useState(true)
   const [fout, setFout] = useState('')
   const [wachtwoordInvoer, setWachtwoordInvoer] = useState('')
@@ -300,8 +302,12 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
   const voorbereiden = !gedownload && (bezig || klem || laden || Boolean(fout && fout !== 'Gekopieerd'))
   // Tijdens downloaden of een vraag bestaat er nog niets om af te spelen.
   const geenVideo = !gedownload && (bezig || klem || Boolean(reden && !status.data))
+  const spelerMaat = vensterMaten.speler === 100 ? undefined : {
+    inset: '50% auto auto 50%', width: `${vensterMaten.speler}vw`, height: `${vensterMaten.speler}vh`,
+    transform: 'translate(-50%, -50%)', borderRadius: '12px',
+  }
 
-  return <div className={styles.scherm} data-bs-theme="dark" role="dialog" aria-modal="true" aria-label="Videospeler">
+  return <div className={styles.scherm} style={spelerMaat} data-bs-theme="dark" role="dialog" aria-modal="true" aria-label="Videospeler">
     <header className={styles.kop}>
       <span className={styles.titel}>{titel}</span>
       {ondertitels.length > 0 && <select className={styles.knop} aria-label="Ondertitels" value={ondertitelKeuze} onChange={e => kiesOndertitel(e.target.value)}>

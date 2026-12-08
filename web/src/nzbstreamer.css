@@ -127,4 +127,7 @@ a.detail-persoon[target]:not(.btn) { text-decoration: none !important; font-weig
 .spotlijst .spotlijst-beeld { position: relative; overflow: visible; }
 .spotlijst .spotlijst-beeld img { display: block; position: relative; z-index: 1; width: 3rem; height: 4.25rem; object-fit: cover; border-radius: .35rem; transition: transform .15s ease, box-shadow .15s ease; transform-origin: left center; }
 .spotlijst .spotlijst-beeld img:hover { z-index: 20; transform: scale(2.2); box-shadow: 0 .4rem 1rem rgb(0 0 0 / .55); }
+.leesvenster:not(.modal-fullscreen) .modal-dialog { width: var(--lees-breedte); max-width: var(--lees-breedte); height: var(--lees-hoogte); margin: auto; }
+.leesvenster:not(.modal-fullscreen) .modal-content { height: 100%; }
+.leesvenster:not(.modal-fullscreen) .modal-body { min-height: 0; }
 .spotlijst .sa-icon.kaart-icoon { display: inline-block; width: .9rem; height: .9rem; vertical-align: -.125em; fill: none; }
