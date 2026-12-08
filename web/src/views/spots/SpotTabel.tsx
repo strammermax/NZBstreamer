@@ -10,6 +10,7 @@ import SpotDownloadKnoppen from './SpotDownloadKnoppen'
 import PluginActieKnoppen from '@/onderdelen/PluginActieKnoppen'
 import { useEffect, useRef, type ReactNode } from 'react'
 import Sortable from 'sortablejs'
+import { isNieuweSpot } from './spotNieuw'
 
 // Extra kolommen die je zelf aan de lijst kunt toevoegen.
 const EXTRA: { id: string; naam: string; waarde: (spot: Spot) => string | number }[] = [
@@ -56,6 +57,7 @@ const Rij = ({ spot, info, bewaard, favorieteSpotter, sab, wisselBewaard, wissel
         <Link className="fw-bold" to={`/detail/${id}${spot.groep && (spot.versies ?? 0) > 1 ? `?groep=${encodeURIComponent(spot.groep)}` : ''}`}>{spot.titel}</Link>
         <div className="small text-muted">
           <Icoon naam={s.icoon} kleur={s.kleur} /> {s.naam}
+          {isNieuweSpot(spot.datum) && <Badge bg="info" text="dark" className="ms-2">Nieuw</Badge>}
           {(spot.versies ?? 0) > 1 && <Badge bg="secondary" className="ms-2">{spot.versies} versies</Badge>}
           {melding && <span role="status" className="ms-2">{melding}</span>}
         </div>

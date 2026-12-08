@@ -45,7 +45,7 @@ Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst 
 - [x] Bladeren door spots met Page Up/Down.
 - [x] Browsermeldingen voor nieuwe spots en gevonden wensen, met toestemmingsschakelaars en testknop (meldingen lopen zolang de webclient open is).
 - [x] Instellen welke downloadknoppen zichtbaar zijn (DDL, SABnzbd, NZB; bestond al in Weergave).
-- [ ] Posterweergave bij aanwijzen en markering van nieuwe spots.
+- [x] Posterzoom bij aanwijzen en label “Nieuw” voor spots van het afgelopen etmaal.
 - [ ] Vensterformaat van speler en lezer instelbaar.
 - [ ] Usenet-controle: aantal gelijktijdige controles, apart voor de nacht.
 - [ ] Windows: automatisch starten bij aanmelden en snelkoppelingen (059); browser opent nu bij het starten van de tray-app.

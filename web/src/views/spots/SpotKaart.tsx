@@ -9,6 +9,7 @@ import { waarschuw } from './waarschuw'
 import PluginActieKnoppen from '@/onderdelen/PluginActieKnoppen'
 import SpotDownloadKnoppen from './SpotDownloadKnoppen'
 import type { SpotWeergaveInstellingen } from '@/schermen/posters/weergaveInstellingen'
+import { isNieuweSpot } from './spotNieuw'
 
 const Icoon = ({ naam }: { naam: string }) => (
   <svg className="sa-icon kaart-icoon" aria-hidden="true">
@@ -73,6 +74,7 @@ const SpotKaart = ({ spot, info, bewaard, favorieteSpotter, sab, wisselBewaard, 
         <Link to={`/detail/${id}${spot.groep && (spot.versies ?? 0) > 1 ? `?groep=${encodeURIComponent(spot.groep)}` : ''}`} className="stretched-link" aria-label={`Open ${spot.titel}`} />
         <div className="d-flex align-items-start gap-1">
           <Badge bg="dark" aria-hidden="true"><Icoon naam={icoon} /></Badge>
+          {isNieuweSpot(spot.datum) && <Badge bg="info" text="dark" title="Binnen de afgelopen 24 uur geplaatst">Nieuw</Badge>}
           {(spot.versies ?? 0) > 1 && <Badge bg="dark">{spot.versies} versies</Badge>}
           {velden.grootte && <Badge bg="dark" className="ms-auto">{grootte(spot.grootte)}</Badge>}
         </div>

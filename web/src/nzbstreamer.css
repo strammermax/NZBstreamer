@@ -12,7 +12,8 @@
 .spotwand::after { content: ''; flex-grow: 999; }
 .spotkaart { flex: var(--v) 1 calc(var(--v) * var(--hoogte)); height: var(--hoogte); min-width: 0; margin: 0; overflow: hidden; background: #1f2230; border: 1px solid var(--kleur); transition: transform .15s, box-shadow .15s; }
 .spotkaart:hover { transform: translateY(-3px); box-shadow: 0 .5rem 1.25rem color-mix(in srgb, var(--kleur) 45%, transparent); }
-.spotkaart .card-img { width: 100%; height: 100%; object-fit: cover; }
+.spotkaart .card-img { width: 100%; height: 100%; object-fit: cover; transition: transform .2s ease; }
+.spotkaart:hover .card-img { transform: scale(1.05); }
 .spotkaart-leeg { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 4rem; }
 .spotkaart .card-img-overlay { background: linear-gradient(transparent 45%, rgb(0 0 0 / .92)); }
 .spotkaart-titel { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: .95rem; color: #fff; overflow-wrap: anywhere; }
@@ -123,5 +124,7 @@ a.detail-persoon[target]:not(.btn) { text-decoration: none !important; font-weig
 [data-kolom="links"] .detail-rij { flex-wrap: wrap; justify-content: center; }
 .detail .detail-tabkaart .nav-tabs { margin-bottom: -1px; border-bottom: 0; }
 .spotlijst .spotlijst-beeld { width: 4rem; }
-.spotlijst .spotlijst-beeld img { display: block; width: 3rem; height: 4.25rem; object-fit: cover; border-radius: .35rem; }
+.spotlijst .spotlijst-beeld { position: relative; overflow: visible; }
+.spotlijst .spotlijst-beeld img { display: block; position: relative; z-index: 1; width: 3rem; height: 4.25rem; object-fit: cover; border-radius: .35rem; transition: transform .15s ease, box-shadow .15s ease; transform-origin: left center; }
+.spotlijst .spotlijst-beeld img:hover { z-index: 20; transform: scale(2.2); box-shadow: 0 .4rem 1rem rgb(0 0 0 / .55); }
 .spotlijst .sa-icon.kaart-icoon { display: inline-block; width: .9rem; height: .9rem; vertical-align: -.125em; fill: none; }
