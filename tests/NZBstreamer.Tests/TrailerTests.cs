@@ -4,6 +4,12 @@ using TrailerInfo = trailer::TrailerInfo;
 using NZBstreamer.Core.Metadata;
 using System.Net;
 using System.Text;
+using System.Diagnostics;
+using System.Text.Json;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 
 namespace NZBstreamer.Tests;
 
@@ -87,9 +93,91 @@ public sealed class TrailerTests
         Assert.That(aanvragen.Any(x => x.Contains("region=NL", StringComparison.Ordinal)), Is.True);
     }
 
+    [Test]
+    public async Task PluginRouteGeeftGebruikersvormEnFiltertAlGezieneTrailer()
+    {
+        var aan = true;
+        long? ontvangenId = null;
+        var (kern, kernUrl) = await StartApiAsync(app =>
+        {
+            app.MapGet("/api/kern/instellingen", (HttpRequest req) => req.Headers["X-Plugin-Token"] == "trailer-token" ? Results.Json(new { aan }) : Results.Unauthorized());
+            app.MapGet("/api/kern/tmdb/bioscoop", (long? tmdb, HttpRequest req) =>
+            {
+                if (req.Headers["X-Plugin-Token"] != "trailer-token") return Results.Unauthorized();
+                ontvangenId = tmdb;
+                return Results.Json(new[] { new TrailerInfo("seen11", "Gezien", "Nu"), new TrailerInfo("fresh1", "Nieuw", "Binnenkort") });
+            });
+        });
+        var data = Directory.CreateTempSubdirectory("trailer-plugin-").FullName;
+        var port = Port();
+        var dll = Path.Combine(RepoRoot(), "src", "Plugins", "Trailer", "bin", "Debug", "net10.0", "trailer.dll");
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo("dotnet")
+            {
+                UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+                Environment = { ["NZBSTREAMER_PLUGIN"] = "trailer", ["NZBSTREAMER_POORT"] = port.ToString(), ["NZBSTREAMER_URL"] = kernUrl, ["NZBSTREAMER_TOKEN"] = "trailer-token", ["NZBSTREAMER_DATA"] = data }
+            }
+        };
+        process.StartInfo.ArgumentList.Add(dll);
+        process.Start();
+        var stdout = process.StandardOutput.ReadToEndAsync(); var stderr = process.StandardError.ReadToEndAsync();
+        try
+        {
+            using var client = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
+            using var health = await WachtOpHealthAsync(client);
+            Assert.That(health.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            var antwoord = await client.GetFromJsonAsync<JsonElement>("/trailers?tmdb=42&gezien=seen11");
+            Assert.That(ontvangenId, Is.EqualTo(42));
+            Assert.That(antwoord.GetProperty("trailers").GetArrayLength(), Is.EqualTo(1));
+            Assert.That(antwoord.GetProperty("trailers")[0].GetProperty("youtube").GetString(), Is.EqualTo("fresh1"));
+
+            aan = false;
+            var uit = await client.GetFromJsonAsync<JsonElement>("/trailers?tmdb=42");
+            Assert.That(uit.GetProperty("trailers").GetArrayLength(), Is.Zero);
+        }
+        finally
+        {
+            if (!process.HasExited) { process.Kill(true); await process.WaitForExitAsync(); }
+            Assert.That((await stdout) + await stderr, Does.Not.Contain("trailer-token"));
+            await kern.DisposeAsync();
+            for (var i = 0; i < 10; i++) try { Directory.Delete(data, true); break; } catch (IOException) { await Task.Delay(100); }
+        }
+    }
+
     private static HttpResponseMessage Json(string content) => new(HttpStatusCode.OK) { Content = new StringContent(content, Encoding.UTF8, "application/json") };
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> antwoord) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(antwoord(request));
+    }
+
+    private static string RepoRoot()
+    {
+        var d = new DirectoryInfo(AppContext.BaseDirectory);
+        while (d is not null && !File.Exists(Path.Combine(d.FullName, "NZBstreamer.slnx"))) d = d.Parent;
+        return d!.FullName;
+    }
+
+    private static async Task<(WebApplication App, string Url)> StartApiAsync(Action<WebApplication> routes)
+    {
+        var b = WebApplication.CreateSlimBuilder(); b.WebHost.UseUrls("http://127.0.0.1:0");
+        var app = b.Build(); routes(app); await app.StartAsync();
+        return (app, app.Urls.Single());
+    }
+
+    private static async Task<HttpResponseMessage> WachtOpHealthAsync(HttpClient client)
+    {
+        for (var i = 0; i < 80; i++)
+        {
+            try { var response = await client.GetAsync("/health"); if (response.StatusCode == HttpStatusCode.OK) return response; response.Dispose(); }
+            catch (HttpRequestException) { }
+            await Task.Delay(100);
+        }
+        throw new TimeoutException("Trailerplugin startte niet.");
+    }
+
+    private static int Port()
+    {
+        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); listener.Start(); return ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
     }
 }
