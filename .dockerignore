@@ -5,6 +5,7 @@ tests/
 # Betaalde template: nooit in een image (licentie).
 HTML-template/
 **/node_modules/
+test.json
 web/dist/
 graphify-out/
 tools/
