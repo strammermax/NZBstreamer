@@ -41,6 +41,9 @@ public sealed class NntpPool(NntpInstellingen instellingen) : IArtikelBron, IOve
         {
             for (var poging = 1; ; poging++)
             {
+                // Tweede poging: de andere stilstaande verbindingen zijn dan meestal ook door de server gesloten.
+                if (poging > 1)
+                    while (vrij.TryTake(out var oud)) await WeggooienAsync(oud).ConfigureAwait(false);
                 var v = vrij.TryTake(out var bestaand) ? bestaand : await NieuwAsync(ct).ConfigureAwait(false);
                 try
                 {

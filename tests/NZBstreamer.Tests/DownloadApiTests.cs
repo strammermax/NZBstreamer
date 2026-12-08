@@ -247,6 +247,24 @@ public class DownloadApiTests
         });
     }
 
+    [Test]
+    public async Task Overzicht_ToontDownload_EnVerwijdertEenBestand()
+    {
+        var id = await UploadAsync([("film.mkv", new byte[30_000])]);
+        Assert.That((await DownloadAsync(id)).GetProperty("fase").GetString(), Is.EqualTo("klaar"));
+
+        using var overzicht = System.Text.Json.JsonDocument.Parse(await client.GetStringAsync("/api/download"));
+        var item = overzicht.RootElement.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetString() == id);
+        using var onbekend = await client.DeleteAsync($"/api/download/{id}/bestanden/0?naam=anders.mkv");
+        Assert.Multiple(() =>
+        {
+            Assert.That(overzicht.RootElement.GetProperty("vrij").GetInt64(), Is.GreaterThan(0));
+            Assert.That(item.GetProperty("bytes").GetInt64(), Is.GreaterThanOrEqualTo(30_000));
+            Assert.That(item.GetProperty("status").GetProperty("fase").GetString(), Is.EqualTo("klaar"));
+            Assert.That(onbekend.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        });
+    }
+
     [TestCase("../../etc/passwd", "passwd")]
     [TestCase(@"..\..\boot.ini", "boot.ini")]
     [TestCase("..", "_")]

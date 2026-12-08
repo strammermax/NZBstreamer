@@ -1,18 +1,16 @@
 // De boeken en strips van een release als lijst; PDF, EPUB en CBZ lees je meteen in de browser.
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Button, ListGroup, Modal } from 'react-bootstrap'
+import { Alert, Button, ListGroup } from 'react-bootstrap'
 import { grootte } from '@/onderdelen/opmaak'
 import type { NzbInfo } from '@/api/typen'
 import { bestandAdres } from '@/onderdelen/uitpakken'
 import { inArchief, kort, opVolgorde } from './archief'
-import { openBoek, type Boek } from './epub'
-import BoekLezer from './BoekLezer'
+import LeesVenster from './LeesVenster'
+import { LEESBAAR, maakLeesbaar, type Open } from './openBoek'
 
 const BOEK = /\.(pdf|epub|cbr|cbz|mobi|azw3?)$/i
-const LEESBAAR = /\.(pdf|epub|cbz)$/i
 
-type Open = { titel: string; url?: string; boek?: Boek }
 
 const Post = ({ nzb, hoes }: { nzb: NzbInfo; hoes: string }) => {
   const los = nzb.bestanden.filter((b) => BOEK.test(b.naam)).map((b) => ({ naam: b.naam, bytes: b.grootte }))
@@ -22,7 +20,6 @@ const Post = ({ nzb, hoes }: { nzb: NzbInfo; hoes: string }) => {
   const [bezig, setBezig] = useState('')
   const [fout, setFout] = useState('')
   const [open, setOpen] = useState<Open | null>(null)
-  useEffect(() => () => { if (open?.url) URL.revokeObjectURL(open.url) }, [open])
 
   const [stap, setStap] = useState('')
   const haalOp = async (naam: string) => {
@@ -45,12 +42,7 @@ const Post = ({ nzb, hoes }: { nzb: NzbInfo; hoes: string }) => {
   }
 
   // Eerst helemaal ophalen; daarna toont de browser de PDF, of pakken we de EPUB of CBZ zelf uit.
-  const lees = (naam: string) => doe(naam, async (data) => {
-    if (/\.pdf$/i.test(naam)) {
-      if ((await data.slice(0, 5).text()) !== '%PDF-') throw new Error('Dit is geen geldig PDF-bestand.')
-      setOpen({ titel: kort(naam), url: URL.createObjectURL(new Blob([data], { type: 'application/pdf' })) })
-    } else setOpen({ titel: kort(naam), boek: await openBoek(await data.arrayBuffer(), /\.cbz$/i.test(naam)) })
-  })
+  const lees = (naam: string) => doe(naam, async (data) => { setOpen(await maakLeesbaar(naam, data)) })
 
   const bewaar = (naam: string) => doe(naam, (data) => {
     const link = document.createElement('a')
@@ -87,11 +79,7 @@ const Post = ({ nzb, hoes }: { nzb: NzbInfo; hoes: string }) => {
         ))}
       </ListGroup>
       {boeken.some((b) => !LEESBAAR.test(b.naam)) && <p className="small text-muted mt-2 mb-0">Lezen in de browser kan bij PDF, EPUB en CBZ. Andere soorten download je met ⬇.</p>}
-      <Modal show={Boolean(open)} fullscreen onHide={() => setOpen(null)}>
-        <Modal.Header closeButton><Modal.Title as="h2" className="h5 text-break">{open?.titel}</Modal.Title></Modal.Header>
-        <Modal.Body className="p-0">{open?.url && <iframe src={open.url} title={open.titel} className="w-100 h-100 border-0" />}
-          {open?.boek && <BoekLezer boek={open.boek} titel={open.titel} />}</Modal.Body>
-      </Modal>
+      <LeesVenster open={open} sluit={() => setOpen(null)} />
     </>
   )
 }

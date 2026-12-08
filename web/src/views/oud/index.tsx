@@ -5,7 +5,6 @@ import { SpotDetail } from '@/schermen/detail/SpotDetail'
 import { Instellingen } from '@/schermen/instellingen/Instellingen'
 import { Plugins } from '@/schermen/plugins/Plugins'
 import { Bibliotheek } from '@/schermen/bibliotheek/Bibliotheek'
-import { Downloads } from '@/schermen/downloads/Downloads'
 import { StatusOverzicht } from '@/schermen/status/ServerStatus'
 
 const OudScherm = () => {
@@ -20,7 +19,6 @@ const OudScherm = () => {
       {route.scherm === 'instellingen' && <Instellingen key={search} />}
       {route.scherm === 'plugins' && <Plugins id={route.id} />}
       {route.scherm === 'bibliotheek' && <Bibliotheek />}
-      {route.scherm === 'downloads' && <Downloads />}
       {route.scherm === 'status' && <StatusOverzicht />}
       </div>
     </div>

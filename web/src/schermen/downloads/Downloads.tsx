@@ -9,7 +9,7 @@ export function Downloads() {
   const verwijderen = useMutation({ mutationFn: api.sabnzbdWachtrijVerwijderen, onSuccess: () => cache.invalidateQueries({ queryKey: ['sabnzbd-wachtrij'] }) })
   const gepauzeerd = /pause/i.test(wachtrij.data?.status ?? '')
   return <main className={styles.pagina}>
-    <header className={styles.kop}><div><h1>Downloads</h1><p>SABnzbd-wachtrij en voortgang</p></div>
+    <header className={styles.kop}><div><h2>SABnzbd-wachtrij</h2><p>Voortgang van wat je naar SABnzbd stuurde</p></div>
       {wachtrij.data && <button type="button" onClick={() => actie.mutate(gepauzeerd ? 'resume' : 'pause')} disabled={actie.isPending}>{actie.isPending ? 'Bijwerken…' : gepauzeerd ? 'Hervatten' : 'Pauzeren'}</button>}
     </header>
     {wachtrij.isPending && <p role="status">SABnzbd-wachtrij laden…</p>}

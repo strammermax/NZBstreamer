@@ -73,6 +73,18 @@ public class NntpTests
         });
     }
 
+    [Test]
+    public async Task MeerdereVerbrokenVerbindingen_TweedePogingNeemtEenVerse()
+    {
+        await using var server = new NepNewsserver { SluitNaBodies = 1 };
+        foreach (var n in new[] { "a", "b", "c", "d" }) server.Artikelen[$"{n}@test"] = "x\r\n"u8.ToArray();
+        await using var pool = new NntpPool(Inst(server, max: 3));
+        // Drie verbindingen tegelijk; daarna heeft de server ze allemaal gesloten, zoals na een tijd stilstaan.
+        await Task.WhenAll(pool.HaalBodyAsync("a@test"), pool.HaalBodyAsync("b@test"), pool.HaalBodyAsync("c@test"));
+        Assert.That(await pool.HaalBodyAsync("d@test"), Is.Not.Empty);
+        Assert.That(pool.Open, Is.EqualTo(1), "de dode verbindingen zijn opgeruimd");
+    }
+
     [TestCase("")]
     [TestCase("a b@test")]
     [TestCase("a\r\nQUIT@test")]

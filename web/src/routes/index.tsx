@@ -7,6 +7,7 @@ const Spots = lazy(() => import('@/views/spots'))
 const Detail = lazy(() => import('@/views/detail'))
 const OudScherm = lazy(() => import('@/views/oud'))
 const Nzb = lazy(() => import('@/views/nzb'))
+const Downloaded = lazy(() => import('@/views/downloads'))
 const Speler = lazy(() => import('@/views/speler'))
 const Gebruikers = lazy(() => import('@/views/gebruikers'))
 const NZBstreamer = lazy(() => import('@/views/nzbstreamer'))
@@ -76,7 +77,8 @@ const appPages: RouteObject[] = [
       { path: '/afspelen/:id', element: <Speler /> },
       { path: '/gebruikers', element: <Gebruikers /> },
       { path: '/nzb/:id', element: <Nzb /> },
-      ...['/instellingen', '/plugins', '/plugins/:id', '/bibliotheek', '/downloads', '/status'].map((path) => ({ path, element: <OudScherm /> })),
+      { path: '/downloads', element: <Downloaded /> },
+      ...['/instellingen', '/plugins', '/plugins/:id', '/bibliotheek', '/status'].map((path) => ({ path, element: <OudScherm /> })),
       { path: '/dashboards/control-center', element: <DashboardControl /> },
       { path: '/dashboards/marketing', element: <DashboardMarketing /> },
       { path: '/dashboards/project-management', element: <DashboardProjectManagement /> },

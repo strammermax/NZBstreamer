@@ -831,6 +831,9 @@ spot.MapPost("/nzb", async (string messageId, Verbindingen verbindingen, NzbOpsl
     catch (ArtikelNietGevonden) { return Results.Json(new Melding("De NZB van deze spot staat niet meer op de newsserver."), ServerJson.Default.Melding, statusCode: 404); }
     catch (Exception e) when (e is InvalidDataException or NzbFout) { return Results.Json(new Melding($"NZB van de spot is onleesbaar: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
     catch (NntpFout e) { return Results.Json(new Melding($"Newsserver: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
+    // Weggevallen verbinding of tijdslimiet: een melding in plaats van een kale serverfout.
+    catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException || e is OperationCanceledException && !ct.IsCancellationRequested)
+    { return Results.Json(new Melding("De verbinding met de newsserver viel weg. Probeer het opnieuw."), ServerJson.Default.Melding, statusCode: 502); }
 });
 // Afbeelding uit de cache (data/afbeeldingen); ?breedte=200|400 = verkleind (poster). Inhoud per message-id verandert nooit.
 spot.MapGet("/afbeelding", async (string messageId, int? breedte, HttpContext ctx, Verbindingen verbindingen, AfbeeldingCache cache, CancellationToken ct) =>
@@ -842,7 +845,7 @@ spot.MapGet("/afbeelding", async (string messageId, int? breedte, HttpContext ct
         ctx.Response.Headers.CacheControl = "public, max-age=604800, immutable";
         return Results.File(a.Pad, a.Type);
     }
-    catch (NntpFout) { return Results.StatusCode(502); }
+    catch (Exception e) when (e is NntpFout or IOException or System.Net.Sockets.SocketException) { return Results.StatusCode(502); }
 });
 // Reacties: koppen staan al in de database (sync); ontbrekende teksten nu ophalen (max 50 per keer, 4 tegelijk) en bewaren.
 spot.MapGet("/reacties", async (string messageId, SpotIndex index, Verbindingen verbindingen, CancellationToken ct) =>
@@ -1052,6 +1055,17 @@ static string? LoopbackAdres(HttpContext ctx)
     return int.TryParse(poort, out var p) ? $"http://127.0.0.1:{p}" : null;
 }
 
+// Overzicht van alles wat de server heeft gedownload (pagina Downloaded).
+app.MapGet("/api/download", (DownloadBeheer beheer, NzbOpslag opslag, SpotIndex index) => new DownloadOverzicht(beheer.VrijeRuimte(),
+    beheer.Ids().Where(NzbOpslag.GeldigId).Select(id =>
+    {
+        var status = beheer.Status(id) ?? new DownloadStatus("fout", 0, "Niet afgerond.");
+        var bestanden = beheer.Bestanden(id);
+        var spot = index.SpotVanNzb(id);
+        var titel = spot is null ? null : index.TitelVan(spot)?.Titel;
+        var (bytes, datum) = beheer.Omvang(id);
+        return new DownloadItem(id, spot, titel ?? status.Video ?? bestanden.FirstOrDefault()?.Naam ?? opslag.Lees(id)?.Bestanden.FirstOrDefault()?.Bestandsnaam ?? id, bytes, datum, status, bestanden);
+    }).OrderByDescending(i => i.Datum).ToList()));
 // Eerst downloaden, dan afspelen (gecomprimeerde releases). Wachtwoord zoals bij /api/stream.
 var dl = app.MapGroup("/api/download/{id}");
 dl.MapPost("", (string id, string? wachtwoord, bool? alles, HttpRequest req, NzbOpslag opslag, Verbindingen verbindingen, DownloadBeheer beheer, SpotVoorlader spots, SpotIndex index, InstellingenOpslag instellingen, BekendeWachtwoorden bekend) =>
@@ -1103,6 +1117,8 @@ dl.MapGet("/zip", (string id, int[] nr, string? naam, HttpContext ctx, DownloadB
         }
     }, "application/zip", bestandsnaam + ".zip");
 });
+dl.MapDelete("/bestanden/{nr:int}", (string id, int nr, string naam, DownloadBeheer beheer) =>
+    NzbOpslag.GeldigId(id) && beheer.VerwijderBestand(id, nr, naam) ? Results.NoContent() : Results.NotFound());
 dl.MapDelete("", (string id, DownloadBeheer beheer) =>
 {
     if (!NzbOpslag.GeldigId(id)) return Results.NotFound();
@@ -1113,6 +1129,8 @@ dl.MapDelete("", (string id, DownloadBeheer beheer) =>
 app.Run();
 
 public sealed record Gezondheid(string Status, string Versie);
+public sealed record DownloadItem(string Id, string? Spot, string Titel, long Bytes, DateTimeOffset Datum, DownloadStatus Status, List<DownloadBestand> Bestanden);
+public sealed record DownloadOverzicht(long Vrij, List<DownloadItem> Items);
 /// <summary>Foutmelding voor de client; <c>wachtwoordNodig</c> = vraag de gebruiker om een (ander) wachtwoord.</summary>
 public sealed record PluginWachtwoord(string? Wachtwoord);
 public sealed record AanmeldVerzoek(string? Naam, string? Wachtwoord);
@@ -1208,6 +1226,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(NzbInfo))]
 [JsonSerializable(typeof(Melding))]
 [JsonSerializable(typeof(DownloadStatus))]
+[JsonSerializable(typeof(DownloadOverzicht))]
 [JsonSerializable(typeof(List<DownloadBestand>))]
 [JsonSerializable(typeof(SpotLijst))]
 [JsonSerializable(typeof(SpotAantallen))]

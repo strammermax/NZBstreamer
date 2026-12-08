@@ -102,6 +102,33 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
 
     private static bool IsUitvoerbaar(string naam) => ZevenZip.Uitgesloten.Any(u => naam.EndsWith(u[1..], StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Alle downloads: lopend en op schijf.</summary>
+    public IEnumerable<string> Ids()
+    {
+        var wortel = Path.Combine(map, "download");
+        var schijf = Directory.Exists(wortel) ? Directory.EnumerateDirectories(wortel).Select(d => Path.GetFileName(d)) : [];
+        return schijf.Union(taken.Keys, StringComparer.Ordinal);
+    }
+
+    /// <summary>Schijfgebruik en laatste wijziging van een download.</summary>
+    public (long Bytes, DateTimeOffset Datum) Omvang(string id)
+    {
+        var d = new DirectoryInfo(Map(id));
+        if (!d.Exists) return (0, DateTimeOffset.UtcNow);
+        try { return (d.EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true }).Sum(f => f.Length), d.LastWriteTimeUtc); }
+        catch (IOException) { return (0, d.LastWriteTimeUtc); }        // de download is net bezig met opruimen
+    }
+
+    /// <summary>Wist één bestand van een klare download; was het het laatste, dan de hele download.</summary>
+    /// <param name="naam">Moet bij het nummer passen: na een verwijdering schuiven de nummers op.</param>
+    public bool VerwijderBestand(string id, int nr, string naam)
+    {
+        if (BestandPad(id, nr) is not { } pad || Path.GetFileName(pad) != naam) return false;
+        File.Delete(pad);
+        if (Paden(id).Count == 0) Verwijder(id);
+        return true;
+    }
+
     /// <summary>Stopt de download en wist alles (opruimen na kijken).</summary>
     public void Verwijder(string id)
     {

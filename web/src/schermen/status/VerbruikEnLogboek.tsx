@@ -97,13 +97,38 @@ export function Verbruik() {
   </>
 }
 
+// Zonder https (een ander apparaat in je netwerk) bestaat navigator.clipboard niet.
+async function naarKlembord(tekst: string) {
+  if (navigator.clipboard) return navigator.clipboard.writeText(tekst)
+  const vak = document.createElement('textarea')
+  vak.value = tekst
+  document.body.append(vak)
+  vak.select()
+  const gelukt = document.execCommand('copy')
+  vak.remove()
+  if (!gelukt) throw new Error('Kopiëren mislukt')
+}
+
 export function Logboek() {
+  const [gekopieerd, setGekopieerd] = useState('')
   const [niveau, setNiveau] = useState('')
   const [zoek, setZoek] = useState('')
   const vraag = new URLSearchParams()
   if (niveau) vraag.set('niveau', niveau)
   if (zoek.trim()) vraag.set('zoek', zoek.trim())
   const log = useQuery({ queryKey: ['logboek', niveau, zoek.trim()], queryFn: () => haal<Melding[]>(`/api/logboek?aantal=200&${vraag}`), ...opties })
+
+  const kopieer = async () => {
+    try {
+      const antwoord = await fetch(`/api/logboek/bestand?${vraag}`)
+      if (!antwoord.ok) throw new Error()
+      await naarKlembord(await antwoord.text())
+      setGekopieerd('Gekopieerd')
+    } catch {
+      setGekopieerd('Kopiëren mislukt')
+    }
+    setTimeout(() => setGekopieerd(''), 3000)
+  }
 
   return <Blok titel="Logboek" laden={log.isPending} fout={log.error}>
     <div className="d-flex flex-wrap gap-2 mb-2">
@@ -115,6 +140,7 @@ export function Logboek() {
       </Form.Select>
       <Form.Control size="sm" className="w-auto" type="search" placeholder="Zoeken…" aria-label="Zoeken in het logboek" value={zoek} onChange={e => setZoek(e.target.value)} />
       <a className="btn btn-sm btn-outline-primary" href={`/api/logboek/bestand?${vraag}`} download="nzbstreamer-logboek.txt">Downloaden</a>
+      <Button size="sm" variant="outline-primary" onClick={() => void kopieer()}>{gekopieerd || 'Kopiëren'}</Button>
     </div>
     {!log.data?.length ? <p className="mb-0">Geen meldingen.</p> : <div style={{ maxHeight: '28rem', overflow: 'auto' }}>
       <Table hover responsive size="sm" className="align-middle mb-0">
