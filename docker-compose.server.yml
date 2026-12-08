@@ -4,3 +4,14 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.server
+    ports:
+      - "127.0.0.1:8100:8100"
+    volumes:
+      - nzbstreamer-server-data:/data
+    environment:
+      Data: /data
+      TrustLoopbackProxy: "true"
+    restart: unless-stopped
+
+volumes:
+  nzbstreamer-server-data:

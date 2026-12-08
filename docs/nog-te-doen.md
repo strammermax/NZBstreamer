@@ -70,11 +70,11 @@ Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst 
 Bestaat al in `.github/workflows/release.yml` (nog nooit met een versietag geprobeerd): pakket met server en webclient
 voor Linux x64/arm64 en Windows (zip), de plugins als losse ZIP's, en een Docker-image met server en webclient.
 
-- [ ] Docker: server + client (workflow aanwezig; echte tagrun en doelomgevingstest nodig). Lokaal niet uitgevoerd: Docker CLI aanwezig, maar geen Docker Desktop/daemon.
-- [ ] Docker: alleen server (workflow aanwezig; echte tagrun en doelomgevingstest nodig). Lokaal niet uitgevoerd: Docker CLI aanwezig, maar geen Docker Desktop/daemon.
+- [x] Docker: server + client lokaal als Linux/amd64-image gebouwd en gestart; `/api/health`, webclient en hulpprogramma's gecontroleerd. De localhost-poortbinding met `TrustLoopbackProxy=true` werkt; een vreemde Host-header blijft 403.
+- [x] Docker: serverimage lokaal als Linux/amd64-image gebouwd en gestart; `/api/health` en hulpprogramma's gecontroleerd, vreemde Host-header blijft 403.
 - [ ] LXC: server + client, met (optioneel) installatiescript (script zit in pakketten; echte LXC-test nodig). Geen LXC-runtime op deze Windows-werkplek.
 - [ ] Per plugin (losse ZIP's zitten in workflowartefacten/release; eigen versies en releases blijven open).
-- [ ] Linux: server (x64/arm64 workflow aanwezig; echte tagrun en hosttest nodig).
+- [ ] Linux: server (x64/arm64 workflow aanwezig; echte tagrun en hosttest nodig). Alleen Docker Linux/amd64 getest; geen aparte Linux-host of arm64.
 - [ ] Linux: alleen de webclient, op een andere machine dan de server (archive bestaat; reverse-proxyconfiguratie naar instelbaar serveradres en Range/aanmelden nog afmaken en testen).
 - [ ] 068: eigen SVG/ICO en favicon gebouwd, icoon aan desktop, server en MSI-snelkoppeling gekoppeld; WiX compileert. MSI-wizard blijft open (installatietype, gebruikersmodus, plugins en opstartkeuzes). Zie `opdrachten/068-msi-wizard-en-icoon.md`.
 

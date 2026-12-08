@@ -42,9 +42,10 @@ Stoppen: sluit de vensters. De gegevens (instellingen, spots, NZB's, downloads) 
 Eén image met server, webclient en de hulpprogramma's (7-Zip, par2, ffmpeg):
 ```sh
 docker build -t nzbstreamer .
-docker run -d --name nzbstreamer -p 8100:8100 -v nzbstreamer-data:/data nzbstreamer
+docker run -d --name nzbstreamer -p 127.0.0.1:8100:8100 -e TrustLoopbackProxy=true -v nzbstreamer-data:/data nzbstreamer
 ```
-Open daarna http://localhost:8100. Alle gegevens staan in het volume `/data`.
+Open daarna http://localhost:8100. Alle gegevens staan in het volume `/data`. De poort is aan de eigen computer gebonden;
+laat hem zo zolang aanmelden uitstaat. De proxy-instelling is alleen bedoeld voor deze localhost-poortbinding.
 Na een release staat het image ook op GitHub Packages: `ghcr.io/strammermax/nzbstreamer:latest`.
 
 Voor de streamingbibliotheek (Jellyfin/Kodi) koppel je ook een map, bijvoorbeeld `-v /media/nzb:/bibliotheek`,

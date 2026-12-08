@@ -138,10 +138,13 @@ app.Use(async (ctx, next) =>
         var host = ctx.Request.Host.Host;
         var hostIsLokaal = string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
             || IPAddress.TryParse(host.Trim('[', ']'), out var hostAdres) && IPAddress.IsLoopback(hostAdres);
+        // Docker compose binds host-loopback only; inside its bridge the host request is a non-loopback peer.
+        // Trust this only when explicitly enabled and the Host header is loopback.
+        var loopbackProxyVertrouwd = hostIsLokaal && string.Equals(ctx.RequestServices.GetRequiredService<IConfiguration>()["TrustLoopbackProxy"], "true", StringComparison.OrdinalIgnoreCase);
         var installatieRoute = ctx.Request.Path == "/api/instellen/status" && HttpMethods.IsGet(ctx.Request.Method)
             || ctx.Request.Path == "/api/gebruikers/eerste" && HttpMethods.IsPost(ctx.Request.Method)
                 && opslag.InstelcodeGeldig(ctx.Request.Headers["X-Installatiecode"].FirstOrDefault());
-        if ((!GebruikersOpslag.IsLokaal(ctx.Connection.RemoteIpAddress) || !hostIsLokaal) && !installatieRoute) { ctx.Response.StatusCode = 403; return; }
+        if ((!GebruikersOpslag.IsLokaal(ctx.Connection.RemoteIpAddress) && !loopbackProxyVertrouwd || !hostIsLokaal) && !installatieRoute) { ctx.Response.StatusCode = 403; return; }
         if ((HttpMethods.IsPost(ctx.Request.Method) || HttpMethods.IsPut(ctx.Request.Method) || HttpMethods.IsDelete(ctx.Request.Method) || HttpMethods.IsPatch(ctx.Request.Method))
             && ctx.Request.Headers.Origin.Count > 0)
         {

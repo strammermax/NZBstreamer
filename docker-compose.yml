@@ -10,6 +10,7 @@ services:
       - nzbstreamer-data:/data
     environment:
       Data: /data
+      TrustLoopbackProxy: "true"
     restart: unless-stopped
 
 volumes:
