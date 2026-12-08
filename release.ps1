@@ -34,6 +34,8 @@ $werk = Join-Path ([IO.Path]::GetTempPath()) "nzbs-release-$([guid]::NewGuid().T
 git worktree add --quiet --detach $werk $commit
 try {
     New-Item -ItemType Directory -Force $uit | Out-Null
+    # Alles wat in beeld komt ook in een logbestand; dat blijft op deze PC (er kunnen mapnamen in staan).
+    Start-Transcript (Join-Path $uit 'bouwlog.txt') | Out-Null
 
     # 2. Changelog
     if ($vorige) { git fetch --quiet origin "refs/tags/${vorige}:refs/tags/${vorige}" }
@@ -89,10 +91,11 @@ try {
         return
     }
     git push origin "${commit}:refs/heads/main"
-    $bestanden = @(Get-ChildItem $uit -File | Where-Object Name -ne 'CHANGELOG.md' | ForEach-Object FullName)
+    $bestanden = @(Get-ChildItem $uit -File | Where-Object Name -ne 'bouwlog.txt' | ForEach-Object FullName)
     gh release create $tag @bestanden --target $commit --title "NZBstreamer $Versie" --notes-file $changelog --prerelease
 }
 finally {
+    try { Stop-Transcript | Out-Null } catch { }
     Set-Location $PSScriptRoot
     git worktree remove --force $werk
 }
