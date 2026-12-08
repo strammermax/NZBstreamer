@@ -81,7 +81,7 @@ const DownloadedPagina = () => {
     if (k.soort === 'film' || k.soort === 'serie') {
       const params = new URLSearchParams({ titel: k.item.titel, naam: titelVan(k) })
       if (k.nr !== null) params.set('bestand', k.naam)
-      navigeer(`/afspelen/${encodeURIComponent(k.item.id)}?${params}`)
+      void navigeer(`/afspelen/${encodeURIComponent(k.item.id)}?${params}`)
     } else if (k.soort === 'audio') {
       // De andere nummers uit dezelfde download spelen daarna vanzelf.
       const nummers = kaarten.filter((x) => x.item.id === k.item.id && x.soort === 'audio')

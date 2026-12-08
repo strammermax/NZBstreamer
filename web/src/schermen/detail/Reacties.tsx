@@ -50,7 +50,7 @@ export function Reacties({ id, lijst }: { id: string; lijst: Reactie[] }) {
   const vak = useRef<HTMLTextAreaElement>(null)
   const plaats = useMutation({
     mutationFn: () => api.plaatsReactie(id, tekst.trim()),
-    onSuccess: () => { zetTekst(''); qc.invalidateQueries({ queryKey: ['film', id] }) },
+    onSuccess: async () => { zetTekst(''); await qc.invalidateQueries({ queryKey: ['film', id] }) },
   })
   const citeer = (r: Reactie) => {
     zetTekst(t => `${t}${r.afzender} schreef:\n${r.tekst.split('\n').map(x => `> ${x}`).join('\n')}\n`)

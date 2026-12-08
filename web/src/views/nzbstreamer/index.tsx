@@ -2,7 +2,7 @@ import { useLocation } from 'react-router'
 import PageBreadcrumb from '@/components/PageBreadcrumb.tsx'
 
 // Tijdelijke pagina tot het echte scherm uit web-old is overgezet.
-const page = () => {
+const Page = () => {
   const { pathname, search } = useLocation()
   return (
     <div className="content-wrapper">
@@ -14,4 +14,4 @@ const page = () => {
   )
 }
 
-export default page
+export default Page

@@ -131,7 +131,7 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
         if (info?.jaar) params.set('jaar', String(info.jaar))
         if (info?.tmdbId) params.set('tmdb', String(info.tmdbId))
         if (info?.imdbId) params.set('imdb', info.imdbId)
-        navigeer(`/afspelen/${encodeURIComponent(nzb.id)}?${params}`)
+        void navigeer(`/afspelen/${encodeURIComponent(nzb.id)}?${params}`)
       } else return `Verzonden naar SABnzbd: ${(await api.sabnzbdNzbToevoegen(nzb.id)).naam}`
     },
   })
@@ -139,7 +139,7 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
     mutationFn: (doel: Blokkade) => api.spotterBlokkeren({ spotterId: doel.spotterId, poster: doel.poster, ...(reden.trim() ? { reden: reden.trim() } : {}) }),
     onSuccess: async (_d, doel) => {
       await cache.invalidateQueries({ queryKey: ['spots'] })
-      if (doel.soort === 'spot') navigeer('/')
+      if (doel.soort === 'spot') void navigeer('/')
       else await cache.invalidateQueries({ queryKey: ['spot-reacties', id] })
       setBlokkade(null)
       setReden('')
@@ -151,8 +151,8 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
     const toets = (e: KeyboardEvent) => {
       const doel = e.target instanceof HTMLElement ? e.target : null
       if (blokkade || doel?.closest('input, textarea, select')) return
-      if (e.key === 'ArrowLeft' && vorige) navigeer(spotAdres(vorige), { replace: true })
-      if (e.key === 'ArrowRight' && volgende) navigeer(spotAdres(volgende), { replace: true })
+      if (e.key === 'ArrowLeft' && vorige) void navigeer(spotAdres(vorige), { replace: true })
+      if (e.key === 'ArrowRight' && volgende) void navigeer(spotAdres(volgende), { replace: true })
       if (e.key === 'Escape') history.back()
     }
     window.addEventListener('keydown', toets)
@@ -171,8 +171,8 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
 
   const bladerKnoppen = (
     <>
-      <Button variant="outline-secondary" size="sm" disabled={!vorige} onClick={() => navigeer(spotAdres(vorige!), { replace: true })}><Icoon naam="chevron-left" /> Vorige</Button>
-      <Button variant="outline-secondary" size="sm" disabled={!volgende} onClick={() => navigeer(spotAdres(volgende!), { replace: true })}>Volgende <Icoon naam="chevron-right" /></Button>
+      <Button variant="outline-secondary" size="sm" disabled={!vorige} onClick={() => void navigeer(spotAdres(vorige!), { replace: true })}><Icoon naam="chevron-left" /> Vorige</Button>
+      <Button variant="outline-secondary" size="sm" disabled={!volgende} onClick={() => void navigeer(spotAdres(volgende!), { replace: true })}>Volgende <Icoon naam="chevron-right" /></Button>
     </>
   )
   const blokkeerKnop = f.spotterId && (
@@ -197,7 +197,7 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
         <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
           <span className="text-muted">Ook beschikbaar als:</span>
           {andere.slice(0, 8).map((v) => (
-            <Button key={v.messageId} variant="outline-primary" size="sm" title={v.titel} onClick={() => navigeer(`${spotAdres(v.messageId)}?groep=${encodeURIComponent(groep!)}`)}>
+            <Button key={v.messageId} variant="outline-primary" size="sm" title={v.titel} onClick={() => void navigeer(`${spotAdres(v.messageId)}?groep=${encodeURIComponent(groep!)}`)}>
               {/2160p|1080p|720p/i.exec(v.titel)?.[0] ?? 'Versie'} ({grootte(v.grootte)})
             </Button>
           ))}
@@ -208,7 +208,7 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
       <Card className="mb-3 shadow-sm">
         <Card.Body className="d-flex flex-wrap align-items-center gap-3 py-2">
           <span><Icoon naam="user" /> <span className="text-muted">Spotter</span>{' '}
-            <Button variant="link" className="p-0 align-baseline" onClick={() => navigeer(`/?q=${encodeURIComponent(f.poster)}`)}>{f.poster}</Button></span>
+            <Button variant="link" className="p-0 align-baseline" onClick={() => void navigeer(`/?q=${encodeURIComponent(f.poster)}`)}>{f.poster}</Button></span>
           <span><Icoon naam="box" /> <span className="text-muted">Grootte</span> {grootte(f.grootte)}</span>
           <span><Icoon naam="calendar" /> <span className="text-muted">Datum</span> {datum(f.datum)}</span>
           <span><Icoon naam="message-circle" /> <span className="text-muted">Reacties</span> {reacties.data?.length ?? '…'}</span>

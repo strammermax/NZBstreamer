@@ -43,7 +43,7 @@ const Lijst = ({ nzb, titel }: { nzb: NzbInfo; titel: string }) => {
     const n = nummer(naam)
     const params = new URLSearchParams({ titel, bestand: naam, naam: kort(naam).replace(VIDEO, '') })
     if (n) { params.set('seizoen', String(n.seizoen)); params.set('aflevering', String(n.aflevering)) }
-    navigeer(`/afspelen/${encodeURIComponent(nzb.id)}?${params}`)
+    void navigeer(`/afspelen/${encodeURIComponent(nzb.id)}?${params}`)
   }
 
   return (

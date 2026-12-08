@@ -77,7 +77,7 @@ const SpotDownloadKnoppen = ({ spot, info, video, meld, kaart }: { kaart?: boole
   const afspelen = () => doe(async () => {
     const params = new URLSearchParams({ titel: info?.titel ?? spot.titel, spot: spot.messageId, naam: spot.titel })
     if (info?.jaar) params.set('jaar', String(info.jaar))
-    navigeer(`/afspelen/${encodeURIComponent(await nzbId(spot.messageId))}?${params}`)
+    void navigeer(`/afspelen/${encodeURIComponent(await nzbId(spot.messageId))}?${params}`)
   })
   const download = () => doe(async () => {
     const nzb = await nzbId(spot.messageId)

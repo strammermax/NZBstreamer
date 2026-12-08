@@ -77,7 +77,7 @@ export function Detail({ id }: { id: string }) {
 
   useEffect(() => { window.scrollTo?.(0, 0) }, [id])
   useEffect(() => {   // buren alvast laden
-    for (const x of [vorige, volgende]) if (x) qc.prefetchQuery({ queryKey: ['film', x], queryFn: () => api.film(x) })
+    for (const x of [vorige, volgende]) if (x) void qc.prefetchQuery({ queryKey: ['film', x], queryFn: () => api.film(x) }).catch(() => undefined)
   }, [qc, vorige, volgende])
   useEffect(() => {   // toetsen: Esc sluit, pijlen bladeren (niet tijdens typen)
     const toets = (e: KeyboardEvent) => {
