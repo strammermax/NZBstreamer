@@ -13,6 +13,16 @@ Wens van de eigenaar. Eigen code; niets uit Start (Loek) overnemen, alleen de be
    later te wijzigen); tray-menu zonder serverknoppen. De exe toont de webclient van die server of van zichzelf; kies de
    eenvoudigste veilige manier, en controleer aanmelden, streamen en doorspoelen.
 
+## Keuze 1 is voor één gebruiker (besluit eigenaar)
+
+De server is hier een onderdeel van de app:
+
+- Geen aanmelden en geen gebruikersbeheer: het scherm Gebruikers en alles rond accounts is niet zichtbaar.
+- De server luistert **alleen op 127.0.0.1**, met een vrije poort, en is niet vanaf andere apparaten bereikbaar. Omdat er
+  geen aanmelden is, mag dat niet instelbaar zijn; wil iemand toegang vanaf het netwerk, dan is keuze 2 bedoeld.
+- Controleer ook dat andere websites in de browser de lokale server niet kunnen bedienen (Host- en Origin-controle).
+- Geen adres of poort om in te vullen; starten van de app start alles, sluiten stopt alles.
+
 ## Tray-icoon
 
 Menu: **Openen** (standaard, ook bij dubbelklik), **Openen in browser**, **Terminal** (logboek meekijken), **Sluiten**.
