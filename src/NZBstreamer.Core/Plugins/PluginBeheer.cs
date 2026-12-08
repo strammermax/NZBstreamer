@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 
 namespace NZBstreamer.Core.Plugins;
@@ -51,6 +52,51 @@ public sealed class PluginBeheer : IAsyncDisposable
         this.logFout = logFout;
         try { foreach (var id in File.ReadAllLines(StatusPad)) if (PluginPakket.GeldigId(id)) uitgeschakeld.Add(id); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        baan = OperatingSystem.IsWindows() ? MaakBaanDieKindprocessenMeesluit() : IntPtr.Zero;
+    }
+
+    // Een losgekoppeld proces (hard gekilld in Taakbeheer, crash) voert geen Dispose-/StopAsync-code
+    // meer uit. Zonder deze Job staan geabandonneerde plugin-exe's dan nog te draaien; Windows sluit
+    // zelf alle handles van een gekild proces, dus ook deze Job-handle, wat door
+    // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE meteen alle toegewezen pluginprocessen meeneemt.
+    private readonly nint baan;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct JOBOBJECT_BASIC_LIMIT_INFORMATION
+    {
+        public long PerProcessUserTimeLimit, PerJobUserTimeLimit;
+        public uint LimitFlags;
+        public nuint MinimumWorkingSetSize, MaximumWorkingSetSize;
+        public uint ActiveProcessLimit;
+        public nint Affinity;
+        public uint PriorityClass, SchedulingClass;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IO_COUNTERS { public ulong ReadOperationCount, WriteOperationCount, OtherOperationCount, ReadTransferCount, WriteTransferCount, OtherTransferCount; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+    {
+        public JOBOBJECT_BASIC_LIMIT_INFORMATION BasicLimitInformation;
+        public IO_COUNTERS IoInfo;
+        public nuint ProcessMemoryLimit, JobMemoryLimit, PeakProcessMemoryUsed, PeakJobMemoryUsed;
+    }
+
+    private const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000;
+    private const int JobObjectExtendedLimitInformation = 9;
+
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern nint CreateJobObjectW(nint lpJobAttributes, string? lpName);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern bool SetInformationJobObject(nint hJob, int JobObjectInfoClass, ref JOBOBJECT_EXTENDED_LIMIT_INFORMATION lpJobObjectInfo, uint cbJobObjectInfoLength);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern bool AssignProcessToJobObject(nint hJob, nint hProcess);
+
+    private static nint MaakBaanDieKindprocessenMeesluit()
+    {
+        var hJob = CreateJobObjectW(IntPtr.Zero, null);
+        if (hJob == IntPtr.Zero) return IntPtr.Zero;
+        var info = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION { BasicLimitInformation = { LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE } };
+        SetInformationJobObject(hJob, JobObjectExtendedLimitInformation, ref info, (uint)Marshal.SizeOf<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>());
+        return hJob;
     }
 
     private string StatusPad => Path.Combine(dataMap, "plugins-uitgeschakeld.json");
@@ -240,6 +286,7 @@ public sealed class PluginBeheer : IAsyncDisposable
         try { p.Start(); }
         catch (System.ComponentModel.Win32Exception e) when (viaDotnet)
         { throw new IOException("Voor deze generieke plugin is de ASP.NET Core Runtime 10 nodig. Installeer die runtime en start de plugin opnieuw.", e); }
+        if (baan != IntPtr.Zero) try { AssignProcessToJobObject(baan, p.Handle); } catch (InvalidOperationException) { }
         p.BeginOutputReadLine();
         p.BeginErrorReadLine();
         l.Proces = p;
