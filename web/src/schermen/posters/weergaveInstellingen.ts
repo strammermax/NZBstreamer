@@ -12,7 +12,8 @@ export type SpotWeergaveInstellingen = {
   perPagina: 25 | 50 | 100 | 200
   gegroepeerd: boolean
   autoLaden: boolean
-  kaartvelden: { imdb: boolean; reacties: boolean; grootte: boolean; afzender: boolean; datum: boolean; ster: boolean; nzb: boolean; ddl: boolean }
+  kaartvelden: { imdb: boolean; reacties: boolean; grootte: boolean; afzender: boolean; datum: boolean; ster: boolean; nzb: boolean; ddl: boolean; speel: boolean; sab: boolean }
+  verborgenKnoppen?: string[] // pluginknoppen (plugin/actie) die niet op de kaart staan
   lijstkolommen?: string[] // extra kolommen in de lijstweergave
   kolomvolgorde?: string[]
 }
@@ -25,7 +26,7 @@ export const STANDAARD_WEERGAVE: SpotWeergaveInstellingen = {
   perPagina: 50,
   gegroepeerd: true,
   autoLaden: true,
-  kaartvelden: { imdb: true, reacties: true, grootte: true, afzender: true, datum: true, ster: true, nzb: true, ddl: true },
+  kaartvelden: { imdb: true, reacties: true, grootte: true, afzender: true, datum: true, ster: true, nzb: true, ddl: true, speel: true, sab: true },
 }
 
 export function leesWeergave(): SpotWeergaveInstellingen {
@@ -43,6 +44,7 @@ export function leesWeergave(): SpotWeergaveInstellingen {
         gegroepeerd: typeof waarde.gegroepeerd === 'boolean' ? waarde.gegroepeerd : true,
         autoLaden: typeof waarde.autoLaden === 'boolean' ? waarde.autoLaden : true,
         kaartvelden: { ...STANDAARD_WEERGAVE.kaartvelden, ...waarde.kaartvelden },
+        verborgenKnoppen: Array.isArray(waarde.verborgenKnoppen) ? waarde.verborgenKnoppen : [],
         lijstkolommen: Array.isArray(waarde.lijstkolommen) ? waarde.lijstkolommen : [],
         kolomvolgorde: Array.isArray(waarde.kolomvolgorde) ? waarde.kolomvolgorde : [],
       }

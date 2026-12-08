@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { Badge, Button, Card } from 'react-bootstrap'
+import { api } from '@/api/client'
 import type { FilmInfo, Spot } from './types'
 import { datum, grootte, soort } from './soort'
 import { useNzbActie } from './useNzbActie'
@@ -22,16 +23,33 @@ type Props = {
   sab: boolean
   wisselBewaard: (id: string) => void
   velden: SpotWeergaveInstellingen['kaartvelden']
+  verborgenKnoppen?: string[]
 }
 
-const SpotKaart = ({ spot, info, bewaard, sab, wisselBewaard, velden }: Props) => {
+const SpotKaart = ({ spot, info, bewaard, sab, wisselBewaard, velden, verborgenKnoppen }: Props) => {
   // De kaart volgt de verhouding van de afbeelding, zodat elke rij vol staat.
   const [verhouding, setVerhouding] = useState(0.7)
   const [geenBeeld, setGeenBeeld] = useState(false)
-  const { icoon, kleur } = soort(spot)
+  const { naam, icoon, kleur } = soort(spot)
+  const video = ['Films', 'Series', 'Erotiek'].includes(naam)
   const id = encodeURIComponent(spot.messageId)
 
   const { doe, bezig, melding } = useNzbActie(spot.messageId)
+
+  const navigeer = useNavigate()
+  const [openen, setOpenen] = useState(false)
+  const speel = async () => {
+    setOpenen(true)
+    try {
+      const nzb = await api.spotNzb(spot.messageId)
+      const params = new URLSearchParams({ titel: info?.titel ?? spot.titel, spot: spot.messageId, naam: spot.titel })
+      if (info?.jaar) params.set('jaar', String(info.jaar))
+      void navigeer(`/afspelen/${encodeURIComponent(nzb.id)}?${params}`)
+    } catch (e) {
+      waarschuw(spot.titel, (e as Error).message)
+      setOpenen(false)
+    }
+  }
 
   return (
     <Card className="spotkaart text-white" style={{ '--v': verhouding, '--kleur': kleur } as CSSProperties}>
@@ -65,9 +83,10 @@ const SpotKaart = ({ spot, info, bewaard, sab, wisselBewaard, velden }: Props) =
         <div className="d-flex align-items-center gap-1 flex-wrap spotkaart-knoppen">
           <span className="text-truncate me-auto small">{velden.afzender && <><Icoon naam="user" /> {spot.poster}</>}</span>
           {velden.ster && <Button size="sm" className="kaart-rond" variant={bewaard ? 'warning' : 'light'} aria-pressed={bewaard} title={bewaard ? 'Niet meer bewaren' : 'Bewaren'} onClick={() => wisselBewaard(spot.messageId)}><Icoon naam="star" /></Button>}
+          {velden.speel && video && <Button size="sm" className="kaart-pil" variant="success" disabled={openen} title="Afspelen in de browser" onClick={() => void speel()}>▶ Speel</Button>}
           {velden.ddl && <SpotDownloadKnoppen kaart spot={spot} info={info} video={false} meld={(tekst) => waarschuw(spot.titel, tekst)} />}
-          {sab && <Button size="sm" className="kaart-pil" variant="success" disabled={bezig} title="Naar SABnzbd" onClick={() => void doe('sab')}>SAB</Button>}
-          <PluginActieKnoppen messageId={spot.messageId} categorie={spot.categorie} className="kaart-pil" variant="success" />
+          {sab && velden.sab && <Button size="sm" className="kaart-pil" variant="success" disabled={bezig} title="Naar SABnzbd" onClick={() => void doe('sab')}>SAB</Button>}
+          <PluginActieKnoppen messageId={spot.messageId} categorie={spot.categorie} className="kaart-pil" variant="success" verborgen={verborgenKnoppen} />
           {velden.nzb && <Button size="sm" className="kaart-pil" variant="primary" disabled={bezig} title="NZB-bestand downloaden" onClick={() => void doe('nzb')}><Icoon naam="download" /> NZB</Button>}
         </div>
         {melding && <small role="status">{melding}</small>}

@@ -1,3 +1,4 @@
+import KaartPluginKnoppen from './KaartPluginKnoppen'
 import Tip from './Tip'
 import ComponentCard from '@/components/ComponentCard'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -500,10 +501,11 @@ function WeergaveInstellingenFormulier() {
     </div></Paneel>
     <Paneel titel="Op kaarten tonen"><fieldset className={styles.velden}>
       <legend className="visually-hidden">Op kaarten tonen</legend>
-      {([["imdb", "IMDb-cijfer"], ["reacties", "Reacties"], ["grootte", "Grootte"], ["afzender", "Afzender"], ["datum", "Datum"], ["ster", "Ster (bewaren)"], ["nzb", "NZB-knop"], ["ddl", "DDL-knop (direct downloaden)"]] as const).map(([sleutel, label]) =>
+      {([["imdb", "IMDb-cijfer"], ["reacties", "Reacties"], ["grootte", "Grootte"], ["afzender", "Afzender"], ["datum", "Datum"], ["ster", "Ster (bewaren)"], ["nzb", "NZB-knop"], ["ddl", "DDL-knop (direct downloaden)"], ["speel", "Speel-knop (afspelen in de browser)"], ["sab", "SAB-knop (SABnzbd)"]] as const).map(([sleutel, label]) =>
         <label key={sleutel}><span className="form-check form-switch d-inline-block mb-0 me-2 align-middle"><input role="switch" className="form-check-input" type="checkbox" checked={waarden.kaartvelden[sleutel]} onChange={e => wijzigKaart(sleutel, e.target.checked)} /></span> {label}</label>)}
+      <KaartPluginKnoppen verborgen={waarden.verborgenKnoppen ?? []} wijzig={verborgenKnoppen => wijzig({ ...waarden, verborgenKnoppen })} />
     </fieldset></Paneel>
-    <button className="btn btn-sm btn-outline-primary" type="button" onClick={() => wijzig({ ...STANDAARD_WEERGAVE, hoofdcategorieen: { ...STANDAARD_WEERGAVE.hoofdcategorieen }, subcategorieen: { ...STANDAARD_WEERGAVE.subcategorieen }, kaartvelden: { ...STANDAARD_WEERGAVE.kaartvelden } })}>Standaard herstellen</button>
+    <button className="btn btn-sm btn-outline-primary" type="button" onClick={() => wijzig({ ...STANDAARD_WEERGAVE, hoofdcategorieen: { ...STANDAARD_WEERGAVE.hoofdcategorieen }, subcategorieen: { ...STANDAARD_WEERGAVE.subcategorieen }, kaartvelden: { ...STANDAARD_WEERGAVE.kaartvelden }, verborgenKnoppen: [] })}>Standaard herstellen</button>
     <p>Wijzigingen worden op dit apparaat meteen bewaard.</p>
   </div>
 }
