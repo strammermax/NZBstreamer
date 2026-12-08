@@ -24,6 +24,8 @@ export const menuItems: MenuItemType[] = [
   { key: 'spot-toevoegen', label: 'Spot toevoegen', icon: icoon('plus-circle'), kleur: '#64748b', url: '/spot-toevoegen' },
   { key: 'downloads', label: 'Downloaded', icon: icoon('download'), kleur: '#64748b', url: '/downloads' },
   { key: 'werkruimte', label: 'Werkruimte', isTitle: true },
+  { key: 'wensen', label: 'Wensenlijst', icon: '/icons/sprite.svg#heart', url: '/wensen' },
+  { key: 'meldingen', label: 'Meldingen', icon: '/icons/sprite.svg#bell', url: '/meldingen' },
   { key: 'bibliotheek', label: 'Bibliotheek', icon: '/icons/sprite.svg#archive', url: '/bibliotheek' },
   { key: 'status', label: 'Server status', icon: '/icons/sprite.svg#activity', url: '/status' },
   { key: 'beheer', label: 'Beheer', isTitle: true },

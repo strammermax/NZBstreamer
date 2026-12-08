@@ -80,11 +80,13 @@ export interface MetadataInstellingen {
   aan: boolean
   taal: string
   sleutelIngesteld: boolean
+  cijferSleutelIngesteld?: boolean
 }
 export interface MetadataWijziging {
   aan: boolean
   taal: string
   sleutel?: string | null   // weglaten/null = houden, "" = wissen
+  cijferSleutel?: string | null
 }
 export interface FilmInfo {
   tmdbId: number
