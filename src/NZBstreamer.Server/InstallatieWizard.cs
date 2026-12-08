@@ -1,5 +1,8 @@
 using NZBstreamer.Core.Instellingen;
 using NZBstreamer.Core.Nntp;
+using NZBstreamer.Core.Plugins;
+using System.Globalization;
+using System.Text.Json;
 
 namespace NZBstreamer.Server;
 
@@ -82,7 +85,7 @@ public sealed class InstallatieWizard
             downloadMap = Path.GetFullPath(mapInvoer.Trim());
             Directory.CreateDirectory(downloadMap);
         }
-        uitvoer.WriteLine("Pluginpakketten kun je na de eerste start via Plugins installeren.");
+        await ConfigureerPluginsAsync(dataMap);
 
         opslag.Bewaar(new Instellingen(verbinding, Achtergrond: new AchtergrondInstellingen(dagen),
             Sabnzbd: new SabnzbdInstellingen(), Bijnaam: "Anoniem", DownloadMap: downloadMap), geheimen with { TmdbSleutel = tmdb, CijferSleutel = mdbList });
@@ -118,6 +121,74 @@ public sealed class InstallatieWizard
     {
         uitvoer.Write(prompt);
         return invoer.ReadLine() ?? "";
+    }
+
+    private async Task ConfigureerPluginsAsync(string dataMap)
+    {
+        uitvoer.WriteLine("Plugin-ZIP-bestanden zijn optioneel. Voer paden in, gescheiden door puntkomma's, of druk op Enter om over te slaan.");
+        var invoerPaden = Vraag("Plugin-ZIP-paden: ");
+        if (string.IsNullOrWhiteSpace(invoerPaden)) return;
+
+        await using var beheer = new PluginBeheer(dataMap, () => "http://127.0.0.1:5000");
+        foreach (var padInvoer in invoerPaden.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            try
+            {
+                var pad = Path.GetFullPath(padInvoer);
+                await using var bestand = File.OpenRead(pad);
+                var pakket = await beheer.InstalleerAsync(bestand, starten: false);
+                uitvoer.WriteLine($"Plugin {pakket.Plugin.Naam} geïnstalleerd.");
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or PluginPakketFout)
+            {
+                uitvoer.WriteLine("Een plugin-ZIP kon niet worden geïnstalleerd; controleer het bestand en probeer het later opnieuw via Plugins.");
+            }
+        }
+
+        var instellingen = new PluginInstellingen(dataMap);
+        foreach (var manifest in PluginCatalogus.Lees(Path.Combine(dataMap, "plugins")).Plugins)
+        {
+            var wijzigingen = new Dictionary<string, JsonElement>();
+            foreach (var veld in manifest.Instellingen ?? [])
+            {
+                var prompt = veld.Soort == "geheim"
+                    ? $"{manifest.Naam} — {veld.Label} (leeg = overslaan): "
+                    : $"{manifest.Naam} — {veld.Label}{(veld.Soort == "keuze" ? $" [{string.Join("/", veld.Keuzes ?? [])}]" : "")} (leeg = overslaan): ";
+                var waarde = veld.Soort == "geheim" ? VraagGeheim(prompt) : Vraag(prompt);
+                if (string.IsNullOrWhiteSpace(waarde)) continue;
+                object? geparsed = veld.Soort switch
+                {
+                    "aan" when waarde.Equals("j", StringComparison.OrdinalIgnoreCase) || waarde.Equals("ja", StringComparison.OrdinalIgnoreCase) => true,
+                    "aan" when waarde.Equals("n", StringComparison.OrdinalIgnoreCase) || waarde.Equals("nee", StringComparison.OrdinalIgnoreCase) => false,
+                    "getal" when double.TryParse(waarde, NumberStyles.Float, CultureInfo.InvariantCulture, out var getal) => getal,
+                    "keuze" when (veld.Keuzes ?? []).Contains(waarde, StringComparer.Ordinal) => waarde,
+                    "tekst" or "geheim" => waarde,
+                    _ => null
+                };
+                if (geparsed is null)
+                {
+                    uitvoer.WriteLine("Waarde overgeslagen; controleer het type of de toegestane keuzes.");
+                    continue;
+                }
+                wijzigingen[veld.Sleutel] = JsonElementVan(geparsed);
+            }
+            if (wijzigingen.Count == 0) continue;
+            var fouten = instellingen.Bewaar(manifest, wijzigingen);
+            uitvoer.WriteLine(fouten.Count == 0 ? $"Instellingen voor {manifest.Naam} opgeslagen." : $"Sommige instellingen van {manifest.Naam} zijn niet opgeslagen.");
+        }
+    }
+
+    private static JsonElement JsonElementVan(object waarde)
+    {
+        var tekst = waarde switch
+        {
+            string s => "\"" + JsonEncodedText.Encode(s).ToString() + "\"",
+            bool b => b ? "true" : "false",
+            double n => n.ToString("R", CultureInfo.InvariantCulture),
+            _ => throw new ArgumentOutOfRangeException(nameof(waarde))
+        };
+        using var document = JsonDocument.Parse(tekst);
+        return document.RootElement.Clone();
     }
 
     private static int Getal(string tekst, int standaard) => int.TryParse(tekst, out var waarde) ? waarde : standaard;

@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using System.Text;
 using NZBstreamer.Core.Instellingen;
 using NZBstreamer.Server;
 
@@ -12,8 +14,19 @@ public class InstallatieWizardTests
         try
         {
             var geheimen = new Queue<string>(["beheer-wachtwoord-lang", "tmdb-geheim", ""]);
+            var zipPad = Path.Combine(data, "demo.zip");
+            using (var zip = new ZipArchive(File.Create(zipPad), ZipArchiveMode.Create))
+            {
+                var manifest = zip.CreateEntry("plugin.json");
+                using (var writer = new StreamWriter(manifest.Open(), Encoding.UTF8))
+                    writer.Write("""{"id":"demo","naam":"Demo","versie":"1","programma":"demo","instellingen":[{"sleutel":"naam","soort":"tekst","label":"Naam"},{"sleutel":"token","soort":"geheim","label":"Token"}]}""");
+                zip.CreateEntry("demo");
+                zip.CreateEntry("demo.exe");
+            }
+            geheimen.Enqueue("plugin-geheim");
             var uitvoer = new StringWriter();
-            var wizard = new InstallatieWizard(new StringReader("2\nbeheer\n\n\n\n\n\n\n"), uitvoer,
+            var invoer = string.Join(Environment.NewLine, "2", "beheer", "", "", "", "", "", "30", "", zipPad, "Jan", "") + Environment.NewLine;
+            var wizard = new InstallatieWizard(new StringReader(invoer), uitvoer,
                 () => geheimen.Dequeue(), (_, _) => throw new AssertionException("Lege nieuwsserver mag geen verbindingstest doen."),
                 (_, _) => Task.FromResult(true), (_, _) => Task.FromResult(true));
 
@@ -22,8 +35,13 @@ public class InstallatieWizardTests
             {
                 Assert.That(new GebruikersOpslag(data).LijstGebruikers().Single().Rol, Is.EqualTo("beheerder"));
                 Assert.That(new InstellingenOpslag(data).LeesGeheimen().TmdbSleutel, Is.EqualTo("tmdb-geheim"));
+                var plugin = NZBstreamer.Core.Plugins.PluginCatalogus.Lees(Path.Combine(data, "plugins")).Plugins.Single();
+                var pluginWaarden = new NZBstreamer.Core.Plugins.PluginInstellingen(data).VoorPlugin(plugin);
+                Assert.That(pluginWaarden["naam"].GetString(), Is.EqualTo("Jan"));
+                Assert.That(pluginWaarden["token"].GetString(), Is.EqualTo("plugin-geheim"));
                 Assert.That(uitvoer.ToString(), Does.Not.Contain("beheer-wachtwoord-lang"));
                 Assert.That(uitvoer.ToString(), Does.Not.Contain("tmdb-geheim"));
+                Assert.That(uitvoer.ToString(), Does.Not.Contain("plugin-geheim"));
             });
         }
         finally
