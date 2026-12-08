@@ -67,6 +67,10 @@ public sealed class WensenlijstPluginTests
             using var auto=await client.PutAsJsonAsync("/api/plugin/wensenlijst/automatisch",new{aan=true,minimumResolutie=1080});
             Assert.That(auto.StatusCode,Is.EqualTo(HttpStatusCode.OK));
             Assert.That((await auto.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("aan").GetBoolean(),Is.True);
+            using var geenUpgrade=await client.PostAsJsonAsync($"/api/plugin/wensenlijst/wensen/{wishes[0].GetProperty("id").GetInt64()}/upgrade",new{minimumResolutie=1080});
+            Assert.That(geenUpgrade.StatusCode,Is.EqualTo(HttpStatusCode.Conflict));
+            using var onbekendeTaak=await client.GetAsync("/api/plugin/wensenlijst/upgrades/onbekend");
+            Assert.That(onbekendeTaak.StatusCode,Is.EqualTo(HttpStatusCode.NotFound));
             using var remove=await client.DeleteAsync("/api/plugin/wensenlijst/wensen/"+wishes[0].GetProperty("id").GetInt64());
             Assert.That(remove.StatusCode,Is.EqualTo(HttpStatusCode.NoContent));
             Assert.That((await client.GetFromJsonAsync<JsonElement[]>("/api/plugin/wensenlijst/wensen")),Is.Empty);
