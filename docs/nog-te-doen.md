@@ -41,6 +41,19 @@ sorteren, zoekveldkeuze, centrale blacklist, export en trailerknop staan daar no
 - [ ] VobSub-ondertitels via OCR.
 - [ ] Spot publiceren en reacties plaatsen (alleen na uitdrukkelijk besluit van de eigenaar).
 
+## Release-pijplijn
+
+Bestaat al in `.github/workflows/release.yml` (nog nooit met een versietag geprobeerd): pakket met server en webclient
+voor Linux x64/arm64 en Windows (zip), de plugins als losse ZIP's, en een Docker-image met server en webclient.
+
+- [ ] Docker: server + client (bestaat, nog proberen).
+- [ ] Docker: alleen server.
+- [ ] LXC: server + client, met (optioneel) installatiescript (basis: `deploy/lxc/install.sh`).
+- [ ] Per plugin (eigen versie en release; nu gaan ze samen mee).
+- [ ] Linux: server.
+- [ ] Linux: alleen de webclient, op een andere machine dan de server (webbestanden + webserver die `/api` doorstuurt naar het instelbare serveradres; ook streamen met Range en aanmelden moeten werken).
+- [ ] Windows MSI: keuze uit (1) alles in één exe, of (2) server als service met een tray-programma om te starten en stoppen; plus (3) plugins kiezen. Zie `opdrachten/059-msi-en-tray.md`.
+
 ## Vóór openbaar maken
 
 - [ ] Licentie, bijdragegids, opruimen.
