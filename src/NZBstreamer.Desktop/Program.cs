@@ -1,0 +1,296 @@
+using System.Diagnostics;
+using System.Drawing;
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
+using System.Security.Principal;
+using System.Text.RegularExpressions;
+using System.Windows.Forms;
+
+namespace NZBstreamer.Desktop;
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main()
+    {
+        ApplicationConfiguration.Initialize();
+        var dataMap = Environment.GetEnvironmentVariable("NZBSTREAMER_DESKTOP_DATA");
+        if (string.IsNullOrWhiteSpace(dataMap))
+            dataMap = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NZBstreamer", "data");
+        else dataMap = Path.GetFullPath(dataMap);
+
+        var sid = WindowsIdentity.GetCurrent().User?.Value ?? Environment.UserName;
+        using var enkel = new Mutex(initiallyOwned: true, $"Local\\NZBstreamer-{sid}", out var eerste);
+        if (!eerste)
+        {
+            OpenBestaandeAsync(dataMap).GetAwaiter().GetResult();
+            return;
+        }
+        try { File.Delete(Path.Combine(dataMap, "desktop-port.txt")); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        Application.Run(new TrayContext(dataMap));
+    }
+
+    private static async Task OpenBestaandeAsync(string dataMap)
+    {
+        var poortPad = Path.Combine(dataMap, "desktop-port.txt");
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+        for (var poging = 0; poging < 60; poging++)
+        {
+            try
+            {
+                if (int.TryParse(File.ReadAllText(poortPad).Trim(), out var poort) && poort is > 0 and <= 65535)
+                {
+                    var adres = $"http://127.0.0.1:{poort}";
+                    using var antwoord = await http.GetAsync(adres + "/api/health");
+                    if (antwoord.IsSuccessStatusCode)
+                    {
+                        Process.Start(new ProcessStartInfo(adres) { UseShellExecute = true });
+                        return;
+                    }
+                }
+            }
+            catch (IOException) { }
+            catch (HttpRequestException) { }
+            catch (TaskCanceledException) { }
+            await Task.Delay(500);
+        }
+        MessageBox.Show("NZBstreamer is al gestart, maar de webpagina antwoordt nog niet.", "NZBstreamer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+}
+
+internal sealed class TrayContext : ApplicationContext
+{
+    private readonly NotifyIcon icoon;
+    private readonly Logboek logboek = new();
+    private readonly ToolStripMenuItem openen;
+    private readonly Process? server;
+    private TerminalVenster? terminal;
+    private Uri? adres;
+    private bool sluiten;
+
+    public TrayContext(string dataMap)
+    {
+        var menu = new ContextMenuStrip();
+        openen = new ToolStripMenuItem("Openen", null, (_, _) => OpenBrowser()) { Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold) };
+        menu.Items.Add(openen);
+        menu.Items.Add(new ToolStripMenuItem("Openen in browser", null, (_, _) => OpenBrowser()));
+        menu.Items.Add(new ToolStripMenuItem("Terminal", null, (_, _) => OpenTerminal()));
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripMenuItem("Sluiten", null, (_, _) => ExitThread()));
+
+        icoon = new NotifyIcon
+        {
+            Icon = SystemIcons.Application,
+            Text = "NZBstreamer start op…",
+            ContextMenuStrip = menu,
+            Visible = true
+        };
+        icoon.DoubleClick += (_, _) => OpenBrowser();
+
+        var serverPad = Path.Combine(AppContext.BaseDirectory, "nzbstreamer-server.exe");
+        if (!File.Exists(serverPad))
+        {
+            logboek.VoegToe($"Serverbestand ontbreekt: {Path.GetFileName(serverPad)}");
+            icoon.BalloonTipTitle = "NZBstreamer kan niet starten";
+            icoon.BalloonTipText = "Het serverbestand ontbreekt. Pak de volledige ZIP uit.";
+            icoon.ShowBalloonTip(10000);
+            return;
+        }
+
+        var info = new ProcessStartInfo
+        {
+            FileName = serverPad,
+            WorkingDirectory = AppContext.BaseDirectory,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        info.ArgumentList.Add("--urls");
+        var poort = KiesPoort();
+        Directory.CreateDirectory(dataMap);
+        File.WriteAllText(Path.Combine(dataMap, "desktop-port.txt"), poort.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        info.ArgumentList.Add($"http://127.0.0.1:{poort}");
+        info.ArgumentList.Add("--Data");
+        info.ArgumentList.Add(dataMap);
+        info.ArgumentList.Add("--Logging:LogLevel:Microsoft.AspNetCore");
+        info.ArgumentList.Add("Warning");
+
+        server = new Process { StartInfo = info, EnableRaisingEvents = true };
+        server.OutputDataReceived += (_, e) => { if (e.Data is not null) logboek.VoegToe(e.Data); };
+        server.ErrorDataReceived += (_, e) => { if (e.Data is not null) logboek.VoegToe("FOUT: " + e.Data); };
+        server.Exited += (_, _) =>
+        {
+            logboek.VoegToe("De server is gestopt.");
+            if (!sluiten) icoon.BalloonTipText = "De server is gestopt. Kies Terminal om de melding te bekijken.";
+        };
+
+        try
+        {
+            server.Start();
+            server.BeginOutputReadLine();
+            server.BeginErrorReadLine();
+            logboek.VoegToe("Server gestart zonder consolevenster.");
+            _ = WachtOpServerAsync(info.ArgumentList[1]);
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            logboek.VoegToe("Server starten is mislukt: " + e.Message);
+            icoon.BalloonTipTitle = "NZBstreamer kan niet starten";
+            icoon.BalloonTipText = "Kies Terminal om de melding te bekijken.";
+            icoon.ShowBalloonTip(10000);
+        }
+    }
+
+    private async Task WachtOpServerAsync(string url)
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+        for (var poging = 0; poging < 120 && !sluiten; poging++)
+        {
+            try
+            {
+                using var antwoord = await http.GetAsync(url + "/api/health");
+                if (antwoord.IsSuccessStatusCode)
+                {
+                    adres = new Uri(url);
+                    icoon.Text = "NZBstreamer";
+                    logboek.VoegToe("Server is gereed: " + url);
+                    OpenBrowser();
+                    return;
+                }
+            }
+            catch (HttpRequestException) { }
+            catch (TaskCanceledException) { }
+            await Task.Delay(500);
+        }
+        if (!sluiten)
+        {
+            logboek.VoegToe("De server antwoordt niet op de gezondheidstest.");
+            icoon.BalloonTipTitle = "NZBstreamer start nog niet";
+            icoon.BalloonTipText = "Kies Terminal om de servermeldingen te bekijken.";
+            icoon.ShowBalloonTip(10000);
+        }
+    }
+
+    private void OpenBrowser()
+    {
+        if (adres is null)
+        {
+            icoon.BalloonTipTitle = "NZBstreamer start nog";
+            icoon.BalloonTipText = "Kies Terminal om de servermeldingen te bekijken.";
+            icoon.ShowBalloonTip(5000);
+            return;
+        }
+        try { Process.Start(new ProcessStartInfo(adres.ToString()) { UseShellExecute = true }); }
+        catch (System.ComponentModel.Win32Exception e) { logboek.VoegToe("Browser openen is mislukt: " + e.Message); OpenTerminal(); }
+    }
+
+    private void OpenTerminal()
+    {
+        if (terminal is null || terminal.IsDisposed) terminal = new TerminalVenster(logboek);
+        terminal.Show();
+        terminal.WindowState = FormWindowState.Normal;
+        terminal.BringToFront();
+        terminal.Activate();
+    }
+
+    protected override void ExitThreadCore()
+    {
+        sluiten = true;
+        icoon.Visible = false;
+        icoon.Dispose();
+        terminal?.Dispose();
+        if (server is not null && !server.HasExited)
+        {
+            try { server.Kill(entireProcessTree: true); server.WaitForExit(5000); }
+            catch (InvalidOperationException) { }
+            catch (System.ComponentModel.Win32Exception) { }
+        }
+        server?.Dispose();
+        base.ExitThreadCore();
+    }
+
+    private static int KiesPoort()
+    {
+        try
+        {
+            using var vast = new TcpListener(IPAddress.Loopback, 5000);
+            vast.Start();
+            return 5000;
+        }
+        catch (SocketException)
+        {
+            using var vrij = new TcpListener(IPAddress.Loopback, 0);
+            vrij.Start();
+            return ((IPEndPoint)vrij.LocalEndpoint).Port;
+        }
+    }
+}
+
+internal sealed class Logboek
+{
+    private const int MaxRegels = 2000;
+    private readonly object slot = new();
+    private readonly Queue<string> regels = new();
+
+    public void VoegToe(string tekst)
+    {
+        tekst = Regex.Replace(tekst, @"([?&](?:sleutel|token|api[_-]?key|key|password|wachtwoord)=)[^&#\s]+", "$1[verborgen]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        lock (slot)
+        {
+            regels.Enqueue($"{DateTime.Now:HH:mm:ss}  {tekst}");
+            while (regels.Count > MaxRegels) regels.Dequeue();
+        }
+    }
+
+    public string Lees()
+    {
+        lock (slot) return string.Join(Environment.NewLine, regels);
+    }
+}
+
+internal sealed class TerminalVenster : Form
+{
+    private readonly Logboek logboek;
+    private readonly TextBox tekst;
+    private readonly System.Windows.Forms.Timer timer;
+
+    public TerminalVenster(Logboek logboek)
+    {
+        this.logboek = logboek;
+        Text = "NZBstreamer — Terminal";
+        Width = 900;
+        Height = 520;
+        StartPosition = FormStartPosition.CenterScreen;
+        tekst = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true,
+            ReadOnly = true,
+            WordWrap = false,
+            ScrollBars = ScrollBars.Both,
+            Font = new System.Drawing.Font("Consolas", 10),
+            BackColor = System.Drawing.Color.FromArgb(24, 27, 32),
+            ForeColor = System.Drawing.Color.Gainsboro
+        };
+        Controls.Add(tekst);
+        timer = new System.Windows.Forms.Timer { Interval = 500 };
+        timer.Tick += (_, _) => Ververs();
+        timer.Start();
+        FormClosing += (_, e) => { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } };
+        FormClosed += (_, _) => timer.Dispose();
+    }
+
+    private void Ververs()
+    {
+        var nieuw = logboek.Lees();
+        if (tekst.Text == nieuw) return;
+        tekst.Text = nieuw;
+        tekst.SelectionStart = tekst.TextLength;
+        tekst.ScrollToCaret();
+    }
+}

@@ -51,7 +51,19 @@ try {
         dotnet test -c Release --nologo
         $app = Join-Path $werk 'uit'
         dotnet publish src/NZBstreamer.Server -c Release -r win-x64 -o $app "-p:Version=$Versie"
-        Copy-Item web/dist (Join-Path $app 'wwwroot') -Recurse -Force
+        $webroot = Join-Path $app 'wwwroot'
+        function Copy-Inhoud($bron, $doel) {
+            New-Item -ItemType Directory -Force $doel | Out-Null
+            Get-ChildItem -LiteralPath $bron -File | Copy-Item -Destination $doel -Force
+            foreach ($map in Get-ChildItem -LiteralPath $bron -Directory) {
+                Copy-Inhoud $map.FullName (Join-Path $doel $map.Name)
+            }
+        }
+        Copy-Inhoud (Join-Path $werk 'web/dist') $webroot
+        $tray = Join-Path $werk 'tray-out'
+        dotnet publish src/NZBstreamer.Desktop -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o $tray
+        Move-Item (Join-Path $app 'nzbstreamer.exe') (Join-Path $app 'nzbstreamer-server.exe')
+        Copy-Item (Join-Path $tray 'nzbstreamer.exe') (Join-Path $app 'nzbstreamer.exe')
         Get-ChildItem $app -Recurse -Include *.pdb, *.dbg | Remove-Item
         Copy-Item README.md, THIRD-PARTY.md $app
         Copy-Item deploy/windows/LEESMIJ.txt $app

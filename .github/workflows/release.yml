@@ -43,6 +43,16 @@ jobs:
         shell: bash
       - uses: actions/download-artifact@v4
         with: { name: web, path: out/wwwroot }
+      - name: Trayprogramma voor de Windows-zip
+        if: matrix.rid == 'win-x64'
+        run: dotnet publish src/NZBstreamer.Desktop -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o desktop-out
+      - name: De tray-launcher naast de server zetten
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        run: |
+          Move-Item out/nzbstreamer.exe out/nzbstreamer-server.exe
+          Copy-Item desktop-out/nzbstreamer.exe out/nzbstreamer.exe
+          Copy-Item deploy/windows/LEESMIJ.txt out/LEESMIJ.txt
       - name: Plugins inpakken
         shell: pwsh
         run: ./plugins.ps1 -Aot -Rid ${{ matrix.rid }}

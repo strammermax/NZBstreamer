@@ -43,7 +43,7 @@ Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst 
 - [ ] Posterweergave bij aanwijzen en markering van nieuwe spots.
 - [ ] Vensterformaat van speler en lezer instelbaar.
 - [ ] Usenet-controle: aantal gelijktijdige controles, apart voor de nacht.
-- [ ] Windows: automatisch starten, browser openen en snelkoppelingen (hoort bij opdracht 059).
+- [ ] Windows: automatisch starten bij aanmelden en snelkoppelingen (059); browser opent nu bij het starten van de tray-app.
 - [ ] Oude map `web/src/schermen` en `views/oud` opruimen zodra alles is overgezet.
 
 ## Later

@@ -4,6 +4,7 @@
     <Project Path="src/NZBstreamer.PluginSdk/NZBstreamer.PluginSdk.csproj" />
     <Project Path="src/NZBstreamer.Streamer/NZBstreamer.Streamer.csproj" />
     <Project Path="src/NZBstreamer.Server/NZBstreamer.Server.csproj" />
+    <Project Path="src/NZBstreamer.Desktop/NZBstreamer.Desktop.csproj" />
   </Folder>
   <Folder Name="/src/Plugins/">
     <Project Path="src/Plugins/Voorbeeld/Voorbeeld.csproj" />
