@@ -4,6 +4,7 @@ using WensAanmaken = wensenlijst::NZBstreamer.Plugins.Wensenlijst.WensAanmaken;
 using WensenOpslag = wensenlijst::NZBstreamer.Plugins.Wensenlijst.WensenOpslag;
 using WensMatch = wensenlijst::NZBstreamer.Plugins.Wensenlijst.WensMatch;
 using WensAutomatisch = wensenlijst::NZBstreamer.Plugins.Wensenlijst.WensAutomatisch;
+using WensUpgrade = wensenlijst::NZBstreamer.Plugins.Wensenlijst.WensUpgrade;
 
 namespace NZBstreamer.Tests;
 
@@ -59,6 +60,28 @@ public sealed class WensenlijstTests
             Assert.That(opslag.Automatisch(7),Is.EqualTo(new WensAutomatisch(true,1080)));
             Assert.That(opslag.Automatisch(8),Is.EqualTo(new WensAutomatisch(false,null)));
             Assert.That(opslag.ZetAutomatisch(7,new WensAutomatisch(true,100)),Is.False);
+        }
+        finally{Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();Directory.Delete(map,true);}
+    }
+
+    [Test]
+    public void UpgradeVervangtBestaandeSpotPasNaGeslaagdeDownload()
+    {
+        var map=Directory.CreateTempSubdirectory("wens-upgrade-").FullName;
+        try
+        {
+            var opslag=new WensenOpslag(map);var wensId=opslag.VoegToe(7,new WensAanmaken(123,"Voorbeeld",2024,"film"));
+            Assert.That(opslag.MarkeerTreffer(wensId,"spot-oud"),Is.True);
+            var taak=new WensUpgrade("taak-a",7,wensId,"spot-oud","spot-nieuw","nzb-a","downloaden");
+            Assert.That(opslag.StartUpgrade(taak),Is.True);
+            Assert.That(opslag.StartUpgrade(taak with { TaakId="taak-dup" }),Is.False);
+            Assert.That(opslag.Upgrade(8,"taak-a"),Is.Null);
+            opslag.WerkUpgrade(taak,"fout",25,"mislukt");
+            Assert.That(opslag.Haal(7,wensId)!.Spot,Is.EqualTo("spot-oud"));
+            var tweede=taak with { TaakId="taak-b" };
+            Assert.That(opslag.StartUpgrade(tweede),Is.True);
+            opslag.WerkUpgrade(tweede,"klaar",100,vervang:true);
+            Assert.That(opslag.Haal(7,wensId)!.Spot,Is.EqualTo("spot-nieuw"));
         }
         finally{Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();Directory.Delete(map,true);}
     }

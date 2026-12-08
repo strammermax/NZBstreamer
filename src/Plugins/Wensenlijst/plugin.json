@@ -11,6 +11,8 @@
     { "methode": "DELETE", "pad": "/wensen/{id}" },
     { "methode": "GET", "pad": "/automatisch" },
     { "methode": "PUT", "pad": "/automatisch" },
+    { "methode": "POST", "pad": "/wensen/{wensId}/upgrade" },
+    { "methode": "GET", "pad": "/upgrades/{taakId}" },
     { "methode": "GET", "pad": "/volgen/{wensId}" },
     { "methode": "PUT", "pad": "/volgen/{wensId}" },
     { "methode": "GET", "pad": "/titel/{soort}/{tmdbId}" }

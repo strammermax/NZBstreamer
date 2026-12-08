@@ -13,7 +13,7 @@ lijst bestaan wanneer externe afleverkanalen uitstaan of niet bereikbaar zijn.
 
 - `POST /api/plugin/wensenlijst/wensen/{wensId}/upgrade` body `{ minimumResolutie }` → `202 { taakId, fase }`; `409 { melding }` als er geen hogere, passende release bestaat.
 - `GET /api/plugin/wensenlijst/upgrades/{taakId}` → `{ taakId, fase, procent, vorigeSpot, nieuweSpot, melding }`.
-- Vergelijk resolutie met de huidige gevonden spot; vervang de voorkeursspot pas na volledig geslaagde download. Een mislukking behoudt de oude versie.
+- De taak blijft na een serverherstart gevolgd worden. Vergelijk resolutie met de huidige gevonden spot; vervang de voorkeursspot pas na volledig geslaagde download. Een mislukking behoudt de oude versie.
 
 ## Automatisch downloaden
 

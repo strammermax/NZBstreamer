@@ -39,6 +39,39 @@ app.MapGet("/zoeken", async (string tekst, string? soort, HttpContext ctx, Cance
 app.MapGet("/wensen", (HttpContext ctx) => Results.Ok(opslag.Lijst(Gebruiker(ctx))));
 app.MapGet("/automatisch",(HttpContext ctx)=>Results.Ok(opslag.Automatisch(Gebruiker(ctx))));
 app.MapPut("/automatisch",(WensAutomatisch w,HttpContext ctx)=>opslag.ZetAutomatisch(Gebruiker(ctx),w)?Results.Ok(w):Results.BadRequest(new PluginMelding("Minimumresolutie moet leeg zijn of tussen 240 en 8640 liggen.")));
+app.MapPost("/wensen/{wensId:long}/upgrade", async (long wensId,WensUpgradeAanvraag v,HttpContext ctx,CancellationToken ct) =>
+{
+    if(v.MinimumResolutie is <240 or >8640)return Results.BadRequest(new PluginMelding("Minimumresolutie moet tussen 240 en 8640 liggen."));
+    var wens=opslag.Haal(Gebruiker(ctx),wensId);if(wens is null)return Results.NotFound(new PluginMelding("Wens niet gevonden."));
+    if(wens.SpotId is null)return Results.Conflict(new PluginMelding("Er is nog geen huidige spot om te upgraden."));
+    try
+    {
+        var spots=await SpotsAsync(wens.Titel,ct);var huidig=spots.FirstOrDefault(x=>x.Id==wens.SpotId);if(huidig is null)return Results.Conflict(new PluginMelding("De huidige release kan niet worden vergeleken."));var nu=Resolutie(huidig.Title);
+        var kandidaat=spots.Where(x=>WensMatch.Past(wens,x.Title)&&Resolutie(x.Title)>=v.MinimumResolutie&&Resolutie(x.Title)>nu).OrderByDescending(x=>Resolutie(x.Title)).ThenByDescending(x=>x.Date).FirstOrDefault();
+        if(kandidaat is null)return Results.Conflict(new PluginMelding("Geen hogere passende versie gevonden."));
+        var nzb=await kern.PostAsync("spots/"+Uri.EscapeDataString(kandidaat.Id)+"/nzb",null,ct);if(!nzb.TryGetProperty("id",out var id)||id.ValueKind!=JsonValueKind.String)return Results.Json(new PluginMelding("De NZB kon niet worden klaargezet."),WensenJson.Default.PluginMelding,statusCode:502);
+        var nzbId=id.GetString()!;
+        var upgrade=new WensUpgrade(Guid.NewGuid().ToString("N"),wens.GebruikerId,wens.Id,huidig.Id,kandidaat.Id,nzbId,"downloaden");
+        if(!opslag.StartUpgrade(upgrade))return Results.Conflict(new PluginMelding("Er loopt al een upgrade voor deze wens."));
+        try{await kern.PostAsync("download/"+Uri.EscapeDataString(nzbId)+"?alles=true",null,ct);}
+        catch(HttpRequestException){opslag.WerkUpgrade(upgrade,"fout",0,"De download kon niet worden gestart.");return Results.Json(new PluginMelding("De download kon niet worden gestart."),WensenJson.Default.PluginMelding,statusCode:502);}
+        _=VolgUpgradeAsync(upgrade,app.Lifetime.ApplicationStopping);
+        return Results.Accepted("/api/plugin/wensenlijst/upgrades/"+upgrade.TaakId,new WensUpgradeStatus(upgrade.TaakId,"downloaden",0,wens.SpotId,kandidaat.Id,null));
+    }
+    catch(HttpRequestException){return Results.Json(new PluginMelding("De upgrade kon niet worden gestart."),WensenJson.Default.PluginMelding,statusCode:502);}
+});
+app.MapGet("/upgrades/{taakId}",async (string taakId,HttpContext ctx,CancellationToken ct)=>
+{
+    var taak=opslag.Upgrade(Gebruiker(ctx),taakId);if(taak is null)return Results.NotFound(new PluginMelding("Upgradetaak niet gevonden."));
+    if(taak.Fase is "klaar" or "fout")return Results.Ok(new WensUpgradeStatus(taak.TaakId,taak.Fase,taak.Procent,taak.VorigeSpot,taak.NieuweSpot,taak.Melding));
+    try
+    {
+        var status=await kern.GetAsync("download/"+Uri.EscapeDataString(taak.NzbId),ct);var fase=NullableString(status,"fase")??"downloaden";var procent=status.TryGetProperty("procent",out var p)&&p.TryGetInt32(out var n)?Math.Clamp(n,0,100):0;
+        var melding=fase=="fout"?"De nieuwe versie kon niet volledig worden gedownload.":null;opslag.WerkUpgrade(taak,fase,procent,melding,fase=="klaar");
+        return Results.Ok(new WensUpgradeStatus(taak.TaakId,fase,procent,taak.VorigeSpot,taak.NieuweSpot,melding));
+    }
+    catch(HttpRequestException){return Results.Json(new PluginMelding("De downloadstatus is tijdelijk niet beschikbaar."),WensenJson.Default.PluginMelding,statusCode:502);}
+});
 app.MapGet("/volgen/{wensId:long}",(long wensId,HttpContext ctx)=>opslag.Haal(Gebruiker(ctx),wensId) is not { Soort:"serie" }?Results.NotFound(new PluginMelding("Serie niet gevonden.")):Results.Ok(new WensVolgen(wensId,opslag.Volgt(wensId),opslag.Afleveringen(Gebruiker(ctx),wensId))));
 app.MapPut("/volgen/{wensId:long}",(long wensId,WensVolgenWijziging wijziging,HttpContext ctx)=>wensId<=0?Results.BadRequest(new PluginMelding("Ongeldig wens-id.")):opslag.ZetVolgen(Gebruiker(ctx),wensId,wijziging.Aan)?Results.Ok(new WensVolgen(wensId,wijziging.Aan,opslag.Afleveringen(Gebruiker(ctx),wensId))):Results.NotFound(new PluginMelding("Serie niet gevonden.")));
 app.MapGet("/titel/{soort}/{tmdbId:long}", async (string soort,long tmdbId,HttpContext ctx,CancellationToken ct) =>
@@ -115,6 +148,7 @@ app.MapGebeurtenisMetGebruiker(async (soort, _, userId, ct) =>
 });
 
 app.MapGet("/health", (RequestDelegate)(c => c.Response.WriteAsync("ok")));
+foreach(var taak in opslag.ActieveUpgrades()) _=VolgUpgradeAsync(taak,app.Lifetime.ApplicationStopping);
 app.Run();
 
 async Task<List<SpotMatch>> SpotsAsync(string? tekst,CancellationToken ct,DateTimeOffset? sinds=null)
@@ -147,7 +181,31 @@ async Task AutomatischeDownloadAsync(Wens wens,SpotMatch spot,CancellationToken 
     catch(HttpRequestException){app.Logger.LogError("Automatische download van wens {WensId} kon niet worden gestart.",wens.Id);}
 }
 
+async Task VolgUpgradeAsync(WensUpgrade taak,CancellationToken ct)
+{
+    while(!ct.IsCancellationRequested)
+    {
+        try
+        {
+            var status=await kern.GetAsync("download/"+Uri.EscapeDataString(taak.NzbId),ct);
+            var fase=NullableString(status,"fase")??"downloaden";var procent=status.TryGetProperty("procent",out var p)&&p.TryGetInt32(out var n)?Math.Clamp(n,0,100):0;
+            if(fase=="klaar"){opslag.WerkUpgrade(taak,"klaar",100,vervang:true);return;}
+            if(fase=="fout"){opslag.WerkUpgrade(taak,"fout",procent,"De nieuwe versie kon niet volledig worden gedownload.");return;}
+            opslag.WerkUpgrade(taak,fase,procent);
+            await Task.Delay(TimeSpan.FromSeconds(3),ct);
+        }
+        catch(OperationCanceledException) when(ct.IsCancellationRequested){return;}
+        catch(HttpRequestException e) when(e.StatusCode==HttpStatusCode.NotFound){opslag.WerkUpgrade(taak,"fout",0,"De downloadtaak bestaat niet meer.");return;}
+        catch(Exception e) when(e is HttpRequestException or InvalidDataException)
+        {
+            app.Logger.LogWarning("Status van upgradetaak {TaakId} tijdelijk niet beschikbaar ({Fouttype}).",taak.TaakId,e.GetType().Name);
+            try{await Task.Delay(TimeSpan.FromSeconds(5),ct);}catch(OperationCanceledException){return;}
+        }
+    }
+}
+
 static string? NullableString(JsonElement e,string k)=>e.TryGetProperty(k,out var v)&&v.ValueKind==JsonValueKind.String?v.GetString():null;
+static int Resolutie(string titel)=>int.TryParse(new string((ReleaseNaam.Lees(titel).Resolutie??"").TakeWhile(char.IsAsciiDigit).ToArray()),out var n)?n:0;
 sealed record SpotMatch(string Id,string Title,long Size,DateTimeOffset Date,int? Year,int? Season,int? Episode);
 sealed record WensSpot(string MessageId,string Titel,long Grootte,DateTimeOffset Datum);
 sealed record WensTitelPagina(long TmdbId,string Soort,string Titel,int? Jaar,string? Poster,string? Achtergrond,string Omschrijving,
@@ -155,6 +213,8 @@ sealed record WensTitelPagina(long TmdbId,string Soort,string Titel,int? Jaar,st
     IReadOnlyList<TmdbCastlid> Cast,long? WensId,IReadOnlyList<WensSpot> Spots,MdbListCijfers Cijfers);
 sealed record WensVolgen(long WensId,bool Aan,IReadOnlyList<WensAflevering> Afleveringen);
 sealed record WensVolgenWijziging(bool Aan);
+sealed record WensUpgradeAanvraag(int MinimumResolutie);
+sealed record WensUpgradeStatus(string TaakId,string Fase,int Procent,string? VorigeSpot,string? NieuweSpot,string? Melding);
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(Wens))]
@@ -171,4 +231,6 @@ sealed record WensVolgenWijziging(bool Aan);
 [JsonSerializable(typeof(WensSpot))]
 [JsonSerializable(typeof(WensVolgen))][JsonSerializable(typeof(WensVolgenWijziging))][JsonSerializable(typeof(WensAflevering))]
 [JsonSerializable(typeof(WensAutomatisch))]
+[JsonSerializable(typeof(WensUpgradeAanvraag))]
+[JsonSerializable(typeof(WensUpgradeStatus))]
 internal sealed partial class WensenJson : JsonSerializerContext;
