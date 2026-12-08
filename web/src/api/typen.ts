@@ -91,6 +91,7 @@ export interface MetadataWijziging {
   steamSleutel?: string | null
 }
 export interface SteamSpelInfo { appId: number; naam: string; score: number | null; stemmen: number | null; url: string; screenshots: string[] }
+export interface SteamSleutelStatus { ingesteld: boolean }
 export interface FilmInfo {
   tmdbId: number
   soort: 'film' | 'serie'

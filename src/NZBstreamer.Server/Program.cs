@@ -388,6 +388,25 @@ app.MapDelete("/api/gebruikers/{id:long}", async (long id, GebruikersOpslag opsl
 });
 app.MapGet("/api/ik/instellingen", (HttpContext ctx, GebruikersOpslag opslag) => opslag.LeesVoorkeuren(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id));
 app.MapPut("/api/ik/instellingen", (GebruikersVoorkeurenWijziging v, HttpContext ctx, GebruikersOpslag opslag) => { opslag.BewaarVoorkeuren(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id, v); return Results.NoContent(); });
+app.MapGet("/api/ik/steam-sleutel", (HttpContext ctx, GebruikersOpslag users, InstellingenOpslag settings) =>
+{
+    var key = users.AccountsAan
+        ? users.LeesSteamSleutel(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id)
+        : settings.LeesGeheimen().SteamSleutel;
+    return Results.Json(new SteamSleutelStatus(!string.IsNullOrWhiteSpace(key)), ServerJson.Default.SteamSleutelStatus);
+});
+app.MapPut("/api/ik/steam-sleutel", (SteamSleutelWijziging w, HttpContext ctx, GebruikersOpslag users, InstellingenOpslag settings) =>
+{
+    if (w.Sleutel is { Length: > 200 }) return Results.BadRequest(new Melding("Steam-sleutel is te lang."));
+    if (users.AccountsAan)
+        users.BewaarSteamSleutel(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id, w.Sleutel);
+    else
+    {
+        var secrets = settings.LeesGeheimen();
+        settings.Bewaar(settings.LeesInstellingen(), secrets with { SteamSleutel = string.IsNullOrWhiteSpace(w.Sleutel) ? null : w.Sleutel.Trim() });
+    }
+    return Results.NoContent();
+});
 app.MapGet("/api/ik/filters",(HttpContext ctx,GebruikersOpslag users)=>Results.Json(users.LeesFilterProfielen(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id),ServerJson.Default.FilterProfielen));
 app.MapPut("/api/ik/filters",(FilterProfielen v,HttpContext ctx,GebruikersOpslag users)=>users.BewaarFilterProfielen(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id,v)?Results.NoContent():Results.BadRequest(new Melding("Filterprofielen ongeldig: maximaal 30 profielen met unieke ids en geldige filters.")));
 app.MapPut("/api/ik/wachtwoord", (WachtwoordWijziging v, HttpContext ctx, GebruikersOpslag opslag) => opslag.WachtwoordWijzigen(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id, v.Oud, v.Nieuw) ? Results.NoContent() : Results.BadRequest(new Melding("Wachtwoord ongeldig of huidig wachtwoord onjuist.")));
@@ -966,11 +985,13 @@ app.MapGet("/api/spots/{messageId}/extra", async (string messageId, SpotIndex in
     catch (Exception e) when (e is NZBstreamer.Core.Metadata.TmdbFout or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
     { return Results.Json(new Melding("TMDB niet bereikbaar."), ServerJson.Default.Melding, statusCode: 502); }
 });
-app.MapGet("/api/spots/{messageId}/steam", async (string messageId,int? appid,SpotIndex index,InstellingenOpslag opslag,ISteamApi steam,CancellationToken ct) =>
+app.MapGet("/api/spots/{messageId}/steam", async (string messageId,int? appid,SpotIndex index,InstellingenOpslag opslag,GebruikersOpslag users,HttpContext ctx,ISteamApi steam,CancellationToken ct) =>
 {
     var spot=index.TitelVan(messageId);
     if(spot is null||spot.Value.Categorie!=2)return Results.NotFound();
-    var key=opslag.LeesGeheimen().SteamSleutel;
+    var key=users.AccountsAan
+        ? users.LeesSteamSleutel(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id)
+        : opslag.LeesGeheimen().SteamSleutel;
     if(string.IsNullOrWhiteSpace(key))return Results.NoContent();
     try { return await steam.ZoekAsync(spot.Value.Titel,appid,key,ct) is { } result?Results.Ok(result):Results.NotFound(); }
     catch(SteamApiFout e) when(e.Status is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized){return Results.BadRequest(new Melding("Steam AppID of API-sleutel is ongeldig."));}
@@ -1555,6 +1576,8 @@ public sealed record BibliotheekVerzoek(string? NzbId);
 public sealed record BibliotheekHerstel(int Bijgewerkt);
 public sealed record MetadataDto(bool Aan, string Taal, bool SleutelIngesteld, bool CijferSleutelIngesteld = false,bool SteamSleutelIngesteld=false);
 public sealed record MetadataWijziging(bool Aan, string? Taal, string? Sleutel, string? CijferSleutel = null,string? SteamSleutel=null);
+public sealed record SteamSleutelStatus(bool Ingesteld);
+public sealed record SteamSleutelWijziging(string? Sleutel);
 public sealed record MetadataTestVerzoek(string? Sleutel);
 public sealed record BlacklistDto(string Url, int Aantal, DateTimeOffset? Bijgewerkt);
 public sealed record BlacklistWijziging(string? Url);
@@ -1642,6 +1665,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(List<BekendWachtwoord>))]
 [JsonSerializable(typeof(GeenRuimte))]
 [JsonSerializable(typeof(MetadataDto))]
+[JsonSerializable(typeof(SteamSleutelStatus))]
 [JsonSerializable(typeof(NZBstreamer.Core.Metadata.TmdbTitelGegevens))]
 [JsonSerializable(typeof(NZBstreamer.Core.Metadata.MdbListCijfers))]
 [JsonSerializable(typeof(NZBstreamer.Core.Metadata.SteamSpelInfo))]

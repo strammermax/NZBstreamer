@@ -11,6 +11,39 @@ namespace NZBstreamer.Tests;
 public sealed class GebruikersOpslagTests
 {
     [Test]
+    public async Task SteamSleutelsZijnPerGebruikerEnGeheim()
+    {
+        var map = Directory.CreateTempSubdirectory("nzbstreamer-steam-user-key-").FullName;
+        try
+        {
+            await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+            { b.UseSetting("Data", map); b.UseSetting("SpotSyncMinuten", "0"); });
+            using var admin = factory.CreateClient();
+            Assert.That((await admin.PostAsJsonAsync("/api/gebruikers/eerste", new { naam = "beheer", wachtwoord = "een-lang-wachtwoord" })).StatusCode, Is.EqualTo(HttpStatusCode.Created));
+            Assert.That((await admin.PostAsJsonAsync("/api/aanmelden", new { naam = "beheer", wachtwoord = "een-lang-wachtwoord" })).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That((await admin.PostAsJsonAsync("/api/gebruikers", new { naam = "kijker", wachtwoord = "nog-een-lang-wachtwoord", rol = "gebruiker" })).StatusCode, Is.EqualTo(HttpStatusCode.Created));
+            using var user = factory.CreateClient();
+            Assert.That((await user.PostAsJsonAsync("/api/aanmelden", new { naam = "kijker", wachtwoord = "nog-een-lang-wachtwoord" })).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+            using var save = await admin.PutAsJsonAsync("/api/ik/steam-sleutel", new { sleutel = "steam-geheim-beheer" });
+            using var own = await admin.GetAsync("/api/ik/steam-sleutel");
+            using var other = await user.GetAsync("/api/ik/steam-sleutel");
+            var ownBody = await own.Content.ReadAsStringAsync();
+            Assert.Multiple(() =>
+            {
+                Assert.That(save.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+                Assert.That(own.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+                Assert.That(ownBody, Does.Contain("true").And.Not.Contain("steam-geheim-beheer"));
+                Assert.That(other.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            });
+            Assert.That(await other.Content.ReadAsStringAsync(), Does.Contain("false"));
+            using var tooLong = await user.PutAsJsonAsync("/api/ik/steam-sleutel", new { sleutel = new string('x', 201) });
+            Assert.That(tooLong.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        }
+        finally { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); try { Directory.Delete(map, recursive: true); } catch (IOException) { } }
+    }
+
+    [Test]
     public async Task ApiBlijftOpenTotEersteAccount_DaarnaVraagtSessieEnControleertOrigin()
     {
         var map = Directory.CreateTempSubdirectory("nzbstreamer-auth-api-").FullName;

@@ -330,16 +330,14 @@ function MetadataFormulier({ bron, bijwerken }: { bron: MetadataInstellingen; bi
   const [taal, zetTaal] = useState(bron.taal)
   const [sleutel, zetSleutel] = useState('')
   const [wissen, zetWissen] = useState(false)
-  const [steamSleutel, zetSteamSleutel] = useState('')
-  const [steamWissen, zetSteamWissen] = useState(false)
   const [melding, zetMelding] = useState('')
   const [fout, zetFout] = useState('')
   const [veldfouten, zetVeldfouten] = useState<Record<string, string>>({})
   const opslaan = useMutation({
-    mutationFn: () => api.metadataInstellingenOpslaan({ aan, taal, ...(wissen ? { sleutel: '' } : sleutel ? { sleutel } : {}), ...(steamWissen ? { steamSleutel: '' } : steamSleutel ? { steamSleutel } : {}) }),
+    mutationFn: () => api.metadataInstellingenOpslaan({ aan, taal, ...(wissen ? { sleutel: '' } : sleutel ? { sleutel } : {}) }),
     onSuccess: () => {
-      bijwerken({ aan, taal, sleutelIngesteld: wissen ? false : Boolean(sleutel) || bron.sleutelIngesteld, steamSleutelIngesteld: steamWissen ? false : Boolean(steamSleutel) || bron.steamSleutelIngesteld })
-      zetSleutel(''); zetWissen(false); zetSteamSleutel(''); zetSteamWissen(false); zetMelding('Opgeslagen'); zetFout(''); zetVeldfouten({})
+      bijwerken({ aan, taal, sleutelIngesteld: wissen ? false : Boolean(sleutel) || bron.sleutelIngesteld })
+      zetSleutel(''); zetWissen(false); zetMelding('Opgeslagen'); zetFout(''); zetVeldfouten({})
     },
     onError: error => { if (error instanceof ApiFout && error.fouten) zetVeldfouten(error.fouten); else zetFout(error instanceof Error ? error.message : 'Posters opslaan mislukt.') },
   })
@@ -355,11 +353,6 @@ function MetadataFormulier({ bron, bijwerken }: { bron: MetadataInstellingen; bi
     {sleutel.trim() && <p>Een nieuwe sleutel wordt getest nadat je hem hebt opgeslagen.</p>}
     {veldfouten.sleutel && <p role="alert">{veldfouten.sleutel}</p>}
     {bron.sleutelIngesteld && <button className="btn btn-sm btn-outline-primary" type="button" onClick={() => { zetSleutel(''); zetWissen(true); zetMelding('') }}>Sleutel wissen</button>}
-    <hr />
-    <p>Gebruik je eigen Steam Web API-sleutel voor spelscores en screenshots.</p>
-    <label className="form-label" htmlFor="steam-sleutel">Steam API-sleutel</label>
-    <div className="input-group"><span className="input-group-text"><Teken naam="key" /></span><input className="form-control" id="steam-sleutel" type="password" autoComplete="new-password" value={steamSleutel} placeholder={bron.steamSleutelIngesteld && !steamWissen ? 'Sleutel ingesteld; leeg laten om te behouden' : 'Voer je Steam API-sleutel in'} onChange={e => { zetSteamSleutel(e.target.value); zetSteamWissen(false) }} /></div>
-    {bron.steamSleutelIngesteld && <button className="btn btn-sm btn-outline-primary" type="button" onClick={() => { zetSteamSleutel(''); zetSteamWissen(true); zetMelding('') }}>Steam-sleutel wissen</button>}
     {veldfouten.taal && <p role="alert">{veldfouten.taal}</p>}
     {fout && <p role="alert">{fout}</p>}{melding && <p role="status">{melding}</p>}
     <button className="btn btn-primary" type="submit" disabled={opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>

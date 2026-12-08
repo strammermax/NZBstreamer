@@ -89,6 +89,10 @@ public sealed class GebruikersOpslag
                     weergave TEXT NOT NULL,
                     release TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS steam_sleutels (
+                    gebruiker_id INTEGER PRIMARY KEY REFERENCES gebruikers(id) ON DELETE CASCADE,
+                    sleutel TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS filterprofielen (gebruiker_id INTEGER PRIMARY KEY REFERENCES gebruikers(id) ON DELETE CASCADE, json TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS aanmeldpogingen (
                     naam TEXT NOT NULL,
@@ -548,6 +552,30 @@ public sealed class GebruikersOpslag
         cmd.CommandText = "INSERT INTO voorkeuren (gebruiker_id,weergave,release) VALUES ($u,$w,$r) ON CONFLICT(gebruiker_id) DO UPDATE SET weergave=excluded.weergave,release=excluded.release";
         cmd.Parameters.AddWithValue("$u", gebruikerId); cmd.Parameters.AddWithValue("$w", waarden.Weergave.GetRawText());
         cmd.Parameters.AddWithValue("$r", JsonSerializer.Serialize(waarden.Release, ServerJson.Default.ReleaseVoorkeur)); cmd.ExecuteNonQuery();
+    }
+
+    public string? LeesSteamSleutel(long gebruikerId)
+    {
+        using var c = Open(); using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT sleutel FROM steam_sleutels WHERE gebruiker_id=$u";
+        cmd.Parameters.AddWithValue("$u", gebruikerId);
+        return cmd.ExecuteScalar() as string;
+    }
+
+    public void BewaarSteamSleutel(long gebruikerId, string? sleutel)
+    {
+        using var c = Open(); using var cmd = c.CreateCommand();
+        if (string.IsNullOrWhiteSpace(sleutel))
+        {
+            cmd.CommandText = "DELETE FROM steam_sleutels WHERE gebruiker_id=$u";
+        }
+        else
+        {
+            cmd.CommandText = "INSERT INTO steam_sleutels(gebruiker_id,sleutel) VALUES($u,$s) ON CONFLICT(gebruiker_id) DO UPDATE SET sleutel=excluded.sleutel";
+            cmd.Parameters.AddWithValue("$s", sleutel.Trim());
+        }
+        cmd.Parameters.AddWithValue("$u", gebruikerId);
+        cmd.ExecuteNonQuery();
     }
 
     public FilterProfielen LeesFilterProfielen(long uid){using var c=Open();using var cmd=c.CreateCommand();cmd.CommandText="SELECT json FROM filterprofielen WHERE gebruiker_id=$u";cmd.Parameters.AddWithValue("$u",uid);var json=cmd.ExecuteScalar() as string;return json is null?new(null,[]):JsonSerializer.Deserialize(json,ServerJson.Default.FilterProfielen)??new(null,[]);}
