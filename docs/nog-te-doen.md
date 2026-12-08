@@ -13,7 +13,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 - [ ] Praktijktest: RAR4 met wachtwoord, SABnzbd, online ondertitels, TMDB, Plex, Jellyfin, Kodi.
 - [ ] TMDB- en MDBList-sleutel invullen.
 - [ ] Licentie kiezen; later de repo openbaar zetten.
-- [ ] Kies voor opdracht 060 de vertrouwde plugin-catalogusbron en ondertekeningssleutel/rotatieprocedure; bouw daarna de online catalogus en test.json/importstroom af.
+- [ ] 060: plugins komen uit de releases van `strammermax/NZBstreamer` (besloten). Bouw de catalogus en de test.json/importstroom; ondertekening van de catalogus is nog niet besloten.
 
 ## Codex (server en plugins) — zie `opdrachten/058-nachtlijst.md`
 

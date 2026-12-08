@@ -19,6 +19,8 @@ Later opnieuw te starten; bestaande waarden en geheimen blijven staan als je nie
 
 ## Plugins ophalen
 
+**Besluit eigenaar (8 december):** de bron is de releases van de openbare repo `strammermax/NZBstreamer`. Daar staan ook de plugins. Alleen de broncode van de webclient komt in de privérepo `NZBstreamer-web`. Haal de plugins uit de release die bij de eigen versie hoort (tag `pc-v<versie>`, ook als het een pre-release is).
+
 - De server leest een **catalogus** (naam, uitleg, versie, bij welk doel, controlegetal, handtekening) en downloadt alleen
   wat gekozen is. Bron instelbaar; standaard straks GitHub-releases van de openbare repo.
 - Alleen ondertekende en kloppende bestanden installeren (zie het voorstel voor de plugin-updater; dezelfde catalogus).
