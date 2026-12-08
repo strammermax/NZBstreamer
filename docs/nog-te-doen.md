@@ -19,7 +19,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 
 - [x] 051 API-contract hersteld; wensenlijst, afleveringvolgen, upgrade, automatisch downloaden en Telegram/e-mail gebouwd.
 - [x] 057 film- en seriepagina met cijfers.
-- [ ] 053 meer ondertitels (ook in het videobestand); trailerplugin en webweergave tijdens het wachten zijn klaar. Ingebouwde sporen, archiefondertitels en Bazarr/login zijn nog open.
+- [ ] 053 meer ondertitels; ingebouwde tekstsporen en ondertitels uit uitgepakte archieven zijn gebouwd en via de speler beschikbaar. Bazarr is nog open: diens API werkt met Radarr-/Sonarr-items en gedeelde/pad-gemapte mediabestanden; NZBstreamer heeft daarvoor nog geen betrouwbare koppeling.
 - [ ] 066: muziektags/duur — besloten: TagLib-Sharp. Zie `opdrachten/066-muziek-tags.md`.
 - [ ] 054 CBR-plugin en scherm zijn aanwezig; PDF, EPUB en CBZ werken in de webclient. Verdere formaten van serverdownloads zijn niet gebouwd.
 - [x] 056 API-beschrijving (Swagger), AOT-routes gecontroleerd.
@@ -55,9 +55,9 @@ Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst 
 
 - [x] Rest van 051: meldingen via Telegram of e-mail, wensen automatisch downloaden, betere versie ophalen en afleveringen volgen.
 - [x] PlexStreamer: vereiste libfuse/WinFsp en Plex-voorwaarden staan in het verslag; echte host en exacte distributiepakketten moeten nog worden gecontroleerd.
-- [ ] Belmenu: tabblad "Agenda" vervangen door "Spots" (nieuwe spots per categorie).
+- [x] Belmenu: tabblad "Agenda" vervangen door "Spots" met de nieuwste spots.
 - [ ] 067: downloadoverzicht alleen voor beheerders — besloten: ja. Zie `opdrachten/067-downloadoverzicht-beheerder.md`.
-- [ ] Bibliotheekpagina voor de streamerplugins.
+- [x] Bibliotheekpagina voor streamerplugins: items tonen, streamadressen herstellen, verbinding testen en items verwijderen.
 - [x] Persoonlijke filterprofielen zijn gebouwd. Batch-download, ranglijst, categorievolgorde, thema's en meertaligheid blijven buiten scope.
 - [x] Database/cache wissen vanuit de webclient (beheerder, bevestiging).
 - [ ] Eigen plugin in Jellyfin (zoeken, trailers; PvA 5.15), desktop-client (3.5).
@@ -69,9 +69,9 @@ Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst 
 Bestaat al in `.github/workflows/release.yml` (nog nooit met een versietag geprobeerd): pakket met server en webclient
 voor Linux x64/arm64 en Windows (zip), de plugins als losse ZIP's, en een Docker-image met server en webclient.
 
-- [ ] Docker: server + client (workflow aanwezig; echte tagrun en doelomgevingstest nodig).
-- [ ] Docker: alleen server (workflow aanwezig; echte tagrun en doelomgevingstest nodig).
-- [ ] LXC: server + client, met (optioneel) installatiescript (script zit in pakketten; echte LXC-test nodig).
+- [ ] Docker: server + client (workflow aanwezig; echte tagrun en doelomgevingstest nodig). Lokaal niet uitgevoerd: Docker CLI aanwezig, maar geen Docker Desktop/daemon.
+- [ ] Docker: alleen server (workflow aanwezig; echte tagrun en doelomgevingstest nodig). Lokaal niet uitgevoerd: Docker CLI aanwezig, maar geen Docker Desktop/daemon.
+- [ ] LXC: server + client, met (optioneel) installatiescript (script zit in pakketten; echte LXC-test nodig). Geen LXC-runtime op deze Windows-werkplek.
 - [ ] Per plugin (losse ZIP's zitten in workflowartefacten/release; eigen versies en releases blijven open).
 - [ ] Linux: server (x64/arm64 workflow aanwezig; echte tagrun en hosttest nodig).
 - [ ] Linux: alleen de webclient, op een andere machine dan de server (archive bestaat; reverse-proxyconfiguratie naar instelbaar serveradres en Range/aanmelden nog afmaken en testen).
