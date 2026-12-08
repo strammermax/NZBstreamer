@@ -16,6 +16,7 @@ import Bestanden from './Bestanden'
 import PluginActieKnoppen from '@/onderdelen/PluginActieKnoppen'
 import { useSabIngebouwd } from '@/onderdelen/pluginActies'
 import Muziek from './Muziek'
+import Boeken from './Boeken'
 import Afleveringen from './Afleveringen'
 import Seizoenen from './Seizoenen'
 import CompleetLabel from './CompleetLabel'
@@ -74,9 +75,10 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
   const cache = useQueryClient()
   const [adres] = useSearchParams()
   const groep = adres.get('groep') ?? undefined
-  // Bij muziek en series staat de lijst met nummers of afleveringen vooraan en meteen open.
+  // Bij muziek, boeken en series staat de lijst met nummers, boeken of afleveringen vooraan en meteen open.
   const isSerie = soort(f) === 'Series'
-  const [tab, setTab] = useState(f.categorie === 1 ? 'muziek' : isSerie ? 'afleveringen' : 'over')
+  const isBoek = soort(f) === 'Boeken'
+  const [tab, setTab] = useState(f.categorie === 1 ? 'muziek' : isBoek ? 'boeken' : isSerie ? 'afleveringen' : 'over')
   const [blokkade, setBlokkade] = useState<Blokkade | null>(null)
   const [reden, setReden] = useState('')
   const [geenBeeld, setGeenBeeld] = useState(false)
@@ -101,7 +103,7 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
   const sab = useSabIngebouwd()
   const versies = useQuery({ queryKey: ['spot-versies', groep], queryFn: () => api.spots({ groep, perPagina: 100 }), enabled: Boolean(groep), retry: false })
   // De NZB wordt pas opgehaald als je het tabblad Bestanden opent.
-  const bestanden = useQuery({ queryKey: ['spot-nzb', id], queryFn: () => api.spotNzb(id), enabled: (tab === 'bestanden' || tab === 'muziek' || tab === 'afleveringen') && f.nzb.length > 0, retry: false })
+  const bestanden = useQuery({ queryKey: ['spot-nzb', id], queryFn: () => api.spotNzb(id), enabled: (tab === 'bestanden' || tab === 'muziek' || tab === 'boeken' || tab === 'afleveringen') && f.nzb.length > 0, retry: false })
   const nfo = useQuery({
     queryKey: ['spot-nfo', id],
     queryFn: async () => {
@@ -264,11 +266,12 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
           meer: f.categorie === 0 && <CastEnMeer id={id} deel="meer" />,
           inhoud: (
 
-            <ComponentCard title={<h2>Inhoud <span className="fw-300"><i>{tab === 'bestanden' ? 'Bestanden in NZB' : tab === 'muziek' ? 'Muziek' : tab === 'afleveringen' ? 'Afleveringen' : tab === 'nfo' ? 'Ruwe NFO' : 'Beschrijving'}</i></span></h2>} toolbox zonderSluiten onthoud="nzbs_paneel_inhoud">
+            <ComponentCard title={<h2>Inhoud <span className="fw-300"><i>{tab === 'bestanden' ? 'Bestanden in NZB' : tab === 'muziek' ? 'Muziek' : tab === 'boeken' ? 'Boeken' : tab === 'afleveringen' ? 'Afleveringen' : tab === 'nfo' ? 'Ruwe NFO' : 'Beschrijving'}</i></span></h2>} toolbox zonderSluiten onthoud="nzbs_paneel_inhoud">
               <div className="panel-content detail-tabkaart">
               <div className="d-flex flex-wrap align-items-end border-bottom">
                 <Nav variant="tabs" activeKey={tab} onSelect={(k) => setTab(k ?? 'over')} className="me-auto">
                   {f.categorie === 1 && <Nav.Item><Nav.Link as="button" type="button" eventKey="muziek"><Icoon naam="music" /> Muziek</Nav.Link></Nav.Item>}
+                  {isBoek && <Nav.Item><Nav.Link as="button" type="button" eventKey="boeken"><Icoon naam="book-open" /> Boeken</Nav.Link></Nav.Item>}
                   {isSerie && <Nav.Item><Nav.Link as="button" type="button" eventKey="afleveringen"><Icoon naam="tv" /> Afleveringen</Nav.Link></Nav.Item>}
                   <Nav.Item><Nav.Link as="button" type="button" eventKey="over"><Icoon naam="file-text" /> Beschrijving</Nav.Link></Nav.Item>
                   <Nav.Item><Nav.Link as="button" type="button" eventKey="bestanden"><Icoon naam="folder" /> Bestanden in NZB</Nav.Link></Nav.Item>
@@ -287,6 +290,7 @@ const Inhoud = ({ id, f }: { id: string; f: SpotVolledig }) => {
                   </>
                 )}
                 {tab === 'muziek' && <Muziek nzb={bestanden.data} hoes={api.spotAfbeeldingUrl(id)} laden={bestanden.isLoading} mislukt={bestanden.isError} />}
+                {tab === 'boeken' && <Boeken nzb={bestanden.data} hoes={api.spotAfbeeldingUrl(id)} laden={bestanden.isLoading} mislukt={bestanden.isError} />}
                 {tab === 'afleveringen' && <Afleveringen nzb={bestanden.data} titel={info?.titel ?? f.titel} laden={bestanden.isLoading} mislukt={bestanden.isError} />}
                 {tab === 'bestanden' && (
                   <>

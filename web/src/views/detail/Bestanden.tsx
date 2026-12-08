@@ -1,3 +1,4 @@
+import { bestandAdres, bewaarAls } from '@/onderdelen/uitpakken'
 // De bestanden in een NZB, elk met een eigen knop voor SABnzbd en NZB.
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -54,23 +55,13 @@ const Bestanden = ({ nzb, sab }: { nzb: NzbInfo; sab: boolean }) => {
     }
   }
 
-  // Het bestand zelf, rechtstreeks van de newsserver (ook uit een RAR zonder compressie).
+  // Het bestand zelf; uit een gecomprimeerd archief wordt eerst uitgepakt.
   const download = async (naam: string) => {
     setBezig(-1)
     setMelding(null)
-    const adres = `/api/stream/${encodeURIComponent(nzb.id)}?bestand=${encodeURIComponent(naam)}`
     try {
-      // Eerst één byte: zo zie je een melding in plaats van een mislukt bestand.
-      const proef = await fetch(adres, { headers: { Range: 'bytes=0-0' } })
-      if (!proef.ok) {
-        const fout = (await proef.json().catch(() => null)) as { melding?: string } | null
-        throw new Error(fout?.melding ?? 'Dit bestand kon niet worden geopend.')
-      }
-      await proef.arrayBuffer()
-      const link = document.createElement('a')
-      link.href = adres
-      link.download = kort(naam)
-      link.click()
+      bewaarAls(await bestandAdres(nzb.id, naam, (tekst) => setMelding({ goed: true, tekst })), naam)
+      setMelding(null)
     } catch (e) {
       setMelding({ goed: false, tekst: (e as Error).message })
     } finally {

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { Alert, Button, ListGroup } from 'react-bootstrap'
 import { grootte } from '@/onderdelen/opmaak'
 import type { NzbInfo } from '@/api/typen'
+import DownloadBestandKnop from '@/onderdelen/DownloadBestandKnop'
 
 type Bestand = { naam: string; bytes: number | null }
 type Inhoud = { bestanden?: { naam: string; grootte: number | null }[]; melding?: string }
@@ -60,7 +61,7 @@ const Lijst = ({ nzb, titel }: { nzb: NzbInfo; titel: string }) => {
                 {b.bytes !== null && <span className="small text-muted">{grootte(b.bytes)}</span>}
               </span>
               <Button size="sm" variant="success" className="text-nowrap" aria-label={`${label} afspelen`} onClick={() => speel(b.naam)}>▶ Afspelen</Button>
-              <a className="btn btn-sm btn-outline-secondary" href={`/api/stream/${encodeURIComponent(nzb.id)}?bestand=${encodeURIComponent(b.naam)}`} download={kort(b.naam)} aria-label={`${label} downloaden`} title="Deze aflevering downloaden">⬇</a>
+              <DownloadBestandKnop nzbId={nzb.id} naam={b.naam} label={label} />
             </ListGroup.Item>
           )
         })}

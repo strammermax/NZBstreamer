@@ -88,7 +88,11 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
   })
   const gedownload = status.data?.fase === 'klaar'
   const bronUrl = api.streamUrl(releaseId, wachtwoord || undefined, bestand)
-  const url = gedownload ? api.downloadStreamUrl(releaseId) : omgezet ? api.mp4Url(releaseId, wachtwoord || undefined, mp4Start, bestand) : bronUrl
+  // Bij een gekozen aflevering niet zomaar de standaardvideo van het pakket spelen.
+  const uitgepakt = useQuery({ queryKey: ['download-bestanden', releaseId], queryFn: () => api.downloadBestanden(releaseId), enabled: gedownload && Boolean(bestand), retry: false })
+  const gekozen = uitgepakt.data?.find((b) => b.naam.toLowerCase() === bestand?.split(/[\\/]/).pop()?.toLowerCase())
+  const downloadUrl = !bestand ? api.downloadStreamUrl(releaseId) : gekozen ? api.downloadBestandUrl(releaseId, gekozen.nr) : uitgepakt.isPending ? '' : api.downloadStreamUrl(releaseId)
+  const url = gedownload ? downloadUrl : omgezet ? api.mp4Url(releaseId, wachtwoord || undefined, mp4Start, bestand) : bronUrl
 
   useEffect(() => {
     let actief = true
