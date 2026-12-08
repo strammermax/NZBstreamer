@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, haal } from '@/api/client'
-import type { AchtergrondInstellingen } from '@/api/typen'
+import type { AchtergrondInstellingen, PluginManifest, PluginWaarden } from '@/api/typen'
 import { verbindingenApi, type VerbindingenWijziging } from '@/api/verbindingen'
 import { aanmelden, eersteAccount, type Aanmelding } from '@/onderdelen/aanmelding'
 
@@ -30,6 +30,11 @@ const InstallatieWizard = () => {
   const [downloadMap, zetDownloadMap] = useState('')
   const [sabTestOk, zetSabTestOk] = useState(false)
   const [pluginPakketten, zetPluginPakketten] = useState<File[]>([])
+  const [pluginLijst, zetPluginLijst] = useState<PluginManifest[]>([])
+  const [pluginInstellingen, zetPluginInstellingen] = useState<Record<string, PluginWaarden>>({})
+  const [pluginWijzigingen, zetPluginWijzigingen] = useState<Record<string, Record<string, unknown>>>({})
+  const [pluginLaden, zetPluginLaden] = useState(false)
+  const [pluginGereed, zetPluginGereed] = useState(false)
   const [melding, zetMelding] = useState('')
   const [bezig, zetBezig] = useState(false)
   const [testOk, zetTestOk] = useState(false)
@@ -43,6 +48,20 @@ const InstallatieWizard = () => {
       zetDagen(instellingen.periodeDagen === null ? '' : String(instellingen.periodeDagen))
     }).catch(() => undefined).finally(() => zetAchtergrondGereed(true))
   }, [])
+  const laadPluginInstellingen = async () => {
+    zetPluginLaden(true)
+    try {
+      const plugins = await api.plugins()
+      const waarden = await Promise.all(plugins.map(async plugin => [plugin.id, await api.pluginInstellingen(plugin.id)] as const))
+      zetPluginLijst(plugins)
+      zetPluginInstellingen(Object.fromEntries(waarden))
+      zetPluginWijzigingen({})
+      zetPluginGereed(true)
+    } finally { zetPluginLaden(false) }
+  }
+  useEffect(() => {
+    if (stap === 5 && !pluginGereed && !pluginLaden) void laadPluginInstellingen().catch(fout => zetMelding(fout instanceof Error ? fout.message : 'Plugininstellingen laden is mislukt.'))
+  }, [stap, pluginGereed, pluginLaden])
   useEffect(() => {
     void haal<{ nodig: boolean; accountsAan: boolean; heeftGebruikers: boolean }>('/api/instellen/status').then(status => {
       if (status.accountsAan) { zetModus('meerdere'); zetAdminGemaakt(true) }
@@ -112,6 +131,14 @@ const InstallatieWizard = () => {
           await api.pluginInstalleren(pakket)
         }
         zetPluginPakketten([])
+        await laadPluginInstellingen()
+        zetMelding('Plugins geïnstalleerd. Vul desgewenst hun instellingen in en kies Verder.')
+        return
+      }
+      if (stap === 5) {
+        for (const [id, waarden] of Object.entries(pluginWijzigingen)) {
+          if (Object.keys(waarden).length) await api.pluginInstellingenOpslaan(id, waarden)
+        }
       }
       zetStap(s => Math.min(s + 1, 6))
     } catch (fout) { zetMelding(fout instanceof Error ? fout.message : 'Opslaan is mislukt.') }
@@ -209,7 +236,7 @@ const InstallatieWizard = () => {
       <label className="form-label" htmlFor="wizard-sab-url">SABnzbd-adres</label><input id="wizard-sab-url" className={velden} type="url" placeholder="http://localhost:8080" value={sabUrl} onChange={e => { zetSabUrl(e.target.value); zetSabTestOk(false) }} />
       <label className="form-label" htmlFor="wizard-sab-sleutel">SABnzbd API-sleutel</label><input id="wizard-sab-sleutel" className={velden} type="password" autoComplete="new-password" value={sabSleutel} onChange={e => { zetSabSleutel(e.target.value); zetSabTestOk(false) }} />
       <button className="btn btn-outline-primary" type="button" disabled={bezig || !sabUrl.trim() || !sabSleutel.trim()} onClick={() => void testSab()}>Test SABnzbd</button></>}
-    {stap === 5 && <><h2 className="h5">Plugins</h2><p>Kies optioneel plugin-ZIP-bestanden. Je vindt ze naast de server-ZIP in het releasepakket. Instellingen per plugin kun je na de wizard invullen.</p><label className="form-label" htmlFor="wizard-plugins">Pluginpakketten (.zip)</label><input id="wizard-plugins" className={velden} type="file" accept=".zip,application/zip" multiple onChange={e => zetPluginPakketten(Array.from(e.target.files ?? []))} /><ul>{pluginPakketten.map(p => <li key={`${p.name}-${p.size}`}>{p.name}</li>)}</ul></>}
+    {stap === 5 && <><h2 className="h5">Plugins</h2><p>Kies optioneel plugin-ZIP-bestanden. Je vindt ze naast de server-ZIP in het releasepakket. Na installeren kun je de korte instellingen meteen invullen.</p><label className="form-label" htmlFor="wizard-plugins">Pluginpakketten (.zip)</label><input id="wizard-plugins" className={velden} type="file" accept=".zip,application/zip" multiple onChange={e => zetPluginPakketten(Array.from(e.target.files ?? []))} />{pluginPakketten.length > 0 && <><ul>{pluginPakketten.map(p => <li key={`${p.name}-${p.size}`}>{p.name}</li>)}</ul><button className="btn btn-outline-primary" type="button" disabled={bezig} onClick={() => void verder()}>Plugins installeren</button></>}{pluginLaden && <p role="status">Plugininstellingen laden…</p>}{pluginLijst.map(plugin => <fieldset className="border rounded p-3 mt-3" key={plugin.id}><legend className="float-none w-auto px-2 fs-6">{plugin.naam}</legend>{plugin.omschrijving && <p>{plugin.omschrijving}</p>}{plugin.instellingen?.map(instelling => { const id = `wizard-plugin-${plugin.id}-${instelling.sleutel}`; const waarde = pluginWijzigingen[plugin.id]?.[instelling.sleutel] ?? pluginInstellingen[plugin.id]?.waarden[instelling.sleutel] ?? instelling.standaard ?? ''; const wijzig = (nieuw: unknown) => zetPluginWijzigingen(vorige => { const instellingen = { ...vorige[plugin.id] }; if (nieuw === '' && instelling.soort !== 'aan') delete instellingen[instelling.sleutel]; else instellingen[instelling.sleutel] = nieuw; return { ...vorige, [plugin.id]: instellingen } }); return <div className="mb-3" key={instelling.sleutel}><label className="form-label" htmlFor={id}>{instelling.label}</label>{instelling.soort === 'aan' ? <input id={id} type="checkbox" className="form-check-input d-block" checked={Boolean(waarde)} onChange={e => wijzig(e.target.checked)} /> : instelling.soort === 'keuze' ? <select id={id} className={velden} value={String(waarde)} onChange={e => wijzig(e.target.value)}>{(instelling.keuzes ?? []).map(keuze => <option key={keuze}>{keuze}</option>)}</select> : <input id={id} className={velden} type={instelling.soort === 'geheim' ? 'password' : instelling.soort === 'getal' ? 'number' : 'text'} autoComplete={instelling.soort === 'geheim' ? 'new-password' : undefined} placeholder={instelling.soort === 'geheim' && pluginInstellingen[plugin.id]?.geheimen[instelling.sleutel] ? 'Ingevuld; leeg laten om te behouden' : undefined} value={String(waarde)} min={instelling.min ?? undefined} max={instelling.max ?? undefined} onChange={e => wijzig(instelling.soort === 'getal' ? e.target.value === '' ? '' : Number(e.target.value) : e.target.value)} />}{instelling.uitleg && <small className="d-block">{instelling.uitleg}</small>}</div>})}{!plugin.instellingen?.length && <p className="mb-0">Deze plugin heeft geen instelvelden.</p>}</fieldset>)}</>}
     {stap === 6 && <><h2 className="h5">Klaar</h2><p>De ingevulde basis is opgeslagen. Bibliotheek en plugins kun je later bij Instellingen en Plugins invullen.</p><button className="btn btn-primary" type="button" disabled={bezig} onClick={() => void afronden()}>{bezig ? 'Even wachten…' : 'Naar NZBstreamer'}</button></>}
     {stap === 3 && !achtergrondGereed && <p role="status">Bestaande spotinstellingen laden…</p>}
     {stap < 6 && <div className="d-flex gap-2 mt-4">{stap > 0 && <button className="btn btn-outline-secondary" type="button" disabled={bezig} onClick={() => zetStap(s => s - 1)}>Terug</button>}<button className="btn btn-primary" type="button" disabled={bezig || (stap === 1 && modus === 'meerdere' && !adminGemaakt && (!naam.trim() || wachtwoord.length < 10)) || (stap === 3 && !achtergrondGereed) || (stap === 4 && Boolean(sabUrl.trim()) && !sabTestOk)} onClick={() => void verder()}>{bezig ? 'Even wachten…' : stap === 1 && modus === 'meerdere' && !adminGemaakt ? 'Beheerder instellen en verder' : 'Verder'}</button>{stap >= 2 && stap < 6 && <button className="btn btn-outline-secondary" type="button" disabled={bezig || (stap === 3 && !achtergrondGereed)} onClick={() => void overslaan()}>Overslaan</button>}</div>}
