@@ -12,6 +12,7 @@ import Treffers from '../wensen/Treffers'
 import { useSabIngebouwd } from '@/onderdelen/pluginActies'
 import type { FilmInfo, Spot } from './types'
 import { leesFavorieteSpotters, schrijfFavorieteSpotters, wisselFavorieteSpotter } from './favorieteSpotters'
+import { paginaMetPaginatoets } from './paginatoets'
 
 const CATEGORIEEN: Record<string, { naam: string; categorie: number; sub?: string }> = {
   beeld: { naam: 'Films', categorie: 0, sub: 'z0' },
@@ -57,6 +58,19 @@ const SpotsPagina = () => {
   const onderkant = useRef<HTMLDivElement>(null)
   const meer = !bezig && !fout && spots.length > 0 && pagina * weergave.perPagina < totaal
 
+  useEffect(() => {
+    const blader = (event: KeyboardEvent) => {
+      const doel = event.target
+      if (event.defaultPrevented || (doel instanceof HTMLElement && (doel.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(doel.tagName)))) return
+      const nieuw = paginaMetPaginatoets(event.key, pagina, meer)
+      if (nieuw === pagina) return
+      event.preventDefault()
+      setPagina(nieuw)
+    }
+    window.addEventListener('keydown', blader)
+    return () => window.removeEventListener('keydown', blader)
+  }, [pagina, meer])
+
   // Komt de onderkant in de buurt, dan de volgende pagina ophalen.
   useEffect(() => {
     const doel = onderkant.current
@@ -94,7 +108,7 @@ const SpotsPagina = () => {
     const sub = [...(gekozen?.sub ? [gekozen.sub] : []), ...[...codes.values()].map((c) => c.join('|'))]
     if (sub.length) vraag.set('sub', sub.join(','))
     if (q) vraag.set('q', q)
-    for (const naam of ['veld', 'jaar', 'bewaard', 'poster', 'minimumCijfer']) {
+    for (const naam of ['veld', 'jaar', 'bewaard', 'poster', 'minimumCijfer', 'beginletter']) {
       const waarde = adres.get(naam)
       if (waarde) vraag.set(naam, waarde)
     }

@@ -40,16 +40,16 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst of het echt ontbreekt.
 
 - [x] Favoriete spotters: markeren en filteren op sleutel-id; voorkeur staat lokaal in de browser.
-- [ ] Steam-score, link en screenshots bij spellen (alleen in de oude schermen; de server lijkt niets van Steam te leveren).
-- [ ] Filteren op minimale score en op beginletter.
-- [ ] Bladeren door spots met Page Up/Down.
+- [ ] Steam-score, link en screenshots bij spellen: de huidige detailcomponent toont dit nepdata, maar er is geen echte serverbron; bron/API/licentie eerst kiezen.
+- [x] Filteren op minimale score (bestond al) en op beginletter (spotlijst en API).
+- [x] Bladeren door spots met Page Up/Down.
 - [ ] Bureaubladmeldingen bij nieuwe spots en gevonden wensen, met testknop.
-- [ ] Instellen welke downloadknoppen zichtbaar zijn (DDL, SABnzbd, NZB).
+- [x] Instellen welke downloadknoppen zichtbaar zijn (DDL, SABnzbd, NZB; bestond al in Weergave).
 - [ ] Posterweergave bij aanwijzen en markering van nieuwe spots.
 - [ ] Vensterformaat van speler en lezer instelbaar.
 - [ ] Usenet-controle: aantal gelijktijdige controles, apart voor de nacht.
 - [ ] Windows: automatisch starten bij aanmelden en snelkoppelingen (059); browser opent nu bij het starten van de tray-app.
-- [ ] Oude map `web/src/schermen` en `views/oud` opruimen zodra alles is overgezet.
+- [ ] Oude schermen opruimen: `web/src/schermen` bevat nog actieve instellingen- en spelercomponenten; `web/src/views/oud` bestaat niet. Eerst migratieplan nodig.
 
 ## Later
 

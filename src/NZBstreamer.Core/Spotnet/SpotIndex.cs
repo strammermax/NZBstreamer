@@ -12,7 +12,7 @@ public sealed record SpotZoekVraag(string? Tekst = null, int? Categorie = null, 
     string? Poster = null, int Pagina = 1, int PerPagina = 50, bool Gegroepeerd = false, string? Groep = null,
     string? Veld = null, string? Jaar = null, string? Sorteer = null, bool? Oplopend = null, bool Bewaard = false,
     IReadOnlyList<string>? BewaardeIds = null, DateTimeOffset? Sinds = null, double? MinimumCijfer = null,
-    IReadOnlyList<string>? SpotterIds = null);
+    IReadOnlyList<string>? SpotterIds = null, string? Beginletter = null);
 
 public sealed record SpotterAantal(string Poster, int Aantal);
 /// <summary>Nieuwe spots per categorie (zelfde sleutels als de webclient) en de actiefste spotters.</summary>
@@ -556,6 +556,13 @@ public sealed class SpotIndex : IDisposable
         if (v.MinimumCijfer is { } minimum && double.IsFinite(minimum) && minimum is >= 0 and <= 10)
         { waar.Add($"COALESCE((SELECT AVG(r.waardering) FROM reacties r WHERE r.spot=s.messageid AND r.waardering BETWEEN 1 AND 10 AND {GoedeReactie}),0) >= $minScore");cmd.Parameters.AddWithValue("$minScore",minimum); }
         if (!string.IsNullOrWhiteSpace(v.Poster)) { waar.Add("s.poster = $p"); cmd.Parameters.AddWithValue("$p", v.Poster); }
+        if (!string.IsNullOrWhiteSpace(v.Beginletter))
+        {
+            var letter = v.Beginletter.Trim().ToUpperInvariant();
+            if (letter.Length != 1 || !(letter[0] is >= 'A' and <= 'Z' or >= '0' and <= '9' or '#')) waar.Add("0");
+            else if (letter == "#") waar.Add("UPPER(substr(s.titel, 1, 1)) NOT BETWEEN 'A' AND 'Z'");
+            else { waar.Add("UPPER(substr(s.titel, 1, 1)) = $letter"); cmd.Parameters.AddWithValue("$letter", letter); }
+        }
         if (v.SpotterIds is { } spotterIds)
         {
             var geldig = spotterIds.Where(id => id.Length is > 0 and <= 64 && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')).Distinct(StringComparer.Ordinal).Take(100).ToArray();

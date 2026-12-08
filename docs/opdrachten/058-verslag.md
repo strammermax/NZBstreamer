@@ -26,3 +26,4 @@ Bijgewerkt per punt; schermcontracten staan hier zodat de webclient daarop kan a
 ## Vergeten — vervolg
 
 - Favoriete spotters zijn gebouwd: kaart- en lijstweergave kunnen een spotter markeren; de filter gebruikt `/api/spots?spotterIds=...`. Sleutel-id's worden lokaal in browseropslag bewaard en op de server gevalideerd. Checks op deze wijziging: ESLint 0 fouten (94 waarschuwingen), `npm run build`, `npm test` 22 tests en `dotnet test` 454 tests.
+- Beginletterfilter toegevoegd (A–Z, cijfers en overige tekens) aan de spot-API en spotlijst; minimale scorefilter bestond al. Page Up/Down bladert door resultaten en laat invoervelden met rust. Nieuwe gerichte tests dekken de letter- en toetsgrenzen. Gecombineerde regressies: ESLint 0 fouten, build geslaagd, 23 webtests en 455 servertests.

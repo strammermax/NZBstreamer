@@ -75,6 +75,20 @@ public class SpotIndexTests
     }
 
     [Test]
+    public async Task Beginletter_FiltertHoofdletterongevoeligEnOndersteuntOverig()
+    {
+        using var index = new SpotIndex(map);
+        await index.BewaarAsync("g", 1, [Kop("a@s", "Alpha"), Kop("b@s", "album"), Kop("c@s", "2 Fast"), Kop("d@s", "!Bang")], []);
+        Assert.Multiple(() =>
+        {
+            Assert.That(index.Zoek(new SpotZoekVraag(Beginletter: "a")).Totaal, Is.EqualTo(2));
+            Assert.That(index.Zoek(new SpotZoekVraag(Beginletter: "2")).Totaal, Is.EqualTo(1));
+            Assert.That(index.Zoek(new SpotZoekVraag(Beginletter: "#")).Totaal, Is.EqualTo(2));
+            Assert.That(index.Zoek(new SpotZoekVraag(Beginletter: "?" )).Totaal, Is.Zero);
+        });
+    }
+
+    [Test]
     public async Task Dispose_VerwijdertAlleenEigenSpot()
     {
         using var index = new SpotIndex(map);
