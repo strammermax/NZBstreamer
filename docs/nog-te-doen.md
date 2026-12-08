@@ -69,16 +69,16 @@ Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst 
 Bestaat al in `.github/workflows/release.yml` (nog nooit met een versietag geprobeerd): pakket met server en webclient
 voor Linux x64/arm64 en Windows (zip), de plugins als losse ZIP's, en een Docker-image met server en webclient.
 
-- [ ] Docker: server + client (bestaat, nog proberen).
-- [ ] Docker: alleen server.
-- [ ] LXC: server + client, met (optioneel) installatiescript (basis: `deploy/lxc/install.sh`).
-- [ ] Per plugin (eigen versie en release; nu gaan ze samen mee).
-- [ ] Linux: server.
-- [ ] Linux: alleen de webclient, op een andere machine dan de server (webbestanden + webserver die `/api` doorstuurt naar het instelbare serveradres; ook streamen met Range en aanmelden moeten werken).
-- [ ] Windows MSI: keuze uit (1) alles in één exe, of (2) server als service met een tray-programma om te starten en stoppen; plus (3) plugins kiezen, of (4) alleen een client-exe voor een server op een andere pc. Zie `opdrachten/059-msi-en-tray.md`.
+- [ ] Docker: server + client (workflow aanwezig; echte tagrun en doelomgevingstest nodig).
+- [ ] Docker: alleen server (workflow aanwezig; echte tagrun en doelomgevingstest nodig).
+- [ ] LXC: server + client, met (optioneel) installatiescript (script zit in pakketten; echte LXC-test nodig).
+- [ ] Per plugin (losse ZIP's zitten in workflowartefacten/release; eigen versies en releases blijven open).
+- [ ] Linux: server (x64/arm64 workflow aanwezig; echte tagrun en hosttest nodig).
+- [ ] Linux: alleen de webclient, op een andere machine dan de server (archive bestaat; reverse-proxyconfiguratie naar instelbaar serveradres en Range/aanmelden nog afmaken en testen).
+- [ ] Windows MSI: workflow bouwt MSI, maar installatietypen en keuzes (service/tray, plugins, client-only) blijven open. Zie `opdrachten/059-msi-en-tray.md`.
 
 - [ ] Webtests terugbrengen: sinds de nieuwe opmaak heeft `web/` geen tests meer (eerder ruim 140); daarna in `release.ps1`, CI en `release.yml` meenemen.
-- [ ] `release.yml` draait geen tests vóór het uitbrengen (opdracht 061).
+- [x] `release.yml` draait tests en webbuild vóór het uitbrengen; handmatige artefacten verlopen na één dag en tagruns ruimen interne artefacten op. Doelomgeving en echte tagrun blijven te controleren (opdracht 061).
 
 ## Vóór openbaar maken
 
