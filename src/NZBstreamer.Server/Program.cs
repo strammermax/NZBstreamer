@@ -1422,6 +1422,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(DownloadOverzicht))]
 [JsonSerializable(typeof(List<DownloadBestand>))]
 [JsonSerializable(typeof(SpotLijst))]
+[JsonSerializable(typeof(int[]))]
 [JsonSerializable(typeof(SpotAantallen))]
 [JsonSerializable(typeof(SyncStatus))]
 [JsonSerializable(typeof(SpotVolledig))]
