@@ -23,6 +23,19 @@ De server is hier een onderdeel van de app:
 - Controleer ook dat andere websites in de browser de lokale server niet kunnen bedienen (Host- en Origin-controle).
 - Geen adres of poort om in te vullen; starten van de app start alles, sluiten stopt alles.
 
+## Eén gebruiker of meerdere (besluit eigenaar, vervangt het "niet instelbaar" hierboven)
+
+De keuze **Eén gebruiker** / **Meerdere gebruikers** zit in de installatie (keuze 1 en 2) en is later te wijzigen in de
+instellingen:
+
+- **Eén gebruiker** (standaard bij keuze 1): geen aanmelden, geen gebruikersbeheer, alleen op 127.0.0.1.
+- **Meerdere gebruikers** (standaard bij keuze 2): aanmelden en gebruikersbeheer aan; pas dan mag de server vanaf het
+  netwerk bereikbaar zijn.
+- Overschakelen naar meerdere gebruikers vraagt eerst een beheerdersaccount, vóórdat de server op het netwerk luistert.
+- Terugschakelen vraagt een beheerder en een bevestiging, zet de server weer op 127.0.0.1 en bewaart de accounts en hun
+  gegevens.
+- Docker en LXC houden hun huidige gedrag; beschrijf daar het risico van netwerktoegang zonder accounts.
+
 ## Tray-icoon
 
 Menu: **Openen** (standaard, ook bij dubbelklik), **Openen in browser**, **Terminal** (logboek meekijken), **Sluiten**.
