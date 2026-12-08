@@ -1,0 +1,2 @@
+:root { --bs-primary: #4285f4; --bs-primary-rgb: 66,133,244; --bs-success: #188038; --bs-warning: #f9ab00; --bs-danger: #d93025; --bs-link-color: #1967d2; --bs-link-hover-color: #174ea6; }
+[data-bs-theme="dark"] { --bs-primary: #8ab4f8; --bs-primary-rgb: 138,180,248; --bs-success: #81c995; --bs-warning: #fdd663; --bs-danger: #f28b82; }

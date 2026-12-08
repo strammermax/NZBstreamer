@@ -28,6 +28,13 @@ const SettingsDrawer = () => {
 
   const themes = [
     { id: 'default', name: 'Default', gradient: 'linear-gradient(135deg, #FF6A00, #F6A2D5, #4C91BF, #7A8B92, #AB7C9A)' },
+    { id: 'smart-default', name: 'Smart Default', gradient: 'linear-gradient(135deg, #f7f8fc, #8064c8, #4f62a8)' },
+    { id: 'dark-elegance', name: 'Dark Elegance', gradient: 'linear-gradient(135deg, #111827, #292640, #b27aff)' },
+    { id: 'ultra-light', name: 'Ultra Light', gradient: 'linear-gradient(135deg, #fff, #eef2f5, #8b9aaa)' },
+    { id: 'google-skin', name: 'Google Skin', gradient: 'linear-gradient(135deg, #4285f4, #34a853, #fbbc05, #ea4335)' },
+    { id: 'pixel-smash', name: 'PixelSmash', gradient: 'linear-gradient(135deg, #282047, #df4c9e, #40cbe7)' },
+    { id: 'glass', name: 'Glass', gradient: 'linear-gradient(135deg, #d8f6ff, #62bad1, #8595ef)' },
+    { id: 'material-design', name: 'MaterialDesign', gradient: 'linear-gradient(135deg, #1976d2, #00897b, #ffb300)' },
     {
       id: 'nebula',
       name: 'Nebula',

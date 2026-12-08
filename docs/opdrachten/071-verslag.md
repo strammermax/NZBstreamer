@@ -57,3 +57,7 @@ De ruimte tussen het afspeelicoon en NZBstreamer is vergroot van `gap-2` naar `g
 ## Eerste-keer-wizard
 
 De wizard heeft een eigen kaart, merkregel, stapvoortgang en een subtiele bewegende kleurachtergrond. De animatie respecteert `prefers-reduced-motion`; de zeven wizardstappen en opslagacties zijn intact. ESLint en `npm run build` slagen.
+
+## 11. Thema's
+
+Zeven eigen kleurvarianten toegevoegd met de gevraagde namen: Smart Default, Dark Elegance, Ultra Light, Google Skin, PixelSmash, Glass en MaterialDesign. De bestanden bevatten alleen kleine project-eigen CSS-kleuroverrides; er is geen SmartAdmin-template gekopieerd. ESLint en `npm run build` slagen.
