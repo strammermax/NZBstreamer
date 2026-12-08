@@ -26,6 +26,18 @@ if (args.Contains("--wizard", StringComparer.OrdinalIgnoreCase))
     return;
 }
 
+var vroegeDataIndex = Array.FindIndex(args, a => a.Equals("--Data", StringComparison.OrdinalIgnoreCase));
+var vroegeDataMap = vroegeDataIndex >= 0 && vroegeDataIndex + 1 < args.Length ? args[vroegeDataIndex + 1]
+    : args.FirstOrDefault(a => a.StartsWith("--Data=", StringComparison.OrdinalIgnoreCase))?.Split('=', 2)[1]
+        ?? Environment.GetEnvironmentVariable("Data") ?? Path.Combine(AppContext.BaseDirectory, "data");
+var urlsOpgegeven = args.Any(a => a.Equals("--urls", StringComparison.OrdinalIgnoreCase) || a.StartsWith("--urls=", StringComparison.OrdinalIgnoreCase))
+    || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS"));
+if (!urlsOpgegeven && Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService())
+{
+    var modusPad = Path.Combine(vroegeDataMap, "gebruikers-modus.txt");
+    var meerdereGebruikers = File.Exists(modusPad) && File.ReadAllText(modusPad).Trim().Equals("meerdere", StringComparison.OrdinalIgnoreCase);
+    args = [.. args, "--urls", meerdereGebruikers ? "http://0.0.0.0:8100" : "http://127.0.0.1:8100"];
+}
 var builder = WebApplication.CreateSlimBuilder(args);
 builder.Host.UseWindowsService(options => options.ServiceName = "NZBstreamer");
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(0, ServerJson.Default));

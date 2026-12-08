@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
@@ -105,9 +107,11 @@ public sealed class GebruikersOpslag
             cmd.ExecuteNonQuery();
             cmd.CommandText = "SELECT EXISTS(SELECT 1 FROM gebruikers)";
             var heeftGebruikers = Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture) != 0;
-            accountsAan = File.Exists(modusPad)
-                ? File.ReadAllText(modusPad).Trim() switch { "meerdere" => true, "een" => false, _ => heeftGebruikers }
-                : heeftGebruikers;
+            // Een MSI-keuze voor meerdere gebruikers bepaalt de eerste setup, maar zet het aanmelden pas
+            // aan nadat het eerste beheerdersaccount bestaat.
+            accountsAan = heeftGebruikers && (File.Exists(modusPad)
+                ? File.ReadAllText(modusPad).Trim() switch { "meerdere" => true, "een" => false, _ => true }
+                : true);
             if (!heeftGebruikers) MaakInstelcodeAlsOntbreekt();
             else VerwijderInstelcode();
         }
@@ -138,6 +142,12 @@ public sealed class GebruikersOpslag
         var tijdelijk = modusPad + ".nieuw";
         File.WriteAllText(tijdelijk, aan ? "meerdere" : "een");
         File.Move(tijdelijk, modusPad, overwrite: true);
+        if (OperatingSystem.IsWindows() && Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService())
+        {
+            var acl = new FileInfo(modusPad).GetAccessControl();
+            acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-32-545"), FileSystemRights.Read, AccessControlType.Allow));
+            new FileInfo(modusPad).SetAccessControl(acl);
+        }
         BeveiligBestand(modusPad);
     }
 

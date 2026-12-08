@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using System.Text.RegularExpressions;
+using System.Security.AccessControl;
+using System.Security.Principal;
 
 namespace NZBstreamer.Server;
 
@@ -12,14 +14,19 @@ public sealed record VerbruikPagina(long Totaal, IReadOnlyList<VerbruikRegel> It
 public sealed class VerbruikOpslag : NZBstreamer.Core.Nntp.IUsenetVerbruik, IDisposable
 {
     private readonly string cs;
+    private readonly string logboekCs;
     private readonly ConcurrentDictionary<string, long> bytes = new();
     private int disposed;
     public VerbruikOpslag(string data)
     {
         Directory.CreateDirectory(data);
         cs = new SqliteConnectionStringBuilder { DataSource = Path.Combine(data, "verbruik.db"), Pooling = false }.ToString();
+        logboekCs = new SqliteConnectionStringBuilder { DataSource = Path.Combine(data, "logboek.db"), Pooling = false }.ToString();
         using var c = Open(); using var q = c.CreateCommand();
         q.CommandText = "CREATE TABLE IF NOT EXISTS usenet(dag TEXT PRIMARY KEY,bytes INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS serve(id INTEGER PRIMARY KEY,begin_ms INTEGER NOT NULL,eind_ms INTEGER NOT NULL,soort TEXT NOT NULL,nzb_id TEXT NOT NULL,titel TEXT NOT NULL,gebruiker TEXT NOT NULL,bytes INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS serve_eind ON serve(eind_ms DESC); CREATE TABLE IF NOT EXISTS log(id INTEGER PRIMARY KEY,tijd INTEGER NOT NULL,niveau TEXT NOT NULL,bron TEXT NOT NULL,tekst TEXT NOT NULL);"; q.ExecuteNonQuery();
+        using var logboek = new SqliteConnection(logboekCs); logboek.Open(); using var init = logboek.CreateCommand();
+        init.CommandText = "CREATE TABLE IF NOT EXISTS log(id INTEGER PRIMARY KEY,tijd INTEGER NOT NULL,niveau TEXT NOT NULL,bron TEXT NOT NULL,tekst TEXT NOT NULL);"; init.ExecuteNonQuery();
+        GeefTerminalLeesrecht();
     }
     private SqliteConnection Open() { var c = new SqliteConnection(cs); c.Open(); return c; }
     public void BytesOntvangen(long aantal) => BytesOntvangen(aantal, DateOnly.FromDateTime(DateTime.Now));
@@ -40,7 +47,41 @@ public sealed class VerbruikOpslag : NZBstreamer.Core.Nntp.IUsenetVerbruik, IDis
         q.Parameters.AddWithValue("$e", eind); q.Parameters.AddWithValue("$b", aantal); q.Parameters.AddWithValue("$g", gebruiker); q.Parameters.AddWithValue("$n", id); q.Parameters.AddWithValue("$s", soort); q.Parameters.AddWithValue("$gr", eind - 30 * 60_000L);
         if (Convert.ToInt64(q.ExecuteScalar()) == 0) { q.CommandText = "INSERT INTO serve(begin_ms,eind_ms,soort,nzb_id,titel,gebruiker,bytes) VALUES($bgn,$e,$s,$n,$t,$g,$b)"; q.Parameters.AddWithValue("$bgn", begin); q.Parameters.AddWithValue("$t", titel); q.ExecuteNonQuery(); }
     }
-    public void Log(string niveau, string bron, string tekst) { using var c = Open(); using var q = c.CreateCommand(); q.CommandText = "INSERT INTO log(tijd,niveau,bron,tekst) VALUES($t,$n,$b,$x)"; q.Parameters.AddWithValue("$t", DateTimeOffset.Now.ToUnixTimeMilliseconds()); q.Parameters.AddWithValue("$n", niveau); q.Parameters.AddWithValue("$b", bron); q.Parameters.AddWithValue("$x", tekst); q.ExecuteNonQuery(); }
+    public void Log(string niveau, string bron, string tekst)
+    {
+        var tijd = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+        using (var c = Open()) using (var q = c.CreateCommand())
+        {
+            q.CommandText = "INSERT INTO log(tijd,niveau,bron,tekst) VALUES($t,$n,$b,$x)";
+            q.Parameters.AddWithValue("$t", tijd); q.Parameters.AddWithValue("$n", niveau); q.Parameters.AddWithValue("$b", bron); q.Parameters.AddWithValue("$x", tekst); q.ExecuteNonQuery();
+        }
+        try
+        {
+            using var c = new SqliteConnection(logboekCs); c.Open(); using var q = c.CreateCommand();
+            q.CommandText = "INSERT INTO log(tijd,niveau,bron,tekst) VALUES($t,$n,$b,$x)";
+            q.Parameters.AddWithValue("$t", tijd); q.Parameters.AddWithValue("$n", niveau); q.Parameters.AddWithValue("$b", bron); q.Parameters.AddWithValue("$x", tekst); q.ExecuteNonQuery();
+            GeefTerminalLeesrecht();
+        }
+        catch (Exception e) when (e is SqliteException or IOException or UnauthorizedAccessException) { }
+    }
+
+    private void GeefTerminalLeesrecht()
+    {
+        if (!OperatingSystem.IsWindows() || !Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService()) return;
+        var database = new SqliteConnectionStringBuilder(logboekCs).DataSource;
+        var gebruikers = new SecurityIdentifier("S-1-5-32-545");
+        foreach (var pad in new[] { database, database + "-wal", database + "-shm" })
+        {
+            if (!File.Exists(pad)) continue;
+            try
+            {
+                var acl = new FileInfo(pad).GetAccessControl();
+                acl.AddAccessRule(new FileSystemAccessRule(gebruikers, FileSystemRights.Read, AccessControlType.Allow));
+                new FileInfo(pad).SetAccessControl(acl);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+        }
+    }
     public IReadOnlyList<VerbruikTotaal> Totalen(string per)
     {
         var now = DateTime.Now; var periods = per switch { "week" => Enumerable.Range(0,12).Select(i => now.Date.AddDays(-((int)now.DayOfWeek + 6)%7 - i*7)).Reverse().ToArray(), "maand" => Enumerable.Range(0,12).Select(i => new DateTime(now.Year,now.Month,1).AddMonths(-i)).Reverse().ToArray(), _ => Enumerable.Range(0,30).Select(i => now.Date.AddDays(-29+i)).ToArray() };
@@ -80,7 +121,7 @@ public sealed class PersistentLoggerProvider(VerbruikOpslag opslag) : ILoggerPro
     public void Dispose() { }
     private sealed class PersistentLogger(VerbruikOpslag opslag,string category) : ILogger
     {
-        private static readonly Regex geheim = new(@"(?i)(apikey|api[_-]?key|sleutel|token|password|wachtwoord)(\s*[=:]\s*)[^&\s,;]+|Bearer\s+[A-Za-z0-9._~+/-]+=*", RegexOptions.Compiled);
+        private static readonly Regex geheim = new(@"(?i)(apikey|api[_-]?key|sleutel|token|password|wachtwoord|installatiecode|setupcode)(\s*[=:]\s*)[^&\s,;]+|Bearer\s+[A-Za-z0-9._~+/-]+=*", RegexOptions.Compiled);
         public IDisposable? BeginScope<TState>(TState state) where TState:notnull => null;
         public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Information
             && !category.StartsWith("Microsoft.AspNetCore.Hosting.Diagnostics")

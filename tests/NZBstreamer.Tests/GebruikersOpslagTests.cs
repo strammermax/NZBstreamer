@@ -11,6 +11,23 @@ namespace NZBstreamer.Tests;
 public sealed class GebruikersOpslagTests
 {
     [Test]
+    public void MeerdereGebruikersmodusVraagtEerstEenLokaalBeheerdersaccount()
+    {
+        var map = Directory.CreateTempSubdirectory("nzbstreamer-setup-account-mode-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(map, "gebruikers-modus.txt"), "meerdere");
+            var opslag = new GebruikersOpslag(map);
+            Assert.That(opslag.AccountsAan, Is.False);
+            var eerste = opslag.EersteGebruiker("beheer", "een-lang-wachtwoord", IPAddress.Loopback, null, [], new ReleaseVoorkeur());
+            Assert.That(eerste.Gebruiker?.Rol, Is.EqualTo("beheerder"));
+            Assert.That(opslag.AccountsAan, Is.True);
+            Assert.That(new GebruikersOpslag(map).AccountsAan, Is.True);
+        }
+        finally { if (Directory.Exists(map)) Directory.Delete(map, recursive: true); }
+    }
+
+    [Test]
     public async Task SteamSleutelsZijnPerGebruikerEnGeheim()
     {
         var map = Directory.CreateTempSubdirectory("nzbstreamer-steam-user-key-").FullName;

@@ -26,17 +26,27 @@ $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $stage = Join-Path $tempRoot ('nzbstreamer-msi-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null
 try {
-    Get-ChildItem -LiteralPath $source -Recurse -File | Where-Object { $_.Extension -notin '.pdb', '.dbg' } | ForEach-Object {
+    $payload = Join-Path $stage 'payload'
+    New-Item -ItemType Directory -Path $payload | Out-Null
+    Get-ChildItem -LiteralPath $source -Recurse -File | Where-Object { $_.Extension -notin '.pdb', '.dbg' -and $_.Name -ne 'nzbstreamer-server.exe' } | ForEach-Object {
         $relative = [IO.Path]::GetRelativePath($source, $_.FullName)
-        $target = Join-Path $stage $relative
+        $target = Join-Path $payload $relative
         New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
         Copy-Item -LiteralPath $_.FullName -Destination $target
     }
+    $serverExe = Join-Path $stage 'nzbstreamer-server.exe'
+    Copy-Item -LiteralPath (Join-Path $source 'nzbstreamer-server.exe') -Destination $serverExe
+    $serviceExe = Join-Path $stage 'nzbstreamer-service.exe'
+    Copy-Item -LiteralPath $serverExe -Destination $serviceExe
     New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
     $wxs = Join-Path $PSScriptRoot 'installer.wxs'
     & (Join-Path $PSScriptRoot 'genereer-icoon.ps1')
     $icon = Join-Path $PSScriptRoot 'icoon.ico'
-    & $wix.Source build -arch x64 -d "PublishDir=$stage" -d "IconPath=$icon" -d "Version=$productVersion" $wxs -o $destination
+    $actionsProject = Join-Path $PSScriptRoot '..\NZBstreamer.Setup.Actions\NZBstreamer.Setup.Actions.csproj'
+    & dotnet build $actionsProject -c Release
+    if ($LASTEXITCODE -ne 0) { throw 'De C#-installatieacties konden niet worden gebouwd.' }
+    $actions = Join-Path (Split-Path $actionsProject -Parent) 'bin\Release\net48\NZBstreamer.Setup.Actions.CA.dll'
+    & $wix.Source build -arch x64 -ext WixToolset.UI.wixext -d "PublishDir=$payload" -d "ServerPath=$serverExe" -d "ServiceServerPath=$serviceExe" -d "ActionsPath=$actions" -d "IconPath=$icon" -d "Version=$productVersion" $wxs -o $destination
     if ($LASTEXITCODE -ne 0) { throw "WiX bouwen is mislukt (exitcode $LASTEXITCODE)." }
 } finally {
     $resolvedStage = [IO.Path]::GetFullPath($stage)

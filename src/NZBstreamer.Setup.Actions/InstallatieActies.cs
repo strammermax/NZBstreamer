@@ -1,0 +1,169 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Runtime.InteropServices;
+using System.Diagnostics;
+using WixToolset.Dtf.WindowsInstaller;
+
+namespace NZBstreamer.Setup.Actions;
+
+public static class InstallatieActies
+{
+    [CustomAction]
+    public static ActionResult SetAccountModeDefault(Session session)
+    {
+        session["ACCOUNTMODE"] = session["INSTALLMODE"] == "Service" ? "Meerdere" : "Een";
+        return ActionResult.Success;
+    }
+
+    [CustomAction]
+    public static ActionResult SetKeuzesData(Session session)
+    {
+        try
+        {
+            var plugins = new[]
+            {
+                "PLUGIN_BOEKENLEZER", "PLUGIN_EMBY", "PLUGIN_JELLYFIN", "PLUGIN_KODI", "PLUGIN_MUZIEK",
+                "PLUGIN_ONDERTITELS", "PLUGIN_PLEX", "PLUGIN_SABNZBD", "PLUGIN_WENSENLIJST", "PLUGIN_TRAILER"
+            };
+            var mask = new string(plugins.Select(p => session[p] == "1" ? '1' : '0').ToArray());
+            session["BewaarKeuzes"] = $"D={session["CommonAppDataFolder"]}NZBstreamer\\data;I={session["INSTALLFOLDER"]};M={session["INSTALLMODE"]};A={session["ACCOUNTMODE"]};P={mask}";
+            return ActionResult.Success;
+        }
+        catch (Exception e)
+        {
+            session.Log("Installatiekeuzes konden niet worden voorbereid: " + e.Message);
+            return ActionResult.Failure;
+        }
+    }
+
+    [CustomAction]
+    public static ActionResult OpenApp(Session session)
+    {
+        try
+        {
+            var executable = Path.Combine(session["INSTALLFOLDER"], "nzbstreamer.exe");
+            var mode = session["INSTALLMODE"];
+            var argumenten = mode == "ClientOnly" ? "--ClientOnly" : mode == "Service" ? "--ServiceTray" : string.Empty;
+            Process.Start(new ProcessStartInfo(executable, argumenten) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(executable)! });
+            return ActionResult.Success;
+        }
+        catch (Exception e)
+        {
+            session.Log("NZBstreamer kon na de installatie niet automatisch worden gestart: " + e.Message);
+            return ActionResult.Success;
+        }
+    }
+
+    [CustomAction]
+    public static ActionResult BewaarKeuzes(Session session)
+    {
+        try
+        {
+            var dataMap = session.CustomActionData["D"];
+            var installMap = session.CustomActionData["I"];
+            var service = session.CustomActionData["M"] == "Service";
+            var accountMode = session.CustomActionData["A"] == "Meerdere" ? "meerdere" : "een";
+            if (service)
+            {
+                Directory.CreateDirectory(dataMap);
+                // Existing user data and a mode changed later through settings always take precedence.
+                var modePad = Path.Combine(dataMap, "gebruikers-modus.txt");
+                if (!File.Exists(modePad) && !File.Exists(Path.Combine(dataMap, "gebruikers.db")) && !File.Exists(Path.Combine(dataMap, "settings.json")))
+                    File.WriteAllText(modePad, accountMode);
+                BeperkDataMap(dataMap);
+                GeefLeesrechtOpModusBestand(modePad);
+            }
+            VerwijderNietGekozenPlugins(installMap, session.CustomActionData);
+            if (service) BeperkServiceToegang("NZBstreamer");
+            session.Log("NZBstreamer installatiekeuzes zijn opgeslagen; bestaande instellingen blijven behouden.");
+            return ActionResult.Success;
+        }
+        catch (Exception e)
+        {
+            session.Log("NZBstreamer installatiekeuzes konden niet worden toegepast: " + e.Message);
+            return ActionResult.Failure;
+        }
+    }
+
+    private static void BeperkDataMap(string map)
+    {
+        var acl = new DirectorySecurity();
+        acl.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        var overerving = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+        acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-18"), FileSystemRights.FullControl, overerving, PropagationFlags.None, AccessControlType.Allow));
+        acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-32-544"), FileSystemRights.FullControl, overerving, PropagationFlags.None, AccessControlType.Allow));
+        acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-19"), FileSystemRights.Modify, overerving, PropagationFlags.None, AccessControlType.Allow));
+        acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-32-545"), FileSystemRights.Traverse | FileSystemRights.ReadAttributes, AccessControlType.Allow));
+        Directory.SetAccessControl(map, acl);
+    }
+
+    private static void GeefLeesrechtOpModusBestand(string path)
+    {
+        if (!File.Exists(path)) return;
+        var acl = File.GetAccessControl(path);
+        acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier("S-1-5-32-545"), FileSystemRights.Read, AccessControlType.Allow));
+        File.SetAccessControl(path, acl);
+    }
+
+    private static void VerwijderNietGekozenPlugins(string installMap, CustomActionData keuzes)
+    {
+        var map = Path.Combine(installMap, "plugins");
+        if (!Directory.Exists(map)) return;
+        var keuzesPerPlugin = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["boekenlezer"] = 0,
+            ["embystreamer"] = 1,
+            ["jellystreamer"] = 2,
+            ["kodistreamer"] = 3,
+            ["muziek"] = 4,
+            ["ondertitels"] = 5,
+            ["plexstreamer"] = 6,
+            ["sabnzbd"] = 7,
+            ["wensenlijst"] = 8,
+            ["trailer"] = 9
+        };
+        foreach (var zip in Directory.EnumerateFiles(map, "plugin-*.zip"))
+        {
+            var id = Path.GetFileName(zip).Split('-').Skip(1).FirstOrDefault();
+            if (id is null || !keuzesPerPlugin.TryGetValue(id, out var index)) continue;
+            var mask = keuzes["P"];
+            if (mask.Length <= index || mask[index] != '1') File.Delete(zip);
+        }
+    }
+
+    private static void BeperkServiceToegang(string naam)
+    {
+        using var manager = OpenSCManager(null, null, 0x0001);
+        if (manager.IsInvalid) throw new InvalidOperationException("Servicebeheer kan niet worden geopend.", Marshal.GetExceptionForHR(Marshal.GetHRForLastWin32Error()));
+        using var service = OpenService(manager, naam, 0x00020000 | 0x00040000);
+        if (service.IsInvalid) throw new InvalidOperationException("De NZBstreamer-service is niet gevonden.", Marshal.GetExceptionForHR(Marshal.GetHRForLastWin32Error()));
+        const string descriptor = "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCLCSWRPWPDTLOCRRC;;;BA)(A;;CCLCSWRPWPDTLOCRRC;;;BU)";
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptor(descriptor, 1, out var securityDescriptor, out _))
+            throw new InvalidOperationException("De servicebeveiliging kon niet worden samengesteld.", Marshal.GetExceptionForHR(Marshal.GetHRForLastWin32Error()));
+        try
+        {
+            if (!SetServiceObjectSecurity(service, 0x00000004, securityDescriptor))
+                throw new InvalidOperationException("Standaardgebruikers kunnen de service niet bedienen.", Marshal.GetExceptionForHR(Marshal.GetHRForLastWin32Error()));
+        }
+        finally { LocalFree(securityDescriptor); }
+    }
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeServiceHandle OpenSCManager(string? machineName, string? databaseName, uint desiredAccess);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeServiceHandle OpenService(SafeServiceHandle manager, string serviceName, uint desiredAccess);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool SetServiceObjectSecurity(SafeServiceHandle service, uint securityInformation, IntPtr descriptor);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool ConvertStringSecurityDescriptorToSecurityDescriptor(string descriptor, uint revision, out IntPtr securityDescriptor, out uint size);
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr LocalFree(IntPtr memory);
+
+    private sealed class SafeServiceHandle : Microsoft.Win32.SafeHandles.SafeHandleZeroOrMinusOneIsInvalid
+    {
+        private SafeServiceHandle() : base(true) { }
+        protected override bool ReleaseHandle() => CloseServiceHandle(handle);
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool CloseServiceHandle(IntPtr handle);
+    }
+}

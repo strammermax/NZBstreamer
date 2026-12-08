@@ -70,6 +70,21 @@ public sealed class VerbruikTests
     }
 
     [Test]
+    public void TerminalLogboekIsGescheidenVanVerbruiksdatabaseEnMaskeertInstallatiecode()
+    {
+        using var v = new VerbruikOpslag(map); using var provider = new PersistentLoggerProvider(v);
+        provider.CreateLogger("setup").LogWarning("Eenmalige installatiecode: code-die-niet-mag-lekken");
+        var dbPad = Path.Combine(map, "logboek.db");
+        Assert.That(File.Exists(dbPad), Is.True);
+        using var db = new Microsoft.Data.Sqlite.SqliteConnection(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = dbPad, Mode = Microsoft.Data.Sqlite.SqliteOpenMode.ReadOnly }.ToString());
+        db.Open(); using var query = db.CreateCommand(); query.CommandText = "SELECT tekst FROM log";
+        var tekst = (string)query.ExecuteScalar()!;
+        Assert.That(tekst, Does.Contain("gemaskeerd"));
+        Assert.That(tekst, Does.Not.Contain("code-die-niet-mag-lekken"));
+        Assert.That(v.Logs("Warning", null, 10), Has.Count.EqualTo(1));
+    }
+
+    [Test]
     public void ResponseTeller_NeemtAlleenSuccesvolGeschrevenBytesMee()
     {
         using var teller = new TelResponseStream(new EenKeerSchrijvendStream());

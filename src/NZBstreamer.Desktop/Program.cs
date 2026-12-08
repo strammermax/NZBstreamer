@@ -10,6 +10,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Text.Json;
+using Microsoft.Data.Sqlite;
 using Microsoft.Win32;
 using System.Runtime.InteropServices;
 using NZBstreamer.Core.Instellingen;
@@ -23,6 +24,11 @@ internal static class Program
     private static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+        if (args.Contains("--ServiceTray", StringComparer.OrdinalIgnoreCase))
+        {
+            Application.Run(new ServiceTrayContext());
+            return;
+        }
         if (args.Contains("--ClientOnly", StringComparer.OrdinalIgnoreCase))
         {
             ClientModus.Start(args);
@@ -34,6 +40,8 @@ internal static class Program
         if (string.IsNullOrWhiteSpace(dataMap))
             dataMap = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NZBstreamer", "data");
         else dataMap = Path.GetFullPath(dataMap);
+        Directory.CreateDirectory(dataMap);
+        InitialiseerGebruikersmodus(dataMap);
 
         var sid = WindowsIdentity.GetCurrent().User?.Value ?? Environment.UserName;
         var mapHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(dataMap.ToUpperInvariant())))[..16];
@@ -74,6 +82,18 @@ internal static class Program
             await Task.Delay(500);
         }
         MessageBox.Show("NZBstreamer is al gestart, maar de webpagina antwoordt nog niet.", "NZBstreamer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    internal static void InitialiseerGebruikersmodus(string dataMap)
+    {
+        var modusPad = Path.Combine(dataMap, "gebruikers-modus.txt");
+        if (File.Exists(modusPad) || File.Exists(Path.Combine(dataMap, "gebruikers.db")) || File.Exists(Path.Combine(dataMap, "settings.json"))) return;
+        try
+        {
+            var modus = Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\Software\NZBstreamer", "AccountMode", "Een") as string;
+            File.WriteAllText(modusPad, string.Equals(modus, "Meerdere", StringComparison.OrdinalIgnoreCase) ? "meerdere" : "een");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
     }
 }
 
@@ -193,6 +213,190 @@ internal sealed class ClientTrayContext : ApplicationContext
     }
 }
 
+internal sealed class ServiceTrayContext : ApplicationContext
+{
+    private const string ServiceNaam = "NZBstreamer";
+    private const string ServerAdres = "http://127.0.0.1:8100";
+    private readonly string dataMap = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "NZBstreamer", "data");
+    private readonly NotifyIcon icoon;
+    private readonly ToolStripMenuItem status;
+    private readonly ToolStripMenuItem starten;
+    private readonly ToolStripMenuItem stoppen;
+    private readonly ToolStripMenuItem herstarten;
+    private readonly System.Windows.Forms.Timer timer;
+    private ServiceLogboekVenster? terminal;
+    private bool statusLezen;
+    private bool sluiten;
+    private string? gebruikersModus;
+
+    public ServiceTrayContext()
+    {
+        var menu = new ContextMenuStrip();
+        menu.Items.Add(new ToolStripMenuItem("Openen", null, (_, _) => Openen()) { Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold) });
+        menu.Items.Add(new ToolStripMenuItem("Terminal", null, (_, _) => OpenTerminal()));
+        menu.Items.Add(new ToolStripSeparator());
+        status = new ToolStripMenuItem("Serverstatus: controleren…") { Enabled = false };
+        menu.Items.Add(status);
+        starten = new ToolStripMenuItem("Server starten", null, async (_, _) => await BedienServiceAsync("start"));
+        stoppen = new ToolStripMenuItem("Server stoppen", null, async (_, _) => await BedienServiceAsync("stop"));
+        herstarten = new ToolStripMenuItem("Server herstarten", null, async (_, _) => await HerstartServiceAsync());
+        menu.Items.Add(starten); menu.Items.Add(stoppen); menu.Items.Add(herstarten);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripMenuItem("Sluiten", null, (_, _) => ExitThread()));
+        icoon = new NotifyIcon
+        {
+            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application,
+            Text = "NZBstreamer-service",
+            ContextMenuStrip = menu,
+            Visible = true
+        };
+        icoon.DoubleClick += (_, _) => Openen();
+        gebruikersModus = LeesGebruikersmodus();
+        timer = new System.Windows.Forms.Timer { Interval = 3000 };
+        timer.Tick += async (_, _) =>
+        {
+            await ControleerGebruikersmodusAsync();
+            await VernieuwStatusAsync();
+        };
+        timer.Start();
+        _ = VernieuwStatusAsync();
+        Openen();
+    }
+
+    private void Openen()
+    {
+        try { Process.Start(new ProcessStartInfo(ServerAdres) { UseShellExecute = true }); }
+        catch (System.ComponentModel.Win32Exception e)
+        { MessageBox.Show($"De serverpagina kon niet worden geopend: {e.Message}", "NZBstreamer", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+    }
+
+    private void OpenTerminal()
+    {
+        if (terminal is null || terminal.IsDisposed) terminal = new ServiceLogboekVenster(Path.Combine(dataMap, "verbruik.db"));
+        terminal.Show(); terminal.WindowState = FormWindowState.Normal; terminal.BringToFront(); terminal.Activate();
+    }
+
+    private async Task BedienServiceAsync(string actie)
+    {
+        try
+        {
+            var (code, uitvoer) = await VoerScUitAsync(actie);
+            if (code != 0 && !(actie == "stop" && uitvoer.Contains("1062", StringComparison.Ordinal)))
+                MessageBox.Show($"De serveractie is mislukt: {uitvoer.Trim()}", "NZBstreamer", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            await VernieuwStatusAsync();
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException or TimeoutException or System.ComponentModel.Win32Exception)
+        { MessageBox.Show($"De server kon niet worden bediend: {e.Message}", "NZBstreamer", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+    }
+
+    private async Task VernieuwStatusAsync()
+    {
+        if (statusLezen || sluiten) return;
+        statusLezen = true;
+        try
+        {
+            var (code, uitvoer) = await VoerScUitAsync("query");
+            var draait = code == 0 && Regex.IsMatch(uitvoer, @"STATE\s*:\s*4(?:\s|$)", RegexOptions.IgnoreCase);
+            status.Text = draait ? "Serverstatus: draait" : "Serverstatus: gestopt";
+            icoon.Text = draait ? "NZBstreamer-service draait" : "NZBstreamer-service gestopt";
+            starten.Enabled = !draait;
+            stoppen.Enabled = draait;
+            herstarten.Enabled = draait;
+        }
+        catch { status.Text = "Serverstatus: onbekend"; icoon.Text = "NZBstreamer-service"; }
+        finally { statusLezen = false; }
+    }
+
+    private async Task ControleerGebruikersmodusAsync()
+    {
+        var modus = LeesGebruikersmodus();
+        if (modus is null || gebruikersModus is null || string.Equals(modus, gebruikersModus, StringComparison.OrdinalIgnoreCase)) return;
+        gebruikersModus = modus;
+        icoon.BalloonTipTitle = "NZBstreamer wordt herstart";
+        icoon.BalloonTipText = "De gebruikersmodus is gewijzigd; de server wordt opnieuw gestart om de netwerktoegang bij te werken.";
+        icoon.ShowBalloonTip(7000);
+        await HerstartServiceAsync();
+    }
+
+    private async Task HerstartServiceAsync()
+    {
+        await BedienServiceAsync("stop");
+        for (var poging = 0; poging < 20; poging++)
+        {
+            var (_, statusText) = await VoerScUitAsync("query");
+            if (Regex.IsMatch(statusText, @"STATE\s*:\s*1(?:\s|$)", RegexOptions.IgnoreCase)) break;
+            await Task.Delay(500);
+        }
+        await BedienServiceAsync("start");
+    }
+
+    private string? LeesGebruikersmodus()
+    {
+        try { return File.ReadAllText(Path.Combine(dataMap, "gebruikers-modus.txt")).Trim(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private static async Task<(int ExitCode, string Output)> VoerScUitAsync(string actie)
+    {
+        var resultaat = await Task.Run(() =>
+        {
+            using var proces = new Process
+            {
+                StartInfo = new ProcessStartInfo("sc.exe", $"{actie} {ServiceNaam}")
+                {
+                    UseShellExecute = false, CreateNoWindow = true,
+                    RedirectStandardOutput = true, RedirectStandardError = true
+                }
+            };
+            proces.Start();
+            var uitvoer = proces.StandardOutput.ReadToEnd() + proces.StandardError.ReadToEnd();
+            if (!proces.WaitForExit(5000)) { proces.Kill(entireProcessTree: true); throw new TimeoutException("Windows heeft niet op de serviceopdracht geantwoord."); }
+            return (proces.ExitCode, uitvoer);
+        });
+        return resultaat;
+    }
+
+    protected override void ExitThreadCore()
+    {
+        sluiten = true;
+        timer.Stop(); timer.Dispose();
+        terminal?.Dispose();
+        icoon.Visible = false; icoon.Dispose();
+        base.ExitThreadCore();
+    }
+}
+
+internal sealed class ServiceLogboekVenster : Form
+{
+    private readonly string databasePad;
+    private readonly TextBox inhoud = new() { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Font = new Font(FontFamily.GenericMonospace, 9) };
+
+    public ServiceLogboekVenster(string databasePad)
+    {
+        this.databasePad = databasePad;
+        Text = "NZBstreamer - Terminal"; Width = 900; Height = 560; StartPosition = FormStartPosition.CenterScreen;
+        var verversen = new Button { Text = "Verversen", Dock = DockStyle.Top, Height = 32 };
+        verversen.Click += (_, _) => LaadLogboek();
+        Controls.Add(inhoud); Controls.Add(verversen);
+        LaadLogboek();
+    }
+
+    private void LaadLogboek()
+    {
+        try
+        {
+            using var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = databasePad, Mode = SqliteOpenMode.ReadOnly }.ToString());
+            db.Open(); using var query = db.CreateCommand();
+            query.CommandText = "SELECT datetime(tijd / 1000, 'unixepoch', 'localtime'), niveau, bron, tekst FROM log ORDER BY id DESC LIMIT 300";
+            using var reader = query.ExecuteReader(); var regels = new List<string>();
+            while (reader.Read()) regels.Add($"{reader.GetString(0)} [{reader.GetString(1)}] {reader.GetString(2)}: {reader.GetString(3)}");
+            regels.Reverse(); inhoud.Text = regels.Count == 0 ? "Er staan nog geen logregels." : string.Join(Environment.NewLine, regels);
+        }
+        catch (Exception e) when (e is SqliteException or IOException or UnauthorizedAccessException)
+        { inhoud.Text = $"Het logboek is nog niet beschikbaar: {e.Message}"; }
+    }
+}
+
 internal sealed class TrayContext : ApplicationContext
 {
     private readonly NotifyIcon icoon;
@@ -209,6 +413,8 @@ internal sealed class TrayContext : ApplicationContext
     public TrayContext(string dataMap)
     {
         this.dataMap = dataMap;
+        Directory.CreateDirectory(dataMap);
+        Program.InitialiseerGebruikersmodus(dataMap);
         var menu = new ContextMenuStrip();
         openen = new ToolStripMenuItem("Openen", null, (_, _) => OpenBrowser()) { Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold) };
         menu.Items.Add(openen);
@@ -223,7 +429,7 @@ internal sealed class TrayContext : ApplicationContext
 
         icoon = new NotifyIcon
         {
-            Icon = SystemIcons.Application,
+            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application,
             Text = "NZBstreamer start op…",
             ContextMenuStrip = menu,
             Visible = true
@@ -253,9 +459,12 @@ internal sealed class TrayContext : ApplicationContext
         };
         info.ArgumentList.Add("--urls");
         var poort = KiesPoort();
-        Directory.CreateDirectory(dataMap);
         File.WriteAllText(Path.Combine(dataMap, "desktop-port.txt"), poort.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        info.ArgumentList.Add($"http://127.0.0.1:{poort}");
+        var browserAdres = $"http://127.0.0.1:{poort}";
+        var bindAdres = File.Exists(Path.Combine(dataMap, "gebruikers-modus.txt"))
+            && File.ReadAllText(Path.Combine(dataMap, "gebruikers-modus.txt")).Trim().Equals("meerdere", StringComparison.OrdinalIgnoreCase)
+            ? $"http://0.0.0.0:{poort}" : browserAdres;
+        info.ArgumentList.Add(bindAdres);
         info.ArgumentList.Add("--Data");
         info.ArgumentList.Add(dataMap);
         info.ArgumentList.Add("--Logging:LogLevel:Microsoft.AspNetCore");
@@ -276,7 +485,7 @@ internal sealed class TrayContext : ApplicationContext
             server.BeginOutputReadLine();
             server.BeginErrorReadLine();
             logboek.VoegToe("Server gestart zonder consolevenster.");
-            _ = WachtOpServerAsync(info.ArgumentList[1]);
+            _ = WachtOpServerAsync(browserAdres);
         }
         catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
