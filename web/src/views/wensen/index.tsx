@@ -9,6 +9,7 @@ import Treffers, { WENSEN, wensToevoegen } from './Treffers'
 import TmdbSleutel from './TmdbSleutel'
 
 type Wens = { id: number; titel: string; jaar: number | null; soort: 'film' | 'serie'; tmdbId: number | null; poster: string | null; minResolutie: number | null; status: 'gezocht' | 'gevonden'; spot: string | null; toegevoegd: string }
+type Automatisch = { aan: boolean; minimumResolutie: number | null }
 
 const WensenPagina = () => {
   const cache = useQueryClient()
@@ -17,6 +18,7 @@ const WensenPagina = () => {
   const [soort, setSoort] = useState('')
   const [fout, setFout] = useState('')
   const q = useQuery({ queryKey: ['wensen'], queryFn: () => haal<Wens[]>(`${WENSEN}/wensen`), retry: false })
+  const automatisch = useQuery({ queryKey: ['wensen-automatisch'], queryFn: () => haal<Automatisch>(`${WENSEN}/automatisch`), retry: false, enabled: !q.isError })
   const ververs = () => Promise.all([cache.invalidateQueries({ queryKey: ['wensen'] }), cache.invalidateQueries({ queryKey: ['wens-zoeken'] })])
   const doe = (werk: Promise<unknown>) => { setFout(''); werk.then(ververs).catch((e: Error) => setFout(e.message)) }
   const zoek = (e: FormEvent) => { e.preventDefault(); setGezocht(tekst.trim()) }
@@ -41,6 +43,14 @@ const WensenPagina = () => {
             <Button variant="outline-primary" disabled={tekst.trim().length < 2} onClick={() => doe(wensToevoegen({ titel: tekst.trim(), soort: soort || 'film' }))}>Zo toevoegen</Button>
           </Form>
           {fout && <Alert variant="danger">{fout}</Alert>}
+          {automatisch.data && <Card className="mb-3"><Card.Body>
+            <Card.Title>Automatisch downloaden</Card.Title>
+            <Form onSubmit={(e) => { e.preventDefault(); const f = e.currentTarget; const data = new FormData(f); const body = { aan: data.get('aan') === 'on', minimumResolutie: data.get('resolutie') ? Number(data.get('resolutie')) : null }; void haal<Automatisch>(`${WENSEN}/automatisch`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(() => { void cache.invalidateQueries({ queryKey: ['wensen-automatisch'] }); setFout('') }).catch((x: Error) => setFout(x.message)) }}>
+              <Form.Check name="aan" type="switch" label="Zet passende treffers automatisch in mijn downloadwachtrij" defaultChecked={automatisch.data.aan} />
+              <Form.Group className="mt-2" style={{ maxWidth: 260 }}><Form.Label>Minimumresolutie (optioneel)</Form.Label><Form.Select name="resolutie" defaultValue={automatisch.data.minimumResolutie ?? ''}><option value="">Geen minimum</option><option value="720">720p</option><option value="1080">1080p</option><option value="2160">2160p</option></Form.Select></Form.Group>
+              <Button className="mt-3" type="submit" size="sm">Voorkeur opslaan</Button>
+            </Form>
+          </Card.Body></Card>}
           {gezocht && <div className="mb-4"><Treffers tekst={gezocht} soort={soort} /></div>}
 
           <h2 className="h5">Op je lijst</h2>
