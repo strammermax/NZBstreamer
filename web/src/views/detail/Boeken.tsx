@@ -41,26 +41,11 @@ const Post = ({ nzb, hoes }: { nzb: NzbInfo; hoes: string }) => {
     }
   }
 
-  // Eerst helemaal ophalen; daarna toont de browser de PDF, of pakken we de EPUB of CBZ zelf uit.
-  const lees = (naam: string) => doe(naam, async (data) => {
-    if (/\.cbr$/i.test(naam)) {
-      const response = await fetch(`/api/plugin/boekenlezer/boeken/${encodeURIComponent(nzb.id)}`)
-      if (!response.ok) throw new Error('De CBR-lezer kon dit boek niet openen.')
-      const antwoord = await response.json() as { fase: string; procent: number; boeken: { id: number; naam: string; soort: string; paginas: number | null }[] }
-      if (antwoord.fase !== 'klaar') throw new Error(`Boek voorbereiden: ${antwoord.fase} (${antwoord.procent}%). Probeer het zo opnieuw.`)
-      const boek = antwoord.boeken.find((b) => b.naam.toLowerCase() === naam.toLowerCase() && b.soort === 'cbr')
-      if (!boek?.paginas) throw new Error('Dit CBR-bestand bevat geen leesbare pagina’s.')
-      setOpen({ titel: naam, boek: { aantal: boek.paginas, hoofdstuk: async (pagina) => {
-        const image = await fetch(`/api/plugin/boekenlezer/boek/${encodeURIComponent(nzb.id)}/${boek.id}/pagina/${pagina}`)
-        if (!image.ok) throw new Error('CBR-pagina kon niet worden geladen.')
-        const blob = await image.blob()
-        const data = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error('Afbeelding kon niet worden gelezen.')); reader.readAsDataURL(blob) })
-        return `<img src="${data}" alt="Pagina ${pagina + 1}" style="max-width:100%;height:auto"/>`
-      } } })
-      return
-    }
-    setOpen(await maakLeesbaar(naam, data))
-  })
+  // CBR's worden eerst als download klaargezet en het scherm volgt de voortgang.
+  const lees = (naam: string) => {
+    if (/\.cbr$/i.test(naam)) { void leesCbr(naam); return }
+    void doe(naam, async data => { setOpen(await maakLeesbaar(naam, data)) })
+  }
 
   const bewaar = (naam: string) => doe(naam, (data) => {
     const link = document.createElement('a')
@@ -69,6 +54,33 @@ const Post = ({ nzb, hoes }: { nzb: NzbInfo; hoes: string }) => {
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
   })
+
+  const leesCbr = async (naam: string) => {
+    setBezig(naam); setFout(''); setStap('Download starten…')
+    try {
+      let antwoord: { fase: string; procent: number; boeken: { id: number; naam: string; soort: string; paginas: number | null }[] } | undefined
+      for (let poging = 0; poging < 600; poging++) {
+        const response = await fetch(`/api/plugin/boekenlezer/boeken/${encodeURIComponent(nzb.id)}`)
+        if (!response.ok) throw new Error(response.status === 404 ? 'De CBR-lezerplugin is niet beschikbaar.' : 'De CBR-download kon niet worden voorbereid.')
+        antwoord = await response.json() as typeof antwoord
+        if (antwoord?.fase === 'fout') throw new Error('De CBR-download is mislukt.')
+        if (antwoord?.fase === 'klaar') break
+        setStap(`${antwoord?.fase ?? 'Downloaden'} · ${antwoord?.procent ?? 0}%`)
+        await new Promise(resolve => setTimeout(resolve, 2000))
+      }
+      if (antwoord?.fase !== 'klaar') throw new Error('De CBR-download duurt te lang. Probeer het later opnieuw.')
+      const boek = antwoord.boeken.find(b => b.naam.toLowerCase() === naam.toLowerCase() && b.soort === 'cbr')
+      if (!boek?.paginas) throw new Error('Dit CBR-bestand bevat geen leesbare pagina’s.')
+      setOpen({ titel: naam, boek: { aantal: boek.paginas, hoofdstuk: async (pagina) => {
+        const image = await fetch(`/api/plugin/boekenlezer/boek/${encodeURIComponent(nzb.id)}/${boek.id}/pagina/${pagina}`)
+        if (!image.ok) throw new Error('CBR-pagina kon niet worden geladen.')
+        const blob = await image.blob()
+        const data = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error('Afbeelding kon niet worden gelezen.')); reader.readAsDataURL(blob) })
+        return `<img src="${data}" alt="Pagina ${pagina + 1}" style="max-width:100%;height:auto"/>`
+      } } })
+    } catch (e) { setFout((e as Error).message) }
+    finally { setBezig(''); setStap('') }
+  }
 
   if (archief.isFetching) return <p role="status" className="mb-0">Inhoud van het archief lezen…</p>
   if (archief.isError) return <Alert variant="warning" className="mb-0">{archief.error.message} Download de release met DDL.</Alert>
