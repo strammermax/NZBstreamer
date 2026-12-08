@@ -29,6 +29,21 @@ ontbrekende sleutel of dienst), noteer dat in het verslag en ga door met het vol
 7. Alleen een voorstel, niet bouwen: `docs/voorstel-plugin-updater.md` (ondertekende updates) en
    `docs/voorstel-zoeken-op-acteur.md`.
 
+## Daarna (als 1 t/m 7 klaar of vastgelopen zijn)
+
+8. Release-pijplijnen uit het kopje "Release-pijplijn" in `docs/nog-te-doen.md`. De Linux-client is alleen de webclient
+   op een andere machine dan de server. `web/dist` bouwen en inpakken mag; niets in `web/` wijzigen. Geen tag.
+9. `059-msi-en-tray.md` (niets installeren op deze machine).
+10. PlexStreamer documenteren: licenties van WinFsp/libfuse en Plex op een andere machine.
+11. Serverkant van de rest van 051, in deze volgorde: afleveringen volgen, betere versie ophalen, wensen automatisch
+    downloaden (standaard uit), meldingen via e-mail en Telegram (standaard uit, sleutels als geheim, niets echt
+    versturen in tests).
+12. Serverkant voor persoonlijke filterprofielen en voor cache/spotdatabase wissen (alleen beheerder, met bevestiging).
+13. VobSub-ondertitels via OCR, en een eigen Jellyfin-plugin (PvA 5.15): eerst een voorstel, bouwen als er geen open
+    keuzes zijn.
+
+Leg voor 11 en 12 eerst de API-vormen vast in een nieuw document, zodat Claude de schermen kan maken.
+
 ## Verslag
 
 Houd `docs/opdrachten/058-verslag.md` bij: per punt klaar of niet, commit, aantal tests, wat Claude aan het scherm moet
