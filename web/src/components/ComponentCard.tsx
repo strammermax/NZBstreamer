@@ -1,10 +1,11 @@
 import type { ChildrenType } from '@/types'
 import clsx from 'clsx'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useToggle } from 'usehooks-ts'
 import { Collapse, Modal, ModalBody, ModalFooter, ModalHeader, OverlayTrigger, Tooltip } from 'react-bootstrap'
 import { basePath } from '@/helpers'
 import { leesKoekje, zetKoekje } from '@/helpers/koekje'
+import { registreerPaneel } from '@/components/paneelVolgorde'
 
 type componentCardProps = {
   panelLocked?: boolean
@@ -18,6 +19,7 @@ type componentCardProps = {
 } & ChildrenType
 
 const ComponentCard = ({ children, panelLocked, title, containerClass, toolbar, toolbox, isRefreshable, zonderSluiten, onthoud }: componentCardProps) => {
+  const paneel = useRef<HTMLDivElement>(null)
   const [isCollapsed, setIsCollapsed] = useState(() => Boolean(onthoud) && leesKoekje(onthoud!) === 'dicht')
   const [isVisible, setIsVisible] = useState(true)
   const [showModal, modalToggle] = useToggle(false)
@@ -38,9 +40,12 @@ const ComponentCard = ({ children, panelLocked, title, containerClass, toolbar, 
     }, 2000)
   }
 
+  useEffect(() => paneel.current ? registreerPaneel(paneel.current) : undefined, [isVisible, onthoud])
+
   if (!isVisible) return null
   return (
     <div
+      ref={paneel}
       className={clsx(`panel panel-icon ${fullShow && 'panel-fullscreen'} `, { 'panel-locked': panelLocked }, { 'panel-refreshing': isRefreshing })}>
       <div className="panel-hdr">
         {title}
