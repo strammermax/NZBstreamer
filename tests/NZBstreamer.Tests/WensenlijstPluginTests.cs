@@ -10,6 +10,9 @@ namespace NZBstreamer.Tests;
 
 public sealed class WensenlijstPluginTests
 {
+    // Debug of Release, net als de test zelf (…/bin/<configuratie>/net10.0).
+    private static string Configuratie => new DirectoryInfo(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory)).Parent!.Name;
+
     private static string Root()
     {
         var dir=new DirectoryInfo(AppContext.BaseDirectory);
@@ -28,7 +31,7 @@ public sealed class WensenlijstPluginTests
     {
         var data=Directory.CreateTempSubdirectory("wensenlijst-plugin-").FullName;
         var plugin=Path.Combine(data,"plugins","wensenlijst");
-        Copy(Path.Combine(Root(),"src","Plugins","Wensenlijst","bin","Debug","net10.0"),plugin);
+        Copy(Path.Combine(Root(),"src","Plugins","Wensenlijst","bin",Configuratie,"net10.0"),plugin);
         var factory=new WebApplicationFactory<Program>().WithWebHostBuilder(b=>{b.UseSetting("Data",data);b.UseSetting("SpotSyncMinuten","0");});
         using var client=factory.CreateClient();
         try
