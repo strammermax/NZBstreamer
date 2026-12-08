@@ -55,6 +55,8 @@ builder.Services.AddSingleton(sp => new StreamSessies(() => sp.GetRequiredServic
 // Downloaden gebruikt de stream-pool (spots houden de sync-pool). Hulpprogramma's één keer zoeken.
 var zevenZip = new Lazy<IUitpakker?>(ZevenZip.Zoek);
 var par2 = new Lazy<IHersteller?>(Par2.Zoek);
+var ffprobe = new Lazy<string?>(IngebouwdeOndertitels.ZoekProbe);
+var ffmpegOndertitels = new Lazy<string?>(IngebouwdeOndertitels.ZoekFfmpeg);
 builder.Services.AddSingleton(_ => new WachtwoordBoek(data));
 builder.Services.AddSingleton(sp => new BekendeWachtwoorden(sp.GetRequiredService<WachtwoordBoek>(), sp.GetRequiredService<SpotIndex>(),
     () => sp.GetRequiredService<InstellingenOpslag>().LeesInstellingen().WachtwoordenOfStandaard));
@@ -1291,6 +1293,48 @@ app.MapGet("/api/nzb/{id}/ondertitel", async (string id, string bestand, NzbOpsl
     }
     catch (Exception e) when (e is NntpFout or IOException) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
 });
+// Alle ondertitels bij één release. De route valt onder dezelfde releasegebonden stream-sleutel als de video.
+app.MapGet("/api/stream/{id}/ondertitels", async (string id, NzbOpslag opslag, DownloadBeheer beheer, CancellationToken ct) =>
+{
+    if (!NzbOpslag.GeldigId(id) || opslag.Lees(id) is not { } nzb) return Results.NotFound();
+    var aanbod = new List<OndertitelAanbod>();
+    foreach (var o in Ondertitels.Lijst(nzb))
+        aanbod.Add(new($"los:{o.Bestand}", "los", o.Bestand, o.Taal, o.Label, $"/api/stream/{Uri.EscapeDataString(id)}/ondertitel/los?bestand={Uri.EscapeDataString(o.Bestand)}"));
+    foreach (var o in beheer.OndertitelBestanden(id))
+    {
+        var info = Ondertitels.Maak(o.Naam);
+        aanbod.Add(new($"archief:{o.Nr}", "archief", o.Naam, info.Taal, info.Label, $"/api/stream/{Uri.EscapeDataString(id)}/ondertitel/archief/{o.Nr}"));
+    }
+    if (beheer.VideoPad(id) is { } video && ffprobe.Value is { } probe)
+    {
+        try
+        {
+            foreach (var o in await IngebouwdeOndertitels.LijstAsync(video, probe, ct).ConfigureAwait(false))
+                aanbod.Add(new($"ingebouwd:{o.Nr}", "ingebouwd", null, o.Taal, o.Label, $"/api/stream/{Uri.EscapeDataString(id)}/ondertitel/spoor/{o.Nr}"));
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or JsonException) { }
+    }
+    return Results.Json(aanbod.OrderBy(o => o.Taal == "nl" ? 0 : o.Taal == "en" ? 1 : 2)
+        .ThenBy(o => o.Bron == "ingebouwd" ? 0 : 1).ToList(), ServerJson.Default.ListOndertitelAanbod);
+});
+app.MapGet("/api/stream/{id}/ondertitel/los", async (string id, string bestand, NzbOpslag opslag, Verbindingen verbindingen, CancellationToken ct) =>
+{
+    if (!NzbOpslag.GeldigId(id) || opslag.Lees(id) is not { } nzb) return Results.NotFound();
+    if (!verbindingen.Ingesteld) return Results.Json(new Melding("Stel eerst een newsserver in."), ServerJson.Default.Melding, statusCode: 503);
+    try { return await Ondertitels.AlsVttAsync(nzb, bestand, verbindingen.Stream, ct).ConfigureAwait(false) is { } vtt ? Results.Text(vtt, "text/vtt; charset=utf-8") : Results.NotFound(); }
+    catch (Exception e) when (e is NntpFout or IOException) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
+});
+app.MapGet("/api/stream/{id}/ondertitel/archief/{nr:int}", async (string id, int nr, DownloadBeheer beheer, CancellationToken ct) =>
+{
+    if (!NzbOpslag.GeldigId(id) || beheer.BestandPad(id, nr) is not { } pad) return Results.NotFound();
+    return await Ondertitels.AlsVttUitBestandAsync(pad, ct).ConfigureAwait(false) is { } vtt ? Results.Text(vtt, "text/vtt; charset=utf-8") : Results.NotFound();
+});
+app.MapGet("/api/stream/{id}/ondertitel/spoor/{nr:int}", async (string id, int nr, DownloadBeheer beheer, CancellationToken ct) =>
+{
+    if (!NzbOpslag.GeldigId(id) || beheer.VideoPad(id) is not { } video || ffmpegOndertitels.Value is not { } ffmpeg || ffprobe.Value is null) return Results.NotFound();
+    try { return await IngebouwdeOndertitels.AlsVttAsync(video, nr, ffmpeg, ct).ConfigureAwait(false) is { } vtt ? Results.Text(vtt, "text/vtt; charset=utf-8") : Results.NotFound(); }
+    catch (Exception e) when (e is IOException or InvalidDataException or JsonException) { return Results.Json(new Melding("Het ingebouwde ondertitelspoor kon niet worden gelezen."), ServerJson.Default.Melding, statusCode: 502); }
+});
 // Echte inhoud van een RAR-archief (namen uit het eerste volume). Het wachtwoord gaat nooit mee terug.
 app.MapGet("/api/nzb/{id}/inhoud", async (string id, HttpRequest req, NzbOpslag opslag, Verbindingen verbindingen, StreamSessies sessies, SpotVoorlader spots, BekendeWachtwoorden bekend, CancellationToken ct) =>
 {
@@ -1457,6 +1501,7 @@ public sealed record ActieVerzoek(string? MessageId, string? NzbId);
 public sealed record ActieAntwoord(string Melding);
 public sealed record PluginImport(string? Wachtwoord, string? Bestand);
 public sealed record MovieHashAntwoord(string Hash, long Grootte);
+public sealed record OndertitelAanbod(string Id, string Bron, string? Bestand, string? Taal, string Label, string Url);
 public sealed record Melding(string melding, bool WachtwoordNodig = false);
 public sealed record WensMeldingenEmailWijziging(bool Aan, string Host, int Poort, string? Gebruiker, string? Afzender, string? Geadresseerde, bool Tls);
 public sealed record WensMeldingenTelegramWijziging(bool Aan);
@@ -1591,6 +1636,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(PluginInstallatie))]
 [JsonSerializable(typeof(MovieHashAntwoord))]
 [JsonSerializable(typeof(List<NZBstreamer.Core.Streamen.Ondertitel>))]
+[JsonSerializable(typeof(List<OndertitelAanbod>))]
 [JsonSerializable(typeof(PluginWachtwoord))]
 [JsonSerializable(typeof(AanmeldVerzoek))]
 [JsonSerializable(typeof(EersteGebruikerVerzoek))]

@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using NZBstreamer.Core.Downloaden;
 using NZBstreamer.Core.Instellingen;
+using NZBstreamer.Core.Streamen;
 
 namespace NZBstreamer.Tests;
 
@@ -95,6 +96,47 @@ public class DownloadApiTests
         Assert.That(await r.Content.ReadAsByteArrayAsync(), Is.EqualTo(boek));
         using var weg = await client.GetAsync($"/api/download/{id}/bestanden/1");
         Assert.That(weg.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    public async Task OndertitelApi_BiedtUitgepakteSrtEnIngebouwdeTekstsporen()
+    {
+        var ffmpeg = NZBstreamer.Core.Downloaden.Programma.Zoek(["ffmpeg"], []);
+        var ffprobe = IngebouwdeOndertitels.ZoekProbe();
+        if (ffmpeg is null || ffprobe is null) Assert.Ignore("ffmpeg/ffprobe is niet beschikbaar.");
+        var mapTest = Path.Combine(Path.GetTempPath(), "nzb-ondertitel-route-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(mapTest);
+        try
+        {
+            var nl = Path.Combine(mapTest, "nl.srt");
+            var video = Path.Combine(mapTest, "video.mkv");
+            await File.WriteAllTextAsync(nl, "1\n00:00:00,000 --> 00:00:01,000\nGearchiveerd\n");
+            var (code, output) = await NZBstreamer.Core.Downloaden.Programma.DraaiAsync(ffmpeg!, ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=160x90:d=2", "-i", nl,
+                "-map", "0:v", "-map", "1:0", "-c:v", "mpeg4", "-c:s", "srt", "-metadata:s:s:0", "language=nld", video], CancellationToken.None);
+            Assert.That(code, Is.Zero, output);
+
+            var id = await UploadAsync([("release.rar", [1, 2, 3])]);
+            var downloadMap = Path.Combine(map, "download", id, "uitgepakt");
+            Directory.CreateDirectory(Path.Combine(downloadMap, "Subs"));
+            File.Copy(video, Path.Combine(downloadMap, "Film.mkv"));
+            File.Copy(nl, Path.Combine(downloadMap, "Subs", "Film.nl.srt"));
+            await File.WriteAllTextAsync(Path.Combine(map, "download", id, "bestanden.txt"), "uitgepakt/Film.mkv\nuitgepakt/Subs/Film.nl.srt\n");
+            await File.WriteAllTextAsync(Path.Combine(map, "download", id, "video.txt"), "uitgepakt/Film.mkv");
+
+            using var response = await client.GetAsync($"/api/stream/{id}/ondertitels");
+            var tracks = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), tracks.ToString());
+            Assert.That(tracks.EnumerateArray().Any(t => t.GetProperty("bron").GetString() == "archief" && t.GetProperty("bestand").GetString() == "Film.nl.srt"), Is.True);
+            var embedded = tracks.EnumerateArray().Single(t => t.GetProperty("bron").GetString() == "ingebouwd");
+            using var vtt = await client.GetAsync(embedded.GetProperty("url").GetString());
+            Assert.That(vtt.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(await vtt.Content.ReadAsStringAsync(), Does.Contain("Gearchiveerd"));
+            var archive = tracks.EnumerateArray().Single(t => t.GetProperty("bron").GetString() == "archief");
+            using var archiveVtt = await client.GetAsync(archive.GetProperty("url").GetString());
+            Assert.That(archiveVtt.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(await archiveVtt.Content.ReadAsStringAsync(), Does.Contain("WEBVTT"));
+        }
+        finally { Directory.Delete(mapTest, recursive: true); }
     }
 
     [Test]

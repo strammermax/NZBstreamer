@@ -28,6 +28,55 @@ public class OndertitelTests
         Assert.That(Ondertitels.Tekst([0xEF, 0xBB, 0xBF, .. "é"u8.ToArray()]), Is.EqualTo("é"));
         Assert.That(Ondertitels.Tekst([0xE9]), Is.EqualTo("é"), "Latin-1");
     }
+
+    [Test]
+    public async Task UitgepakteSrt_WordtVeiligAlsVttGelezen()
+    {
+        var map = Path.Combine(Path.GetTempPath(), "nzb-ondertitel-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(map);
+        try
+        {
+            var pad = Path.Combine(map, "Subs", "Film.nl.srt");
+            Directory.CreateDirectory(Path.GetDirectoryName(pad)!);
+            await File.WriteAllTextAsync(pad, "1\n00:00:01,000 --> 00:00:02,000\nHallo\n");
+            var vtt = await Ondertitels.AlsVttUitBestandAsync(pad);
+            Assert.That(vtt, Does.StartWith("WEBVTT"));
+            Assert.That(vtt, Does.Contain("Hallo"));
+            Assert.That(await Ondertitels.AlsVttUitBestandAsync(Path.Combine(map, "video.mkv")), Is.Null);
+            await File.WriteAllBytesAsync(Path.Combine(map, "oversized.nl.srt"), new byte[Ondertitels.MaxGrootte + 1]);
+            Assert.That(await Ondertitels.AlsVttUitBestandAsync(Path.Combine(map, "oversized.nl.srt")), Is.Null);
+        }
+        finally { Directory.Delete(map, recursive: true); }
+    }
+
+    [Test]
+    public async Task IngebouwdeTekstsporen_WordenGesorteerdEnNaarVttOmgezet()
+    {
+        var ffmpeg = NZBstreamer.Core.Downloaden.Programma.Zoek(["ffmpeg"], []);
+        var ffprobe = IngebouwdeOndertitels.ZoekProbe();
+        if (ffmpeg is null || ffprobe is null) Assert.Ignore("ffmpeg/ffprobe is niet beschikbaar.");
+        var map = Path.Combine(Path.GetTempPath(), "nzb-sporen-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(map);
+        try
+        {
+            var nl = Path.Combine(map, "nl.srt");
+            var en = Path.Combine(map, "en.srt");
+            var mkv = Path.Combine(map, "proef.mkv");
+            await File.WriteAllTextAsync(nl, "1\n00:00:00,000 --> 00:00:01,000\nHallo\n");
+            await File.WriteAllTextAsync(en, "1\n00:00:00,000 --> 00:00:01,000\nHello\n");
+            var (code, output) = await NZBstreamer.Core.Downloaden.Programma.DraaiAsync(ffmpeg!, ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=160x90:d=2", "-i", nl, "-i", en,
+                "-map", "0:v", "-map", "1:0", "-map", "2:0", "-c:v", "mpeg4", "-c:s", "srt", "-metadata:s:s:0", "language=nld", "-metadata:s:s:0", "title=Nederlands", "-metadata:s:s:1", "language=eng", "-metadata:s:s:1", "title=English", "-shortest", mkv], CancellationToken.None);
+            Assert.That(code, Is.Zero, output);
+
+            var sporen = await IngebouwdeOndertitels.LijstAsync(mkv, ffprobe!, CancellationToken.None);
+            Assert.That(sporen.Select(s => s.Taal), Is.EqualTo(new[] { "nl", "en" }));
+            var vtt = await IngebouwdeOndertitels.AlsVttAsync(mkv, sporen[0].Nr, ffmpeg!, CancellationToken.None);
+            Assert.That(vtt, Does.StartWith("WEBVTT"));
+            Assert.That(vtt, Does.Contain("Hallo"));
+            Assert.That(await IngebouwdeOndertitels.AlsVttAsync(mkv, 99, ffmpeg!, CancellationToken.None), Is.Null);
+        }
+        finally { Directory.Delete(map, recursive: true); }
+    }
 }
 
 public class MovieHashTests

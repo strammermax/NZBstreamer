@@ -96,6 +96,7 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
     {
         if (Status(id) is not { Fase: "klaar" }) return null;
         var vlag = Path.Combine(Map(id), "video.txt");
+        if (!File.Exists(vlag)) return Paden(id).Where(p => NzbOpslag.IsVideo(Path.GetFileName(p))).MaxBy(p => new FileInfo(p).Length);
         var pad = Path.GetFullPath(Path.Combine(Map(id), File.ReadAllText(vlag).Trim()));
         return pad.StartsWith(Path.GetFullPath(Map(id)) + Path.DirectorySeparatorChar, StringComparison.Ordinal) && File.Exists(pad) ? pad : null;
     }
@@ -103,6 +104,11 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
     /// <summary>De bestanden van een klare download die met <c>alles</c> is gestart.</summary>
     public List<DownloadBestand> Bestanden(string id)
         => Paden(id).Select((pad, nr) => new DownloadBestand(nr, Path.GetFileName(pad), new FileInfo(pad).Length)).ToList();
+
+    /// <summary>Losse ondertitelbestanden die na het uitpakken bij een afgeronde download horen.</summary>
+    public List<DownloadBestand> OndertitelBestanden(string id)
+        => Paden(id).Select((pad, nr) => (pad, nr)).Where(x => Ondertitels.IsOndertitel(x.pad))
+            .Select(x => new DownloadBestand(x.nr, Path.GetFileName(x.pad), new FileInfo(x.pad).Length)).ToList();
 
     /// <summary>Pad van bestand <paramref name="nr"/>, of null.</summary>
     public string? BestandPad(string id, int nr) => Paden(id) is var p && nr >= 0 && nr < p.Count ? p[nr] : null;

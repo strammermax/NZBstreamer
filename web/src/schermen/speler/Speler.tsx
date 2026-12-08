@@ -39,7 +39,7 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
   const [onlineGeselecteerd, setOnlineGeselecteerd] = useState<GevondenOndertitel | null>(null)
   const [onlineActief, setOnlineActief] = useState(false)
   const [onlineFout, setOnlineFout] = useState('')
-  const laatsteOndertitel = useRef<number | null>(null)
+  const laatsteOndertitel = useRef<string | null>(null)
   const [omgezet, setOmgezet] = useState(false)
   const [mp4Start, setMp4Start] = useState(0)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -52,6 +52,7 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
     refetchInterval: q => q.state.data && !['klaar', 'fout'].includes(q.state.data.fase) ? 1500 : false,
   })
   const ondertitelQuery = useQuery({ queryKey: ['ondertitels', releaseId], queryFn: () => api.ondertitels(releaseId), retry: false })
+  const refetchOndertitels = ondertitelQuery.refetch
   const ondertitels: Ondertitel[] = Array.isArray(ondertitelQuery.data) ? ondertitelQuery.data : GEEN_ONDERTITELS
   const pluginLijst = useQuery({ queryKey: ['plugins'], queryFn: api.plugins, retry: false, refetchOnWindowFocus: false })
   const onlinePlugin = Array.isArray(pluginLijst.data) && pluginLijst.data.some(plugin => plugin.id === 'ondertitels')
@@ -91,6 +92,7 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
     onError: e => setFout(e instanceof Error ? e.message : 'Download verwijderen is mislukt.'),
   })
   const gedownload = status.data?.fase === 'klaar'
+  useEffect(() => { if (gedownload) void refetchOndertitels() }, [gedownload, refetchOndertitels])
   const bronUrl = api.streamUrl(releaseId, wachtwoord || undefined, bestand)
   // Bij een gekozen aflevering niet zomaar de standaardvideo van het pakket spelen.
   const uitgepakt = useQuery({ queryKey: ['download-bestanden', releaseId], queryFn: () => api.downloadBestanden(releaseId), enabled: gedownload && Boolean(bestand), retry: false })
@@ -110,15 +112,15 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
     const index = ondertitelVoorkeur.aan && ondertitelVoorkeur.taal !== 'uit'
       ? ondertitels.findIndex(ondertitel => ondertitel.taal === ondertitelVoorkeur.taal)
       : -1
-    const keuze = index >= 0 ? String(index) : 'uit'
+    const keuze = index >= 0 ? ondertitels[index].id : 'uit'
     setOndertitelKeuze(keuze)
-    if (index >= 0) laatsteOndertitel.current = index
+    if (index >= 0) laatsteOndertitel.current = keuze
   }, [url, ondertitels, ondertitelVoorkeur.aan, ondertitelVoorkeur.taal])
 
   useEffect(() => {
     const video = videoRef.current
     if (!video) return
-    const releaseIndex = ondertitelKeuze === 'uit' ? -1 : Number(ondertitelKeuze)
+    const releaseIndex = ondertitelKeuze === 'uit' ? -1 : ondertitels.findIndex(ondertitel => ondertitel.id === ondertitelKeuze)
     for (let i = 0; i < video.textTracks.length; i++) {
       video.textTracks[i].mode = i < ondertitels.length
         ? i === releaseIndex ? 'showing' : 'disabled'
@@ -129,8 +131,8 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
   const kiesOndertitel = useCallback((keuze: string) => {
     setOndertitelKeuze(keuze)
     setOnlineActief(false)
-    const index = keuze === 'uit' ? -1 : Number(keuze)
-    if (index >= 0) laatsteOndertitel.current = index
+    const index = keuze === 'uit' ? -1 : ondertitels.findIndex(ondertitel => ondertitel.id === keuze)
+    if (index >= 0) laatsteOndertitel.current = keuze
     if (index < 0) {
       const voorkeur = { aan: false, taal: 'uit' as const }
       setOndertitelVoorkeur(voorkeur)
@@ -186,9 +188,10 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
           if (!onlineActief) setOndertitelKeuze('uit')
           setOnlineActief(actief => !actief)
         } else if (ondertitels.length) {
-          const huidig = ondertitelKeuze === 'uit' ? -1 : Number(ondertitelKeuze)
-          const volgend = huidig >= 0 ? -1 : (laatsteOndertitel.current ?? 0)
-          kiesOndertitel(volgend < 0 ? 'uit' : String(volgend))
+          const huidig = ondertitelKeuze === 'uit' ? -1 : ondertitels.findIndex(ondertitel => ondertitel.id === ondertitelKeuze)
+          const eerder = laatsteOndertitel.current ? ondertitels.findIndex(ondertitel => ondertitel.id === laatsteOndertitel.current) : 0
+          const volgend = huidig >= 0 ? -1 : Math.max(0, eerder)
+          kiesOndertitel(volgend < 0 ? 'uit' : ondertitels[volgend].id)
         }
       }
     }
@@ -285,7 +288,19 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
     if (app) { window.location.href = app; return }
     const link = document.createElement('a')
     const regel = (tekst: string) => tekst.replace(/[\r\n]+/g, ' ')
-    link.href = URL.createObjectURL(new Blob([['#EXTM3U', `#EXTINF:-1,${regel(titel)}`, adres, ''].join('\n')], { type: 'audio/x-mpegurl' }))
+    const stream = new URL(adres)
+    const geselecteerd = ondertitelKeuze === 'uit' ? null : ondertitels.find(ondertitel => ondertitel.id === ondertitelKeuze)
+    const ondertitelUrl = geselecteerd ? new URL(geselecteerd.url, location.origin) : null
+    if (ondertitelUrl) {
+      for (const naam of ['sleutel', 'wachtwoord']) {
+        const waarde = stream.searchParams.get(naam)
+        if (waarde) ondertitelUrl.searchParams.set(naam, waarde)
+      }
+    }
+    const regels = ['#EXTM3U', `#EXTINF:-1,${regel(titel)}`]
+    if (ondertitelUrl) regels.push(`#EXTVLCOPT:sub-file=${ondertitelUrl}`)
+    regels.push(adres, '')
+    link.href = URL.createObjectURL(new Blob([regels.join('\n')], { type: 'audio/x-mpegurl' }))
     link.download = `${regel(titel).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 120) || 'video'}.m3u`
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
@@ -314,7 +329,7 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
       <span className={styles.titel}>{titel}</span>
       {ondertitels.length > 0 && <select className={styles.knop} aria-label="Ondertitels" value={ondertitelKeuze} onChange={e => kiesOndertitel(e.target.value)}>
         <option value="uit">CC · Uit</option>
-        {ondertitels.map((ondertitel, index) => <option key={`${ondertitel.bestand}-${index}`} value={String(index)}>CC · {ondertitel.label}</option>)}
+        {ondertitels.map(ondertitel => <option key={ondertitel.id} value={ondertitel.id}>CC · {ondertitel.label}</option>)}
       </select>}
       {omgezet && !gedownload && <div className="btn-group btn-group-sm" aria-label="Zoekpositie" title="Omgezet voor de browser">
         <button className="btn btn-secondary" onClick={() => verspring(-30)}>−30 s</button>
@@ -348,7 +363,7 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
 
     <main className={styles.vlak}>
       {!geenVideo && !trailerActief && <video ref={videoRef} key={url} className={styles.video} src={url} controls autoPlay onCanPlay={() => { setLaden(false); if (wachtwoordIngevoerd) setWachtwoordIngevoerd(false) }} onError={() => void videoFout()}>
-        {ondertitels.map((ondertitel, index) => <track ref={verschuifOndertitels(verschuiving)} key={`${ondertitel.bestand}-${index}`} kind="subtitles" src={api.ondertitelUrl(releaseId, ondertitel.bestand)} srcLang={ondertitel.taal ?? undefined} label={ondertitel.label} default={ondertitelKeuze === String(index)} />)}
+        {ondertitels.map(ondertitel => <track ref={verschuifOndertitels(verschuiving)} key={ondertitel.id} kind="subtitles" src={api.ondertitelUrl(releaseId, ondertitel)} srcLang={ondertitel.taal ?? undefined} label={ondertitel.label} default={ondertitelKeuze === ondertitel.id} />)}
         {onlineGeselecteerd && <track ref={verschuifOndertitels(verschuiving)} key={`online-${onlineGeselecteerd.id}`} kind="subtitles" src={api.onlineOndertitelUrl(onlineGeselecteerd.id)} srcLang={onlineGeselecteerd.taal} label={`${onlineGeselecteerd.taal} · ${onlineGeselecteerd.naam}`} default={onlineActief} />}
       </video>}
 

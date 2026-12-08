@@ -220,17 +220,21 @@ public sealed class PluginPlatformTests
             using var zonderCookies = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
             using var oudGoed = await zonderCookies.GetAsync($"/api/stream/{eerste}?sleutel={Uri.EscapeDataString(oud.Sleutel)}");
             using var nieuwGoed = await zonderCookies.GetAsync($"/api/stream/{eerste}?sleutel={Uri.EscapeDataString(nieuwe)}");
+            using var ondertitelsGoed = await zonderCookies.GetAsync($"/api/stream/{eerste}/ondertitels?sleutel={Uri.EscapeDataString(nieuwe)}");
             using var verkeerd = await zonderCookies.GetAsync($"/api/stream/{tweede}?sleutel={Uri.EscapeDataString(nieuwe)}");
             Assert.That(oudGoed.StatusCode, Is.Not.EqualTo(HttpStatusCode.Unauthorized));
             Assert.That(nieuwGoed.StatusCode, Is.Not.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(ondertitelsGoed.StatusCode, Is.EqualTo(HttpStatusCode.OK), await ondertitelsGoed.Content.ReadAsStringAsync());
             Assert.That(verkeerd.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
             using var revoke = new HttpRequestMessage(HttpMethod.Delete, $"/api/kern/nzb/{eerste}/streamadres");
             revoke.Headers.Add("X-Plugin-Token", pluginToken);
             using var revoked = await client.SendAsync(revoke);
             Assert.That(revoked.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
             using var nieuwIngetrokken = await zonderCookies.GetAsync($"/api/stream/{eerste}?sleutel={Uri.EscapeDataString(nieuwe)}");
+            using var ondertitelIngetrokken = await zonderCookies.GetAsync($"/api/stream/{eerste}/ondertitels?sleutel={Uri.EscapeDataString(nieuwe)}");
             using var oudBlijftWerken = await zonderCookies.GetAsync($"/api/stream/{eerste}?sleutel={Uri.EscapeDataString(oud.Sleutel)}");
             Assert.That(nieuwIngetrokken.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(ondertitelIngetrokken.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             Assert.That(oudBlijftWerken.StatusCode, Is.Not.EqualTo(HttpStatusCode.Unauthorized));
         }
         finally { await OpruimenAsync(data, client, factory); }

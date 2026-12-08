@@ -34,7 +34,7 @@ public static partial class Ondertitels
         .OrderBy(o => o.Taal == "nl" ? 0 : o.Taal is null ? 2 : 1).ThenBy(o => o.Bestand, StringComparer.OrdinalIgnoreCase)
         .ToList();
 
-    internal static Ondertitel Maak(string bestand)
+    public static Ondertitel Maak(string bestand)
     {
         var delen = Path.GetFileNameWithoutExtension(bestand).Split(['.', '_', '-', ' '], StringSplitOptions.RemoveEmptyEntries);
         foreach (var d in delen.Reverse().Take(3))
@@ -53,6 +53,15 @@ public static partial class Ondertitels
         using var ms = new MemoryStream();
         await s.CopyToAsync(ms, ct).ConfigureAwait(false);
         return NaarVtt(Tekst(ms.ToArray()));
+    }
+
+    /// <summary>Leest een veilig geselecteerd lokaal bestand uit een afgeronde download als WebVTT.</summary>
+    public static async Task<string?> AlsVttUitBestandAsync(string pad, CancellationToken ct = default)
+    {
+        var info = new FileInfo(pad);
+        if (!IsOndertitel(info.Name) || !info.Exists || info.Length > MaxGrootte) return null;
+        var bytes = await File.ReadAllBytesAsync(pad, ct).ConfigureAwait(false);
+        return NaarVtt(Tekst(bytes));
     }
 
     /// <summary>UTF-8 (met of zonder BOM, ook UTF-16 met BOM); anders Latin-1 (oude Nederlandse SRT's).</summary>
