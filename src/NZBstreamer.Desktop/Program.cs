@@ -9,6 +9,7 @@ using System.Security.Principal;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Text.Json;
 using Microsoft.Win32;
 using System.Runtime.InteropServices;
 using NZBstreamer.Core.Instellingen;
@@ -22,6 +23,11 @@ internal static class Program
     private static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+        if (args.Contains("--ClientOnly", StringComparer.OrdinalIgnoreCase))
+        {
+            ClientModus.Start(args);
+            return;
+        }
         var dataIndex = Array.FindIndex(args, a => a.Equals("--Data", StringComparison.OrdinalIgnoreCase));
         var dataMap = dataIndex >= 0 && dataIndex + 1 < args.Length ? args[dataIndex + 1] : args.FirstOrDefault(a => a.StartsWith("--Data=", StringComparison.OrdinalIgnoreCase))?.Split('=', 2)[1];
         dataMap ??= Environment.GetEnvironmentVariable("NZBSTREAMER_DESKTOP_DATA");
@@ -68,6 +74,122 @@ internal static class Program
             await Task.Delay(500);
         }
         MessageBox.Show("NZBstreamer is al gestart, maar de webpagina antwoordt nog niet.", "NZBstreamer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+}
+
+internal static class ClientModus
+{
+    private sealed record ClientInstellingen(string ServerAdres);
+
+    public static void Start(string[] args)
+    {
+        var instellingenPad = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NZBstreamer", "client.json");
+        var adresIndex = Array.FindIndex(args, a => a.Equals("--ClientUrl", StringComparison.OrdinalIgnoreCase));
+        var adres = adresIndex >= 0 && adresIndex + 1 < args.Length ? args[adresIndex + 1] : LeesAdres(instellingenPad);
+        if (!ClientServerAdres.IsGeldig(adres)) adres = VraagAdres(adres, instellingenPad);
+        else if (adresIndex >= 0 && !BewaarAdres(adres!, instellingenPad)) return;
+        if (adres is not null) Application.Run(new ClientTrayContext(adres, instellingenPad));
+    }
+
+    internal static string? VraagAdres(string? huidig, string instellingenPad)
+    {
+        while (true)
+        {
+            using var dialoog = new Form
+            {
+                Text = "NZBstreamer-server",
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                StartPosition = FormStartPosition.CenterScreen,
+                MinimizeBox = false,
+                MaximizeBox = false,
+                Width = 440,
+                Height = 150
+            };
+            var uitleg = new Label { Text = "Vul het adres van de NZBstreamer-server in:", Left = 12, Top = 12, Width = 400 };
+            var invoer = new TextBox { Left = 12, Top = 38, Width = 400, Text = huidig ?? "http://" };
+            var opslaan = new Button { Text = "Opslaan", Left = 250, Top = 72, Width = 78, DialogResult = DialogResult.OK };
+            var annuleren = new Button { Text = "Annuleren", Left = 334, Top = 72, Width = 78, DialogResult = DialogResult.Cancel };
+            dialoog.Controls.AddRange([uitleg, invoer, opslaan, annuleren]);
+            dialoog.AcceptButton = opslaan;
+            dialoog.CancelButton = annuleren;
+            if (dialoog.ShowDialog() != DialogResult.OK) return null;
+            huidig = invoer.Text.Trim();
+            if (!ClientServerAdres.IsGeldig(huidig))
+            {
+                MessageBox.Show("Vul een geldig http- of https-serveradres in.", "NZBstreamer-server", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                huidig = null;
+                continue;
+            }
+            if (BewaarAdres(huidig, instellingenPad)) return huidig;
+        }
+    }
+
+    private static bool BewaarAdres(string adres, string instellingenPad)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(instellingenPad)!);
+            File.WriteAllText(instellingenPad, JsonSerializer.Serialize(new ClientInstellingen(adres)));
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show($"Het serveradres kon niet worden opgeslagen: {e.Message}", "NZBstreamer-server", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
+        }
+    }
+
+    private static string? LeesAdres(string pad)
+    {
+        try { return JsonSerializer.Deserialize<ClientInstellingen>(File.ReadAllText(pad))?.ServerAdres; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+}
+
+internal sealed class ClientTrayContext : ApplicationContext
+{
+    private readonly NotifyIcon icoon;
+    private readonly string instellingenPad;
+    private string adres;
+
+    public ClientTrayContext(string adres, string instellingenPad)
+    {
+        this.adres = adres;
+        this.instellingenPad = instellingenPad;
+        var menu = new ContextMenuStrip();
+        menu.Items.Add(new ToolStripMenuItem("Openen", null, (_, _) => Openen()) { Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold) });
+        menu.Items.Add(new ToolStripMenuItem("Serveradres instellen", null, (_, _) => WijzigAdres()));
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripMenuItem("Sluiten", null, (_, _) => ExitThread()));
+        icoon = new NotifyIcon
+        {
+            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application,
+            Text = "NZBstreamer-client",
+            ContextMenuStrip = menu,
+            Visible = true
+        };
+        icoon.DoubleClick += (_, _) => Openen();
+        Openen();
+    }
+
+    private void Openen()
+    {
+        try { Process.Start(new ProcessStartInfo(adres) { UseShellExecute = true }); }
+        catch (System.ComponentModel.Win32Exception e)
+        { MessageBox.Show($"De serverpagina kon niet worden geopend: {e.Message}", "NZBstreamer-server", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+    }
+
+    private void WijzigAdres()
+    {
+        var bijgewerkt = ClientModus.VraagAdres(adres, instellingenPad);
+        if (bijgewerkt is not null) adres = bijgewerkt;
+    }
+
+    protected override void ExitThreadCore()
+    {
+        icoon.Visible = false;
+        icoon.Dispose();
+        base.ExitThreadCore();
     }
 }
 
