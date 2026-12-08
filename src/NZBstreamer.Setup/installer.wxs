@@ -16,7 +16,8 @@
     <Property Id="PLUGIN_TRAILER" Value="1" />
     <Property Id="AUTOSTART" Value="0" />
     <Property Id="DESKTOPSHORTCUT" Value="1" />
-    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="0" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="NZBstreamer nu openen" />
     <MajorUpgrade DowngradeErrorMessage="Een nieuwere versie van NZBstreamer is al geïnstalleerd." />
     <MediaTemplate EmbedCab="yes" />
     <StandardDirectory Id="ProgramFiles64Folder">
@@ -54,7 +55,6 @@
     <CustomAction Id="BewaarKeuzes" BinaryRef="ActionsBinary" DllEntry="BewaarKeuzes" Execute="deferred" Impersonate="no" Return="check" />
     <CustomAction Id="SetAccountModeDefault" BinaryRef="ActionsBinary" DllEntry="SetAccountModeDefault" Execute="immediate" Return="check" />
     <CustomAction Id="OpenApp" BinaryRef="ActionsBinary" DllEntry="OpenApp" Execute="immediate" Return="ignore" />
-    <CustomAction Id="SetOpenAppCheckbox" Property="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="NZBstreamer nu openen" />
     <InstallExecuteSequence>
       <Custom Action="SetKeuzesData" After="InstallServices" Condition="NOT Installed" />
       <Custom Action="BewaarKeuzes" After="SetKeuzesData" Condition="NOT Installed" />
@@ -127,7 +127,7 @@
       <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallTypeDlg" Order="2" />
       <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="AccountModeDlg" Order="2" />
       <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="StartupDlg" Order="2" />
-      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="OpenApp" Condition='WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND INSTALLMODE &lt;&gt; "ClientOnly"' Order="1" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="OpenApp" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1" Order="1" />
 
     <Dialog Id="InstallTypeDlg" Width="370" Height="270" Title="[ProductName] installeren">
       <Control Id="Title" Type="Text" X="15" Y="8" Width="340" Height="25" Text="{\WixUI_Font_Title}Wat wil je installeren?" />
@@ -190,7 +190,6 @@
       <Control Id="DesktopShortcut" Type="CheckBox" X="24" Y="106" Width="315" Height="18" Property="DESKTOPSHORTCUT" CheckBoxValue="1" Text="Snelkoppeling op het bureaublad" />
       <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="&amp;Vorige"><Publish Event="NewDialog" Value="PluginsDlg" /></Control>
       <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="&amp;Volgende">
-        <Publish Event="DoAction" Value="SetOpenAppCheckbox" Condition='INSTALLMODE &lt;&gt; "ClientOnly"' Order="1" />
         <Publish Event="NewDialog" Value="VerifyReadyDlg" Order="2" />
       </Control>
       <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Annuleren"><Publish Event="SpawnDialog" Value="CancelDlg" /></Control>
