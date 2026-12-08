@@ -53,3 +53,7 @@ TMDB-zoekresultaten worden serverzijdig in de bestaande SQLite-cache opgeslagen 
 ## Logo
 
 De ruimte tussen het afspeelicoon en NZBstreamer is vergroot van `gap-2` naar `gap-3`.
+
+## Eerste-keer-wizard
+
+De wizard heeft een eigen kaart, merkregel, stapvoortgang en een subtiele bewegende kleurachtergrond. De animatie respecteert `prefers-reduced-motion`; de zeven wizardstappen en opslagacties zijn intact. ESLint en `npm run build` slagen.

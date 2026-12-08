@@ -1,4 +1,14 @@
 /* Categorieën in het menu: gekleurd template-icoon en een teller. */
+.nzb-wizard { position: relative; isolation: isolate; min-height: 100vh; }
+.nzb-wizard::before { content: ''; position: fixed; z-index: -1; inset: -35vmax; pointer-events: none; background: radial-gradient(ellipse at 18% 30%, rgb(88 115 255 / .25), transparent 35%), radial-gradient(ellipse at 72% 20%, rgb(227 70 170 / .2), transparent 32%), radial-gradient(ellipse at 60% 75%, rgb(39 206 183 / .18), transparent 35%); animation: nzb-wizard-drift 24s ease-in-out infinite alternate; }
+.nzb-wizard-brand { display: flex; align-items: center; justify-content: center; gap: .85rem; margin: 0 auto 1.25rem; font-size: 1.5rem; font-weight: 700; }
+.nzb-wizard-brand .sa-icon { width: 2rem; height: 2rem; color: var(--bs-primary); }
+.nzb-wizard-card { padding: clamp(1.25rem, 4vw, 2.5rem); border: 1px solid color-mix(in srgb, var(--bs-primary) 20%, var(--bs-border-color)); border-radius: 1.25rem; background: color-mix(in srgb, var(--bs-body-bg) 92%, transparent); box-shadow: 0 1.25rem 4rem rgb(0 0 0 / .15); backdrop-filter: blur(14px); }
+.nzb-wizard-progress { display: grid; grid-template-columns: repeat(7, 1fr); gap: .4rem; margin: 1rem 0 1.5rem; }
+.nzb-wizard-progress span { height: .3rem; border-radius: 1rem; background: var(--bs-secondary-bg); }
+.nzb-wizard-progress span.actief { background: var(--bs-primary); }
+@keyframes nzb-wizard-drift { from { transform: rotate(0deg) scale(1); } to { transform: rotate(7deg) scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .nzb-wizard::before { animation: none; } }
 .app-sidebar .nav-menu .sa-icon.menu-icoon { color: var(--kleur); stroke: var(--kleur); fill: color-mix(in srgb, var(--kleur) 30%, transparent); filter: brightness(1.35); }
 .menu-teller { margin-left: auto; min-width: 2rem; border-radius: 1rem; color: #fff; background: color-mix(in srgb, var(--tegel) 55%, transparent); }
 .set-nav-minified .menu-teller { display: none; }

@@ -207,9 +207,12 @@ const InstallatieWizard = () => {
   }
 
   const velden = 'form-control mb-3'
-  return <main className="container py-5" style={{ maxWidth: 720 }}>
+  return <main className="container py-5 nzb-wizard" style={{ maxWidth: 820 }}>
+    <div className="nzb-wizard-brand"><svg className="sa-icon" aria-hidden="true"><use href="/icons/sprite.svg#play-circle"></use></svg><span>NZBstreamer</span></div>
+    <div className="nzb-wizard-card">
     <h1 className="h3">NZBstreamer instellen</h1>
     <p>Stap {stap + 1} van 7</p>
+    <div className="nzb-wizard-progress" role="progressbar" aria-label="Voortgang installatie" aria-valuemin={1} aria-valuemax={7} aria-valuenow={stap + 1}>{Array.from({ length: 7 }, (_, index) => <span key={index} className={index <= stap ? 'actief' : ''} />)}</div>
     {melding && <div className="alert alert-info" role="status">{melding}</div>}
     {stap === 0 && <><h2 className="h5">Welkom</h2><p>We lopen samen de basisinstellingen door. Optionele stappen kun je leeg laten.</p></>}
     {stap === 1 && <><h2 className="h5">Eén of meerdere gebruikers</h2>
@@ -240,6 +243,7 @@ const InstallatieWizard = () => {
     {stap === 6 && <><h2 className="h5">Klaar</h2><p>De ingevulde basis is opgeslagen. Bibliotheek en plugins kun je later bij Instellingen en Plugins invullen.</p><button className="btn btn-primary" type="button" disabled={bezig} onClick={() => void afronden()}>{bezig ? 'Even wachten…' : 'Naar NZBstreamer'}</button></>}
     {stap === 3 && !achtergrondGereed && <p role="status">Bestaande spotinstellingen laden…</p>}
     {stap < 6 && <div className="d-flex gap-2 mt-4">{stap > 0 && <button className="btn btn-outline-secondary" type="button" disabled={bezig} onClick={() => zetStap(s => s - 1)}>Terug</button>}<button className="btn btn-primary" type="button" disabled={bezig || (stap === 1 && modus === 'meerdere' && !adminGemaakt && (!naam.trim() || wachtwoord.length < 10)) || (stap === 3 && !achtergrondGereed) || (stap === 4 && Boolean(sabUrl.trim()) && !sabTestOk)} onClick={() => void verder()}>{bezig ? 'Even wachten…' : stap === 1 && modus === 'meerdere' && !adminGemaakt ? 'Beheerder instellen en verder' : 'Verder'}</button>{stap >= 2 && stap < 6 && <button className="btn btn-outline-secondary" type="button" disabled={bezig || (stap === 3 && !achtergrondGereed)} onClick={() => void overslaan()}>Overslaan</button>}</div>}
+    </div>
   </main>
 }
 
