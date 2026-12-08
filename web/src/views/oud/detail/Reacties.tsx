@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { api } from '../../api/client'
-import type { Reactie } from '../../api/typen'
+import { api } from '../../../api/client'
+import type { Reactie } from '../../../api/typen'
 import styles from './Detail.module.css'
 
 const MAX_REGELS = 20

@@ -8,7 +8,7 @@ import { useNzbActie } from './useNzbActie'
 import { waarschuw } from './waarschuw'
 import PluginActieKnoppen from '@/onderdelen/PluginActieKnoppen'
 import SpotDownloadKnoppen from './SpotDownloadKnoppen'
-import type { SpotWeergaveInstellingen } from '@/schermen/posters/weergaveInstellingen'
+import type { SpotWeergaveInstellingen } from '@/views/spots/filterState/weergaveInstellingen'
 import { isNieuweSpot } from './spotNieuw'
 
 const Icoon = ({ naam }: { naam: string }) => (

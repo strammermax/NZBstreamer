@@ -19,6 +19,11 @@ Verwijder verouderde schermen pas nadat elk actief scherm en elke import een ver
 4. Controleer na iedere groep `npm run build`, `npm test` en `npm run lint`; controleer ook `git diff --check`.
 5. Verwijder de tijdelijke archiefmap pas na een aparte controle dat geen route, test of plugin ernaar verwijst.
 
-## Uitgevoerde inventaris en conclusie
+## Uitgevoerde migratie
 
-`Posters.tsx` had geen productie-import meer; de huidige spotweergave bevat het zoeken en de filters. De oude component, zijn test en stylesheet zijn daarom verwijderd. De rest van de bestanden heeft nog route- of helperimports en blijft staan tot die schermen één voor één naar `views` zijn gemigreerd. `web/src/schermen/nzb` bevat geen bestanden.
+- `Posters.tsx` had geen productie-import meer; de oude component, test en stylesheet zijn verwijderd.
+- `detail`, `instellingen`, `plugins`, `bibliotheek` en `status` staan nu onder `views/oud`; `views/oud/index.tsx` blijft tijdelijk de bestaande URL's afhandelen.
+- De SABnzbd-wachtrij staat onder `views/downloads/sabnzbd`, de speler onder `views/speler/components`, spotweergave-instellingen onder `views/spots/filterState` en de wizard onder `views/setup`.
+- Alle imports zijn bijgewerkt; `web/src/schermen` bevat geen gevolgde bronbestanden meer. De routebrug `views/oud` blijft staan om bestaande paden te behouden en kan later scherm voor scherm in eigen routes worden opgesplitst.
+
+De gevraagde opschoning van `web/src/schermen` is daarmee klaar. Eventuele verdere vernieuwing van de oude schermcode is een apart vervolg.

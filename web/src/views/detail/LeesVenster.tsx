@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { Modal } from 'react-bootstrap'
 import BoekLezer from './BoekLezer'
 import type { Open } from './openBoek'
-import { leesVensterMaten } from '@/schermen/speler/vensterMaat'
+import { leesVensterMaten } from '@/views/speler/components/vensterMaat'
 
 const LeesVenster = ({ open, sluit }: { open: Open | null; sluit: () => void }) => {
   const [maten] = useState(leesVensterMaten)

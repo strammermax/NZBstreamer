@@ -2,8 +2,8 @@
 // accounts: bij dit apparaat); wat hier niet werkt wordt standaard vanzelf verborgen.
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { haal } from '../../api/client'
-import { useAanmelding } from '../../onderdelen/aanmelding'
+import { haal } from '../../../api/client'
+import { useAanmelding } from '../../../onderdelen/aanmelding'
 
 export type Systeem = 'windows' | 'mac' | 'linux' | 'android' | 'ios'
 

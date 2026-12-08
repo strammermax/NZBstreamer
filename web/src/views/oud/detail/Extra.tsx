@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import type { FilmDetail, FilmKaart } from '../../api/typen'
-import { ga } from '../../onderdelen/route'
+import type { FilmDetail, FilmKaart } from '../../../api/typen'
+import { ga } from '../../../onderdelen/route'
 import styles from './Detail.module.css'
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`

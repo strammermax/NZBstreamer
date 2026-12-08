@@ -1,7 +1,7 @@
 // Het wachtscherm vóór het afspelen, 1 op 1 naar onze eigen webspeler-plugin voor Start (movieserieswebspeler/speler.js).
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { DownloadStatus } from '../../api/typen'
-import { haal } from '../../api/client'
+import type { DownloadStatus } from '../../../api/typen'
+import { haal } from '../../../api/client'
 import { bewaarGezieneTrailer, leesGezieneTrailers, magTrailerStarten, type BioscoopTrailer } from './trailers'
 import { YouTubeTrailer } from './YouTubeTrailer'
 import styles from './Speler.module.css'

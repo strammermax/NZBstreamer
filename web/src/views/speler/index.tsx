@@ -2,7 +2,7 @@
 import { useLocation } from 'react-router'
 import { api } from '@/api/client'
 import { leesRoute } from '@/onderdelen/route'
-import { Speler } from '@/schermen/speler/Speler'
+import { Speler } from '@/views/speler/components/Speler'
 
 const SpelerScherm = ({ los }: { los?: boolean }) => {
   const { pathname, search } = useLocation()

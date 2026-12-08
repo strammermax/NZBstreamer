@@ -4,21 +4,21 @@ import ComponentCard from '@/components/ComponentCard'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { INSTELLINGEN_TABS, type InstellingenTab } from './tabs'
-import { verbindingenApi, VeldenFout, type SnelheidMeting, type Verbindingen, type VerbindingenWijziging, type VerbindingsTest } from '../../api/verbindingen'
-import { leesRecenteNzbs, type RecenteNzb } from '../../api/recenteNzbs'
-import { api, ApiFout } from '../../api/client'
-import type { AchtergrondInstellingen, BibliotheekInstellingen, Blacklist, ControleInstellingen, MetadataInstellingen, ReleaseVoorkeur, SabnzbdInstellingen, WachtwoordInstellingen } from '../../api/typen'
+import { verbindingenApi, VeldenFout, type SnelheidMeting, type Verbindingen, type VerbindingenWijziging, type VerbindingsTest } from '../../../api/verbindingen'
+import { leesRecenteNzbs, type RecenteNzb } from '../../../api/recenteNzbs'
+import { api, ApiFout } from '../../../api/client'
+import type { AchtergrondInstellingen, BibliotheekInstellingen, Blacklist, ControleInstellingen, MetadataInstellingen, ReleaseVoorkeur, SabnzbdInstellingen, WachtwoordInstellingen } from '../../../api/typen'
 import styles from './Instellingen.module.css'
-import { bewaarSpelerWeergave, leesSpelerWeergave } from '../speler/spelerWeergave'
-import { externeSpelers, useSpelerKeuze, systeem, SYSTEMEN } from '../speler/externeSpelers'
-import { CATEGORIEEN } from '../posters/categorieen'
-import { CATEGORIE_SUBCODE, STANDAARD_WEERGAVE, leesWeergave, schrijfWeergave, type Hoofdcategorie, type SpotWeergaveInstellingen } from '../posters/weergaveInstellingen'
-import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur } from '../../onderdelen/voorkeuren'
+import { bewaarSpelerWeergave, leesSpelerWeergave } from '../../speler/components/spelerWeergave'
+import { externeSpelers, useSpelerKeuze, systeem, SYSTEMEN } from '../../speler/components/externeSpelers'
+import { CATEGORIEEN } from '../../spots/filterState/categorieen'
+import { CATEGORIE_SUBCODE, STANDAARD_WEERGAVE, leesWeergave, schrijfWeergave, type Hoofdcategorie, type SpotWeergaveInstellingen } from '../../spots/filterState/weergaveInstellingen'
+import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur } from '../../../onderdelen/voorkeuren'
 import Filterprofielen from './Filterprofielen'
 import Onderhoud from './Onderhoud'
 import WensMeldingen from './WensMeldingen'
-import { useAanmelding } from '../../onderdelen/aanmelding'
-import { bewaarVensterMaten, leesVensterMaten, type VensterMaten } from '../speler/vensterMaat'
+import { useAanmelding } from '../../../onderdelen/aanmelding'
+import { bewaarVensterMaten, leesVensterMaten, type VensterMaten } from '../../speler/components/vensterMaat'
 
 const queryKey = ['instellingen', 'verbindingen'] as const
 const getalvelden = [
@@ -538,7 +538,7 @@ function WeergaveInstellingenFormulier() {
   </div>
 }
 
-const wachtwoordRijSleutel = (r: import('../../api/typen').BekendWachtwoord) => JSON.stringify([r.wachtwoord, r.afzender, r.categorie])
+const wachtwoordRijSleutel = (r: import('../../../api/typen').BekendWachtwoord) => JSON.stringify([r.wachtwoord, r.afzender, r.categorie])
 
 function WachtwoordenPaneel() {
   const cache = useQueryClient()
@@ -670,7 +670,7 @@ function ReleasekeuzeFormulier({ bron, bijwerken }: { bron: ReleaseVoorkeur; bij
   </form>
 }
 
-function GeblokkeerdPaneel({ blokkades }: { blokkades: import('../../api/typen').Blokkade[] }) {
+function GeblokkeerdPaneel({ blokkades }: { blokkades: import('../../../api/typen').Blokkade[] }) {
   const cache = useQueryClient()
   const deblokkeren = useMutation({
     mutationFn: api.spotterDeblokkeer,

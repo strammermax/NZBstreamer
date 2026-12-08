@@ -50,7 +50,7 @@ Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst 
 - [x] Vensterformaat van speler en lezer instelbaar in Instellingen → Speler (50–100%).
 - [x] Usenet-controle: instelbaar aantal gelijktijdige steekproefcontroles overdag en 's nachts (01:00–07:00).
 - [x] Windows-tray: optie voor automatisch starten bij aanmelden en snelkoppelingen op bureaublad en Start-menu (standaard uit).
-- [ ] Oude schermen opruimen: ongebruikte `Posters.tsx` met test en stylesheet verwijderd na importcontrole. Migratieplan/inventaris staat in `docs/web-schermen-migratieplan.md`; `views/oud`, speler, downloads, instellingen en wizard zijn nog actief en moeten stapsgewijs worden gemigreerd.
+- [x] Oude schermen uit `web/src/schermen` zijn naar passende `views`-mappen verplaatst; de ongebruikte Posters-pagina is verwijderd. `views/oud` houdt tijdelijk bestaande routes in stand. Migratieverslag: `docs/web-schermen-migratieplan.md`.
 
 ## Later
 

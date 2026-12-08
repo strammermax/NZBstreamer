@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../../api/client'
+import { api } from '../../../api/client'
 import { Downloads } from './Downloads'
 
-vi.mock('../../api/client', () => ({ api: {
+vi.mock('../../../api/client', () => ({ api: {
   sabnzbdWachtrij: vi.fn(), sabnzbdWachtrijActie: vi.fn(), sabnzbdWachtrijVerwijderen: vi.fn(),
 } }))
 

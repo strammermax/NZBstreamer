@@ -10,7 +10,7 @@ import { grootte } from '@/onderdelen/opmaak'
 import { useSabIngebouwd } from '@/onderdelen/pluginActies'
 import { useMuziekspeler, type Spoor } from '@/onderdelen/muziek/context'
 import { bewaarAls } from '@/onderdelen/uitpakken'
-import { Downloads as SabWachtrij } from '@/schermen/downloads/Downloads'
+import { Downloads as SabWachtrij } from '@/views/downloads/sabnzbd/Downloads'
 import LeesVenster from '../detail/LeesVenster'
 import { LEESBAAR, maakLeesbaar, type Open } from '../detail/openBoek'
 

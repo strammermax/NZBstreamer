@@ -5,7 +5,7 @@ import { useAanmelding } from '@/onderdelen/aanmelding'
 import Loader from '@/components/Loader'
 import { useQuery } from '@tanstack/react-query'
 import { haal } from '@/api/client'
-import InstallatieWizard from '@/schermen/wizard/InstallatieWizard'
+import InstallatieWizard from '@/views/setup/InstallatieWizard'
 
 const GeenServer = ({ opnieuw }: { opnieuw: () => void }) => {
   useEffect(() => {

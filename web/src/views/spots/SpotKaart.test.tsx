@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { api, haal } from '@/api/client'
-import { STANDAARD_WEERGAVE } from '@/schermen/posters/weergaveInstellingen'
+import { STANDAARD_WEERGAVE } from '@/views/spots/filterState/weergaveInstellingen'
 import SpotKaart from './SpotKaart'
 import type { Spot } from './types'
 

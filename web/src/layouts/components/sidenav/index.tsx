@@ -8,8 +8,8 @@ import { menuVoorRol } from './menuFilter'
 import type { MenuItemType } from '@/types/layout.ts'
 import type { Categorie } from '@/api/typen'
 import { useAanmelding } from '@/onderdelen/aanmelding'
-import { leesWeergave, zichtbareCategorie, WEERGAVE_EVENT } from '@/schermen/posters/weergaveInstellingen'
-import { CATEGORIEEN } from '@/schermen/posters/categorieen'
+import { leesWeergave, zichtbareCategorie, WEERGAVE_EVENT } from '@/views/spots/filterState/weergaveInstellingen'
+import { CATEGORIEEN } from '@/views/spots/filterState/categorieen'
 
 const Sidenav = () => {
   const inputRef = useRef<HTMLInputElement>(null)

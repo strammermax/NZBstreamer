@@ -1,10 +1,10 @@
 import { fireEvent, render, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
-import { api } from '../../api/client'
+import { api } from '../../../api/client'
 import { Speler } from './Speler'
 
-vi.mock('../../api/client', () => ({ api: {
+vi.mock('../../../api/client', () => ({ api: {
   downloadStatus: vi.fn(), ondertitels: vi.fn(), plugins: vi.fn(), streamUrl: vi.fn(() => '/api/stream/release-1'),
   downloadStreamUrl: vi.fn(() => '/api/download/release-1/stream'), nzb: vi.fn(), bibliotheek: vi.fn(() => Promise.resolve([])),
 } }))

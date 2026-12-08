@@ -1,5 +1,5 @@
 // Aan/uit voor de knoppen die plugins op de kaart zetten.
-import { usePluginActies } from '../../onderdelen/pluginActies'
+import { usePluginActies } from '../../../onderdelen/pluginActies'
 
 const KaartPluginKnoppen = ({ verborgen, wijzig }: { verborgen: string[]; wijzig: (verborgen: string[]) => void }) =>
   usePluginActies('spot').map((a) => {

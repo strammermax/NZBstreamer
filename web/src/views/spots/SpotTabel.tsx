@@ -1,7 +1,7 @@
 // De lijstweergave van het overzicht: één regel per spot, met dezelfde knoppen als de kaart.
 import { Link, useSearchParams } from 'react-router'
 import { Badge, Button, Card, Dropdown, Form, Table } from 'react-bootstrap'
-import type { SpotWeergaveInstellingen } from '@/schermen/posters/weergaveInstellingen'
+import type { SpotWeergaveInstellingen } from '@/views/spots/filterState/weergaveInstellingen'
 import { datum, grootte, soort } from './soort'
 import type { FilmInfo, Spot } from './types'
 import { useNzbActie } from './useNzbActie'

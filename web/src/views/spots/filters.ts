@@ -1,4 +1,4 @@
-// Subfilters per categorie, overgenomen uit de vorige webclient (schermen/posters/Posters.tsx).
+// Subfilters per categorie uit de vorige webclient; gebruikt door de huidige spotsweergave.
 import type { Categorie, Spot } from '@/api/typen'
 
 type SubFilter = { id: string; label: string; code?: string; group?: string; match?: (spot: Spot, all: Spot[]) => boolean }

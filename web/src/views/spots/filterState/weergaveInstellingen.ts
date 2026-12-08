@@ -1,4 +1,4 @@
-import type { Categorie } from '../../api/typen'
+import type { Categorie } from '../../../api/typen'
 
 export const WEERGAVE_SLEUTEL = 'nzbstreamer.weergave'
 export const WEERGAVE_EVENT = 'nzbstreamer:weergave'

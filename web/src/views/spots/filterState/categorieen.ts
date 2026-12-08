@@ -1,4 +1,4 @@
-import type { Categorie } from '../../api/typen'
+import type { Categorie } from '../../../api/typen'
 
 export const CATEGORIEEN: { id: Categorie; naam: string; icoon: string }[] = [
   { id: 'beeld', naam: 'Films', icoon: '🎬' },

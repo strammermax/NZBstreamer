@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Alert, Badge, Button, ButtonGroup, Form, ProgressBar, Table } from 'react-bootstrap'
-import { ApiFout, haal } from '../../api/client'
+import { ApiFout, haal } from '../../../api/client'
 import ComponentCard from '@/components/ComponentCard'
 
 type Totaal = { periode: string; gedownload: number; geserveerd: number; stream: number; download: number; nzb: number }

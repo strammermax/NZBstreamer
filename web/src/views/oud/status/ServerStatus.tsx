@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiFout, api } from '../../api/client'
-import type { BibliotheekInstellingen, BibliotheekItem, PluginStatus, SpotSyncStatus, Uitslag } from '../../api/typen'
+import { ApiFout, api } from '../../../api/client'
+import type { BibliotheekInstellingen, BibliotheekItem, PluginStatus, SpotSyncStatus, Uitslag } from '../../../api/typen'
 import styles from './ServerStatus.module.css'
 import instellingenStijl from '../instellingen/Instellingen.module.css'
 import ComponentCard from '@/components/ComponentCard'

@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, ApiFout } from '../../api/client'
-import { metadataBeschikbaar, metadataNietBeschikbaar } from '../../api/metadataSessie'
-import { UsenetBeschikbaarheid } from '../../onderdelen/UsenetBeschikbaarheid'
-import { BibliotheekKnop } from '../../onderdelen/BibliotheekKnop'
-import { grootte } from '../../onderdelen/opmaak'
-import { ga } from '../../onderdelen/route'
+import { api, ApiFout } from '../../../api/client'
+import { metadataBeschikbaar, metadataNietBeschikbaar } from '../../../api/metadataSessie'
+import { UsenetBeschikbaarheid } from '../../../onderdelen/UsenetBeschikbaarheid'
+import { BibliotheekKnop } from '../../../onderdelen/BibliotheekKnop'
+import { grootte } from '../../../onderdelen/opmaak'
+import { ga } from '../../../onderdelen/route'
 import styles from './Detail.module.css'
 
 const datum = (iso: string) => new Date(iso).toLocaleString('nl-NL', { dateStyle: 'medium', timeStyle: 'short' })
@@ -24,7 +24,7 @@ export function SpotDetail({ id, groep, versies, melding }: { id: string; groep?
   return <SpotDetailInhoud key={id} id={id} f={spot.data} groep={groep} versies={versies} melding={melding} />
 }
 
-function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id: string; f: import('../../api/typen').SpotVolledig; groep?: string; versies?: number; melding?: string }) {
+function SpotDetailInhoud({ id, f, groep, versies, melding: routeMelding }: { id: string; f: import('../../../api/typen').SpotVolledig; groep?: string; versies?: number; melding?: string }) {
   const cache = useQueryClient()
   const metadata = useQuery({ queryKey: ['spot-info-detail', id], queryFn: async () => {
     try { return await api.spotsInfo([id]) }

@@ -1,11 +1,11 @@
 // De werkende schermen uit web-old, getoond binnen de SmartAdmin-indeling.
 import { useLocation } from 'react-router'
 import { leesRoute } from '@/onderdelen/route'
-import { SpotDetail } from '@/schermen/detail/SpotDetail'
-import { Instellingen } from '@/schermen/instellingen/Instellingen'
-import { Plugins } from '@/schermen/plugins/Plugins'
-import { Bibliotheek } from '@/schermen/bibliotheek/Bibliotheek'
-import { StatusOverzicht } from '@/schermen/status/ServerStatus'
+import { SpotDetail } from '@/views/oud/detail/SpotDetail'
+import { Instellingen } from '@/views/oud/instellingen/Instellingen'
+import { Plugins } from '@/views/oud/plugins/Plugins'
+import { Bibliotheek } from '@/views/oud/bibliotheek/Bibliotheek'
+import { StatusOverzicht } from '@/views/oud/status/ServerStatus'
 
 const OudScherm = () => {
   const { pathname, search } = useLocation()

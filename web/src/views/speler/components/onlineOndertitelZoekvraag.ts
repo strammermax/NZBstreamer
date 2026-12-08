@@ -1,4 +1,4 @@
-import type { NzbInfo } from '../../api/typen'
+import type { NzbInfo } from '../../../api/typen'
 
 export interface OndertitelContext {
   titel?: string

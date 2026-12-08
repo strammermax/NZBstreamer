@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '../../api/client'
+import { api } from '../../../api/client'
 import styles from './Downloads.module.css'
 
 export function Downloads() {
