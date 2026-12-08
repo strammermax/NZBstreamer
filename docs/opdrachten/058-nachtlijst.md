@@ -3,6 +3,16 @@
 Werk de lijst van boven naar beneden af zonder op antwoord te wachten. Kom je niet verder (keuze van de eigenaar,
 ontbrekende sleutel of dienst), noteer dat in het verslag en ga door met het volgende punt.
 
+## Besluit eigenaar: Codex maakt alles
+
+Claude werkt vannacht niet mee. Codex maakt daarom **ook de schermen in `web/`** en alles wat in deze lijst en in
+`docs/nog-te-doen.md` openstaat. Dit gaat boven elke "niet in `web/`" in deze en eerdere opdrachten, en het
+voorbehoud op Claudes bestanden hieronder is vervallen (die zijn gecommit). Volg bij schermen de bestaande opbouw en
+controleer met `npx tsc -b`, `npm run lint` en `npm run build` in `web/`. `HTML-template/` nooit in git.
+Voorstellen (punt 7 en 13) mag je daarna ook bouwen; leg je keuzes vast in het verslag.
+
+Niet zelf doen: pushen, taggen, publiceren, spots of reacties plaatsen, licentie kiezen, installeren op deze machine.
+
 ## Regels
 
 - Alleen `src/`, `tests/`, `docs/` en `plugins.ps1`. **Niet** `web/`.
