@@ -1,5 +1,5 @@
 // De audiobestanden van een release als afspeellijst; elk nummer komt rechtstreeks van de newsserver.
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, ListGroup } from 'react-bootstrap'
 import { grootte } from '@/onderdelen/opmaak'
 import type { NzbInfo } from '@/api/typen'
@@ -11,11 +11,13 @@ import { streamAdres } from '@/onderdelen/uitpakken'
 
 
 const AUDIO = /\.(mp3|flac|m4a|aac|ogg|opus|wav)$/i
-type MuziekAntwoord = { nummers: { nr: number; schijf: string | null; bestand: string; titel: string; artiest: string | null; duurSec: number | null; bytes: number; afspeelbaar: boolean; url: string }[]; hoes: string | null; downloadNodig: boolean }
+type MuziekAntwoord = { nummers: { nr: number; schijf: string | null; bestand: string; titel: string; artiest: string | null; duurSec: number | null; bytes: number; afspeelbaar: boolean; url: string }[]; hoes: string | null; downloadNodig: boolean; fase: string | null; procent: number | null }
 const Hoes = ({ src }: { src: string }) => <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" width={40} height={40} className="rounded flex-shrink-0" style={{ objectFit: 'cover' }} onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
 
 const Post = ({ nzb, hoes }: { nzb: NzbInfo; hoes: string }) => {
-  const plugin = useQuery({ queryKey: ['muziek-plugin', nzb.id], queryFn: () => haal<MuziekAntwoord>(`/api/plugin/muziek/nummers/${encodeURIComponent(nzb.id)}`), retry: false, staleTime: Infinity })
+  const cache = useQueryClient()
+  const plugin = useQuery({ queryKey: ['muziek-plugin', nzb.id], queryFn: () => haal<MuziekAntwoord>(`/api/plugin/muziek/nummers/${encodeURIComponent(nzb.id)}`), retry: false, refetchInterval: q => q.state.data?.downloadNodig && q.state.data.fase && q.state.data.fase !== 'wachten' ? 1000 : false })
+  const download = useMutation({ mutationFn: () => haal<unknown>(`/api/plugin/muziek/download/${encodeURIComponent(nzb.id)}`, { method: 'POST' }), onSuccess: () => void cache.invalidateQueries({ queryKey: ['muziek-plugin', nzb.id] }) })
   const { huidig, speel } = useMuziekspeler()
   if (plugin.data) {
     const cover = plugin.data.hoes ?? hoes
@@ -26,7 +28,7 @@ const Post = ({ nzb, hoes }: { nzb: NzbInfo; hoes: string }) => {
         <button type="button" className="btn btn-link text-reset text-decoration-none text-start d-flex align-items-center gap-3 flex-grow-1 p-0" disabled={!n.afspeelbaar} onClick={() => { const at = sporen.findIndex(s => s.bestand === n.bestand); if (at >= 0) speel(sporen, at) }}><span style={{ minWidth: '2rem' }}>{n.nr}</span><Hoes src={cover} /><span className="text-break me-auto"><span className="d-block fw-bold">{n.titel}</span><span className="small opacity-75">{[n.schijf,n.bytes ? grootte(n.bytes) : '',!n.afspeelbaar && 'Niet afspeelbaar in browser'].filter(Boolean).join(' · ')}</span></span></button>
         <DownloadBestandKnop nzbId={nzb.id} naam={n.bestand} label={n.titel} />
       </ListGroup.Item>)}</ListGroup>
-    </> : <p className="mb-0">{plugin.data.downloadNodig ? 'Download de release met DDL om de muziek uit te pakken.' : 'Geen audiobestanden gevonden.'}</p>
+    </> : plugin.data.downloadNodig ? <div className="d-flex align-items-center gap-2"><span>{plugin.data.fase && plugin.data.fase !== 'wachten' ? `${plugin.data.fase} · ${plugin.data.procent ?? 0}%` : 'Deze muziek moet eerst worden uitgepakt.'}</span>{(!plugin.data.fase || plugin.data.fase === 'wachten' || plugin.data.fase === 'fout') && <Button size="sm" variant="success" disabled={download.isPending} onClick={() => download.mutate()}>{download.isPending ? 'Starten…' : plugin.data.fase === 'fout' ? 'Opnieuw proberen' : 'Download en uitpakken'}</Button>}</div> : <p className="mb-0">Geen audiobestanden gevonden.</p>
   }
   const los = nzb.bestanden.filter((b) => AUDIO.test(b.naam)).map((b) => ({ naam: b.naam, bytes: b.grootte }))
   const ingepakt = !los.length && nzb.bestanden.some((b) => /\.(rar|r\d{2,3})$/i.test(b.naam))

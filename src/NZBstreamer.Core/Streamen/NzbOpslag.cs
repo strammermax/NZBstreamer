@@ -55,6 +55,15 @@ public sealed class NzbOpslag(string map)
         ".avi" => "video/x-msvideo",
         ".ts" or ".m2ts" => "video/mp2t",
         ".mov" => "video/quicktime",
+        ".mp3" => "audio/mpeg",
+        ".flac" => "audio/flac",
+        ".m4a" => "audio/mp4",
+        ".aac" => "audio/aac",
+        ".ogg" => "audio/ogg",
+        ".opus" => "audio/ogg",
+        ".wav" => "audio/wav",
+        ".jpg" or ".jpeg" => "image/jpeg",
+        ".png" => "image/png",
         _ => "application/octet-stream",
     };
 }

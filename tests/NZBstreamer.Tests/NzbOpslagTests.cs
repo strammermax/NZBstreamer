@@ -50,6 +50,11 @@ namespace NZBstreamer.Tests
         [TestCase("film.mkv", "video/x-matroska")]
         [TestCase("x.mp4", "video/mp4")]
         [TestCase("x.webm", "video/webm")]
+        [TestCase("x.mp3", "audio/mpeg")]
+        [TestCase("x.flac", "audio/flac")]
+        [TestCase("x.m4a", "audio/mp4")]
+        [TestCase("x.ogg", "audio/ogg")]
+        [TestCase("cover.jpg", "image/jpeg")]
         [TestCase("x.onbekend", "application/octet-stream")]
         public void ContentType(string fileName, string expected)
         {

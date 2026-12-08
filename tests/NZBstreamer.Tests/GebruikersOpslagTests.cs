@@ -63,7 +63,7 @@ public sealed class GebruikersOpslagTests
                     var parameter = segment[1..^1].TrimStart('*');
                     if (parameter.StartsWith("**", StringComparison.Ordinal)) parameter = parameter[2..];
                     var naam = parameter.Split(':', '?')[0];
-                    return naam is "id" or "nzbId" or "messageId" ? "1" : "sample";
+                    return naam is "id" or "nzbId" or "messageId" or "nr" ? "1" : "sample";
                 }));
                 var methods = endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? ["GET"];
                 foreach (var method in methods)

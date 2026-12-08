@@ -572,6 +572,23 @@ app.MapDelete("/api/kern/nzb/{id}/streamadres", (string id, HttpRequest req, Plu
     if (admin is not null) users.TrekPluginBibliotheekSleutelIn(admin.Id,id,plugin.Id);
     return Results.NoContent();
 });
+// Plugins kunnen een eigen download starten en alleen de bestanden van die NZB zien.
+app.MapPost("/api/kern/download/{id}",(string id,bool? alles,HttpRequest req,PluginBeheer beheer,NzbOpslag nzbs,Verbindingen verbindingen,DownloadBeheer downloads,SpotVoorlader spots,BekendeWachtwoorden bekend,CancellationToken ct)=>
+{
+    if(KernPlugin(req,beheer) is null)return Results.Unauthorized();
+    if(nzbs.Lees(id) is not { } nzb)return Results.NotFound();
+    if(!verbindingen.Ingesteld)return Results.StatusCode(503);
+    var status=downloads.Start(id,nzb,WachtwoordKandidaten.MaakTot(bekend.Max,[StreamSessies.WachtwoordUit(nzb),..bekend.Voor(id)]),alles==true);
+    return Results.Json(status,ServerJson.Default.DownloadStatus,statusCode:202);
+});
+app.MapGet("/api/kern/download/{id}",(string id,HttpRequest req,PluginBeheer beheer,DownloadBeheer downloads)=>KernPlugin(req,beheer) is null?Results.Unauthorized():NzbOpslag.GeldigId(id)&&downloads.Status(id) is { } status?Results.Json(status,ServerJson.Default.DownloadStatus):Results.NotFound());
+app.MapGet("/api/kern/download/{id}/bestanden",(string id,HttpRequest req,PluginBeheer beheer,DownloadBeheer downloads)=>KernPlugin(req,beheer) is null?Results.Unauthorized():NzbOpslag.GeldigId(id)?Results.Json(downloads.Bestanden(id),ServerJson.Default.ListDownloadBestand):Results.NotFound());
+app.MapGet("/api/kern/download/{id}/bestand/{nr:int}",(string id,int nr,HttpRequest req,PluginBeheer beheer,DownloadBeheer downloads)=>
+{
+    if(KernPlugin(req,beheer) is null)return Results.Unauthorized();
+    if(!NzbOpslag.GeldigId(id)||downloads.BestandPad(id,nr) is not { } pad)return Results.NotFound();
+    return Results.File(pad,"application/octet-stream",Path.GetFileName(pad),enableRangeProcessing:true);
+});
 // Doorsturen naar de plugin: /api/plugin/<id>/<pad> → http://127.0.0.1:<poort>/<pad>. Alleen het nodige meesturen.
 var pluginHttp = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = TimeSpan.FromMinutes(10) };
 app.Map("/api/plugin/{id}/{**pad}", async (string id, string? pad, HttpContext ctx, PluginBeheer beheer) =>
@@ -1122,6 +1139,8 @@ app.MapGet("/api/stream/{id}", async (string id, string? bestand, string? wachtw
     catch (IOException e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 502); }
     catch (NntpFout e) { return Results.Json(new Melding($"Newsserver: {e.Message}"), ServerJson.Default.Melding, statusCode: 502); }
 });
+app.MapGet("/api/stream/{id}/download/{nr:int}",(string id,int nr,DownloadBeheer beheer)=>
+    NzbOpslag.GeldigId(id)&&beheer.BestandPad(id,nr) is { } pad?Results.File(pad,NzbOpslag.ContentType(pad),enableRangeProcessing:true):Results.NotFound());
 
 // Omzetten voor de browser (5.2): MP4 met AAC. ?start=seconden om door te spoelen. Bron = eigen /api/stream via
 // loopback (ffmpeg zoekt dan zelf met Range); zonder echte poort (tests) via stdin vanaf het begin.
