@@ -87,7 +87,13 @@ const NotificationDropdown = () => {
         <Tabs defaultActiveKey="meldingen" className="nav-tabs-clean">
           <Tab eventKey="meldingen" title="Meldingen"><Lijst meldingen={alle.filter((m) => !beheer(m))} leeg="Geen nieuwe meldingen" gelezen={gelezen} /></Tab>
           <Tab eventKey="server" title="Server"><Lijst meldingen={alle.filter(beheer)} leeg="Niets te melden over de server" gelezen={gelezen} /></Tab>
-          <Tab eventKey="agenda" title="Agenda"><Leeg icoon="calendar" tekst="Niets gepland" /></Tab>
+          <Tab eventKey="spots" title="Spots">
+            {!spots.data?.spots.length ? <Leeg icoon="radio" tekst="Geen nieuwe spots" /> : <div className="list-group list-group-flush" style={{ maxHeight: '22rem', overflowY: 'auto' }}>
+              {spots.data.spots.slice(0, 10).map(spot => <Dropdown.Item as={Link} to={`/detail/${encodeURIComponent(spot.messageId)}`} key={spot.messageId} className="list-group-item text-wrap">
+                <span className="d-block fw-bold">{spot.titel}</span><span className="small text-muted">{spot.tag} · {new Date(spot.datum).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })}</span>
+              </Dropdown.Item>)}
+            </div>}
+          </Tab>
         </Tabs>
         <div className="py-2 px-3 text-end border-top"><Dropdown.Item as={Link} to="/meldingen" className="d-inline w-auto small">Alle meldingen</Dropdown.Item></div>
       </DropdownMenu>
