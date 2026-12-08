@@ -58,3 +58,15 @@ consoleversie met nagebootste invoer. Webchecks groen. Niets op deze machine ins
 - Ongeldige inhoud: begrijpelijke melding met de veldnaam (zonder de waarde); de wizard blijft dan gewoon beschikbaar.
 - Onderzoek ook waarom bij de eigenaar `installatie-wizard-open` bleef staan en er in
   `%LOCALAPPDATA%\NZBstreamer\data` geen `settings.json` was na het doorlopen van de wizard.
+
+## Eerste stap: instellingen importeren (besluit eigenaar)
+
+Stap 1 (Welkom) biedt twee keuzes: **Nieuw instellen** of **Instellingen importeren**.
+
+- Importeren neemt het bestand van de bestaande "alles exporteren" (versleuteld, met wachtwoord) en ook een `test.json`
+  zoals hierboven; gebruik dezelfde controles en dezelfde importcode als de instellingenpagina.
+- Toon vooraf wat teruggezet en wat overgeslagen wordt. Na een geslaagde import: naar het overzicht, alleen de
+  ontbrekende verplichte stappen worden nog gevraagd.
+- Fout wachtwoord of ongeldig bestand: melding, niets gedeeltelijk opgeslagen.
+- Ook in de consolewizard. Vanaf een andere machine pas na de installatiecode. Plugins uit de export die niet
+  geïnstalleerd zijn: aanbieden om te installeren.
