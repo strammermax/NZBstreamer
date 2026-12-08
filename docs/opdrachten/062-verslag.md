@@ -4,7 +4,7 @@
 
 Meting op Windows x64, Debug, na `dotnet test tests/NZBstreamer.Tests --no-restore --collect:"XPlat Code Coverage"`.
 454 tests geslaagd; totaal 74.958 executable lines, waarvan 43.668 geraakt (58,25%). Branch coverage: 8.876/19.587
-(45,31%). Cobertura: `tests/NZBstreamer.Tests/TestResults/599e76b1-5fd9-445b-ae00-698b37a060f8/coverage.cobertura.xml`.
+(45,31%). Het tijdelijke Cobertura-bestand is niet opgenomen in Git.
 
 | Onderdeel | Line coverage | Branch coverage | Bevinding |
 |---|---:|---:|---|
