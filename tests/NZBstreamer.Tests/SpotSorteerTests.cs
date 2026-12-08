@@ -51,4 +51,12 @@ public class SpotSorteerTests
         Assert.That(Ids(new SpotZoekVraag("film", Jaar: "2008-2012")), Is.EqualTo("b"));
         Assert.That(Ids(new SpotZoekVraag(Jaar: "onzin\" OR 1")), Is.EqualTo("abc"), "ongeldig jaar telt niet");
     });
+
+    [Test]
+    public async Task FiltertOpMinimumCijfer()
+    {
+        await index.BewaarReactiesAsync("free.pt",10,[(new Reactie("r1@s","Klaas",DateTimeOffset.UtcNow,8,null,true,"r1"),"a@s")]);
+        Assert.That(Ids(new SpotZoekVraag(MinimumCijfer:7.5)),Is.EqualTo("a"));
+        Assert.That(index.Zoek(new SpotZoekVraag(MinimumCijfer:11)).Totaal,Is.EqualTo(3),"ongeldige grens wordt genegeerd");
+    }
 }

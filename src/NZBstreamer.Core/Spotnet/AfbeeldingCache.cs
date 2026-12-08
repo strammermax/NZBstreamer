@@ -7,6 +7,7 @@ using NZBstreamer.Core.Nntp;
 namespace NZBstreamer.Core.Spotnet;
 
 public sealed record Afbeelding(string Pad, string Type);
+public sealed record AfbeeldingCacheInfo(int Items,long Bytes);
 
 /// <summary>
 /// Spotafbeeldingen één keer van de newsserver halen en op schijf bewaren (<c>data/afbeeldingen</c>). Optioneel een
@@ -20,6 +21,18 @@ public sealed class AfbeeldingCache(string map, Func<IOverzichtBron> koppen, Fun
     private int schrijfteller;
 
     public static readonly int[] Breedtes = [200, 400];
+
+    public AfbeeldingCacheInfo Info()
+    {
+        if(!Directory.Exists(map))return new(0,0);
+        var files=new DirectoryInfo(map).EnumerateFiles("*",SearchOption.AllDirectories).ToArray();return new(files.Length,files.Sum(f=>f.Length));
+    }
+    public async Task WisAsync(CancellationToken ct=default)
+    {
+        var slots=0;
+        try{for(;slots<4;slots++)await tegelijk.WaitAsync(ct);if(!Directory.Exists(map))return;foreach(var f in Directory.EnumerateFiles(map,"*",SearchOption.AllDirectories)){ct.ThrowIfCancellationRequested();File.Delete(f);}foreach(var d in Directory.EnumerateDirectories(map,"*",SearchOption.AllDirectories).OrderByDescending(x=>x.Length))Directory.Delete(d);}
+        finally{for(var i=0;i<slots;i++)tegelijk.Release();}
+    }
 
     public async Task<Afbeelding?> HaalAsync(string messageId, int? breedte, CancellationToken ct = default)
     {

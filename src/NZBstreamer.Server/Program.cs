@@ -274,6 +274,8 @@ app.MapDelete("/api/gebruikers/{id:long}", async (long id, GebruikersOpslag opsl
 });
 app.MapGet("/api/ik/instellingen", (HttpContext ctx, GebruikersOpslag opslag) => opslag.LeesVoorkeuren(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id));
 app.MapPut("/api/ik/instellingen", (GebruikersVoorkeurenWijziging v, HttpContext ctx, GebruikersOpslag opslag) => { opslag.BewaarVoorkeuren(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id, v); return Results.NoContent(); });
+app.MapGet("/api/ik/filters",(HttpContext ctx,GebruikersOpslag users)=>Results.Json(users.LeesFilterProfielen(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id),ServerJson.Default.FilterProfielen));
+app.MapPut("/api/ik/filters",(FilterProfielen v,HttpContext ctx,GebruikersOpslag users)=>users.BewaarFilterProfielen(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id,v)?Results.NoContent():Results.BadRequest(new Melding("Filterprofielen ongeldig: maximaal 30 profielen met unieke ids en geldige filters.")));
 app.MapPut("/api/ik/wachtwoord", (WachtwoordWijziging v, HttpContext ctx, GebruikersOpslag opslag) => opslag.WachtwoordWijzigen(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id, v.Oud, v.Nieuw) ? Results.NoContent() : Results.BadRequest(new Melding("Wachtwoord ongeldig of huidig wachtwoord onjuist.")));
 app.MapGet("/api/sleutels", (HttpContext ctx, GebruikersOpslag opslag) => opslag.LijstSleutels(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id));
 app.MapPost("/api/sleutels/stream/{id}", (string id, HttpContext ctx, GebruikersOpslag opslag) => Results.Ok(opslag.VervangBibliotheekSleutel(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id, id)));
@@ -421,6 +423,13 @@ app.MapGet("/api/plugins", () => PluginCatalogus.Lees(Path.Combine(data, "plugin
 if (builder.Configuration.GetValue("PluginsStarten", true))
     app.Lifetime.ApplicationStarted.Register(() => app.Services.GetRequiredService<PluginBeheer>().StartAlles());
 app.MapGet("/api/plugins/status", (PluginBeheer beheer) => beheer.Status());
+app.MapGet("/api/onderhoud/wissen",(SpotIndex index,AfbeeldingCache afbeeldingen)=>Results.Json(new OnderhoudStatus(new(index.AantalSpots(),File.Exists(Path.Combine(data,"spots.db"))?new FileInfo(Path.Combine(data,"spots.db")).Length:0),afbeeldingen.Info()),ServerJson.Default.OnderhoudStatus));
+app.MapPost("/api/onderhoud/wissen",async (OnderhoudWissenVerzoek v,SpotIndex index,AfbeeldingCache afbeeldingen,CancellationToken ct)=>
+{
+    if(v.Bevestiging!="WISSEN"||v.Onderdelen is null||v.Onderdelen.Count==0||v.Onderdelen.Any(x=>x is not("spots" or "afbeeldingen"))||v.Onderdelen.Distinct().Count()!=v.Onderdelen.Count)return Results.Json(new Melding("Kies onderdelen en typ WISSEN ter bevestiging."),ServerJson.Default.Melding,statusCode:400);
+    try{if(v.Onderdelen.Contains("spots"))index.WisSpots();if(v.Onderdelen.Contains("afbeeldingen"))await afbeeldingen.WisAsync(ct);return Results.Json(new OnderhoudWissenAntwoord(v.Onderdelen,null),ServerJson.Default.OnderhoudWissenAntwoord);}
+    catch(IOException){return Results.Json(new OnderhoudWissenAntwoord(v.Onderdelen,"Een of meer cachebestanden waren in gebruik; probeer opnieuw."),ServerJson.Default.OnderhoudWissenAntwoord,statusCode:500);}
+});
 app.MapPut("/api/plugins/{id}/status", async (string id, PluginStatusWijziging w, PluginBeheer beheer) =>
     await beheer.ZetIngeschakeldAsync(id, w.Ingeschakeld) ? Results.NoContent() : Results.NotFound());
 // Pluginbeheer (5.12): ZIP installeren / up- of downgraden (instellingen blijven), verwijderen (?gegevens=true: ook de gegevens).
@@ -888,10 +897,10 @@ inst.MapPost("/test", async (VerbindingenWijziging w, InstellingenOpslag opslag,
 });
 
 // Spots (2.1–2.3): elke 5 minuten nieuwe koppen ophalen; zoeken in SQLite/FTS5.
-app.MapGet("/api/spots", (string? q, int? categorie, string? sub, string? poster, int? pagina, int? perPagina, bool? gegroepeerd, string? groep, string? veld, string? jaar, string? sorteer, bool? oplopend, bool? bewaard, DateTimeOffset? sinds, HttpContext ctx, SpotIndex index, GebruikersOpslag gebruikers) =>
+app.MapGet("/api/spots", (string? q, int? categorie, string? sub, string? poster, int? pagina, int? perPagina, bool? gegroepeerd, string? groep, string? veld, string? jaar, string? sorteer, bool? oplopend, bool? bewaard, DateTimeOffset? sinds, double? minimumCijfer, HttpContext ctx, SpotIndex index, GebruikersOpslag gebruikers) =>
     index.Zoek(new SpotZoekVraag(q, categorie, sub?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
         poster, pagina ?? 1, perPagina ?? 50, gegroepeerd ?? false, groep, veld, jaar, sorteer, oplopend, bewaard ?? false,     // zonder accounts geldt de gedeelde lijst
-        bewaard == true && ctx.Items[GebruikersOpslag.ContextSleutel] is GebruikerSessie gs && gebruikers.AccountsAan ? gebruikers.BewaardeIds(gs.Gebruiker.Id) : null, sinds)));
+        bewaard == true && ctx.Items[GebruikersOpslag.ContextSleutel] is GebruikerSessie gs && gebruikers.AccountsAan ? gebruikers.BewaardeIds(gs.Gebruiker.Id) : null, sinds, minimumCijfer)));
 app.MapGet("/api/spots/sync", (SpotSync sync) => sync.Status);
 // Menu en bovenbalk: nieuwe spots per categorie (standaard 24 uur) en actiefste spotters (standaard 72 uur).
 app.MapGet("/api/spots/aantallen", (int? uren, int? spotterUren, SpotIndex index) =>
@@ -1311,6 +1320,10 @@ public sealed record NzbInfo(string Id, IReadOnlyList<NzbBestandInfo> Bestanden,
         NzbOpslag.KiesVideo(nzb)?.Bestandsnaam, StreamSessies.WachtwoordUit(nzb) is not null);
 }
 public sealed record Fouten(Dictionary<string, string> fouten);
+public sealed record OnderdeelTelling(int Items,long Bytes);
+public sealed record OnderhoudStatus(OnderdeelTelling Spots,NZBstreamer.Core.Spotnet.AfbeeldingCacheInfo Afbeeldingen);
+public sealed record OnderhoudWissenVerzoek(IReadOnlyList<string> Onderdelen,string? Bevestiging);
+public sealed record OnderhoudWissenAntwoord(IReadOnlyList<string> Gewist,string? Waarschuwing);
 
 internal sealed class TelResponseStream(Stream inner) : Stream
 {
@@ -1396,6 +1409,8 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(WachtwoordWijziging))]
 [JsonSerializable(typeof(GebruikersVoorkeuren))]
 [JsonSerializable(typeof(GebruikersVoorkeurenWijziging))]
+[JsonSerializable(typeof(FilterProfielen))][JsonSerializable(typeof(FilterProfiel))][JsonSerializable(typeof(List<FilterProfiel>))]
+[JsonSerializable(typeof(OnderdeelTelling))][JsonSerializable(typeof(OnderhoudStatus))][JsonSerializable(typeof(OnderhoudWissenVerzoek))][JsonSerializable(typeof(OnderhoudWissenAntwoord))]
 [JsonSerializable(typeof(ApiSleutelAanmaak))]
 [JsonSerializable(typeof(ApiSleutelEenmalig))]
 [JsonSerializable(typeof(List<ApiSleutelInfo>))]

@@ -17,6 +17,8 @@ public sealed record GebruikerWijziging(string? Naam, string? Wachtwoord, string
 public sealed record WachtwoordWijziging(string Oud, string Nieuw);
 public sealed record GebruikersVoorkeuren(JsonElement Weergave, ReleaseVoorkeur Release);
 public sealed record GebruikersVoorkeurenWijziging(JsonElement Weergave, ReleaseVoorkeur Release);
+public sealed record FilterProfiel(string Id,string Naam,int? Categorie=null,string? Sub=null,string? Poster=null,string? Veld=null,string? Jaar=null,string? Sorteer=null,bool? Oplopend=null,double? MinimumCijfer=null);
+public sealed record FilterProfielen(string? ActiefId,IReadOnlyList<FilterProfiel> Profielen);
 public sealed record ApiSleutelAanmaak(string? Naam);
 public sealed record ApiSleutelInfo(string Id, string Naam, DateTimeOffset Aangemaakt);
 public sealed record ApiSleutelEenmalig(string Id, string Naam, string Sleutel);
@@ -85,6 +87,7 @@ public sealed class GebruikersOpslag
                     weergave TEXT NOT NULL,
                     release TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS filterprofielen (gebruiker_id INTEGER PRIMARY KEY REFERENCES gebruikers(id) ON DELETE CASCADE, json TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS aanmeldpogingen (
                     naam TEXT NOT NULL,
                     adres TEXT NOT NULL,
@@ -498,6 +501,13 @@ public sealed class GebruikersOpslag
         cmd.CommandText = "INSERT INTO voorkeuren (gebruiker_id,weergave,release) VALUES ($u,$w,$r) ON CONFLICT(gebruiker_id) DO UPDATE SET weergave=excluded.weergave,release=excluded.release";
         cmd.Parameters.AddWithValue("$u", gebruikerId); cmd.Parameters.AddWithValue("$w", waarden.Weergave.GetRawText());
         cmd.Parameters.AddWithValue("$r", JsonSerializer.Serialize(waarden.Release, ServerJson.Default.ReleaseVoorkeur)); cmd.ExecuteNonQuery();
+    }
+
+    public FilterProfielen LeesFilterProfielen(long uid){using var c=Open();using var cmd=c.CreateCommand();cmd.CommandText="SELECT json FROM filterprofielen WHERE gebruiker_id=$u";cmd.Parameters.AddWithValue("$u",uid);var json=cmd.ExecuteScalar() as string;return json is null?new(null,[]):JsonSerializer.Deserialize(json,ServerJson.Default.FilterProfielen)??new(null,[]);}
+    public bool BewaarFilterProfielen(long uid,FilterProfielen waarden)
+    {
+        if(waarden.Profielen is null||waarden.Profielen.Count>30||waarden.ActiefId is {Length:>100}||waarden.Profielen.Any(p=>p is null||string.IsNullOrWhiteSpace(p.Id)||p.Id.Length>100||string.IsNullOrWhiteSpace(p.Naam)||p.Naam.Length>60||p.Categorie is <0 or >3||p.Sub?.Length>500||p.Poster?.Length>250||p.Veld is not(null or "titel" or "spotter" or "acteur")||p.Jaar?.Length>20||p.Sorteer is not(null or "datum" or "titel" or "grootte" or "afzender" or "score")||p.MinimumCijfer is <0 or >10)||waarden.Profielen.Select(p=>p.Id).Distinct(StringComparer.Ordinal).Count()!=waarden.Profielen.Count||waarden.ActiefId is not null&&!waarden.Profielen.Any(p=>p.Id==waarden.ActiefId))return false;
+        using var c=Open();using var cmd=c.CreateCommand();cmd.CommandText="INSERT INTO filterprofielen(gebruiker_id,json) VALUES($u,$j) ON CONFLICT(gebruiker_id) DO UPDATE SET json=excluded.json";cmd.Parameters.AddWithValue("$u",uid);cmd.Parameters.AddWithValue("$j",JsonSerializer.Serialize(waarden,ServerJson.Default.FilterProfielen));cmd.ExecuteNonQuery();return true;
     }
 
     public bool WachtwoordWijzigen(long gebruikerId, string oud, string nieuw)
