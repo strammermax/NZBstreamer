@@ -4,11 +4,18 @@ import { api } from '../api/client'
 import type { Beschikbaarheid } from '../api/typen'
 import styles from './UsenetBeschikbaarheid.module.css'
 import { leesNzbVanSpot, zetNzbVanSpot } from './nzbVanSpot'
+import { leesWeergave, WEERGAVE_EVENT } from '@/views/spots/filterState/weergaveInstellingen'
 
 export function UsenetBeschikbaarheid({ nzbId: beginId, spotId }: { nzbId?: string; spotId?: string }) {
   const cache = useQueryClient()
+  const [zichtbaar, zetZichtbaar] = useState(() => leesWeergave().toonBeschikbaarheid === true)
+  useEffect(() => {
+    const bijwerken = () => zetZichtbaar(leesWeergave().toonBeschikbaarheid === true)
+    window.addEventListener(WEERGAVE_EVENT, bijwerken)
+    return () => window.removeEventListener(WEERGAVE_EVENT, bijwerken)
+  }, [])
   const [nzbId, setNzbId] = useState(() => beginId ?? (spotId ? leesNzbVanSpot(spotId) : ''))
-  const query = useQuery({ queryKey: ['beschikbaarheid', nzbId], queryFn: () => api.beschikbaarheid(nzbId), enabled: Boolean(nzbId), retry: false })
+  const query = useQuery({ queryKey: ['beschikbaarheid', nzbId], queryFn: () => api.beschikbaarheid(nzbId), enabled: zichtbaar && Boolean(nzbId), retry: false })
   const controleren = useMutation({
     mutationFn: async () => {
       const id = nzbId || (spotId ? (await api.spotNzb(spotId)).id : '')
@@ -28,7 +35,7 @@ export function UsenetBeschikbaarheid({ nzbId: beginId, spotId }: { nzbId?: stri
   })
   // Nog nooit gecontroleerd: bij het openen van de pagina meteen doen (één keer; daarna met de knop).
   const gedaan = useRef(false)
-  const nooit = !nzbId || (query.isSuccess && !query.data)
+  const nooit = zichtbaar && (!nzbId || (query.isSuccess && !query.data))
   const start = controleren.mutate
   useEffect(() => {
     if (!nooit || gedaan.current) return
@@ -36,6 +43,7 @@ export function UsenetBeschikbaarheid({ nzbId: beginId, spotId }: { nzbId?: stri
     const wacht = window.setTimeout(() => { gedaan.current = true; start() }, 300)
     return () => window.clearTimeout(wacht)
   }, [nooit, start])
+  if (!zichtbaar) return null
   const kandidaat = controleren.data?.uitslag ?? query.data
   const uitslag = kandidaat && typeof kandidaat.compleet === 'boolean' && Number.isFinite(kandidaat.percentage) ? kandidaat : null
   const melding = controleren.error instanceof Error ? controleren.error.message : query.error instanceof Error ? query.error.message : ''

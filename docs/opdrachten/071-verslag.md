@@ -25,3 +25,7 @@ De NZB-query voor bestanden, boeken, muziek en afleveringen herhaalt netwerkfout
 ## 6. Handmatig spots verversen
 
 De bovenbalk heeft nu het icoon met tooltip `Verversen & Nieuwe spots ophalen`. Het start `/api/spots/sync`, draait tijdens de aanvraag en maakt spots, status en belmenu-cache ongeldig; foutmelding staat als toegankelijk statusbericht. Eén componenttest en `npx tsc -b` slagen.
+
+## 7. Usenet-volledigheidscontrole optioneel
+
+Instellingen → Weergave → Detailpagina bevat nu `Usenet-beschikbaarheid tonen`, standaard uit. De detailpagina verbergt dan ook het automatische ophalen; inschakelen toont `Compleet · 100%` en `Nu controleren`. Eén componenttest en `npx tsc -b` slagen.
