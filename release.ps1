@@ -1,0 +1,86 @@
+<#
+Release vanaf de eigen PC: vorige versie op GitHub opzoeken, changelog maken, bouwen, en op verzoek pushen en uploaden.
+
+  pwsh release.ps1                    alleen bouwen in dist/release/<versie>; er gaat niets naar GitHub
+  pwsh release.ps1 -Publiceer         ook main pushen en een pre-release met alle bestanden maken (vraagt eerst "ja")
+  pwsh release.ps1 -Versie 0.3.0      zelf een versienummer kiezen (anders de vorige + 1 achteraan)
+
+Gebouwd wordt de laatste commit, in een schone tijdelijke map: niet-gecommitte bestanden gaan niet mee.
+De tag heet pc-v<versie>, zodat de workflow op GitHub (tags v*) niet ook start.
+#>
+param([string]$Versie, [switch]$Publiceer)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+Set-Location $PSScriptRoot
+# De AOT-linker zoekt vswhere.exe; die staat niet standaard in PATH.
+$installer = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer"
+if (Test-Path $installer) { $env:PATH = "$installer;$env:PATH" }
+
+# 1. Vorige versie van GitHub
+$tags = @(gh release list --limit 100 --json tagName --jq '.[].tagName' | Where-Object { $_ -match '^pc-v\d+\.\d+\.\d+$' })
+$vorige = $tags | Sort-Object { [version]($_ -replace '^pc-v') } | Select-Object -Last 1
+if (-not $Versie) {
+    $Versie = if ($vorige) { $v = [version]($vorige -replace '^pc-v'); "$($v.Major).$($v.Minor).$($v.Build + 1)" } else { '0.1.0' }
+}
+if ($Versie -notmatch '^\d+\.\d+\.\d+$') { throw "Ongeldig versienummer: $Versie" }
+$tag = "pc-v$Versie"
+if ($tags -contains $tag) { throw "$tag bestaat al op GitHub." }
+$commit = git rev-parse HEAD
+$uit = Join-Path $PSScriptRoot "dist/release/$Versie"
+if (Test-Path $uit) { throw "$uit bestaat al; verwijder die map of kies een ander versienummer." }
+Write-Host "Versie $Versie (vorige: $(if ($vorige) { $vorige } else { 'geen' })), commit $($commit.Substring(0, 7))" -ForegroundColor Cyan
+
+$werk = Join-Path ([IO.Path]::GetTempPath()) "nzbs-release-$([guid]::NewGuid().ToString('N'))"
+git worktree add --quiet --detach $werk $commit
+try {
+    New-Item -ItemType Directory -Force $uit | Out-Null
+
+    # 2. Changelog
+    if ($vorige) { git fetch --quiet origin "refs/tags/${vorige}:refs/tags/${vorige}" }
+    $bereik = if ($vorige) { "$vorige..$commit" } else { $commit }
+    $regels = @(git log $bereik --no-merges --pretty='- %s' | Where-Object { $_ -notmatch '^- (Opdracht|Nachtlijst|Takenlijst|Werk verslag|Open punten|Lijst met)' })
+    $changelog = Join-Path $uit 'CHANGELOG.md'
+    @("# NZBstreamer $Versie", '', "Datum: $(Get-Date -Format 'yyyy-MM-dd')", '', '## Wijzigingen', '') + $regels |
+        Set-Content $changelog
+
+    # 3. Bouwen: eerst alle controles, dan de pakketten
+    Push-Location $werk
+    try {
+        npm ci --prefix web --no-audit --no-fund
+        npm run build --prefix web
+        dotnet test -c Release --nologo
+        $app = Join-Path $werk 'uit'
+        dotnet publish src/NZBstreamer.Server -c Release -r win-x64 -o $app "-p:Version=$Versie"
+        Copy-Item web/dist (Join-Path $app 'wwwroot') -Recurse -Force
+        Get-ChildItem $app -Recurse -Include *.pdb, *.dbg | Remove-Item
+        Copy-Item README.md, THIRD-PARTY.md $app
+        Copy-Item deploy/windows/LEESMIJ.txt $app
+        Copy-Item deploy/windows/LEESMIJ.txt $uit
+        Compress-Archive -Path (Join-Path $app '*') -DestinationPath (Join-Path $uit "nzbstreamer-$Versie-win-x64.zip")
+        & ./plugins.ps1 -Aot -Rid win-x64 -Uit $uit
+    }
+    finally { Pop-Location }
+
+    Get-ChildItem $uit -Filter *.zip | Sort-Object Name |
+        ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } |
+        Set-Content (Join-Path $uit 'SHA256SUMS')
+    Write-Host "Gebouwd: $uit" -ForegroundColor Green
+
+    # 4. Pushen en uploaden
+    if (-not $Publiceer) {
+        Write-Host 'Niets naar GitHub gestuurd. Gebruik -Publiceer om te pushen en te uploaden.'
+        return
+    }
+    if ((git rev-parse --abbrev-ref HEAD) -ne 'main') { throw 'Publiceren kan alleen vanaf main.' }
+    if ((Read-Host "main (tot $($commit.Substring(0, 7))) pushen en $tag als pre-release uploaden? (ja/nee)") -ne 'ja') {
+        Write-Host 'Afgebroken; er is niets naar GitHub gestuurd.'
+        return
+    }
+    git push origin "${commit}:refs/heads/main"
+    $bestanden = @(Get-ChildItem $uit -File | Where-Object Name -ne 'CHANGELOG.md' | ForEach-Object FullName)
+    gh release create $tag @bestanden --target $commit --title "NZBstreamer $Versie" --notes-file $changelog --prerelease
+}
+finally {
+    Set-Location $PSScriptRoot
+    git worktree remove --force $werk
+}

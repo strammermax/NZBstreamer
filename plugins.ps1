@@ -9,7 +9,9 @@ New-Item -ItemType Directory -Force $Uit | Out-Null
 foreach ($map in Get-ChildItem (Join-Path $PSScriptRoot 'src/Plugins') -Directory | Where-Object Name -ne 'Voorbeeld') {
     $manifest = Get-Content (Join-Path $map.FullName 'plugin.json') -Raw | ConvertFrom-Json
     $tmp = Join-Path ([IO.Path]::GetTempPath()) "nzbs-plugin-$($manifest.id)-$([guid]::NewGuid().ToString('N'))"
-    $opties = if ($Aot) { @() } else { @('-p:PublishAot=false', '--self-contained', 'false') }
+    # WinFsp (PlexStreamer) kan niet met AOT: die plugin wordt dan een gewone zelfstandige versie.
+    $geenAot = [bool](Get-ChildItem $map.FullName -Filter *.csproj | Select-String -Pattern 'winfsp' -Quiet)
+    $opties = if (-not $Aot) { @('-p:PublishAot=false', '--self-contained', 'false') } elseif ($geenAot) { @('-p:PublishAot=false', '--self-contained', 'true') } else { @() }
     dotnet publish $map.FullName -c Release -r $Rid -o $tmp @opties | Out-Null
     Get-ChildItem $tmp -Include *.pdb, *.dbg -Recurse | Remove-Item
     $zip = Join-Path $Uit "plugin-$($manifest.id)-$($manifest.versie)-$Rid.zip"
