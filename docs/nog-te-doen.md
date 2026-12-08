@@ -56,13 +56,13 @@ Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst 
 - [x] Rest van 051: meldingen via Telegram of e-mail, wensen automatisch downloaden, betere versie ophalen en afleveringen volgen.
 - [x] PlexStreamer: vereiste libfuse/WinFsp en Plex-voorwaarden staan in het verslag; echte host en exacte distributiepakketten moeten nog worden gecontroleerd.
 - [ ] Belmenu: tabblad "Agenda" vervangen door "Spots" (nieuwe spots per categorie).
-- [ ] Downloadoverzicht alleen voor beheerders als accounts aan staan (nog te besluiten).
+- [ ] 067: downloadoverzicht alleen voor beheerders — besloten: ja. Zie `opdrachten/067-downloadoverzicht-beheerder.md`.
 - [ ] Bibliotheekpagina voor de streamerplugins.
 - [x] Persoonlijke filterprofielen zijn gebouwd. Batch-download, ranglijst, categorievolgorde, thema's en meertaligheid blijven buiten scope.
 - [x] Database/cache wissen vanuit de webclient (beheerder, bevestiging).
 - [ ] Eigen plugin in Jellyfin (zoeken, trailers; PvA 5.15), desktop-client (3.5).
 - [x] Voorstel voor VobSub-OCR staat in `docs/voorstel-vobsub-en-jellyfinplugin.md`; bouwen wacht op OCR-engine, talen en licentie-keuzes.
-- [ ] Spot publiceren en reacties plaatsen (alleen na uitdrukkelijk besluit van de eigenaar).
+- [x] Spot publiceren en reacties plaatsen — besloten: nee, buiten scope (8 december). Niet bouwen.
 
 ## Release-pijplijn
 
