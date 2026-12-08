@@ -22,6 +22,7 @@ if (args.Contains("--wizard", StringComparer.OrdinalIgnoreCase))
 }
 
 var builder = WebApplication.CreateSlimBuilder(args);
+builder.Host.UseWindowsService(options => options.ServiceName = "NZBstreamer");
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(0, ServerJson.Default));
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(1, PluginJson.Default));
 builder.Services.AddOpenApi();

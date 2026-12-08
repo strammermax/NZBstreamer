@@ -9,6 +9,7 @@
     <!-- Gepatchte AOT-compiler (10.0.10 uit de SDK heeft GHSA-p3jp-9v83-76w9) -->
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <PackageReference Include="Microsoft.DotNet.ILCompiler" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.0" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.1.1" />
     <ProjectReference Include="..\NZBstreamer.Core\NZBstreamer.Core.csproj" />
   </ItemGroup>
