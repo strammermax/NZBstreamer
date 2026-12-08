@@ -22,7 +22,7 @@ sorteren, zoekveldkeuze, centrale blacklist, export en trailerknop staan daar no
 
 ## Claude (webclient, controle, uitrol)
 
-- [ ] RAR4 met wachtwoord committen (gebouwd, 412 tests groen).
+- [x] RAR4 met wachtwoord streamen (412 tests groen).
 - [ ] 051 en 057 controleren, testen en de server bijwerken.
 - [ ] Schermen bij 053, 054 en 055.
 - [ ] Browsermelding bij een gevonden wens.
@@ -30,6 +30,11 @@ sorteren, zoekveldkeuze, centrale blacklist, export en trailerknop staan daar no
 
 ## Later
 
+- [ ] Rest van 051: meldingen via Telegram of e-mail, wensen automatisch downloaden, betere versie ophalen, afleveringen volgen.
+- [ ] PlexStreamer: licenties van WinFsp/libfuse en Plex op een andere machine beschrijven.
+- [ ] Belmenu: tabblad "Agenda" vervangen door "Spots" (nieuwe spots per categorie).
+- [ ] Downloadoverzicht alleen voor beheerders als accounts aan staan (nog te besluiten).
+- [ ] Bibliotheekpagina voor de streamerplugins.
 - [ ] Persoonlijke filterprofielen, batch-download, ranglijst, volgorde van categorieën, thema's, meertaligheid.
 - [ ] Database/cache wissen vanuit de webclient.
 - [ ] Eigen plugin in Jellyfin (zoeken, trailers; PvA 5.15), desktop-client (3.5).
