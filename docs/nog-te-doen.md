@@ -20,7 +20,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 - [x] 051 API-contract hersteld; wensenlijst, afleveringvolgen, upgrade, automatisch downloaden en Telegram/e-mail gebouwd.
 - [x] 057 film- en seriepagina met cijfers.
 - [ ] 053 meer ondertitels (ook in het videobestand); trailerplugin en webweergave tijdens het wachten zijn klaar. Ingebouwde sporen, archiefondertitels en Bazarr/login zijn nog open.
-- [ ] 055 muziekplugin en scherm zijn aanwezig; tagmetadata en duur wachten op een gekozen multi-format metadatareader.
+- [ ] 066: muziektags/duur — besloten: TagLib-Sharp. Zie `opdrachten/066-muziek-tags.md`.
 - [ ] 054 CBR-plugin en scherm zijn aanwezig; PDF, EPUB en CBZ werken in de webclient. Verdere formaten van serverdownloads zijn niet gebouwd.
 - [x] 056 API-beschrijving (Swagger), AOT-routes gecontroleerd.
 - [x] Voorstellen voor plugin-updater (5.13) en zoeken op acteur staan in docs; uitvoering wacht op open keuzes.
