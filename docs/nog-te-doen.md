@@ -50,7 +50,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 - [x] Servermap kan vrij worden ingevoerd of via de servermapkiezer worden gekozen.
 - [x] Centrale blacklist heeft het gevraagde standaardadres en ververst bij serverstart en dagelijks.
 - [x] Film-/serieomschrijving staat in de spotlijst zonder extra TMDB-aanroep per spot.
-- [ ] Logo "NZBstreamer" (icoon + tekst, bijv. wizard-header): meer ruimte/lucht tussen het icoon en de tekst (screenshot 8 december).
+- [x] Logo heeft meer ruimte tussen afspeelicoon en tekst.
 - [ ] Eerste-keer-wizard (060) ziet er nog niet uit. Eigenaar wil 'm opnieuw opzetten op basis van SmartAdmin's landingspagina https://getwebora.com/smartadmin/html/landing.html#contact (incl. de "cool" bewegende achtergrondanimatie, screenshot "SmartAdmin v5 built with AI" 8 december) — niet de hele pagina overnemen, de wizardstappen zelf blijven, alleen de look (achtergrondanimatie, stijl) overnemen.
 - [ ] Vraag van de eigenaar (8 december): kunnen Claude/Codex ook een volledige demo/doorloop doen, van wizard tot filmafspelen, als aanvulling op de regel hierboven onder "Eigenaar" (die een échte newsserver nodig heeft en dus alleen de eigenaar zelf kan doen)? Lijkt haalbaar als geautomatiseerde smoke-test op de bestaande test-/nepdata (`InrichtingTestBestand.cs`, `web/src/api/nep.ts`) i.p.v. een echte Usenet-account: wizard doorlopen, instellingen zetten, zoeken, en een nep-/testrelease "afspelen" tot aan de speler. Nader uit te werken.
 

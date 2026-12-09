@@ -53,3 +53,8 @@ Nieuwe instellingen gebruiken https://spotlist.store/spotnet/blacklist.xml. De s
 
 TMDB-zoekresultaten worden per genormaliseerde titel/jaar en taal in de SQLite-cache bewaard. De bestaande batchroute /api/spots/info levert de omschrijving mee voor maximaal 50 zichtbare spots; er is geen extra TMDB-aanroep per spot.
 
+
+## Punt 12 — Logo heeft meer ruimte tussen afspeelicoon en tekst.
+
+De gedeelde logoweergave gebruikt meer tussenruimte tussen het icoon en NZBstreamer.
+
