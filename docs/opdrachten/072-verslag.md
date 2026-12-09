@@ -73,4 +73,15 @@ Niet afgerond. De eerste wizardstap heeft nog geen importoptie. De bestaande ver
 
 deploy/browser-smoke.mjs vult de eerste-startwizard in, onderschept een testspot en navigeert via Afspelen naar de webspeler. De smoke-test is tegen een tijdelijke AOT-publicatie uitgevoerd; hij streamt geen echte video. De volledige testresultaten staan in docs/opdrachten/071-verslag.md.
 
->>>>>>> a41878b (Documenteer opdracht 072 punt 15)
+
+## Punt 14 — Wizard-imports
+
+Niet afgerond. De eerste wizardstap heeft nog geen importoptie. De bestaande versleutelde export/import API kan niet veilig worden gekoppeld zonder eerst een preview- en selectiecontract te maken; catalogusdownloads hebben ook nog geen ondertekende catalogus. Plugin-doelenkeuze ontbreekt. De sleutel blijft bewust een eigenaarskeuze. Deze lacunes blijven in docs/nog-te-doen.md staan; geen onvolledige importflow toegevoegd.
+
+## Punt 15 — Browserrooktest doorloopt de eerste-startwizard en bereikt een testspot in de speler; echte videostream blijft praktijktest.
+
+deploy/browser-smoke.mjs vult de eerste-startwizard in, onderschept een testspot en navigeert via Afspelen naar de webspeler. De smoke-test is tegen een tijdelijke AOT-publicatie uitgevoerd; hij streamt geen echte video. De volledige testresultaten staan in docs/opdrachten/071-verslag.md.
+
+## Punt 16 — AGPL-3.0 voorbereiden
+
+LICENSE bevat de ongewijzigde AGPL-3.0-tekst van GNU. THIRD-PARTY-NOTICES.md maakt duidelijk dat de commerciële SmartAdmin-webclient buiten deze licentie valt en niet zonder licentiecontrole openbaar of herdistribueerbaar is. npm-audit van productieafhankelijkheden vond 76 MIT, 2 Apache-2.0, 1 BSD-3-Clause, 1 0BSD en 1 MIT-or-CC0 component, plus ApexCharts met een custom licentie-URL en de private SmartAdmin-app als UNLICENSED. NuGet-metadata confirms TagLibSharp 2.3.0 declares LGPL-2.1-only, so compatibility with AGPL-3.0 requires legal review. ApexCharts has a custom license URL; see THIRD-PARTY-NOTICES.md. De SmartAdmin-licentie moet eigenaar/jurist controleren vóór publicatie; de repository is niet openbaar gemaakt.
