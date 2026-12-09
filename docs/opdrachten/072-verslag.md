@@ -8,3 +8,8 @@ Alle ComponentCard-panelen kunnen via hun titelbalk worden verplaatst. De volgor
 
 De lege Card.Footer onder de poster wordt verborgen; zodra die footer badges bevat blijven die zichtbaar. De CSS-fix was al aanwezig.
 
+
+## Punt 3 — Bovenbalkicoon forceert "Verversen & Nieuwe spots ophalen".
+
+De bovenbalk roept /api/spots/sync aan, toont de lopende status en ververst de spots- en meldingsgegevens. De componenttest was al uitgevoerd.
+

@@ -41,7 +41,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 
 
 - [ ] Bug (lijkt incidenteel): detailpagina van een Boeken-spot toonde bij tabblad "Boeken" soms de melding "De NZB kon niet worden opgehaald.", bij een volgende keer werkte het gewoon (zelfde spot "Computer Idee - 2026 alle HQ-versies", 8 december) — uitzoeken waarom het soms faalt.
-- [ ] Extra icoon in de bovenbalk (naast instellingen/helderheid/schermvullend/bel/help, screenshot 8 december) om spots geforceerd opnieuw op te halen ("force get spots"); elders (taakbalk-knop) bestaat al zoiets als "Verversen & Nieuwe spots ophalen", zie tweede screenshot — daar qua naam/gedrag bij aansluiten.
+- [x] Bovenbalkicoon forceert "Verversen & Nieuwe spots ophalen".
 - [ ] "Compleet · 100% / Nu controleren" op de detailpagina (screenshot 8 december): er een instelling (aan/uit) van maken, standaard uit.
 - [ ] Panelen (de ⊖/▢-knoppen rechtsboven, screenshot 8 december): schermvullend-knop (▢) standaard niet beschikbaar, instelbaar aan/uit (standaard uit). Minimaliseer-knop (⊖) standaard wél aan, ook instelbaar aan/uit.
 - [ ] "Wordt voorbereid…"-laadscherm van de speler (screenshot 8 december, Mufasa-voorbeeld): achtergrond half-transparant maken, met de mate van transparantie instelbaar in de instellingen.
