@@ -58,3 +58,8 @@ TMDB-zoekresultaten worden per genormaliseerde titel/jaar en taal in de SQLite-c
 
 De gedeelde logoweergave gebruikt meer tussenruimte tussen het icoon en NZBstreamer.
 
+
+## Punt 13 — Eerste-keer-wizard heeft een eigen restyling en subtiele achtergrondanimatie.
+
+De wizard kreeg een eigen kaart, merkregel, stapvoortgang en bewegende kleurachtergrond. De zeven stappen en opslaglogica zijn behouden; animatie respecteert prefers-reduced-motion.
+

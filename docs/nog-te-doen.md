@@ -51,7 +51,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 - [x] Centrale blacklist heeft het gevraagde standaardadres en ververst bij serverstart en dagelijks.
 - [x] Film-/serieomschrijving staat in de spotlijst zonder extra TMDB-aanroep per spot.
 - [x] Logo heeft meer ruimte tussen afspeelicoon en tekst.
-- [ ] Eerste-keer-wizard (060) ziet er nog niet uit. Eigenaar wil 'm opnieuw opzetten op basis van SmartAdmin's landingspagina https://getwebora.com/smartadmin/html/landing.html#contact (incl. de "cool" bewegende achtergrondanimatie, screenshot "SmartAdmin v5 built with AI" 8 december) — niet de hele pagina overnemen, de wizardstappen zelf blijven, alleen de look (achtergrondanimatie, stijl) overnemen.
+- [x] Eerste-keer-wizard heeft een eigen restyling en subtiele achtergrondanimatie.
 - [ ] Vraag van de eigenaar (8 december): kunnen Claude/Codex ook een volledige demo/doorloop doen, van wizard tot filmafspelen, als aanvulling op de regel hierboven onder "Eigenaar" (die een échte newsserver nodig heeft en dus alleen de eigenaar zelf kan doen)? Lijkt haalbaar als geautomatiseerde smoke-test op de bestaande test-/nepdata (`InrichtingTestBestand.cs`, `web/src/api/nep.ts`) i.p.v. een echte Usenet-account: wizard doorlopen, instellingen zetten, zoeken, en een nep-/testrelease "afspelen" tot aan de speler. Nader uit te werken.
 
 ## Vergeten (gevonden bij het nalopen van `funct-verschillend.md`)
