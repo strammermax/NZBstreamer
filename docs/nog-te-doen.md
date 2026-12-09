@@ -1,5 +1,7 @@
 # Wat nog moet gebeuren (stand 8 december 2026)
 
+- [x] 074 punt 1: vergeten wijzigingen uit `D:\Project\nzbs-check` zijn al opgenomen in `main` (`c407189` en `f039ae9`); de werkmap zelf is ongemoeid gelaten. Zie `opdrachten/074-verslag.md`.
+
 Samengesteld uit `PVA-verolg.md` en `funct-verschillend.md`. Die tweede loopt achter: onder meer SABnzbd, watchlist,
 sorteren, zoekveldkeuze, centrale blacklist, export en trailerknop staan daar nog als ontbrekend, maar zijn gebouwd.
 
