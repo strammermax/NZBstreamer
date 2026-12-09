@@ -108,3 +108,4 @@ voor Linux x64/arm64 en Windows (zip), de plugins als losse ZIP's, en een Docker
 - [ ] Privé-e-mailadres uit de commitgeschiedenis.
 - [ ] Release-pijplijn proberen met een versietag.
 - [ ] Als allerlaatste: alle Start-repo's (`Start`, `StartJellyfinStreamer`, `start-lxc`, `START-NZB-Private`, en verwante) op GitHub archiveren, zodra NZBstreamer het overneemt en Start niet meer nodig is.
+- [ ] 060 importoptie in eerste wizardstap: versleutelde export/test.json, vooraf tonen wat terugkomt, plugin-doelenkeuze en catalogus uit releases. Ondertekeningssleutel blijft eigenaarskeuze; nog geen veilige catalogus/preview-flow.

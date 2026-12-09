@@ -63,3 +63,6 @@ De gedeelde logoweergave gebruikt meer tussenruimte tussen het icoon en NZBstrea
 
 De wizard kreeg een eigen kaart, merkregel, stapvoortgang en bewegende kleurachtergrond. De zeven stappen en opslaglogica zijn behouden; animatie respecteert prefers-reduced-motion.
 
+## Punt 14 — Wizard-imports
+
+Niet afgerond. De eerste wizardstap heeft nog geen importoptie. De bestaande versleutelde export/import API kan niet veilig worden gekoppeld zonder eerst een preview- en selectiecontract te maken; catalogusdownloads hebben ook nog geen ondertekende catalogus. Plugin-doelenkeuze ontbreekt. De sleutel blijft bewust een eigenaarskeuze. Deze lacunes blijven in docs/nog-te-doen.md staan; geen onvolledige importflow toegevoegd.
