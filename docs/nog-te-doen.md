@@ -42,7 +42,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 
 - [ ] Bug (lijkt incidenteel): detailpagina van een Boeken-spot toonde bij tabblad "Boeken" soms de melding "De NZB kon niet worden opgehaald.", bij een volgende keer werkte het gewoon (zelfde spot "Computer Idee - 2026 alle HQ-versies", 8 december) — uitzoeken waarom het soms faalt.
 - [x] Bovenbalkicoon forceert "Verversen & Nieuwe spots ophalen".
-- [ ] "Compleet · 100% / Nu controleren" op de detailpagina (screenshot 8 december): er een instelling (aan/uit) van maken, standaard uit.
+- [x] Usenet-volledigheidsregel op de detailpagina is instelbaar en standaard uit.
 - [ ] Panelen (de ⊖/▢-knoppen rechtsboven, screenshot 8 december): schermvullend-knop (▢) standaard niet beschikbaar, instelbaar aan/uit (standaard uit). Minimaliseer-knop (⊖) standaard wél aan, ook instelbaar aan/uit.
 - [ ] "Wordt voorbereid…"-laadscherm van de speler (screenshot 8 december, Mufasa-voorbeeld): achtergrond half-transparant maken, met de mate van transparantie instelbaar in de instellingen.
 - [ ] Melding "Stel eerst de bibliotheekmap en het serveradres in. Naar Instellingen → Bibliotheek" (knoppenbalk detailpagina, screenshot 8 december) staat er lelijk bij — moet een echte popover worden (zweeft boven de knop), zoals SmartAdmin's "Dismissible popover" (zie https://getwebora.com/smartadmin/html/ui-popovers.html en het tweede screenshot).

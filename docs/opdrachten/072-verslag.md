@@ -13,3 +13,8 @@ De lege Card.Footer onder de poster wordt verborgen; zodra die footer badges bev
 
 De bovenbalk roept /api/spots/sync aan, toont de lopende status en ververst de spots- en meldingsgegevens. De componenttest was al uitgevoerd.
 
+
+## Punt 4 — Usenet-volledigheidsregel op de detailpagina is instelbaar en standaard uit.
+
+Instellingen → Weergave bevat de schakelaar voor beschikbaarheidscontrole, standaard uit. Uitgeschakeld verbergt zowel de regel als de controleknop.
+
