@@ -1,9 +1,14 @@
 #!/bin/sh
 # Installeert NZBstreamer (linux-x64 of linux-arm64) en optioneel generieke plugin-ZIP's.
-# Gebruik: install.sh <map-met-build> [plugin-id,plugin-id,...]
+# Gebruik: install.sh <map-met-build> [plugin-id,plugin-id,...] [serverpoort] [bindadres]
 set -eu
 bron="$(cd "${1:?Geef de map met nzbstreamer en appsettings.json}" && pwd)"
 keuze="${2:-}"
+poort="${3:-8100}"
+bindadres="${4:-0.0.0.0}"
+case "$poort" in ''|*[!0-9]*) echo "Ongeldige serverpoort: $poort" >&2; exit 1;; esac
+[ "$poort" -ge 1 ] && [ "$poort" -le 65535 ] || { echo "Serverpoort moet tussen 1 en 65535 liggen." >&2; exit 1; }
+case "$bindadres" in 0.0.0.0|127.0.0.1) ;; *) echo "Ongeldig bindadres: $bindadres" >&2; exit 1;; esac
 if [ ! -x "$bron/nzbstreamer" ] || [ ! -f "$bron/appsettings.json" ]; then
   echo "De buildmap mist nzbstreamer of appsettings.json: $bron" >&2
   exit 1
@@ -48,6 +53,8 @@ install -d /opt/nzbstreamer
 install -m 755 "$bron/nzbstreamer" /opt/nzbstreamer/nzbstreamer
 install -m 644 "$bron/appsettings.json" /opt/nzbstreamer/appsettings.json
 install -m 644 "$(dirname "$0")/nzbstreamer.service" /etc/systemd/system/nzbstreamer.service
+printf 'ASPNETCORE_URLS=http://%s:%s\n' "$bindadres" "$poort" > /etc/nzbstreamer.env
+chmod 600 /etc/nzbstreamer.env
 
 if [ -n "$keuze" ]; then
   systemctl stop nzbstreamer 2>/dev/null || true
@@ -98,4 +105,4 @@ if [ -t 0 ] && [ "$nieuwe_installatie" -eq 1 ]; then
       ;;
   esac
 fi
-echo "NZBstreamer draait op poort 8100"
+echo "NZBstreamer draait op $bindadres poort $poort"

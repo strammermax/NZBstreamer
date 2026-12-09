@@ -58,6 +58,21 @@ en de webclient. Uitpakken en `nzbstreamer` (of `nzbstreamer.exe`) starten; de w
 ./nzbstreamer --urls http://0.0.0.0:8100
 ```
 Zet de hulpprogramma's ernaast in `tools/` of installeer ze (zie hierboven).
+
+## Proxmox LXC
+
+Op de Proxmox-node kun je een nieuwe Debian-LXC maken en kiezen voor server, client of allebei:
+
+```sh
+BUILD=/pad/naar/linux-x64 WEB_BUILD=/pad/naar/web/dist bash deploy/lxc/maak-lxc.sh
+```
+
+De server luistert standaard op poort 8100. De losse client gebruikt Nginx op poort 8080 en vraagt bij alleen-client om het
+bereikbare serveradres. Bij allebei verwijst de client intern naar `127.0.0.1:8100`. Poorten en buildmappen zijn met
+`SERVER_PORT`, `CLIENT_PORT`, `BUILD` en `WEB_BUILD` aan te passen. Client-only-LXC krijgt standaard 1 CPU, 512 MB RAM
+en 4 GB schijf; voor de server en allebei zijn de standaardwaarden 2 CPU, 2 GB RAM en 16 GB schijf.
+Bij alleen-client moet de server al gebruikersaccounts hebben ingeschakeld voor toegang vanaf een andere LXC. Rond de
+eerste inrichting zo nodig eerst af via de serverpoort; de bestaande lokale-modusbeveiliging weigert externe API-aanvragen.
 ## Eerste keer
 1. Open http://localhost:5173 in je browser.
 2. Ga naar **Instellingen → Verbindingen**.

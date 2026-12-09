@@ -7,6 +7,7 @@ Wants=network-online.target
 User=nzbstreamer
 WorkingDirectory=/opt/nzbstreamer
 Environment=Data=/var/lib/nzbstreamer
+EnvironmentFile=-/etc/nzbstreamer.env
 ExecStart=/opt/nzbstreamer/nzbstreamer
 Restart=on-failure
 NoNewPrivileges=true
