@@ -36,10 +36,10 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 - [x] Wizard bij de eerste keer, als webversie en consoleversie (LXC-script): `opdrachten/060-eerste-keer-wizard.md`. Providerkeuzelijst en catalogusbron/ondertekening blijven open.
 - [x] Schakelaars "Nieuwe spots"/"Gevonden wensen" werken: uitzetten slaat direct op; inschakelen vraagt toestemming rechtstreeks vanuit de klik-handler.
 - [ ] Titelpagina "Cast en regie" (`CastEnMeer.tsx`?): layout/plaatsing klopt niet, zie screenshot van de eigenaar (8 december) — nader te bekijken wat er precies mis is.
-- [ ] Detailpagina: de poster bovenin moet versleepbaar zijn zoals de andere panelen (eigenaar, 8 december).
+- [x] Detailpagina-poster versleepbaar; alle ComponentCard-panelen versleepbaar en per scherm onthouden.
 - [ ] Detailpagina: geen witruimte tussen het posterpaneel en "Reacties"-paneel eronder; vermoedelijk de footer van het poster-paneel (eigenaar, 8 december).
-- [ ] Alle panelen op de hele site versleepbaar maken, niet alleen op specifieke schermen (eigenaar, 8 december).
-- [ ] Versleepte panelposities worden per scherm bewaard (eigenaar, 8 december).
+
+
 - [ ] Bug (lijkt incidenteel): detailpagina van een Boeken-spot toonde bij tabblad "Boeken" soms de melding "De NZB kon niet worden opgehaald.", bij een volgende keer werkte het gewoon (zelfde spot "Computer Idee - 2026 alle HQ-versies", 8 december) — uitzoeken waarom het soms faalt.
 - [ ] Extra icoon in de bovenbalk (naast instellingen/helderheid/schermvullend/bel/help, screenshot 8 december) om spots geforceerd opnieuw op te halen ("force get spots"); elders (taakbalk-knop) bestaat al zoiets als "Verversen & Nieuwe spots ophalen", zie tweede screenshot — daar qua naam/gedrag bij aansluiten.
 - [ ] "Compleet · 100% / Nu controleren" op de detailpagina (screenshot 8 december): er een instelling (aan/uit) van maken, standaard uit.
