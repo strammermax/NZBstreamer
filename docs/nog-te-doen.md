@@ -37,7 +37,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 - [x] Schakelaars "Nieuwe spots"/"Gevonden wensen" werken: uitzetten slaat direct op; inschakelen vraagt toestemming rechtstreeks vanuit de klik-handler.
 - [ ] Titelpagina "Cast en regie" (`CastEnMeer.tsx`?): layout/plaatsing klopt niet, zie screenshot van de eigenaar (8 december) — nader te bekijken wat er precies mis is.
 - [x] Detailpagina-poster versleepbaar; alle ComponentCard-panelen versleepbaar en per scherm onthouden.
-- [ ] Detailpagina: geen witruimte tussen het posterpaneel en "Reacties"-paneel eronder; vermoedelijk de footer van het poster-paneel (eigenaar, 8 december).
+- [x] Detailpagina: lege posterfooter verborgen zodat poster en Reacties aansluiten.
 
 
 - [ ] Bug (lijkt incidenteel): detailpagina van een Boeken-spot toonde bij tabblad "Boeken" soms de melding "De NZB kon niet worden opgehaald.", bij een volgende keer werkte het gewoon (zelfde spot "Computer Idee - 2026 alle HQ-versies", 8 december) — uitzoeken waarom het soms faalt.
