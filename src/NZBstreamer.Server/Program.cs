@@ -944,10 +944,11 @@ app.MapGet("/api/instellingen/sabnzbd", (InstellingenOpslag opslag) =>
     var g = opslag.LeesGeheimen();
     return Results.Json(new SabnzbdDto(i.Url, !string.IsNullOrWhiteSpace(g.SabnzbdApiSleutel), i.Aan), ServerJson.Default.SabnzbdDto);
 });
-app.MapGet("/api/instellingen/downloadmap", (InstellingenOpslag opslag) =>
+app.MapGet("/api/instellingen/downloadmap", (InstellingenOpslag opslag, DownloadBeheer downloads) =>
 {
     var pad = opslag.LeesInstellingen().DownloadMap;
-    return Results.Json(new DownloadMapDto(pad, pad is not null), ServerJson.Default.DownloadMapDto);
+    if (pad is null) Directory.CreateDirectory(downloads.DownloadMapPad);
+    return Results.Json(new DownloadMapDto(pad ?? downloads.DownloadMapPad, pad is not null, Path.Combine(data, "download")), ServerJson.Default.DownloadMapDto);
 });
 app.MapGet("/api/instellingen/mappen", (string? pad) =>
 {
@@ -983,11 +984,26 @@ app.MapPut("/api/instellingen/downloadmap", (DownloadMapWijziging w, Instellinge
         { return Results.Json(new Melding("De downloadmap is ongeldig."), ServerJson.Default.Melding, statusCode: 400); }
         if (pad.Length > 2048) return Results.Json(new Melding("Het pad van de downloadmap is te lang."), ServerJson.Default.Melding, statusCode: 400);
     }
-    try { if (pad is not null) Directory.CreateDirectory(pad); downloads.ZetDownloadMap(pad); }
+    try
+    {
+        if (pad is not null)
+        {
+            Directory.CreateDirectory(pad);
+            var proef = Path.Combine(pad, $".nzbstreamer-schrijfproef-{Guid.NewGuid():N}");
+            try
+            {
+                using var bestand = new FileStream(proef, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.WriteThrough);
+                bestand.WriteByte(0);
+                bestand.Flush(flushToDisk: true);
+            }
+            finally { if (File.Exists(proef)) File.Delete(proef); }
+        }
+        downloads.ZetDownloadMap(pad);
+    }
     catch (InvalidOperationException e) { return Results.Json(new Melding(e.Message), ServerJson.Default.Melding, statusCode: 409); }
     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Results.Json(new Melding("NZBstreamer kan niet naar de gekozen downloadmap schrijven."), ServerJson.Default.Melding, statusCode: 400); }
     opslag.Bewaar(huidig with { DownloadMap = pad }, opslag.LeesGeheimen());
-    return Results.Json(new DownloadMapDto(pad, pad is not null), ServerJson.Default.DownloadMapDto);
+    return Results.Json(new DownloadMapDto(pad ?? downloads.DownloadMapPad, pad is not null, Path.Combine(data, "download")), ServerJson.Default.DownloadMapDto);
 });
 app.MapPut("/api/instellingen/sabnzbd", (SabnzbdWijziging w, InstellingenOpslag opslag) =>
 {
@@ -1686,7 +1702,7 @@ public sealed record MetadataTestVerzoek(string? Sleutel);
 public sealed record BlacklistDto(string Url, int Aantal, DateTimeOffset? Bijgewerkt);
 public sealed record BlacklistWijziging(string? Url);
 public sealed record SabnzbdDto(string Url, bool SleutelIngesteld, bool Aan);
-public sealed record DownloadMapDto(string? Map, bool EigenMap);
+public sealed record DownloadMapDto(string Map, bool EigenMap, string StandaardMap);
 public sealed record DownloadMapWijziging(string? Map, bool Wissen = false);
 public sealed record ServerMappenDto(string? Huidig, string? Boven, string[] Mappen);
 public sealed record SabnzbdWijziging(string? Url, string? ApiSleutel, bool SleutelWissen = false, bool? Aan = null);

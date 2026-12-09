@@ -37,14 +37,29 @@ public sealed partial class DownloadBeheer(string map, Func<IArtikelBron> bron, 
 
     private readonly ConcurrentDictionary<string, Taak> taken = new();
 
-    /// <summary>Vrije ruimte op de schijf van de downloadmap.</summary>
-    public long VrijeRuimte() => new DriveInfo(Path.GetPathRoot(Path.GetFullPath(MapWortel))!).AvailableFreeSpace;
+    /// <summary>Vrije ruimte op de schijf waarop de downloadmap staat, ook als dat een Linux-mountpoint is.</summary>
+    public long VrijeRuimte()
+    {
+        var pad = Path.GetFullPath(MapWortel);
+        var vergelijking = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var schijf = DriveInfo.GetDrives()
+            .Where(d => d.IsReady)
+            .Where(d => pad.StartsWith(Path.GetFullPath(d.RootDirectory.FullName).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, vergelijking)
+                || string.Equals(pad, Path.GetFullPath(d.RootDirectory.FullName), vergelijking))
+            .OrderByDescending(d => d.RootDirectory.FullName.Length)
+            .FirstOrDefault();
+        return (schijf ?? new DriveInfo(Path.GetPathRoot(pad)!)).AvailableFreeSpace;
+    }
 
     public string? DownloadMap => Volatile.Read(ref ingesteldeDownloadMap);
+
+    /// <summary>De effectieve downloadmap, inclusief de standaardmap in de datamap.</summary>
+    public string DownloadMapPad => Path.GetFullPath(MapWortel);
 
     public void ZetDownloadMap(string? pad)
     {
         var volledig = string.IsNullOrWhiteSpace(pad) ? null : Path.GetFullPath(pad);
+        if (string.Equals(volledig, Volatile.Read(ref ingesteldeDownloadMap), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) return;
         if (taken.Values.Any(t => t.Status.Fase is "wachten" or "downloaden" or "herstellen" or "uitpakken"))
             throw new InvalidOperationException("De downloadmap kan niet worden gewijzigd zolang er downloads lopen.");
         Volatile.Write(ref ingesteldeDownloadMap, volledig);

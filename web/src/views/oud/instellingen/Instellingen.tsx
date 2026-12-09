@@ -7,7 +7,7 @@ import { INSTELLINGEN_TABS, type InstellingenTab } from './tabs'
 import { verbindingenApi, VeldenFout, type SnelheidMeting, type Verbindingen, type VerbindingenWijziging, type VerbindingsTest } from '../../../api/verbindingen'
 import { leesRecenteNzbs, type RecenteNzb } from '../../../api/recenteNzbs'
 import { api, ApiFout } from '../../../api/client'
-import type { AchtergrondInstellingen, BibliotheekInstellingen, Blacklist, ControleInstellingen, MetadataInstellingen, ReleaseVoorkeur, SabnzbdInstellingen, WachtwoordInstellingen } from '../../../api/typen'
+import type { AchtergrondInstellingen, BibliotheekInstellingen, Blacklist, ControleInstellingen, DownloadMapInstellingen, MetadataInstellingen, ReleaseVoorkeur, SabnzbdInstellingen, WachtwoordInstellingen } from '../../../api/typen'
 import styles from './Instellingen.module.css'
 import { bewaarLaadschermTransparantie, bewaarSpelerWeergave, leesLaadschermTransparantie, leesSpelerWeergave } from '../../speler/components/spelerWeergave'
 import { externeSpelers, useSpelerKeuze, systeem, SYSTEMEN } from '../../speler/components/externeSpelers'
@@ -71,7 +71,7 @@ function Teken({ naam }: { naam: string }) {
 
 const ICONEN: Record<InstellingenTab, string> = {
   verbindingen: 'server', achtergrond: 'clock', geblokkeerd: 'user-x', release: 'sliders', wachtwoorden: 'key', speler: 'play-circle',
-  posters: 'image', controle: 'check-circle', bibliotheek: 'archive', weergave: 'layout', sabnzbd: 'download', meenemen: 'package',
+  posters: 'image', controle: 'check-circle', bibliotheek: 'archive', downloadmap: 'download', weergave: 'layout', sabnzbd: 'download', meenemen: 'package',
   filters: 'sliders', onderhoud: 'trash-2', wensmeldingen: 'bell',
 }
 
@@ -86,6 +86,7 @@ const INTRO: Record<InstellingenTab, [wat: string, waarom: string]> = {
   posters: ['Hier vul je je eigen TMDB-sleutel in en zet je het ophalen van filminfo aan.', 'Daarmee krijg je posters, cijfers, genres, cast en trailers bij films en series.'],
   controle: ['Hier laat je de server controleren of releases nog compleet op Usenet staan.', 'Zo zie je vooraf of iets waarschijnlijk nog af te spelen is.'],
   bibliotheek: ['Hier kies je een map waarin NZBstreamer films en series klaarzet, met de hand of automatisch.', 'Voeg die map toe in Jellyfin en je kijkt je titels daar, zonder ze eerst te downloaden.'],
+  downloadmap: ['Hier kies je waar NZBstreamer grote downloads en uitgepakte bestanden bewaart.', 'Gebruik bijvoorbeeld een externe schijf om ruimte op de opstartschijf te besparen. De server controleert of hij naar de map kan schrijven.'],
   weergave: ['Hier kies je welke categorieën je ziet, of je kaarten of een lijst wilt en wat er per spot wordt getoond.', 'Zo houd je het overzicht rustig en zie je alleen wat jou interesseert. Dit geldt per apparaat.'],
   sabnzbd: ['Hier koppel je een eigen SABnzbd-installatie met het adres en de API-sleutel.', 'Alleen nodig als je downloads door SABnzbd wilt laten doen; NZBstreamer heeft ook een eigen downloader (DDL).'],
   meenemen: ['Hier sla je je instellingen op in een versleuteld bestand en zet je ze weer terug.', 'Handig als reservekopie of bij een verhuizing naar een andere computer.'],
@@ -139,6 +140,7 @@ export function Instellingen() {
   const metadata = useQuery({ queryKey: ['instellingen', 'metadata'], queryFn: api.metadataInstellingen, enabled: tab === 'posters', retry: false, refetchOnWindowFocus: false })
   const controle = useQuery({ queryKey: ['instellingen', 'controle'], queryFn: api.controleInstellingen, enabled: tab === 'controle', retry: false, refetchOnWindowFocus: false })
   const bibliotheek = useQuery({ queryKey: ['instellingen', 'bibliotheek'], queryFn: api.bibliotheekInstellingen, enabled: tab === 'bibliotheek', retry: false, refetchOnWindowFocus: false })
+  const downloadMap = useQuery({ queryKey: ['instellingen', 'downloadmap'], queryFn: api.downloadMap, enabled: tab === 'downloadmap', retry: false, refetchOnWindowFocus: false })
   const sabnzbd = useQuery({ queryKey: ['instellingen', 'sabnzbd'], queryFn: api.sabnzbdInstellingen, enabled: tab === 'sabnzbd', retry: false, refetchOnWindowFocus: false })
 
   return (
@@ -197,6 +199,11 @@ export function Instellingen() {
         {bibliotheek.isPending && <p role="status">Bibliotheekinstellingen laden…</p>}
         {bibliotheek.isError && !bibliotheek.data && <div role="alert"><p>Bibliotheekinstellingen konden niet worden geladen.</p><button className="btn btn-sm btn-outline-primary" type="button" onClick={() => void bibliotheek.refetch()}>Opnieuw proberen</button></div>}
         {bibliotheek.data && <BibliotheekFormulier bron={bibliotheek.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'bibliotheek'], waarden)} />}
+      </section>}
+      {tab === 'downloadmap' && <section id="downloadmap-paneel" aria-label={naam('downloadmap')} className={styles.paneel}>
+        {downloadMap.isPending && <p role="status">Downloadmap laden…</p>}
+        {downloadMap.isError && !downloadMap.data && <div role="alert"><p>De downloadmap kon niet worden geladen.</p><button className="btn btn-sm btn-outline-primary" type="button" onClick={() => void downloadMap.refetch()}>Opnieuw proberen</button></div>}
+        {downloadMap.data && <DownloadMapForm bron={downloadMap.data} bijwerken={waarden => cache.setQueryData(['instellingen', 'downloadmap'], waarden)} />}
       </section>}
       {tab === 'sabnzbd' && <section id="sabnzbd-paneel" aria-label={naam('sabnzbd')} className={styles.paneel}>
         {sabnzbd.isPending && <p role="status">SABnzbd-instellingen laden…</p>}
@@ -449,6 +456,35 @@ function BibliotheekFormulier({ bron, bijwerken }: { bron: BibliotheekInstelling
     {fouten.algemeen && <p role="alert">{fouten.algemeen}</p>}
     {melding && <p role="status">{melding}</p>}
     <button className="btn btn-primary" type="submit" disabled={opslaan.isPending}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
+    </div></Paneel>
+  </form>
+}
+
+function DownloadMapForm({ bron, bijwerken }: { bron: DownloadMapInstellingen; bijwerken: (waarden: DownloadMapInstellingen) => void }) {
+  const [map, zetMap] = useState(bron.map)
+  const [melding, zetMelding] = useState('')
+  const opslaan = useMutation({
+    mutationFn: () => api.downloadMapOpslaan(map.trim()),
+    onSuccess: waarden => { bijwerken(waarden); zetMap(waarden.map); zetMelding('Downloadmap opgeslagen.') },
+    onError: error => zetMelding(error instanceof Error ? error.message : 'Downloadmap opslaan is mislukt.'),
+  })
+  const standaard = useMutation({
+    mutationFn: api.downloadMapStandaard,
+    onSuccess: waarden => { bijwerken(waarden); zetMap(waarden.map); zetMelding('De standaard downloadmap wordt gebruikt.') },
+    onError: error => zetMelding(error instanceof Error ? error.message : 'De standaard downloadmap instellen is mislukt.'),
+  })
+  const bezig = opslaan.isPending || standaard.isPending
+  return <form className={styles.kolommen} noValidate onSubmit={event => { event.preventDefault(); zetMelding(''); opslaan.mutate() }}>
+    <Paneel titel="Downloadmap"><div className={styles.formulier}>
+      <p>Hier bewaart NZBstreamer gedownloade en uitgepakte bestanden. Kies een map op de server, bijvoorbeeld op een externe schijf. De browser bladert door de mappen van de server; NZBstreamer test bij opslaan of de map schrijfbaar is.</p>
+      <label className="form-label" htmlFor="download-map">Map op de server</label>
+      <ServerMapKiezer id="download-map" value={map} onChange={waarde => { zetMap(waarde); zetMelding('') }} />
+      {!bron.eigenMap && <small>Standaardmap: {bron.standaardMap}</small>}
+      {melding && <p role={opslaan.isError || standaard.isError ? 'alert' : 'status'}>{melding}</p>}
+      <div className="d-flex gap-2">
+        <button className="btn btn-primary" type="submit" disabled={bezig || !map.trim()}>{opslaan.isPending ? 'Opslaan…' : 'Opslaan'}</button>
+        {bron.eigenMap && <button className="btn btn-outline-secondary" type="button" disabled={bezig} onClick={() => { zetMelding(''); standaard.mutate() }}>{standaard.isPending ? 'Herstellen…' : 'Standaardmap gebruiken'}</button>}
+      </div>
     </div></Paneel>
   </form>
 }

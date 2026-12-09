@@ -133,6 +133,8 @@ export interface ControleInstellingen {
   nachtGelijktijdigeControles: number
 }
 
+export interface DownloadMapInstellingen { map: string; eigenMap: boolean; standaardMap: string }
+
 // 5.4 Streamingbibliotheek (.strm voor Jellyfin/Kodi/Emby). GET/PUT /api/instellingen/bibliotheek (400 { fouten }: map, basisUrl);
 // GET /api/bibliotheek → BibliotheekItem[]; POST /api/bibliotheek { nzbId } → BibliotheekItem (409 niet ingesteld, 404, 500);
 // DELETE /api/bibliotheek/{nzbId} → 204 | 404.
