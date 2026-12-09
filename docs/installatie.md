@@ -64,7 +64,7 @@ Zet de hulpprogramma's ernaast in `tools/` of installeer ze (zie hierboven).
 Op de Proxmox-node kun je een nieuwe Debian-LXC maken en kiezen voor server, client of allebei:
 
 ```sh
-BUILD=/pad/naar/linux-x64 WEB_BUILD=/pad/naar/web/dist bash deploy/lxc/maak-lxc.sh
+BUILD=/pad/naar/linux-x64 WEB_BUILD=/pad/naar/web/dist bash deploy/lxc/NZBstreamer-lxc.sh
 ```
 
 De server luistert standaard op poort 8100. De losse client gebruikt Nginx op poort 8080 en vraagt bij alleen-client om het

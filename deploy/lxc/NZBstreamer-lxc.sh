@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Maak een NZBstreamer-LXC op een Proxmox-host en installeer een voorbereide Linux-build.
 # Gebruik vanuit de NZBstreamer-checkout op de Proxmox-node:
-#   BUILD=/pad/naar/linux-x64 bash deploy/lxc/maak-lxc.sh
-#   CTID=140 IP=192.168.20.140/24 GW=192.168.20.1 BUILD=/pad/naar/linux-x64 bash deploy/lxc/maak-lxc.sh
-#   ONDERDEEL=beide BUILD=/pad/naar/linux-x64 WEB_BUILD=/pad/naar/web/dist bash deploy/lxc/maak-lxc.sh
+#   BUILD=/pad/naar/linux-x64 bash deploy/lxc/NZBstreamer-lxc.sh
+#   CTID=140 IP=192.168.20.140/24 GW=192.168.20.1 BUILD=/pad/naar/linux-x64 bash deploy/lxc/NZBstreamer-lxc.sh
+#   ONDERDEEL=beide BUILD=/pad/naar/linux-x64 WEB_BUILD=/pad/naar/web/dist bash deploy/lxc/NZBstreamer-lxc.sh
 # BUILD bevat de uitgepakte linux-x64 of linux-arm64 publicatie uit een releasepakket.
 # ONDERDEEL: server (server met ingebouwde webclient), client (Nginx-webclient) of beide (aparte poorten).
 # Optioneel: CTID, NAAM, OPSLAG, SCHIJF (GB), RAM (MB), CPU, BRUG, IP, GW,
