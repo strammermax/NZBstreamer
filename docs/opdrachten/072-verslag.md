@@ -38,3 +38,8 @@ De melding zweeft boven de knop, heeft een sluitknop en linkt naar Instellingen 
 
 Smart Default, Dark Elegance, Ultra Light, Google Skin, PixelSmash, Glass en MaterialDesign zijn als eigen CSS-kleurvarianten toegevoegd. De bestaande thema's zijn behouden en elke nieuwe variant werkt in lichte en donkere modus; er is geen SmartAdmin-template gekopieerd.
 
+
+## Punt 9 — Servermap kan vrij worden ingevoerd of via de servermapkiezer worden gekozen.
+
+Bibliotheekinstellingen en wizard bieden vrij typen én Bladeren. De serverroute toont mapnamen, slaat reparse points over en gebruikt dezelfde beheerrechten als instellingen.
+

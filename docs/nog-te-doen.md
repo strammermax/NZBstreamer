@@ -47,7 +47,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 - [x] Transparantie van het spelerlaadscherm is instelbaar.
 - [x] Ontbrekende-bibliotheekmelding is een sluitbare popover naast de actieknoppen.
 - [x] Zeven project-eigen thema-varianten toegevoegd; bestaande thema's en lichte/donkere modus behouden.
-- [ ] Veld "Map op de server" (bibliotheek/downloadmap-instellingen, screenshot 8 december): moet **beide** kunnen, niet het een in plaats van het ander — zelf typen (bijv. een netwerkpad zoals `\\nas\...`) én een map kiezen via een folder-picker. Qua stijl in de buurt van SmartAdmin's "File Browser"-veld (knop "Browse..." + padveld, zie tweede screenshot).
+- [x] Servermap kan vrij worden ingevoerd of via de servermapkiezer worden gekozen.
 - [ ] "Centrale blacklist"-instelling (screenshot 8 december): standaardadres `https://spotlist.store/spotnet/blacklist.xml` invullen/instellen, en automatisch verversen bij elke serverstart (naast de bestaande handmatige "Nu bijwerken"-knop).
 - [ ] Omschrijving van de film/serie tonen in de spots-lijstweergave (zoals titel, screenshot). Vraag van de eigenaar: kost dit per spot een aparte TMDB-aanroep (en dus veel API-requests), of kan dit mee met de bestaande `/api/spots/info`-aanroep (al gebruikt voor cijfers)? Eerst uitzoeken of de server de TMDB-respons al lokaal cachet (zodat je niet telkens opnieuw bij TMDB hoeft aan te kloppen), dan pas bouwen.
 - [ ] Logo "NZBstreamer" (icoon + tekst, bijv. wizard-header): meer ruimte/lucht tussen het icoon en de tekst (screenshot 8 december).
