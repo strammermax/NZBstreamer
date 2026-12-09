@@ -67,27 +67,6 @@ De wizard kreeg een eigen kaart, merkregel, stapvoortgang en bewegende kleuracht
 ## Punt 14 — Wizard-imports
 
 Niet afgerond. De eerste wizardstap heeft nog geen importoptie. De bestaande versleutelde export/import API kan niet veilig worden gekoppeld zonder eerst een preview- en selectiecontract te maken; catalogusdownloads hebben ook nog geen ondertekende catalogus. Plugin-doelenkeuze ontbreekt. De sleutel blijft bewust een eigenaarskeuze. Deze lacunes blijven in docs/nog-te-doen.md staan; geen onvolledige importflow toegevoegd.
-=======
-
-## Punt 15 — Browserrooktest doorloopt de eerste-startwizard en bereikt een testspot in de speler; echte videostream blijft praktijktest.
-
-deploy/browser-smoke.mjs vult de eerste-startwizard in, onderschept een testspot en navigeert via Afspelen naar de webspeler. De smoke-test is tegen een tijdelijke AOT-publicatie uitgevoerd; hij streamt geen echte video. De volledige testresultaten staan in docs/opdrachten/071-verslag.md.
-
-
-## Punt 14 — Wizard-imports
-
-Niet afgerond. De eerste wizardstap heeft nog geen importoptie. De bestaande versleutelde export/import API kan niet veilig worden gekoppeld zonder eerst een preview- en selectiecontract te maken; catalogusdownloads hebben ook nog geen ondertekende catalogus. Plugin-doelenkeuze ontbreekt. De sleutel blijft bewust een eigenaarskeuze. Deze lacunes blijven in docs/nog-te-doen.md staan; geen onvolledige importflow toegevoegd.
-
-## Punt 15 — Browserrooktest doorloopt de eerste-startwizard en bereikt een testspot in de speler; echte videostream blijft praktijktest.
-
-deploy/browser-smoke.mjs vult de eerste-startwizard in, onderschept een testspot en navigeert via Afspelen naar de webspeler. De smoke-test is tegen een tijdelijke AOT-publicatie uitgevoerd; hij streamt geen echte video. De volledige testresultaten staan in docs/opdrachten/071-verslag.md.
-
-## Punt 16 — AGPL-3.0 voorbereiden
-
-
-## Punt 14 — Wizard-imports
-
-Niet afgerond. De eerste wizardstap heeft nog geen importoptie. De bestaande versleutelde export/import API kan niet veilig worden gekoppeld zonder eerst een preview- en selectiecontract te maken; catalogusdownloads hebben ook nog geen ondertekende catalogus. Plugin-doelenkeuze ontbreekt. De sleutel blijft bewust een eigenaarskeuze. Deze lacunes blijven in docs/nog-te-doen.md staan; geen onvolledige importflow toegevoegd.
 
 ## Punt 15 — Browserrooktest doorloopt de eerste-startwizard en bereikt een testspot in de speler; echte videostream blijft praktijktest.
 
@@ -100,3 +79,7 @@ LICENSE bevat de ongewijzigde AGPL-3.0-tekst van GNU. THIRD-PARTY-NOTICES.md maa
 ## Punt 17 — CONTRIBUTING.md
 
 Korte bijdragegids toegevoegd met bouw- en testcommando's, commitstijl, vertrouwelijke gegevens en de grens rond de commerciële SmartAdmin-template. De repo blijft privé; verdere licentiecontrole staat nog open.
+
+## Punt 18 — LXC-hostscript
+
+`deploy/lxc/maak-lxc.sh` maakt een Debian 12/13-container met `pct`, kopieert een vooraf gebouwde Linux-publicatiemap met `pct push`, plaatst de installatiescripts erbij en voert `install.sh` uit. Configureerbare container-ID, hostnaam, opslag, resources, bridge, IP/gateway, template en plugin-id's zijn opgenomen. Het script verwacht `BUILD` met een uitgepakte linux-x64/linux-arm64-publicatie. Niet uitgevoerd: deze Windows-werkplek heeft geen Proxmox/LXC-runtime; op de eigenaarhosts moet de installatie en bereikbaarheid nog worden getest.
