@@ -59,7 +59,9 @@ public static class InstallatieActies
         {
             var executable = Path.Combine(session["INSTALLFOLDER"], "nzbstreamer.exe");
             var mode = session["INSTALLMODE"];
-            var argumenten = mode == "ClientOnly" ? "--ClientOnly" : mode == "Service" ? "--ServiceTray" : string.Empty;
+            var dataMap = $"{session["CommonAppDataFolder"]}NZBstreamer\\data";
+            var modusArgument = mode == "ClientOnly" ? "--ClientOnly " : mode == "Service" ? "--ServiceTray " : string.Empty;
+            var argumenten = $"{modusArgument}--Data \"{dataMap}\"";
             Process.Start(new ProcessStartInfo(executable, argumenten) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(executable)! });
             return ActionResult.Success;
         }
