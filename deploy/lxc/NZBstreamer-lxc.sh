@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
-# Maak een NZBstreamer-LXC op een Proxmox-host en installeer een voorbereide Linux-build.
-# Gebruik vanuit de NZBstreamer-checkout op de Proxmox-node:
+# Maak een NZBstreamer-LXC op een Proxmox-host met de nieuwste GitHub-release.
+# Gebruik de nieuwste NZBstreamer-lxc.sh uit GitHub Releases:
+#   bash NZBstreamer-lxc.sh
+# Of geef lokaal een uitgepakte build mee:
 #   BUILD=/pad/naar/linux-x64 bash deploy/lxc/NZBstreamer-lxc.sh
 #   CTID=140 IP=192.168.20.140/24 GW=192.168.20.1 BUILD=/pad/naar/linux-x64 bash deploy/lxc/NZBstreamer-lxc.sh
 #   ONDERDEEL=beide BUILD=/pad/naar/linux-x64 WEB_BUILD=/pad/naar/web/dist bash deploy/lxc/NZBstreamer-lxc.sh
-# BUILD bevat de uitgepakte linux-x64 of linux-arm64 publicatie uit een releasepakket.
+# Zonder BUILD haalt het script de nieuwste pc-v GitHub-release op en controleert de SHA-256-digest.
 # ONDERDEEL: server (server met ingebouwde webclient), client (Nginx-webclient) of beide (aparte poorten).
 # Optioneel: CTID, NAAM, OPSLAG, SCHIJF (GB), RAM (MB), CPU, BRUG, IP, GW,
 # TEMPLATE, TEMPLATE_OPSLAG, PLUGINS, SERVER_PORT, CLIENT_PORT, SERVER_URL.
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-cd "$ROOT"
+SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd || true)"
+ROOT=""
+if [ -f "$SCRIPT_ROOT/deploy/lxc/install.sh" ]; then ROOT="$SCRIPT_ROOT"; cd "$ROOT"; fi
 command -v pct >/dev/null || { echo "Dit script moet op een Proxmox-host draaien (pct ontbreekt)." >&2; exit 1; }
 
 if [ -z "${ONDERDEEL:-}" ]; then
@@ -61,18 +64,72 @@ if [ "$ONDERDEEL" = client ]; then
   }
 fi
 
+werk="$(mktemp -d)"
+temp_tar=""
+opruimen() { rm -rf "$werk"; [ -z "$temp_tar" ] || rm -f "$temp_tar"; }
+trap opruimen EXIT
+
+if [ -z "${BUILD:-}" ]; then
+  command -v curl >/dev/null || { echo "curl ontbreekt; installeer curl of geef BUILD op." >&2; exit 1; }
+  command -v python3 >/dev/null || { echo "python3 ontbreekt; installeer python3 of geef BUILD op." >&2; exit 1; }
+  command -v sha256sum >/dev/null || { echo "sha256sum ontbreekt; installeer coreutils." >&2; exit 1; }
+  arch="$(dpkg --print-architecture)"
+  case "$arch" in amd64) rid=linux-x64;; arm64) rid=linux-arm64;; *) echo "Proxmox-architectuur niet ondersteund: $arch" >&2; exit 1;; esac
+  api="$werk/releases.json"
+  curl -fsSL --retry 3 -H 'Accept: application/vnd.github+json' -H 'User-Agent: NZBstreamer-LXC-installer' \
+    'https://api.github.com/repos/strammermax/NZBstreamer/releases?per_page=100' -o "$api"
+  IFS=$'\t' read -r release_tag asset_name asset_url expected_digest < <(python3 - "$api" "$rid" <<'PY'
+import json, re, sys
+with open(sys.argv[1], encoding='utf-8') as f:
+    releases = json.load(f)
+pattern = re.compile(r'^pc-v[0-9]+(?:\.[0-9]+){2,3}$')
+releases = [r for r in releases if pattern.fullmatch(r.get('tag_name', '')) and not r.get('draft')]
+if not releases:
+    raise SystemExit('Geen NZBstreamer-release gevonden op GitHub.')
+def version(release):
+    return tuple(int(part) for part in release['tag_name'][4:].split('.'))
+release = max(releases, key=version)
+name = f"nzbstreamer-{release['tag_name'][4:]}-{sys.argv[2]}.tar.gz"
+asset = next((a for a in release.get('assets', []) if a.get('name') == name), None)
+if not asset:
+    raise SystemExit(f"Release {release['tag_name']} mist {name}.")
+digest = asset.get('digest', '')
+if not re.fullmatch(r'sha256:[0-9a-fA-F]{64}', digest):
+    raise SystemExit(f"Release {release['tag_name']} heeft geen geldige SHA-256 voor {name}.")
+url = asset.get('browser_download_url', '')
+prefix = 'https://github.com/strammermax/NZBstreamer/releases/download/'
+if not url.startswith(prefix):
+    raise SystemExit('Releasebestand heeft een onverwachte download-URL.')
+print(release['tag_name'], name, url, digest[7:], sep='\t')
+PY
+  )
+  [ -n "$release_tag" ] || { echo "De nieuwste GitHub-release kon niet worden bepaald." >&2; exit 1; }
+  pakket="$werk/$asset_name"
+  echo "==> NZBstreamer $release_tag ($rid) van GitHub ophalen"
+  curl -fL --retry 3 -H 'User-Agent: NZBstreamer-LXC-installer' "$asset_url" -o "$pakket"
+  echo "$expected_digest  $pakket" | sha256sum --check --status || { echo "SHA-256-controle van de release is mislukt." >&2; exit 1; }
+  BUILD="$werk/build"
+  mkdir -p "$BUILD"
+  tar -xzf "$pakket" -C "$BUILD"
+fi
+BUILD="$(cd "$BUILD" 2>/dev/null && pwd)" || {
+  echo "Geef BUILD op met het pad naar een uitgepakte linux-x64/linux-arm64-build." >&2
+  exit 1
+}
 if [ "$ONDERDEEL" != client ]; then
-  BUILD="$(cd "${BUILD:-$ROOT/dist/linux-x64}" 2>/dev/null && pwd)" || {
-    echo "Geef BUILD op met het pad naar een uitgepakte linux-x64/linux-arm64-build." >&2
-    exit 1
-  }
   for bestand in nzbstreamer appsettings.json; do
     [ -f "$BUILD/$bestand" ] || { echo "Buildmap mist $bestand: $BUILD" >&2; exit 1; }
   done
   [ -x "$BUILD/nzbstreamer" ] || { echo "nzbstreamer is niet uitvoerbaar in $BUILD." >&2; exit 1; }
 fi
 if [ "$ONDERDEEL" != server ]; then
-  WEB_BUILD="$(cd "${WEB_BUILD:-$ROOT/web/dist}" 2>/dev/null && pwd)" || {
+  web_bron="${WEB_BUILD:-}"
+  if [ -z "$web_bron" ]; then
+    if [ -f "$BUILD/wwwroot/index.html" ]; then web_bron="$BUILD/wwwroot"
+    elif [ -n "$ROOT" ] && [ -f "$ROOT/web/dist/index.html" ]; then web_bron="$ROOT/web/dist"
+    fi
+  fi
+  WEB_BUILD="$(cd "$web_bron" 2>/dev/null && pwd)" || {
     echo "Geef WEB_BUILD op met een gebouwde webclientmap (bevat index.html)." >&2
     exit 1
   }
@@ -118,18 +175,27 @@ pct create "$CTID" "$TEMPLATE" --hostname "$NAAM" --cores "$CPU" --memory "$RAM"
   --rootfs "$OPSLAG:$SCHIJF" --net0 "$net" --unprivileged 1 --onboot 1 --start 1
 sleep 8
 
-werk="$(mktemp -d)"
 temp_tar="$(mktemp)"
-trap 'rm -rf "$werk"; rm -f "$temp_tar"' EXIT
+helper_dir="$BUILD/deploy/lxc"
+if [ ! -f "$helper_dir/install.sh" ] && [ -n "$ROOT" ]; then helper_dir="$ROOT/deploy/lxc"; fi
+if [ "$ONDERDEEL" != client ]; then
+  for bestand in install.sh nzbstreamer.service nzbstreamer-update.sh; do
+    [ -f "$helper_dir/$bestand" ] || { echo "LXC-build mist deploy/lxc/$bestand." >&2; exit 1; }
+  done
+fi
+if [ "$ONDERDEEL" != server ] && [ ! -f "$helper_dir/install-client.sh" ]; then
+  echo "LXC-build mist deploy/lxc/install-client.sh." >&2
+  exit 1
+fi
 if [ "$ONDERDEEL" != client ]; then
   cp -a "$BUILD/." "$werk/"
   mkdir -p "$werk/deploy/lxc"
-  cp "$ROOT/deploy/lxc/install.sh" "$ROOT/deploy/lxc/nzbstreamer.service" "$werk/deploy/lxc/"
+  cp "$helper_dir/install.sh" "$helper_dir/nzbstreamer.service" "$helper_dir/nzbstreamer-update.sh" "$werk/deploy/lxc/"
 fi
 if [ "$ONDERDEEL" != server ]; then
   mkdir -p "$werk/webclient" "$werk/deploy/lxc"
   cp -a "$WEB_BUILD/." "$werk/webclient/"
-  cp "$ROOT/deploy/lxc/install-client.sh" "$werk/deploy/lxc/"
+  cp "$helper_dir/install-client.sh" "$werk/deploy/lxc/"
 fi
 tar -czf "$temp_tar" -C "$werk" .
 echo "==> Installatiebestanden naar LXC $CTID kopiëren"

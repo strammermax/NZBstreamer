@@ -94,6 +94,7 @@ try {
         Copy-Item deploy/windows/LEESMIJ.txt $app
         Copy-Item deploy/windows/nzbstreamer-update.ps1 $app
         Copy-Item deploy/windows/LEESMIJ.txt $uit
+        Copy-Item deploy/lxc/NZBstreamer-lxc.sh $uit
         $plugins = Join-Path $uit 'plugins'
         & ./plugins.ps1 -Uit $plugins
         Copy-Item (Join-Path $plugins 'plugins-catalogus.json') $uit
@@ -119,13 +120,13 @@ try {
             Copy-Item README.md, THIRD-PARTY.md $linuxApp
             $lxc = Join-Path $linuxApp 'deploy/lxc'
             New-Item -ItemType Directory -Force $lxc | Out-Null
-            Copy-Item deploy/lxc/install.sh, deploy/lxc/nzbstreamer.service, deploy/lxc/nzbstreamer-update.sh $lxc
+            Copy-Item deploy/lxc/install.sh, deploy/lxc/install-client.sh, deploy/lxc/nzbstreamer.service, deploy/lxc/nzbstreamer-update.sh $lxc
             Get-ChildItem -LiteralPath (Join-Path $linuxApp 'plugins') -Filter *.zip -File | ForEach-Object {
                 $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower()
                 "$hash  plugins/$($_.Name)"
             } | Set-Content (Join-Path $linuxApp 'SHA256SUMS')
             $tar = Join-Path $uit "nzbstreamer-$Versie-$rid.tar.gz"
-            tar --force-local -czf $tar -C $linuxApp .
+            tar -czf $tar -C $linuxApp .
         }
         if (Get-Command wix -ErrorAction SilentlyContinue) {
             & (Join-Path $werk 'src/NZBstreamer.Setup/build.ps1') -PublishDir $app -OutputPath (Join-Path $uit "nzbstreamer-$Versie-x64.msi") -Version $Versie
@@ -134,7 +135,7 @@ try {
     }
     finally { Pop-Location }
 
-    Get-ChildItem -LiteralPath $uit -Recurse -File | Where-Object { $_.Extension -in '.zip', '.gz', '.exe', '.msi' } | Sort-Object FullName |
+    Get-ChildItem -LiteralPath $uit -Recurse -File | Where-Object { $_.Extension -in '.zip', '.gz', '.exe', '.msi', '.sh' } | Sort-Object FullName |
         ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $([IO.Path]::GetRelativePath($uit, $_.FullName).Replace('\', '/'))" } |
         Set-Content (Join-Path $uit 'SHA256SUMS')
     Write-Host "Gebouwd: $uit" -ForegroundColor Green
