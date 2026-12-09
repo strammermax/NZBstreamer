@@ -104,7 +104,7 @@ voor Linux x64/arm64 en Windows (zip), de plugins als losse ZIP's, en een Docker
 
 ## Vóór openbaar maken
 
-- [ ] Licentie, bijdragegids, opruimen.
+- [ ] Openbaarmakingsvoorbereiding: SmartAdmin-/afhankelijkhedenlicenties juridisch nalopen en repository opruimen. LICENSE en CONTRIBUTING.md zijn toegevoegd.
 - [ ] Privé-e-mailadres uit de commitgeschiedenis.
 - [ ] Release-pijplijn proberen met een versietag.
 - [ ] Als allerlaatste: alle Start-repo's (`Start`, `StartJellyfinStreamer`, `start-lxc`, `START-NZB-Private`, en verwante) op GitHub archiveren, zodra NZBstreamer het overneemt en Start niet meer nodig is.
