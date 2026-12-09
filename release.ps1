@@ -124,7 +124,7 @@ try {
                 "$hash  plugins/$($_.Name)"
             } | Set-Content (Join-Path $linuxApp 'SHA256SUMS')
             $tar = Join-Path $uit "nzbstreamer-$Versie-$rid.tar.gz"
-            tar -czf $tar -C $linuxApp .
+            tar --force-local -czf $tar -C $linuxApp .
         }
         if (Get-Command wix -ErrorAction SilentlyContinue) {
             & (Join-Path $werk 'src/NZBstreamer.Setup/build.ps1') -PublishDir $app -OutputPath (Join-Path $uit "nzbstreamer-$Versie-x64.msi") -Version $Versie
