@@ -63,6 +63,14 @@ De gedeelde logoweergave gebruikt meer tussenruimte tussen het icoon en NZBstrea
 
 De wizard kreeg een eigen kaart, merkregel, stapvoortgang en bewegende kleurachtergrond. De zeven stappen en opslaglogica zijn behouden; animatie respecteert prefers-reduced-motion.
 
+<<<<<<< HEAD
 ## Punt 14 — Wizard-imports
 
 Niet afgerond. De eerste wizardstap heeft nog geen importoptie. De bestaande versleutelde export/import API kan niet veilig worden gekoppeld zonder eerst een preview- en selectiecontract te maken; catalogusdownloads hebben ook nog geen ondertekende catalogus. Plugin-doelenkeuze ontbreekt. De sleutel blijft bewust een eigenaarskeuze. Deze lacunes blijven in docs/nog-te-doen.md staan; geen onvolledige importflow toegevoegd.
+=======
+
+## Punt 15 — Browserrooktest doorloopt de eerste-startwizard en bereikt een testspot in de speler; echte videostream blijft praktijktest.
+
+deploy/browser-smoke.mjs vult de eerste-startwizard in, onderschept een testspot en navigeert via Afspelen naar de webspeler. De smoke-test is tegen een tijdelijke AOT-publicatie uitgevoerd; hij streamt geen echte video. De volledige testresultaten staan in docs/opdrachten/071-verslag.md.
+
+>>>>>>> a41878b (Documenteer opdracht 072 punt 15)
