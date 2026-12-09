@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import type { NzbInfo } from '@/api/typen'
 import Boeken from './Boeken'
@@ -15,6 +15,7 @@ const nzb: NzbInfo = { id: 'release-1', bestanden: [{ naam: 'Dune.pdf', grootte:
 const renderMetQuery = (element: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{element}</QueryClientProvider>)
 
 describe('boek- en muziekreleases', () => {
+  afterEach(() => vi.restoreAllMocks())
   beforeEach(() => vi.mocked(haal).mockResolvedValue({ nummers: [], hoes: null, downloadNodig: false, fase: null, procent: null }))
 
   it('meldt wanneer er geen boekbestanden in de release zitten', () => {
@@ -41,5 +42,20 @@ describe('boek- en muziekreleases', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Volgend nummer' }))
     expect(document.querySelector('audio')).toHaveAttribute('src', '/stream/02')
     expect(screen.getAllByText('Tweede')).toHaveLength(2)
+  })
+
+  it('speelt een eigen muziekvoorbeeldfragment maximaal 30 seconden af', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+    vi.mocked(haal).mockResolvedValue({ nummers: [
+      { nr: 1, schijf: null, bestand: '01.mp3', titel: 'Eerste', artiest: null, album: null, jaar: null, duurSec: 120, bytes: 100, afspeelbaar: true, url: '/stream/01' },
+    ], hoes: null, downloadNodig: false, fase: null, procent: null })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<MemoryRouter><QueryClientProvider client={client}><MuziekProvider><Muziek nzb={nzb} hoes="/poster" laden={false} mislukt={false} /></MuziekProvider></QueryClientProvider></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: 'Voorbeeldfragment Eerste' }))
+    const audio = document.querySelector('audio')!
+    expect(audio).toHaveAttribute('src', '/stream/01')
+    Object.defineProperty(audio, 'currentTime', { configurable: true, value: 30 })
+    fireEvent.timeUpdate(audio)
+    await waitFor(() => expect(document.querySelector('audio')).toBeNull())
   })
 })

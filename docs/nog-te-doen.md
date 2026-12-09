@@ -61,6 +61,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 Gecontroleerd door in de code te zoeken, niet door te klikken; controleer eerst of het echt ontbreekt.
 
 - [ ] 074 punt 2: optioneel `.exe`-bijlagenfilter voor de spotlijst; betrouwbare classificatie vraagt het ophalen van elke NZB en het filterontwerp moet daarom nog worden bepaald. Zie `opdrachten/074-verslag.md`.
+- [x] 074 punt 3: muzieknummer heeft een eigen voorbeeldfragment van 30 seconden; stopt automatisch. Zie `opdrachten/074-verslag.md`.
 
 - [x] Favoriete spotters: markeren en filteren op sleutel-id; voorkeur staat lokaal in de browser.
 - [x] 065: Steam Web API/AppID-matching, Storefront-score en screenshots; sleutel per account opgeslagen en alleen de eigenaar kan de ingestelde status zien; resultaten per AppID gecachet en handmatige AppID-correctie beschikbaar.
