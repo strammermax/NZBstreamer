@@ -14,7 +14,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 - [ ] Een echte release van begin tot eind afspelen (PvA 1.10).
 - [ ] Praktijktest: RAR4 met wachtwoord, SABnzbd, online ondertitels, TMDB, Plex, Jellyfin, Kodi.
 - [ ] TMDB- en MDBList-sleutel invullen.
-- [x] LICENSE met AGPL-3.0 toegevoegd voor oorspronkelijke servercode; SmartAdmin-uitzondering vermeld. Compatibiliteitscontrole en openbaar maken blijven open.
+- [x] LICENSE met AGPL-3.0 toegevoegd voor oorspronkelijke servercode; SmartAdmin-uitzondering vermeld. TagLibSharp 2.3.0 (LGPL-2.1-only) goedgekeurd door de eigenaar (9 december) — geen bezwaar tegen AGPL-3.0. Openbaar maken blijft open.
 - [x] 060: eerste-startimport ondersteunt test.json en versleutelde export met preview en pluginselectie. De releasemetadata/catalogus en ZIP-controlegetallen worden gebouwd; het GitHub-project is nu niet toegankelijk vanuit de wizard, en catalogushandtekening blijft leeg tot de eigenaar een sleutel kiest. Zie `opdrachten/060-verslag.md` en 072-verslag.
 
 ## Codex (server en plugins) — zie `opdrachten/058-nachtlijst.md`
@@ -31,7 +31,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 
 - [x] RAR4 met wachtwoord streamen (412 tests groen).
 - [x] 051 en 057 API's gecontroleerd met tests; server en schermen bijgewerkt.
-- [ ] Schermen bij 053, 054 en 055: trailers, CBR-lezer en muziektracks zijn aanwezig; ontbrekende ondertitelbronnen en muziekmetadata staan hierboven.
+- [x] Schermen bij 053, 054 en 055: trailers, CBR-lezer en muziektracks zijn aanwezig; ondertitelbronnen (053, incl. Bazarr) en muziekmetadata (066, TagLibSharp) zijn inmiddels ook gebouwd, zie regels hierboven.
 - [x] Browsermelding bij een gevonden wens (browserpolling zolang de webclient open is).
 - [x] `PVA-verolg.md` en `funct-verschillend.md` bijgewerkt op 8 december.
 
@@ -100,7 +100,7 @@ voor Linux x64/arm64 en Windows (zip), de plugins als losse ZIP's, en een Docker
 - [ ] Per plugin (losse ZIP's zitten in workflowartefacten/release; eigen versies en releases blijven open).
 - [ ] Linux: server (x64/arm64 workflow aanwezig; echte tagrun en hosttest nodig). Alleen Docker Linux/amd64 getest; geen aparte Linux-host of arm64.
 - [ ] Linux: alleen de webclient, op een andere machine dan de server (archive bestaat; reverse-proxyconfiguratie naar instelbaar serveradres en Range/aanmelden nog afmaken en testen).
-- [ ] 068: eigen SVG/ICO en favicon gebouwd, icoon aan desktop, server en MSI-snelkoppeling gekoppeld; WiX compileert. MSI-wizard blijft open (installatietype, gebruikersmodus, plugins en opstartkeuzes). Zie `opdrachten/068-msi-wizard-en-icoon.md`.
+- [x] 068: eigen SVG/ICO en favicon gebouwd, icoon aan desktop, server en MSI-snelkoppeling gekoppeld; WiX compileert. MSI-wizard werkt end-to-end (installatietype, gebruikersmodus, opstartkeuzes); plugins-stap is op verzoek van de eigenaar uit de wizard gehaald (die keuze hoort bij de app's eigen first-run wizard). Zie `opdrachten/068-msi-wizard-en-icoon.md` en de UI-fix van 9 december (commit `8905346`).
 - [x] MSI-wizard werkt nu end-to-end (commit `8905346`): 1603/CLR-fix, `UIRef` naar de eigen UI toegevoegd (dialogen werden nooit gelinkt), snelkoppelingen geven `--Data` mee (data-map stond anders in `Program Files`, geen schrijfrechten), ACL van de data-map is modus-afhankelijk, en de Plugins-stap is uit de wizard gehaald (die keuze hoort bij de eigen first-run wizard van de app). Getest met een echte installatie tot en met "NZBstreamer nu openen".
 - [ ] NZBstreamer.Desktop opent de webclient nu in de standaardbrowser (`Process.Start` met `UseShellExecute`); eigenaar wil liever een echte exe met ingebouwde WebView2 (één appvenster, geen aparte browsertab).
 
