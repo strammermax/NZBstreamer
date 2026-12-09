@@ -48,7 +48,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 - [x] Ontbrekende-bibliotheekmelding is een sluitbare popover naast de actieknoppen.
 - [x] Zeven project-eigen thema-varianten toegevoegd; bestaande thema's en lichte/donkere modus behouden.
 - [x] Servermap kan vrij worden ingevoerd of via de servermapkiezer worden gekozen.
-- [ ] "Centrale blacklist"-instelling (screenshot 8 december): standaardadres `https://spotlist.store/spotnet/blacklist.xml` invullen/instellen, en automatisch verversen bij elke serverstart (naast de bestaande handmatige "Nu bijwerken"-knop).
+- [x] Centrale blacklist heeft het gevraagde standaardadres en ververst bij serverstart en dagelijks.
 - [ ] Omschrijving van de film/serie tonen in de spots-lijstweergave (zoals titel, screenshot). Vraag van de eigenaar: kost dit per spot een aparte TMDB-aanroep (en dus veel API-requests), of kan dit mee met de bestaande `/api/spots/info`-aanroep (al gebruikt voor cijfers)? Eerst uitzoeken of de server de TMDB-respons al lokaal cachet (zodat je niet telkens opnieuw bij TMDB hoeft aan te kloppen), dan pas bouwen.
 - [ ] Logo "NZBstreamer" (icoon + tekst, bijv. wizard-header): meer ruimte/lucht tussen het icoon en de tekst (screenshot 8 december).
 - [ ] Eerste-keer-wizard (060) ziet er nog niet uit. Eigenaar wil 'm opnieuw opzetten op basis van SmartAdmin's landingspagina https://getwebora.com/smartadmin/html/landing.html#contact (incl. de "cool" bewegende achtergrondanimatie, screenshot "SmartAdmin v5 built with AI" 8 december) — niet de hele pagina overnemen, de wizardstappen zelf blijven, alleen de look (achtergrondanimatie, stijl) overnemen.

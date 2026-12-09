@@ -43,3 +43,8 @@ Smart Default, Dark Elegance, Ultra Light, Google Skin, PixelSmash, Glass en Mat
 
 Bibliotheekinstellingen en wizard bieden vrij typen én Bladeren. De serverroute toont mapnamen, slaat reparse points over en gebruikt dezelfde beheerrechten als instellingen.
 
+
+## Punt 10 — Centrale blacklist heeft het gevraagde standaardadres en ververst bij serverstart en dagelijks.
+
+Nieuwe instellingen gebruiken https://spotlist.store/spotnet/blacklist.xml. De server ververst na startup en vervolgens dagelijks; handmatig bijwerken blijft beschikbaar.
+
