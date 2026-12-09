@@ -18,3 +18,8 @@ De bovenbalk roept /api/spots/sync aan, toont de lopende status en ververst de s
 
 Instellingen → Weergave bevat de schakelaar voor beschikbaarheidscontrole, standaard uit. Uitgeschakeld verbergt zowel de regel als de controleknop.
 
+
+## Punt 5 — Paneelknoppen zijn instelbaar: minimaliseren standaard aan, schermvullend standaard uit.
+
+Instellingen → Weergave beheert de knoppen. ComponentCard past wijzigingen direct toe.
+
