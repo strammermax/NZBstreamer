@@ -33,3 +33,8 @@ Instellingen → Speler biedt een transparantieschuif van 0–85%; de standaard 
 
 De melding zweeft boven de knop, heeft een sluitknop en linkt naar Instellingen → Bibliotheek; de knoppenrij blijft compact.
 
+
+## Punt 8 — Zeven project-eigen thema-varianten toegevoegd; bestaande thema's en lichte/donkere modus behouden.
+
+Smart Default, Dark Elegance, Ultra Light, Google Skin, PixelSmash, Glass en MaterialDesign zijn als eigen CSS-kleurvarianten toegevoegd. De bestaande thema's zijn behouden en elke nieuwe variant werkt in lichte en donkere modus; er is geen SmartAdmin-template gekopieerd.
+
