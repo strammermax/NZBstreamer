@@ -1,6 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blacklist, Blokkade, ControleInstellingen, DownloadMapInstellingen, DownloadStatus, ExportImportVoorbeeld, GeenRuimte, GevondenOndertitel, MetadataInstellingen, MetadataWijziging, MovieHash, NzbInfo, Ondertitel, PluginImport, PluginInstallatie, PluginManifest, PluginStatus, PluginWaarden, ReleaseVoorkeur, SabnzbdInstellingen, SabnzbdToevoeging, SabnzbdWachtrij, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, SteamSleutelStatus, SteamSpelInfo, TestInrichtingVoorbeeld, TestUitslag, Uitslag, WachtwoordInstellingen } from './typen'
+import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blacklist, Blokkade, ControleInstellingen, DownloadMapInstellingen, DownloadStatus, ExportImportVoorbeeld, GeenRuimte, GevondenOndertitel, MetadataInstellingen, MetadataWijziging, MovieHash, NzbInfo, Ondertitel, PluginImport, PluginInstallatie, PluginManifest, PluginStatus, PluginWaarden, ReleaseVoorkeur, SabnzbdInstellingen, SabnzbdToevoeging, SabnzbdWachtrij, ServerUpdates, ServerUpdateStatus, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, SteamSleutelStatus, SteamSpelInfo, TestInrichtingVoorbeeld, TestUitslag, Uitslag, WachtwoordInstellingen } from './typen'
 
 type ApiErrorBody = { melding?: string; detail?: string; fouten?: Record<string, string> }
 
@@ -97,6 +97,9 @@ export const api = {
   downloadMap: () => haal<DownloadMapInstellingen>('/api/instellingen/downloadmap'),
   downloadMapOpslaan: (map: string) => haal<DownloadMapInstellingen>('/api/instellingen/downloadmap', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map }) }),
   downloadMapStandaard: () => haal<DownloadMapInstellingen>('/api/instellingen/downloadmap', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wissen: true }) }),
+  serverUpdates: () => haal<ServerUpdates>('/api/instellingen/updates'),
+  serverUpdatesOpslaan: (waarden: { automatisch: boolean }) => haal<void>('/api/instellingen/updates', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) }),
+  serverUpdatesControleren: () => haal<ServerUpdateStatus>('/api/instellingen/updates/controleren', { method: 'POST' }),
   controleInstellingenOpslaan: async (waarden: ControleInstellingen) => {
     const r = await fetch('/api/instellingen/controle', { method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(waarden) })
     if (!r.ok) {

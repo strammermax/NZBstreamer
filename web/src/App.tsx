@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useRoutes } from 'react-router'
 import { routes } from '@/routes'
 import { useAanmelding } from '@/onderdelen/aanmelding'
@@ -6,6 +6,23 @@ import Loader from '@/components/Loader'
 import { useQuery } from '@tanstack/react-query'
 import { haal } from '@/api/client'
 import InstallatieWizard from '@/views/setup/InstallatieWizard'
+import type { ServerUpdateStatus } from '@/api/typen'
+
+const ServerUpdateWaarschuwing = () => {
+  const [update, zetUpdate] = useState<ServerUpdateStatus | null>(null)
+  useEffect(() => {
+    const stroom = new EventSource('/api/meldingen/stroom')
+    const waarschuwing = (event: Event) => {
+      try { zetUpdate(JSON.parse((event as MessageEvent<string>).data) as ServerUpdateStatus) } catch { /* Onverwachte eventinhoud negeren. */ }
+    }
+    stroom.addEventListener('server-update', waarschuwing)
+    return () => stroom.close()
+  }, [])
+  if (!update) return null
+  return <div className="alert alert-warning position-fixed top-0 start-50 translate-middle-x mt-3 shadow" role="alert" aria-live="assertive" style={{ zIndex: 1100, width: 'min(46rem, calc(100vw - 2rem))' }}>
+    <div className="d-flex justify-content-between align-items-start gap-3"><span><strong>Serverherstart aangekondigd.</strong> NZBstreamer werkt bij naar versie {update.nieuwsteVersie ?? 'de nieuwste versie'} en start zo opnieuw.</span><button type="button" className="btn-close" aria-label="Melding sluiten" onClick={() => zetUpdate(null)} /></div>
+  </div>
+}
 
 const GeenServer = ({ opnieuw }: { opnieuw: () => void }) => {
   useEffect(() => {
@@ -32,7 +49,7 @@ const App = () => {
   // Zijn er accounts en is niemand aangemeld, dan eerst aanmelden.
   if (status.data?.accountsAan && !status.data.aangemeld) return <Navigate to="/auth/login" replace />
   if (installatie.data?.nodig) return <InstallatieWizard />
-  return scherm
+  return <>{scherm}<ServerUpdateWaarschuwing /></>
 }
 
 export default App

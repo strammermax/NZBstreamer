@@ -10,7 +10,6 @@ Environment=Data=/var/lib/nzbstreamer
 EnvironmentFile=-/etc/nzbstreamer.env
 ExecStart=/opt/NZBstreamer/Server/nzbstreamer
 Restart=on-failure
-NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/var/lib/nzbstreamer
 PrivateTmp=true

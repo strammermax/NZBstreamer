@@ -58,7 +58,10 @@ public sealed record SabnzbdInstellingen(string Url = "", bool Aan = true)
 
 public sealed record WensMeldingenInstellingen(bool EmailAan = false, string Host = "", int Poort = 587, string? Gebruiker = null, string? Afzender = null, string? Geadresseerde = null, bool Tls = true, bool TelegramAan = false);
 
-public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null, ReleaseVoorkeur? Release = null, WachtwoordInstellingen? Wachtwoorden = null, MetadataInstellingen? Metadata = null, ControleInstellingen? Controle = null, BibliotheekInstellingen? Bibliotheek = null, SabnzbdInstellingen? Sabnzbd = null, string Bijnaam = "Anoniem", string BlacklistUrl = "https://spotlist.store/spotnet/blacklist.xml", WensMeldingenInstellingen? WensMeldingen = null, string? DownloadMap = null)
+/// <summary>Updates komen uit de GitHub-release van NZBstreamer; automatisch toepassen staat standaard uit.</summary>
+public sealed record ServerUpdateInstellingen(bool Automatisch = false);
+
+public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null, ReleaseVoorkeur? Release = null, WachtwoordInstellingen? Wachtwoorden = null, MetadataInstellingen? Metadata = null, ControleInstellingen? Controle = null, BibliotheekInstellingen? Bibliotheek = null, SabnzbdInstellingen? Sabnzbd = null, string Bijnaam = "Anoniem", string BlacklistUrl = "https://spotlist.store/spotnet/blacklist.xml", WensMeldingenInstellingen? WensMeldingen = null, string? DownloadMap = null, ServerUpdateInstellingen? ServerUpdates = null)
 {
     public static Instellingen Standaard { get; } = new(new VerbindingInstellingen());
 
@@ -71,6 +74,7 @@ public sealed record Instellingen(VerbindingInstellingen Verbindingen, Achtergro
     [JsonIgnore] public BibliotheekInstellingen BibliotheekOfStandaard => Bibliotheek ?? new();
     [JsonIgnore] public SabnzbdInstellingen SabnzbdOfStandaard => Sabnzbd ?? new();
     [JsonIgnore] public WensMeldingenInstellingen WensMeldingenOfStandaard => WensMeldingen ?? new();
+    [JsonIgnore] public ServerUpdateInstellingen ServerUpdatesOfStandaard => ServerUpdates ?? new();
 }
 
 /// <summary>Geheimen apart (secrets.json, op Linux rechten 600). Nooit in API-antwoorden of logs.</summary>
@@ -83,6 +87,7 @@ public sealed record Geheimen(string? NewsWachtwoord = null, string? TmdbSleutel
 [JsonSerializable(typeof(Instellingen))]
 [JsonSerializable(typeof(Geheimen))]
 [JsonSerializable(typeof(WensMeldingenInstellingen))]
+[JsonSerializable(typeof(ServerUpdateInstellingen))]
 [JsonSerializable(typeof(ExportInhoud))]
 internal sealed partial class InstellingenJson : JsonSerializerContext;
 

@@ -48,6 +48,12 @@ var data = builder.Configuration["Data"] ?? Path.Combine(AppContext.BaseDirector
 await new InstallatieWizard(Console.In, Console.Out).ProbeerInrichtingBestandAsync(data,
     builder.Configuration["inrichting"] ?? Environment.GetCommandLineArgs().SkipWhile(a => !a.Equals("--inrichting", StringComparison.OrdinalIgnoreCase)).Skip(1).FirstOrDefault());
 builder.Services.AddSingleton(new InstellingenOpslag(data));
+builder.Services.AddSingleton<ActieveStreams>();
+builder.Services.AddSingleton(sp => new ServerUpdateBeheer(data,
+    typeof(Program).Assembly.GetName().Version ?? new Version(0, 0)));
+builder.Services.AddSingleton(sp => new ServerUpdateWorker(sp.GetRequiredService<InstellingenOpslag>(), sp.GetRequiredService<ServerUpdateBeheer>(),
+    sp.GetRequiredService<ActieveStreams>(), sp.GetRequiredService<IHostApplicationLifetime>(), data, sp.GetRequiredService<ILogger<ServerUpdateWorker>>()));
+builder.Services.AddHostedService(sp => sp.GetRequiredService<ServerUpdateWorker>());
 builder.Services.AddSingleton(_ =>
 {
     var opslag = new GebruikersOpslag(data);
@@ -228,6 +234,25 @@ app.UseSwaggerUI(o =>
 
 app.Use(async (ctx, next) =>
 {
+    var pad = ctx.Request.Path.Value ?? "";
+    var delen = pad.Split('/', StringSplitOptions.RemoveEmptyEntries);
+    var stream = ctx.Request.Path.StartsWithSegments("/api/stream")
+        || delen.Length >= 4 && delen[0] == "api" && delen[1] == "download" && (delen[3] is "stream" or "zip");
+    if (!stream) { await next(); return; }
+    var bewaking = ctx.RequestServices.GetRequiredService<ActieveStreams>();
+    if (!bewaking.ProbeerStarten())
+    {
+        ctx.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        ctx.Response.Headers["Retry-After"] = "15";
+        await ctx.Response.WriteAsync("NZBstreamer wordt bijgewerkt. Probeer het zo opnieuw.", ctx.RequestAborted);
+        return;
+    }
+    try { await next(); }
+    finally { bewaking.Stoppen(); }
+});
+
+app.Use(async (ctx, next) =>
+{
     var path = ctx.Request.Path.Value ?? "";
     var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
     string? soort = null; string? id = null;
@@ -284,10 +309,10 @@ app.MapPut("/api/meldingen/gelezen/alles", (HttpContext ctx, GebruikersOpslag us
 app.MapDelete("/api/meldingen/gelezen", (HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag) => { opslag.WisGelezen(MeldingenGebruiker(ctx, users)); return Results.NoContent(); });
 app.MapDelete("/api/meldingen/{id:long}", (long id, HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag) => opslag.Verwijder(MeldingenGebruiker(ctx, users), id) ? Results.NoContent() : Results.NotFound());
 app.MapPost("/api/meldingen/test", (HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag) => Results.Ok(new { id = opslag.VoegToe(new MeldingAanmaken(MeldingenGebruiker(ctx, users), "test", "Testmelding", "Meldingen werken.", Ernst: "info")) }));
-app.MapGet("/api/meldingen/stroom", async (HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag) =>
+app.MapGet("/api/meldingen/stroom", async (HttpContext ctx, GebruikersOpslag users, MeldingenOpslag opslag, ServerUpdateBeheer updates) =>
 {
     ctx.Response.ContentType = "text/event-stream"; ctx.Response.Headers.CacheControl = "no-cache";
-    string? vorige = null;
+    string? vorige = null; string? vorigeUpdate = null;
     try
     {
         while (!ctx.RequestAborted.IsCancellationRequested)
@@ -296,6 +321,13 @@ app.MapGet("/api/meldingen/stroom", async (HttpContext ctx, GebruikersOpslag use
             var json = JsonSerializer.Serialize(pagina, ServerJson.Default.MeldingenPagina);
             if (!string.Equals(json, vorige, StringComparison.Ordinal))
             { await ctx.Response.WriteAsync("event: meldingen\ndata: " + json + "\n\n", ctx.RequestAborted); await ctx.Response.Body.FlushAsync(ctx.RequestAborted); vorige = json; }
+            var update = updates.Status;
+            if (update.Fase == "herstart-binnenkort")
+            {
+                var updateJson = JsonSerializer.Serialize(update, ServerJson.Default.ServerUpdateStatus);
+                if (!string.Equals(updateJson, vorigeUpdate, StringComparison.Ordinal))
+                { await ctx.Response.WriteAsync("event: server-update\ndata: " + updateJson + "\n\n", ctx.RequestAborted); await ctx.Response.Body.FlushAsync(ctx.RequestAborted); vorigeUpdate = updateJson; }
+            }
             await Task.Delay(TimeSpan.FromSeconds(15), ctx.RequestAborted);
         }
     }
@@ -950,6 +982,16 @@ app.MapGet("/api/instellingen/downloadmap", (InstellingenOpslag opslag, Download
     if (pad is null) Directory.CreateDirectory(downloads.DownloadMapPad);
     return Results.Json(new DownloadMapDto(pad ?? downloads.DownloadMapPad, pad is not null, Path.Combine(data, "download")), ServerJson.Default.DownloadMapDto);
 });
+app.MapGet("/api/instellingen/updates", (InstellingenOpslag opslag, ServerUpdateBeheer updates) =>
+    Results.Json(new ServerUpdatesDto(opslag.LeesInstellingen().ServerUpdatesOfStandaard.Automatisch, updates.Status), ServerJson.Default.ServerUpdatesDto));
+app.MapPut("/api/instellingen/updates", (ServerUpdatesWijziging w, InstellingenOpslag opslag) =>
+{
+    var instellingen = opslag.LeesInstellingen();
+    opslag.Bewaar(instellingen with { ServerUpdates = new ServerUpdateInstellingen(w.Automatisch) }, opslag.LeesGeheimen());
+    return Results.NoContent();
+});
+app.MapPost("/api/instellingen/updates/controleren", async (ServerUpdateBeheer updates, CancellationToken ct) =>
+    Results.Json(await updates.ControleerAsync(ct), ServerJson.Default.ServerUpdateStatus));
 app.MapGet("/api/instellingen/mappen", (string? pad) =>
 {
     try
@@ -1704,6 +1746,9 @@ public sealed record BlacklistWijziging(string? Url);
 public sealed record SabnzbdDto(string Url, bool SleutelIngesteld, bool Aan);
 public sealed record DownloadMapDto(string Map, bool EigenMap, string StandaardMap);
 public sealed record DownloadMapWijziging(string? Map, bool Wissen = false);
+public sealed record ServerUpdatesDto(bool Automatisch, ServerUpdateStatus Status);
+public sealed record ServerUpdatesWijziging(bool Automatisch);
+public sealed record UpdateVerzoek(string Tag, string Bestand);
 public sealed record ServerMappenDto(string? Huidig, string? Boven, string[] Mappen);
 public sealed record SabnzbdWijziging(string? Url, string? ApiSleutel, bool SleutelWissen = false, bool? Aan = null);
 public sealed record SabnzbdPluginInstellingen(string Url, string ApiSleutel, string Categorie);
@@ -1815,6 +1860,10 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(InstallatieStatus))]
 [JsonSerializable(typeof(AccountModusWijziging))]
 [JsonSerializable(typeof(DownloadMapDto))]
+[JsonSerializable(typeof(ServerUpdateStatus))]
+[JsonSerializable(typeof(ServerUpdatesDto))]
+[JsonSerializable(typeof(ServerUpdatesWijziging))]
+[JsonSerializable(typeof(UpdateVerzoek))]
 [JsonSerializable(typeof(ServerMappenDto))]
 [JsonSerializable(typeof(DownloadMapWijziging))]
 [JsonSerializable(typeof(GebruikerAanmaak))]

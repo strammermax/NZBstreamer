@@ -2,6 +2,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Runtime.InteropServices;
 using System.Diagnostics;
+using System.Globalization;
 using WixToolset.Dtf.WindowsInstaller;
 
 namespace NZBstreamer.Setup.Actions;
@@ -89,6 +90,7 @@ public static class InstallatieActies
             BeperkDataMap(dataMap, service);
             GeefLeesrechtOpModusBestand(modePad);
             VerwijderNietGekozenPlugins(installMap, session.CustomActionData);
+            if (session.CustomActionData["M"] != "ClientOnly") InstalleerUpdaterTaak(installMap);
             if (service) BeperkServiceToegang("NZBstreamer");
             session.Log("NZBstreamer installatiekeuzes zijn opgeslagen; bestaande instellingen blijven behouden.");
             return ActionResult.Success;
@@ -98,6 +100,53 @@ public static class InstallatieActies
             session.Log("NZBstreamer installatiekeuzes konden niet worden toegepast: " + e.Message);
             return ActionResult.Failure;
         }
+    }
+
+    [CustomAction]
+    public static ActionResult VerwijderUpdaterTaak(Session session)
+    {
+        try
+        {
+            _ = VoerUit("schtasks.exe", "/Delete /TN \\NZBstreamerUpdater /F", negeerFout: true);
+            return ActionResult.Success;
+        }
+        catch (Exception e)
+        {
+            session.Log("De update-taak kon niet worden verwijderd: " + e.Message);
+            return ActionResult.Success;
+        }
+    }
+
+    private static void InstalleerUpdaterTaak(string installMap)
+    {
+        var script = Path.Combine(installMap, "nzbstreamer-update.ps1");
+        if (!File.Exists(script)) throw new FileNotFoundException("Het NZBstreamer-updateprogramma ontbreekt.", script);
+        var powershell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+        var actie = $"\"{powershell}\" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{script}\"";
+        var tijd = DateTime.Now.AddMinutes(2);
+        var arguments = $"/Create /TN \\NZBstreamerUpdater /SC ONCE /SD {tijd.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture)} /ST {tijd.ToString("HH:mm", CultureInfo.InvariantCulture)} /RU SYSTEM /TR \"{actie}\" /F";
+        _ = VoerUit("schtasks.exe", arguments);
+        var taakBestand = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "Tasks", "NZBstreamerUpdater");
+        var gereed = false;
+        for (var poging = 0; poging < 20 && !gereed; poging++)
+        {
+            gereed = File.Exists(taakBestand);
+            if (!gereed) Thread.Sleep(100);
+        }
+        if (!gereed) throw new IOException("Windows heeft het update-taakbestand niet aangemaakt.");
+        var rechten = $"\"{taakBestand}\" /grant \"NT AUTHORITY\\LOCAL SERVICE:(RX)\" /grant \"BUILTIN\\Users:(RX)\"";
+        _ = VoerUit("icacls.exe", rechten);
+    }
+
+    private static string VoerUit(string bestand, string argumenten, bool negeerFout = false)
+    {
+        using var proces = Process.Start(new ProcessStartInfo(bestand, argumenten) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true })
+            ?? throw new InvalidOperationException($"{Path.GetFileName(bestand)} kon niet worden gestart.");
+        var uitvoer = proces.StandardOutput.ReadToEnd();
+        var fout = proces.StandardError.ReadToEnd();
+        proces.WaitForExit();
+        if (!negeerFout && proces.ExitCode != 0) throw new InvalidOperationException(string.IsNullOrWhiteSpace(fout) ? uitvoer.Trim() : fout.Trim());
+        return uitvoer;
     }
 
     private static void BeperkDataMap(string map, bool service)

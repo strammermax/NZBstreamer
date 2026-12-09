@@ -92,6 +92,7 @@ try {
         Get-ChildItem $app -Recurse -Include *.pdb, *.dbg | Remove-Item
         Copy-Item README.md, THIRD-PARTY.md $app
         Copy-Item deploy/windows/LEESMIJ.txt $app
+        Copy-Item deploy/windows/nzbstreamer-update.ps1 $app
         Copy-Item deploy/windows/LEESMIJ.txt $uit
         $plugins = Join-Path $uit 'plugins'
         & ./plugins.ps1 -Uit $plugins
@@ -118,7 +119,7 @@ try {
             Copy-Item README.md, THIRD-PARTY.md $linuxApp
             $lxc = Join-Path $linuxApp 'deploy/lxc'
             New-Item -ItemType Directory -Force $lxc | Out-Null
-            Copy-Item deploy/lxc/install.sh, deploy/lxc/nzbstreamer.service $lxc
+            Copy-Item deploy/lxc/install.sh, deploy/lxc/nzbstreamer.service, deploy/lxc/nzbstreamer-update.sh $lxc
             Get-ChildItem -LiteralPath (Join-Path $linuxApp 'plugins') -Filter *.zip -File | ForEach-Object {
                 $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower()
                 "$hash  plugins/$($_.Name)"

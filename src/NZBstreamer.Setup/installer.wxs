@@ -54,6 +54,7 @@
     </ComponentGroup>
     <CustomAction Id="SetKeuzesData" BinaryRef="ActionsBinary" DllEntry="SetKeuzesData" Execute="immediate" Return="check" />
     <CustomAction Id="BewaarKeuzes" BinaryRef="ActionsBinary" DllEntry="BewaarKeuzes" Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="VerwijderUpdaterTaak" BinaryRef="ActionsBinary" DllEntry="VerwijderUpdaterTaak" Execute="deferred" Impersonate="no" Return="ignore" />
     <CustomAction Id="SetAccountModeDefault" BinaryRef="ActionsBinary" DllEntry="SetAccountModeDefault" Execute="immediate" Return="check" />
     <CustomAction Id="NormaliseerPluginKeuzes" BinaryRef="ActionsBinary" DllEntry="NormaliseerPluginKeuzes" Execute="immediate" Return="check" />
     <CustomAction Id="OpenApp" BinaryRef="ActionsBinary" DllEntry="OpenApp" Execute="immediate" Return="ignore" />
@@ -61,6 +62,7 @@
       <Custom Action="NormaliseerPluginKeuzes" Before="CostFinalize" Condition="NOT Installed" />
       <Custom Action="SetKeuzesData" After="InstallServices" Condition="NOT Installed" />
       <Custom Action="BewaarKeuzes" After="SetKeuzesData" Condition="NOT Installed" />
+      <Custom Action="VerwijderUpdaterTaak" Before="RemoveFiles" Condition='REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE' />
     </InstallExecuteSequence>
 
     <Component Id="InstallOptions" Directory="INSTALLFOLDER" Guid="*">

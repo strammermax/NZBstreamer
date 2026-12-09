@@ -134,6 +134,8 @@ export interface ControleInstellingen {
 }
 
 export interface DownloadMapInstellingen { map: string; eigenMap: boolean; standaardMap: string }
+export interface ServerUpdateStatus { huidigeVersie: string; nieuwsteVersie: string | null; tag: string | null; releaseUrl: string | null; bestand: string | null; sha256: string | null; fase: string; melding: string | null; gecontroleerd: string | null }
+export interface ServerUpdates { automatisch: boolean; status: ServerUpdateStatus }
 
 // 5.4 Streamingbibliotheek (.strm voor Jellyfin/Kodi/Emby). GET/PUT /api/instellingen/bibliotheek (400 { fouten }: map, basisUrl);
 // GET /api/bibliotheek → BibliotheekItem[]; POST /api/bibliotheek { nzbId } → BibliotheekItem (409 niet ingesteld, 404, 500);

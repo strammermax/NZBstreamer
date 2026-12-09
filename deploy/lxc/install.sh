@@ -16,7 +16,7 @@ fi
 
 command -v apt-get >/dev/null 2>&1 || { echo "De serverinstallatie verwacht een Debian-LXC met apt-get." >&2; exit 1; }
 apt-get update
-DEBIAN_FRONTEND=noninteractive apt-get install -y 7zip par2 ffmpeg unzip ca-certificates wget
+DEBIAN_FRONTEND=noninteractive apt-get install -y 7zip par2 ffmpeg unzip ca-certificates wget curl python3 sudo
 runtimes=$(dotnet --list-runtimes 2>/dev/null || true)
 if ! printf '%s\n' "$runtimes" | grep -q '^Microsoft.AspNetCore.App 10\.'; then
   . /etc/os-release
@@ -58,6 +58,10 @@ install -d -m 755 /opt/NZBstreamer/Server
 install -m 755 "$bron/nzbstreamer" /opt/NZBstreamer/Server/nzbstreamer
 install -m 644 "$bron/appsettings.json" /opt/NZBstreamer/Server/appsettings.json
 install -m 644 "$(dirname "$0")/nzbstreamer.service" /etc/systemd/system/nzbstreamer.service
+install -o root -g root -m 755 "$(dirname "$0")/nzbstreamer-update.sh" /usr/local/sbin/nzbstreamer-update
+printf 'nzbstreamer ALL=(root) NOPASSWD: /usr/local/sbin/nzbstreamer-update *\n' > /etc/sudoers.d/nzbstreamer-update
+chmod 440 /etc/sudoers.d/nzbstreamer-update
+visudo -cf /etc/sudoers.d/nzbstreamer-update >/dev/null
 printf 'ASPNETCORE_URLS=http://%s:%s\n' "$bindadres" "$poort" > /etc/nzbstreamer.env
 chmod 600 /etc/nzbstreamer.env
 
