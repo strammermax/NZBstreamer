@@ -48,3 +48,8 @@ Bibliotheekinstellingen en wizard bieden vrij typen én Bladeren. De serverroute
 
 Nieuwe instellingen gebruiken https://spotlist.store/spotnet/blacklist.xml. De server ververst na startup en vervolgens dagelijks; handmatig bijwerken blijft beschikbaar.
 
+
+## Punt 11 — Film-/serieomschrijving staat in de spotlijst zonder extra TMDB-aanroep per spot.
+
+TMDB-zoekresultaten worden per genormaliseerde titel/jaar en taal in de SQLite-cache bewaard. De bestaande batchroute /api/spots/info levert de omschrijving mee voor maximaal 50 zichtbare spots; er is geen extra TMDB-aanroep per spot.
+
