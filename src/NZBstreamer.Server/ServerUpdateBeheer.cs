@@ -15,7 +15,7 @@ public sealed class ServerUpdateBeheer(string dataMap, Version huidigeVersie)
     private const string ReleaseApi = "https://api.github.com/repos/strammermax/NZBstreamer/releases?per_page=100";
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(10) };
     private readonly SemaphoreSlim controleSlot = new(1, 1);
-    private ReleaseBestand? beschikbaar;
+    private ReleaseUpdate? beschikbaar;
     private ServerUpdateStatus status = new(huidigeVersie.ToString(), null, null, null, null, null, "onbekend", null, null);
 
     public ServerUpdateStatus Status => Volatile.Read(ref status);
@@ -51,7 +51,7 @@ public sealed class ServerUpdateBeheer(string dataMap, Version huidigeVersie)
             if (!asset.Digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) || asset.Digest.Length != 71
                 || !asset.Digest[7..].All(Uri.IsHexDigit))
                 throw new InvalidDataException("GitHub leverde geen geldige SHA-256-digest voor het updatebestand.");
-            beschikbaar = new(nieuwste.Tag, nieuwste.Versie, nieuwste.Url, asset.Naam, asset.Url, asset.Digest[7..].ToLowerInvariant(), asset.Grootte);
+            beschikbaar = new(nieuwste.Tag, nieuwste.Versie, nieuwste.Url, asset.Naam, asset.AssetApiUrl, asset.Digest[7..].ToLowerInvariant());
             return Publiceer(new(huidigeVersie.ToString(), nieuwste.Versie.ToString(), nieuwste.Tag, nieuwste.Url, asset.Naam,
                 asset.Digest[7..].ToLowerInvariant(), "beschikbaar", $"Versie {nieuwste.Versie} is beschikbaar.", DateTimeOffset.UtcNow));
         }
@@ -146,4 +146,5 @@ public sealed class ServerUpdateBeheer(string dataMap, Version huidigeVersie)
 
     private sealed record Release(string Tag, Version Versie, string Url, ReleaseBestand[] Assets);
     private sealed record ReleaseBestand(string Naam, string AssetApiUrl, string Digest, long Grootte);
+    private sealed record ReleaseUpdate(string Tag, Version Versie, string ReleaseUrl, string Bestandsnaam, string AssetApiUrl, string Sha256);
 }
