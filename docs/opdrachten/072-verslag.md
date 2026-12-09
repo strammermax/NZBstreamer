@@ -23,3 +23,8 @@ Instellingen → Weergave bevat de schakelaar voor beschikbaarheidscontrole, sta
 
 Instellingen → Weergave beheert de knoppen. ComponentCard past wijzigingen direct toe.
 
+
+## Punt 6 — Transparantie van het spelerlaadscherm is instelbaar.
+
+Instellingen → Speler biedt een transparantieschuif van 0–85%; de standaard is 45%. De tekst blijft volledig leesbaar.
+
