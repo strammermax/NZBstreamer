@@ -5,10 +5,10 @@ Wants=network-online.target
 
 [Service]
 User=nzbstreamer
-WorkingDirectory=/opt/nzbstreamer
+WorkingDirectory=/opt/NZBstreamer/Server
 Environment=Data=/var/lib/nzbstreamer
 EnvironmentFile=-/etc/nzbstreamer.env
-ExecStart=/opt/nzbstreamer/nzbstreamer
+ExecStart=/opt/NZBstreamer/Server/nzbstreamer
 Restart=on-failure
 NoNewPrivileges=true
 ProtectSystem=strict

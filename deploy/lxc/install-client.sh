@@ -19,14 +19,14 @@ if ! command -v nginx >/dev/null 2>&1; then
   DEBIAN_FRONTEND=noninteractive apt-get install -y nginx
 fi
 
-install -d /var/www/nzbstreamer
-cp -a "$bron/." /var/www/nzbstreamer/
+install -d -m 755 /opt/NZBstreamer/client
+cp -a "$bron/." /opt/NZBstreamer/client/
 cat > /etc/nginx/sites-available/nzbstreamer-client <<EOF_NGINX
 server {
     listen $poort default_server;
     listen [::]:$poort default_server;
     server_name _;
-    root /var/www/nzbstreamer;
+    root /opt/NZBstreamer/client;
     index index.html;
 
     location /api/ {

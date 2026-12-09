@@ -14,6 +14,22 @@ if [ ! -x "$bron/nzbstreamer" ] || [ ! -f "$bron/appsettings.json" ]; then
   exit 1
 fi
 
+command -v apt-get >/dev/null 2>&1 || { echo "De serverinstallatie verwacht een Debian-LXC met apt-get." >&2; exit 1; }
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get install -y 7zip par2 ffmpeg unzip ca-certificates wget
+runtimes=$(dotnet --list-runtimes 2>/dev/null || true)
+if ! printf '%s\n' "$runtimes" | grep -q '^Microsoft.AspNetCore.App 10\.'; then
+  . /etc/os-release
+  if [ "$ID" != debian ]; then echo "ASP.NET Core Runtime 10 wordt hier alleen op Debian ondersteund." >&2; exit 1; fi
+  case "$VERSION_ID" in 12|13) ;; *) echo "ASP.NET Core Runtime 10 wordt op Debian 12/13 geïnstalleerd; versie $VERSION_ID wordt niet ondersteund." >&2; exit 1;; esac
+  pakket="$(mktemp)"
+  wget -q "https://packages.microsoft.com/config/debian/$VERSION_ID/packages-microsoft-prod.deb" -O "$pakket"
+  dpkg -i "$pakket"
+  rm -f "$pakket"
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install -y aspnetcore-runtime-10.0
+fi
+
 plugins=""
 if [ -d "$bron/plugins" ]; then
   for zip in "$bron"/plugins/plugin-*.zip; do
@@ -33,25 +49,14 @@ if [ -n "$plugins" ]; then
   if [ -n "$keuze" ]; then
     if [ ! -f "$bron/SHA256SUMS" ]; then echo "SHA256SUMS ontbreekt; pluginbestanden worden niet geïnstalleerd." >&2; exit 1; fi
     (cd "$bron" && sha256sum -c SHA256SUMS)
-    if ! command -v unzip >/dev/null 2>&1; then
-      command -v apt-get >/dev/null 2>&1 || { echo "Installeer unzip om plugins te gebruiken." >&2; exit 1; }
-      apt-get update
-      apt-get install -y unzip
-    fi
-    runtimes=$(dotnet --list-runtimes 2>/dev/null || true)
-    if ! printf '%s\n' "$runtimes" | grep -q '^Microsoft.AspNetCore.App 10\.'; then
-      command -v apt-get >/dev/null 2>&1 || { echo "Plugins vereisen ASP.NET Core Runtime 10. Installeer die runtime eerst." >&2; exit 1; }
-      apt-get update
-      apt-get install -y aspnetcore-runtime-10.0
-    fi
   fi
 fi
 
 id nzbstreamer >/dev/null 2>&1 || useradd --system --home /var/lib/nzbstreamer --shell /usr/sbin/nologin nzbstreamer
 install -d -o nzbstreamer -g nzbstreamer /var/lib/nzbstreamer
-install -d /opt/nzbstreamer
-install -m 755 "$bron/nzbstreamer" /opt/nzbstreamer/nzbstreamer
-install -m 644 "$bron/appsettings.json" /opt/nzbstreamer/appsettings.json
+install -d -m 755 /opt/NZBstreamer/Server
+install -m 755 "$bron/nzbstreamer" /opt/NZBstreamer/Server/nzbstreamer
+install -m 644 "$bron/appsettings.json" /opt/NZBstreamer/Server/appsettings.json
 install -m 644 "$(dirname "$0")/nzbstreamer.service" /etc/systemd/system/nzbstreamer.service
 printf 'ASPNETCORE_URLS=http://%s:%s\n' "$bindadres" "$poort" > /etc/nzbstreamer.env
 chmod 600 /etc/nzbstreamer.env
@@ -96,10 +101,10 @@ if [ -t 0 ] && [ "$nieuwe_installatie" -eq 1 ]; then
   case "$antwoord" in
     j|J|ja|JA)
       systemctl stop nzbstreamer
-      if runuser -u nzbstreamer -- /opt/nzbstreamer/nzbstreamer --wizard --Data /var/lib/nzbstreamer; then
+      if runuser -u nzbstreamer -- /opt/NZBstreamer/Server/nzbstreamer --wizard --Data /var/lib/nzbstreamer; then
         systemctl start nzbstreamer
       else
-        echo "De wizard is niet afgerond; je kunt hem later uitvoeren met: systemctl stop nzbstreamer && runuser -u nzbstreamer -- /opt/nzbstreamer/nzbstreamer --wizard --Data /var/lib/nzbstreamer && systemctl start nzbstreamer"
+        echo "De wizard is niet afgerond; je kunt hem later uitvoeren met: systemctl stop nzbstreamer && runuser -u nzbstreamer -- /opt/NZBstreamer/Server/nzbstreamer --wizard --Data /var/lib/nzbstreamer && systemctl start nzbstreamer"
         systemctl start nzbstreamer
       fi
       ;;

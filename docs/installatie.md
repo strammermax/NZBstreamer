@@ -73,6 +73,9 @@ bereikbare serveradres. Bij allebei verwijst de client intern naar `127.0.0.1:81
 en 4 GB schijf; voor de server en allebei zijn de standaardwaarden 2 CPU, 2 GB RAM en 16 GB schijf.
 Bij alleen-client moet de server al gebruikersaccounts hebben ingeschakeld voor toegang vanaf een andere LXC. Rond de
 eerste inrichting zo nodig eerst af via de serverpoort; de bestaande lokale-modusbeveiliging weigert externe API-aanvragen.
+De server komt in `/opt/NZBstreamer/Server`, de losse client in `/opt/NZBstreamer/client` en de gegevens in
+`/var/lib/nzbstreamer`. Bij serverinstallatie plaatst het script `7-Zip`, `par2`, `ffmpeg`, `ffprobe`, `unzip` en de
+ASP.NET Core Runtime 10 voor plugins die later via de webclient worden toegevoegd.
 ## Eerste keer
 1. Open http://localhost:5173 in je browser.
 2. Ga naar **Instellingen → Verbindingen**.
