@@ -45,7 +45,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 - [x] Usenet-volledigheidsregel op de detailpagina is instelbaar en standaard uit.
 - [x] Paneelknoppen zijn instelbaar: minimaliseren standaard aan, schermvullend standaard uit.
 - [x] Transparantie van het spelerlaadscherm is instelbaar.
-- [ ] Melding "Stel eerst de bibliotheekmap en het serveradres in. Naar Instellingen → Bibliotheek" (knoppenbalk detailpagina, screenshot 8 december) staat er lelijk bij — moet een echte popover worden (zweeft boven de knop), zoals SmartAdmin's "Dismissible popover" (zie https://getwebora.com/smartadmin/html/ui-popovers.html en het tweede screenshot).
+- [x] Ontbrekende-bibliotheekmelding is een sluitbare popover naast de actieknoppen.
 - [ ] Thema's/kleuren uitbreiden en verbeteren (eigenaar, 8 december, screenshots: huidig themapalet "Default/Nebula/Olive/Solar/Lunar/Night/Aurora/Earth/Flare/Storm" kan beter). Kijken of de kleuren van https://smartadmin-react.firebaseapp.com/#/dashboard/analytics (de officiële SmartAdmin-stylesheet/Layout Options → SmartAdmin Skins) te matchen zijn.
 - [ ] Veld "Map op de server" (bibliotheek/downloadmap-instellingen, screenshot 8 december): moet **beide** kunnen, niet het een in plaats van het ander — zelf typen (bijv. een netwerkpad zoals `\\nas\...`) én een map kiezen via een folder-picker. Qua stijl in de buurt van SmartAdmin's "File Browser"-veld (knop "Browse..." + padveld, zie tweede screenshot).
 - [ ] "Centrale blacklist"-instelling (screenshot 8 december): standaardadres `https://spotlist.store/spotnet/blacklist.xml` invullen/instellen, en automatisch verversen bij elke serverstart (naast de bestaande handmatige "Nu bijwerken"-knop).

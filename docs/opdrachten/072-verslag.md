@@ -28,3 +28,8 @@ Instellingen → Weergave beheert de knoppen. ComponentCard past wijzigingen dir
 
 Instellingen → Speler biedt een transparantieschuif van 0–85%; de standaard is 45%. De tekst blijft volledig leesbaar.
 
+
+## Punt 7 — Ontbrekende-bibliotheekmelding is een sluitbare popover naast de actieknoppen.
+
+De melding zweeft boven de knop, heeft een sluitknop en linkt naar Instellingen → Bibliotheek; de knoppenrij blijft compact.
+
