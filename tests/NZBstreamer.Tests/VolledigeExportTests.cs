@@ -30,6 +30,12 @@ public class VolledigeExportTests
         await using (var fabriek = new WebApplicationFactory<Program>().WithWebHostBuilder(w => w.UseSetting("Data", b)))
         {
             using var client = fabriek.CreateClient();
+            var voorbeeld = await client.PostAsJsonAsync("/api/instellen/import/voorbeeld", new { wachtwoord = "lang-wachtwoord", bestand = Convert.ToBase64String(export) });
+            Assert.That(voorbeeld.StatusCode, Is.EqualTo(HttpStatusCode.OK), await voorbeeld.Content.ReadAsStringAsync());
+            var samenvatting = await voorbeeld.Content.ReadFromJsonAsync<ExportImportVoorbeeld>();
+            Assert.That(samenvatting!.Nieuwsserver, Is.True);
+            Assert.That(samenvatting.Geheimen, Is.True);
+            Assert.That(samenvatting.Accounts, Is.False);
             var fout = await client.PostAsJsonAsync("/api/instellingen/import", new { wachtwoord = "verkeerd!!", bestand = Convert.ToBase64String(export) });
             Assert.That(await fout.Content.ReadAsStringAsync(), Does.Contain("Verkeerd wachtwoord"));
             var goed = await client.PostAsJsonAsync("/api/instellingen/import", new { wachtwoord = "lang-wachtwoord", bestand = Convert.ToBase64String(export) });

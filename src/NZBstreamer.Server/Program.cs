@@ -155,6 +155,9 @@ app.Use(async (ctx, next) =>
         var loopbackProxyVertrouwd = hostIsLokaal && string.Equals(ctx.RequestServices.GetRequiredService<IConfiguration>()["TrustLoopbackProxy"], "true", StringComparison.OrdinalIgnoreCase);
         var installatieRoute = ctx.Request.Path == "/api/instellen/status" && HttpMethods.IsGet(ctx.Request.Method)
             || ctx.Request.Path == "/api/gebruikers/eerste" && HttpMethods.IsPost(ctx.Request.Method)
+                && opslag.InstelcodeGeldig(ctx.Request.Headers["X-Installatiecode"].FirstOrDefault())
+            || (ctx.Request.Path == "/api/instellen/import/voorbeeld" || ctx.Request.Path == "/api/instellen/import" || ctx.Request.Path == "/api/instellen/test-json/voorbeeld" || ctx.Request.Path == "/api/instellen/test-json")
+                && HttpMethods.IsPost(ctx.Request.Method)
                 && opslag.InstelcodeGeldig(ctx.Request.Headers["X-Installatiecode"].FirstOrDefault());
         if ((!GebruikersOpslag.IsLokaal(ctx.Connection.RemoteIpAddress) && !loopbackProxyVertrouwd || !hostIsLokaal) && !installatieRoute) { ctx.Response.StatusCode = 403; return; }
         if ((HttpMethods.IsPost(ctx.Request.Method) || HttpMethods.IsPut(ctx.Request.Method) || HttpMethods.IsDelete(ctx.Request.Method) || HttpMethods.IsPatch(ctx.Request.Method))
@@ -619,10 +622,76 @@ app.MapPost("/api/instellingen/import", async (PluginImport v, VolledigeExport e
 {
     byte[] bestand;
     try { bestand = Convert.FromBase64String(v.Bestand ?? ""); } catch (FormatException) { return Results.BadRequest(new Melding("Het bestand is niet goed meegestuurd.")); }
-    try { users.ImporteerAccounts(await export.ImporteerAsync(bestand, v.Wachtwoord ?? "", ct)); }
+    try { export.Controleer(bestand, v.Wachtwoord ?? "", accounts => { _ = users.ControleerAccountsImport(accounts); }); users.ImporteerAccounts(await export.ImporteerAsync(bestand, v.Wachtwoord ?? "", ct)); }
     catch (Exception e) when (e is ExportFout or PluginPakketFout or InvalidDataException or JsonException) { return Results.BadRequest(new Melding(e.Message)); }
     sessies.Leeg();
     await verbindingen.VernieuwAsync();
+    return Results.NoContent();
+});
+app.MapPost("/api/instellen/import/voorbeeld", (PluginImport v, VolledigeExport export, PluginBeheer beheer) =>
+{
+    byte[] bestand;
+    try { bestand = Convert.FromBase64String(v.Bestand ?? ""); } catch (FormatException) { return Results.BadRequest(new Melding("Het bestand is niet goed meegestuurd.")); }
+    try
+    {
+        var geinstalleerd = beheer.Status().Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+        return Results.Json(export.Voorbeeld(bestand, v.Wachtwoord ?? "", geinstalleerd), ServerJson.Default.ExportImportVoorbeeld);
+    }
+    catch (Exception e) when (e is ExportFout or PluginPakketFout) { return Results.BadRequest(new Melding(e.Message)); }
+});
+app.MapPost("/api/instellen/import", async (PluginImport v, VolledigeExport export, PluginBeheer beheer, GebruikersOpslag users, StreamSessies sessies, Verbindingen verbindingen, CancellationToken ct) =>
+{
+    if (users.AccountsAan) return Results.Conflict(new Melding("Meld aan als beheerder om instellingen te importeren."));
+    byte[] bestand;
+    try { bestand = Convert.FromBase64String(v.Bestand ?? ""); } catch (FormatException) { return Results.BadRequest(new Melding("Het bestand is niet goed meegestuurd.")); }
+    IReadOnlySet<string>? doelen = null;
+    if (v.PluginDoelen is not null)
+    {
+        var bekend = beheer.Status().Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+        if (v.PluginDoelen.Any(id => !PluginPakket.GeldigId(id) || !bekend.Contains(id))) return Results.BadRequest(new Melding("Selecteer alleen plugins die al zijn geïnstalleerd."));
+        doelen = v.PluginDoelen.ToHashSet(StringComparer.Ordinal);
+    }
+    byte[]? accounts;
+    try { export.Controleer(bestand, v.Wachtwoord ?? "", accounts => { _ = users.ControleerAccountsImport(accounts); }); accounts = await export.ImporteerAsync(bestand, v.Wachtwoord ?? "", ct, doelen); }
+    catch (Exception e) when (e is ExportFout or PluginPakketFout or InvalidDataException or JsonException) { return Results.BadRequest(new Melding(e.Message)); }
+    if (accounts is not null) users.ImporteerAccounts(accounts);
+    sessies.Leeg();
+    await verbindingen.VernieuwAsync();
+    try { File.Delete(Path.Combine(data, "installatie-wizard-open")); } catch (IOException) { }
+    return Results.NoContent();
+});
+app.MapPost("/api/instellen/test-json/voorbeeld", (TestInrichtingImport v) =>
+{
+    byte[] bytes;
+    try { bytes = Convert.FromBase64String(v.Bestand ?? ""); } catch (FormatException) { return Results.BadRequest(new Melding("Het bestand is niet goed meegestuurd.")); }
+    var (voorbeeld, fout) = InrichtingTestBestand.VoorbeeldJson(bytes);
+    return voorbeeld is null ? Results.BadRequest(new Melding(fout ?? "Het bestand is ongeldig.")) : Results.Json(voorbeeld, ServerJson.Default.TestInrichtingVoorbeeld);
+});
+app.MapPost("/api/instellen/test-json", async (HttpRequest request, GebruikersOpslag users, CancellationToken ct) =>
+{
+    if (users.AccountsAan) return Results.Conflict(new Melding("Meld aan als beheerder om instellingen te importeren."));
+    if (!request.HasFormContentType) return Results.BadRequest(new Melding("Stuur test.json als formulierbestand mee."));
+    var form = await request.ReadFormAsync(ct);
+    var jsonFile = form.Files.GetFile("bestand");
+    if (jsonFile is null || jsonFile.Length is 0 or > 1024 * 1024) return Results.BadRequest(new Melding("test.json ontbreekt of is groter dan 1 MB."));
+    var total = 0L;
+    var zips = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+    foreach (var zip in form.Files.Where(f => f.Name == "plugins"))
+    {
+        var naam = Path.GetFileName(zip.FileName);
+        if (naam != zip.FileName || !naam.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || zip.Length == 0 || zip.Length > 24 * 1024 * 1024 || !zips.TryAdd(naam, []))
+            return Results.BadRequest(new Melding("Een plugin-ZIP heeft een ongeldige naam, grootte of is dubbel meegestuurd."));
+        total += zip.Length;
+        if (total > 24 * 1024 * 1024) return Results.BadRequest(new Melding("De plugin-ZIP's zijn samen groter dan 24 MB."));
+        await using var memory = new MemoryStream();
+        await zip.CopyToAsync(memory, ct);
+        zips[naam] = memory.ToArray();
+    }
+    await using var jsonMemory = new MemoryStream();
+    await jsonFile.CopyToAsync(jsonMemory, ct);
+    var (gelukt, fout) = await InrichtingTestBestand.ImporteerJsonAsync(data, jsonMemory.ToArray(), zips);
+    if (!gelukt) return Results.BadRequest(new Melding(fout ?? "Instellingen konden niet worden geïmporteerd."));
+    try { File.Delete(Path.Combine(data, "installatie-wizard-open")); } catch (IOException) { }
     return Results.NoContent();
 });
 app.MapDelete("/api/plugins/{id}", async (string id, bool? gegevens, PluginBeheer beheer, PluginInstellingen opslag, GebruikersOpslag users) =>
@@ -1578,7 +1647,8 @@ public sealed record KernStreamAdres(string Url);
 public sealed record PluginActieClient(string Plugin, string Id, string Label, string Icoon, string Bij, IReadOnlyList<int>? Categorieen, string Rol);
 public sealed record ActieVerzoek(string? MessageId, string? NzbId);
 public sealed record ActieAntwoord(string Melding);
-public sealed record PluginImport(string? Wachtwoord, string? Bestand);
+public sealed record PluginImport(string? Wachtwoord, string? Bestand, string[]? PluginDoelen = null);
+public sealed record TestInrichtingImport(string? Bestand);
 public sealed record MovieHashAntwoord(string Hash, long Grootte);
 public sealed record OndertitelAanbod(string Id, string Bron, string? Bestand, string? Taal, string Label, string Url);
 public sealed record Melding(string melding, bool WachtwoordNodig = false);
@@ -1754,6 +1824,9 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(ActieVerzoek))]
 [JsonSerializable(typeof(ActieAntwoord))]
 [JsonSerializable(typeof(PluginImport))]
+[JsonSerializable(typeof(ExportImportVoorbeeld))]
+[JsonSerializable(typeof(TestInrichtingImport))]
+[JsonSerializable(typeof(TestInrichtingVoorbeeld))]
 [JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(IReadOnlyList<PluginStatus>))]
 [JsonSerializable(typeof(Dictionary<string, JsonElement>))]

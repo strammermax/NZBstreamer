@@ -158,7 +158,9 @@ export interface PluginStatus { id: string; ingeschakeld: boolean; draait: boole
 export interface PluginInstallatie { plugin: PluginManifest; vorigeVersie: string | null }
 // 5.12 Versleutelde export: POST /api/plugins/export { wachtwoord } (min. 8 tekens) → bestand nzbstreamer-plugins.nzbsp.
 // Import: POST /api/plugins/import { wachtwoord, bestand: base64 } → string[] (ids); 400 → { melding } (o.a. verkeerd wachtwoord).
-export interface PluginImport { wachtwoord: string; bestand: string }
+export interface PluginImport { wachtwoord: string; bestand: string; pluginDoelen?: string[] }
+export interface ExportImportVoorbeeld { nieuwsserver: boolean; geheimen: boolean; plugins: boolean; accounts: boolean; metadata: boolean; downloadMap: boolean; sabnzbd: boolean; blokkadesAantal: number; bewaardeSpotsAantal: number; pluginIds: string[]; ontbrekendePlugins: string[] }
+export interface TestInrichtingVoorbeeld { gebruikersmodus: string; nieuwsserver: boolean; metadata: boolean; downloadMap: boolean; sabnzbd: boolean; pluginZipAantal: number; pluginZipNamen: string[] }
 
 // 5.6 Ondertitels uit de release. GET /api/nzb/{id}/ondertitels → Ondertitel[] (Nederlands eerst);
 // GET /api/nzb/{id}/ondertitel?bestand=… → text/vtt (bruikbaar als <track src>); 404 = geen ondertitel, 503 = geen newsserver.

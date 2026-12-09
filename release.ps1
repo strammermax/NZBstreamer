@@ -95,6 +95,7 @@ try {
         Copy-Item deploy/windows/LEESMIJ.txt $uit
         $plugins = Join-Path $uit 'plugins'
         & ./plugins.ps1 -Uit $plugins
+        Copy-Item (Join-Path $plugins 'plugins-catalogus.json') $uit
         Copy-Inhoud $plugins (Join-Path $app 'plugins')
         Get-ChildItem -LiteralPath $plugins -Filter *.zip -File | ForEach-Object {
             Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $uit $_.Name)

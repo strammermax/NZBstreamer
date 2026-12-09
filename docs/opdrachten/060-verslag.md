@@ -7,3 +7,11 @@
 - Bestaande dekking omvat nieuwe tegenover bestaande installatie, installatiecode, herstart zonder verlies, console-invoer, geheime velden, SABnzbd en metadata. De concrete route voor het hervatten van een mislukte webinrichting heeft geen gerichte regressietest.
 - Keuze nodig voor een openbare catalogus: welke vertrouwde sleutel/rotatieprocedure en catalogusbron worden gebruikt? Vastgelegd in `docs/nog-te-doen.md`; lokale plugins blijven bruikbaar.
 - Gecontroleerd: gerichte `InstallatieWizardTests`; geen echte externe diensten aangeroepen.
+
+## Wizardimport in eerste stap (opdracht 072 punt 14)
+
+De eerste stap ondersteunt nu versleutelde NZBstreamer-exporten en `test.json`. Voor beide toont de preview welke categorieën terugkomen zonder geheimen te tonen. De gebruiker kiest welke plugininstellingen meekomen; ontbrekende plugininstellingen worden overgeslagen en plugin-ZIP's uit test.json kunnen bij de import worden geüpload. Exportstructuur en pluginconfiguraties worden gevalideerd vóór opslag.
+
+`plugins.ps1` maakt per build `plugins-catalogus.json` met versie, bestand, grootte en SHA-256, en velden `sleutelId`/`handtekening` die bewust leeg blijven. De releaseworkflow publiceert dit manifest. De wizard zoekt alleen de release `pc-v<serverversie>` en toont de bijbehorende downloads. De GitHub-repository was op 9 december niet toegankelijk (404), dus de online releasecatalogus kon niet met echte openbare assets worden getest. ZIP's worden alleen als download aangeboden; zonder eigenaarsleutel vindt geen automatische ondertekeningcontrole of plugininstallatie plaats.
+
+Controle: 492 servertests geslaagd; `npx tsc -b`, `npm run lint` (0 fouten) en `npm run build` geslaagd.

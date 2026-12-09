@@ -1,6 +1,6 @@
 // API-laag: schermen gebruiken alleen `api`. Nu nepdata (nep.ts); straks de server (zelfde typen).
 import * as nep from './nep'
-import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blacklist, Blokkade, ControleInstellingen, DownloadStatus, GeenRuimte, GevondenOndertitel, MetadataInstellingen, MetadataWijziging, MovieHash, NzbInfo, Ondertitel, PluginImport, PluginInstallatie, PluginManifest, PluginStatus, PluginWaarden, ReleaseVoorkeur, SabnzbdInstellingen, SabnzbdToevoeging, SabnzbdWachtrij, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, SteamSleutelStatus, SteamSpelInfo, TestUitslag, Uitslag, WachtwoordInstellingen } from './typen'
+import type { AchtergrondInstellingen, BekendWachtwoord, BibliotheekInstellingen, BibliotheekItem, Beschikbaarheid, Blacklist, Blokkade, ControleInstellingen, DownloadStatus, ExportImportVoorbeeld, GeenRuimte, GevondenOndertitel, MetadataInstellingen, MetadataWijziging, MovieHash, NzbInfo, Ondertitel, PluginImport, PluginInstallatie, PluginManifest, PluginStatus, PluginWaarden, ReleaseVoorkeur, SabnzbdInstellingen, SabnzbdToevoeging, SabnzbdWachtrij, Spot, SpotInfo, SpotLijst, SpotVraag, SpotSyncStatus, SpotVolledig, SpotReactie, SteamSleutelStatus, SteamSpelInfo, TestInrichtingVoorbeeld, TestUitslag, Uitslag, WachtwoordInstellingen } from './typen'
 
 type ApiErrorBody = { melding?: string; detail?: string; fouten?: Record<string, string> }
 
@@ -56,6 +56,15 @@ export const api = {
     return await r.blob()
   },
   instellingenImporteren: (invoer: PluginImport) => haal<void>('/api/instellingen/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(invoer) }),
+  installatieImportVoorbeeld: (invoer: PluginImport, code?: string) => haal<ExportImportVoorbeeld>('/api/instellen/import/voorbeeld', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(code ? { 'X-Installatiecode': code } : {}) }, body: JSON.stringify(invoer) }),
+  installatieImporteren: (invoer: PluginImport, code?: string) => haal<void>('/api/instellen/import', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(code ? { 'X-Installatiecode': code } : {}) }, body: JSON.stringify(invoer) }),
+  installatieTestJsonVoorbeeld: (bestand: string, code?: string) => haal<TestInrichtingVoorbeeld>('/api/instellen/test-json/voorbeeld', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(code ? { 'X-Installatiecode': code } : {}) }, body: JSON.stringify({ bestand }) }),
+  installatieTestJsonImporteren: (bestand: File, plugins: File[], code?: string) => {
+    const form = new FormData()
+    form.append('bestand', bestand, bestand.name)
+    for (const plugin of plugins) form.append('plugins', plugin, plugin.name)
+    return haal<void>('/api/instellen/test-json', { method: 'POST', headers: code ? { 'X-Installatiecode': code } : {}, body: form })
+  },
   blacklist: () => haal<Blacklist>('/api/instellingen/blacklist'),
   blacklistOpslaan: (url: string) => haal<Blacklist>('/api/instellingen/blacklist', { method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) }),
   blacklistBijwerken: () => haal<Blacklist>('/api/instellingen/blacklist/bijwerken', { method: 'POST' }),

@@ -102,6 +102,10 @@ public class PluginExportTests
 
             var doel = new PluginInstellingen(b);
             Assert.That(Assert.Throws<PluginPakketFout>(() => doel.Importeer(export, "verkeerd!!"))!.Message, Does.Contain("Verkeerd wachtwoord"));
+            Assert.That(PluginInstellingen.ExporteerIds(export, "lang-wachtwoord"), Is.EqualTo(new[] { "demo" }));
+            var gefilterd = new PluginInstellingen(Path.Combine(b, "gefilterd"));
+            Assert.That(gefilterd.Importeer(export, "lang-wachtwoord", new HashSet<string>()), Is.Empty);
+            Assert.That(gefilterd.HeeftOpgeslagen("demo"), Is.False, "niet geselecteerde plugininstellingen worden overgeslagen");
             export[^1] ^= 1;
             Assert.Throws<PluginPakketFout>(() => doel.Importeer(export, "lang-wachtwoord"), "beschadigd");
             export[^1] ^= 1;

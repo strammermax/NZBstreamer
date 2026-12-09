@@ -63,10 +63,9 @@ De gedeelde logoweergave gebruikt meer tussenruimte tussen het icoon en NZBstrea
 
 De wizard kreeg een eigen kaart, merkregel, stapvoortgang en bewegende kleurachtergrond. De zeven stappen en opslaglogica zijn behouden; animatie respecteert prefers-reduced-motion.
 
-<<<<<<< HEAD
 ## Punt 14 — Wizard-imports
 
-Niet afgerond. De eerste wizardstap heeft nog geen importoptie. De bestaande versleutelde export/import API kan niet veilig worden gekoppeld zonder eerst een preview- en selectiecontract te maken; catalogusdownloads hebben ook nog geen ondertekende catalogus. Plugin-doelenkeuze ontbreekt. De sleutel blijft bewust een eigenaarskeuze. Deze lacunes blijven in docs/nog-te-doen.md staan; geen onvolledige importflow toegevoegd.
+De eerste wizardstap biedt import van een versleutelde `.nzbs`-export en `test.json`. De controle toont vooraf serverinstellingen, geheime velden zonder waarden, accounts, blokkades, bewaarde spots en plugininstellingen; de gebruiker kan per geïnstalleerde plugin selecteren. Voor test.json kan de gebruiker de bijbehorende plugin-ZIP's uploaden. Serverroutes zijn alleen voor de lokale installatie of met installatiecode bereikbaar. Ongeldig bestand/wachtwoord wordt vóór wijzigingen geweigerd. `plugins.ps1` maakt `plugins-catalogus.json` met pakketnamen, versies, grootte en SHA-256; de releaseworkflow publiceert dit bestand. De wizard zoekt de release `pc-v<serverversie>` en toont de catalogusassets. De GitHub-repository gaf tijdens deze controle 404, dus live catalogusweergave is niet met een openbare release beproefd. De velden `sleutelId` en `handtekening` staan klaar maar zijn leeg; automatische handtekeningcontrole/plugindownload is niet geactiveerd tot de eigenaar de sleutel kiest. Tests: 492 .NET-tests; `npx tsc -b`, `npm run lint` (0 fouten) en `npm run build` groen.
 
 ## Punt 15 — Browserrooktest doorloopt de eerste-startwizard en bereikt een testspot in de speler; echte videostream blijft praktijktest.
 

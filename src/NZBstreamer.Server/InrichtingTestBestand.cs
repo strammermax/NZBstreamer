@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using NZBstreamer.Core.Instellingen;
 using NZBstreamer.Core.Plugins;
@@ -13,9 +14,82 @@ internal sealed record TestNieuwsserver(string Host = "", int Poort = 563, bool 
 internal sealed record TestMetadata(string? TmdbSleutel = null, string? MdbListSleutel = null);
 internal sealed record TestSabnzbd(string Url = "", string? ApiSleutel = null);
 internal sealed record TestPlugin(string Zip, Dictionary<string, JsonElement>? Instellingen = null);
+internal sealed record TestInrichtingVoorbeeld(string Gebruikersmodus, bool Nieuwsserver, bool Metadata, bool DownloadMap, bool Sabnzbd, int PluginZipAantal, List<string> PluginZipNamen);
 
 internal static class InrichtingTestBestand
 {
+    public static (TestInrichtingVoorbeeld? Voorbeeld, string? Fout) VoorbeeldJson(byte[] json)
+    {
+        if (json.Length > 1024 * 1024) return (null, "bestand: maximaal 1 MB");
+        try
+        {
+            var input = JsonSerializer.Deserialize(json, InrichtingJson.Default.TestInrichting);
+            if (input is null) return (null, "bestand: leeg of ongeldig");
+            var meerdere = input.Gebruikersmodus.Equals("meerdere", StringComparison.OrdinalIgnoreCase);
+            if (!meerdere && !input.Gebruikersmodus.Equals("een", StringComparison.OrdinalIgnoreCase)) return (null, "gebruikersmodus: kies een of meerdere");
+            if (meerdere && (input.Beheerder is null || !GebruikersOpslag.NaamGeldig(input.Beheerder.Naam) || !GebruikersOpslag.WachtwoordGeldig(input.Beheerder.Wachtwoord))) return (null, "beheerder: naam of wachtwoord ongeldig");
+            var news = input.Nieuwsserver ?? new();
+            if (news.Poort is < 1 or > 65535 || news.MaxVerbindingen is < 2 or > 100) return (null, "nieuwsserver: poort of maximaal aantal verbindingen ongeldig");
+            if (input.DagenSpots is < 1 or > 3650) return (null, "dagenSpots: kies 1 tot en met 3650");
+            if (!string.IsNullOrWhiteSpace(news.Host) && (string.IsNullOrWhiteSpace(news.Gebruiker) != string.IsNullOrWhiteSpace(news.Wachtwoord))) return (null, "nieuwsserver: gebruikersnaam en wachtwoord moeten samen zijn ingevuld");
+            var sab = input.Sabnzbd ?? new();
+            if (!string.IsNullOrWhiteSpace(sab.Url) && (!Uri.TryCreate(sab.Url, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(u.UserInfo) || !string.IsNullOrEmpty(u.Query))) return (null, "sabnzbd.url: gebruik een http(s)-adres zonder sleutel in de URL");
+            var zipNamen = (input.Plugins ?? []).Select(p => NaamPluginZip(p.Zip)).ToList();
+            if (zipNamen.Any(string.IsNullOrWhiteSpace)) return (null, "plugins.zip: pad ontbreekt");
+            return (new TestInrichtingVoorbeeld(input.Gebruikersmodus, !string.IsNullOrWhiteSpace(news.Host), input.Metadata is not null, !string.IsNullOrWhiteSpace(input.DownloadMap), !string.IsNullOrWhiteSpace(sab.Url), zipNamen.Count, zipNamen), null);
+        }
+        catch (JsonException) { return (null, "bestand: JSON ongeldig"); }
+    }
+
+    public static async Task<(bool Gelukt, string? Fout)> ImporteerJsonAsync(string dataMap, byte[] json, IReadOnlyDictionary<string, byte[]>? pluginZips = null)
+    {
+        var (voorbeeld, fout) = VoorbeeldJson(json);
+        if (voorbeeld is null) return (false, fout);
+        try
+        {
+            var root = JsonNode.Parse(json)!.AsObject();
+            var plugins = root["plugins"] as JsonArray ?? [];
+            var tijdelijk = Path.Combine(Path.GetTempPath(), "nzbstreamer-test-import-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(tijdelijk);
+            try
+            {
+                foreach (var plugin in plugins)
+                {
+                    if (plugin is not JsonObject objectPlugin || objectPlugin["zip"]?.GetValue<string>() is not { } origineel) return (false, "plugins.zip: pad ontbreekt");
+                    var naam = NaamPluginZip(origineel);
+                    if (string.IsNullOrWhiteSpace(naam) || pluginZips is null || !pluginZips.TryGetValue(naam, out var inhoud)) return (false, $"plugins.zip: upload ontbreekt voor {naam}");
+                    await File.WriteAllBytesAsync(Path.Combine(tijdelijk, naam), inhoud);
+                    objectPlugin["zip"] = naam;
+                }
+                var validatieMap = Path.Combine(tijdelijk, "validatie");
+                var testInstellingen = new PluginInstellingen(validatieMap);
+                foreach (var plugin in JsonSerializer.Deserialize(root.ToJsonString(), InrichtingJson.Default.TestInrichting)?.Plugins ?? [])
+                {
+                    var zipPad = Path.Combine(tijdelijk, NaamPluginZip(plugin.Zip));
+                    await using var zip = File.OpenRead(zipPad);
+                    var (uitpakMap, manifest) = await PluginPakket.UitpakkenAsync(zip, validatieMap);
+                    try
+                    {
+                        if (plugin.Instellingen is { Count: > 0 } waarden && testInstellingen.Bewaar(manifest, waarden).Count > 0)
+                            return (false, "plugins.instellingen: een of meer waarden zijn ongeldig");
+                    }
+                    finally { try { Directory.Delete(uitpakMap, true); } catch (IOException) { } }
+                }
+                root["plugins"] = plugins;
+                if (root["downloadMap"]?.GetValue<string>() is { Length: > 0 } map && !Path.IsPathRooted(map))
+                    root["downloadMap"] = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, map));
+                var jsonPad = Path.Combine(tijdelijk, "test.json");
+                await File.WriteAllTextAsync(jsonPad, root.ToJsonString());
+                return await ImporteerAsync(dataMap, jsonPad);
+            }
+            finally { try { Directory.Delete(tijdelijk, true); } catch (IOException) { } }
+        }
+        catch (JsonException) { return (false, "bestand: JSON ongeldig"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or PluginPakketFout) { return (false, "invoer: bestand, map of plugin kon niet worden verwerkt"); }
+    }
+
+    private static string NaamPluginZip(string? pad) => string.IsNullOrWhiteSpace(pad) ? "" : Path.GetFileName(pad.Replace('\\', '/'));
+
     public static string Pad(string basis, string? opgegeven)
     {
         var env = Environment.GetEnvironmentVariable("NZBSTREAMER_INRICHTING");

@@ -1,12 +1,89 @@
 using System.IO.Compression;
+using System.Net;
+using System.Net.Http.Json;
 using System.Text;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using NZBstreamer.Core.Instellingen;
+using NZBstreamer.Core.Plugins;
 using NZBstreamer.Server;
 
 namespace NZBstreamer.Tests;
 
 public class InstallatieWizardTests
 {
+    [Test]
+    public async Task BrowserImportTestJson_ToontVeiligePreviewEnSlaatComputergebondenPluginpadenOver()
+    {
+        var data = Directory.CreateTempSubdirectory("wizard-browser-import-").FullName;
+        try
+        {
+            var json = Encoding.UTF8.GetBytes("""{"gebruikersmodus":"een","nieuwsserver":{"host":"news.example","gebruiker":"reader","wachtwoord":"niet-tonen"},"metadata":{"tmdbSleutel":"ook-niet-tonen"},"downloadMap":null,"plugins":[{"zip":"niet-beschikbaar-op-server.zip","instellingen":{"naam":"waarde"}}]}""");
+            byte[] pluginZip;
+            using (var buffer = new MemoryStream())
+            {
+                using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, true))
+                {
+                    using (var writer = new StreamWriter(zip.CreateEntry("plugin.json").Open(), Encoding.UTF8)) writer.Write("""{"id":"demo","naam":"Demo","versie":"1","programma":"demo.exe","instellingen":[{"sleutel":"naam","soort":"tekst","label":"Naam"}]}""");
+                    using var executable = zip.CreateEntry("demo.exe").Open(); executable.WriteByte(1);
+                }
+                pluginZip = buffer.ToArray();
+            }
+            var (voorbeeld, fout) = InrichtingTestBestand.VoorbeeldJson(json);
+            Assert.That(fout, Is.Null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(voorbeeld!.Nieuwsserver, Is.True);
+                Assert.That(voorbeeld.Metadata, Is.True);
+                Assert.That(voorbeeld.PluginZipAantal, Is.EqualTo(1));
+            });
+            var (gelukt, importFout) = await InrichtingTestBestand.ImporteerJsonAsync(data, json, new Dictionary<string, byte[]> { ["niet-beschikbaar-op-server.zip"] = pluginZip });
+            Assert.That(gelukt, Is.True, importFout);
+            var instellingen = new InstellingenOpslag(data);
+            Assert.That(instellingen.LeesInstellingen().Verbindingen.Host, Is.EqualTo("news.example"));
+            Assert.That(instellingen.LeesGeheimen().NewsWachtwoord, Is.EqualTo("niet-tonen"));
+            Assert.That(instellingen.LeesGeheimen().TmdbSleutel, Is.EqualTo("ook-niet-tonen"));
+            Assert.That(Directory.Exists(Path.Combine(data, "plugins", "demo")), Is.True);
+            var pluginWaarden = new PluginInstellingen(data).VoorPlugin(new PluginManifest("demo", "Demo", "1", "demo.exe", Instellingen: [new("naam", "tekst", "Naam")]));
+            Assert.That(pluginWaarden["naam"].GetString(), Is.EqualTo("waarde"));
+        }
+        finally { Directory.Delete(data, true); }
+    }
+
+    [Test]
+    public async Task BrowserImportTestJsonPreviewEnMultipartImport_HersteltOokPluginZip()
+    {
+        var data = Directory.CreateTempSubdirectory("wizard-http-import-").FullName;
+        try
+        {
+            var json = Encoding.UTF8.GetBytes("""{"gebruikersmodus":"een","nieuwsserver":{"host":"news.example","gebruiker":"reader","wachtwoord":"safe-secret"},"plugins":[{"zip":"C:\\oude-pc\\demo.zip"}]}""");
+            byte[] pluginZip;
+            using (var buffer = new MemoryStream())
+            {
+                using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, true))
+                {
+                    using (var writer = new StreamWriter(zip.CreateEntry("plugin.json").Open(), Encoding.UTF8)) writer.Write("""{"id":"demo","naam":"Demo","versie":"1","programma":"demo.exe"}""");
+                    using var executable = zip.CreateEntry("demo.exe").Open(); executable.WriteByte(1);
+                }
+                pluginZip = buffer.ToArray();
+            }
+            await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(w => w.UseSetting("Data", data));
+            using var client = factory.CreateClient();
+            var preview = await client.PostAsJsonAsync("/api/instellen/test-json/voorbeeld", new { bestand = Convert.ToBase64String(json) });
+            Assert.That(preview.StatusCode, Is.EqualTo(HttpStatusCode.OK), await preview.Content.ReadAsStringAsync());
+            var previewJson = await preview.Content.ReadAsStringAsync();
+            Assert.That(previewJson, Does.Contain("demo.zip").And.Not.Contain("safe-secret"));
+            using var form = new MultipartFormDataContent();
+            form.Add(new ByteArrayContent(json), "bestand", "test.json");
+            form.Add(new ByteArrayContent(pluginZip), "plugins", "demo.zip");
+            var imported = await client.PostAsync("/api/instellen/test-json", form);
+            Assert.That(imported.StatusCode, Is.EqualTo(HttpStatusCode.NoContent), await imported.Content.ReadAsStringAsync());
+            Assert.That(new InstellingenOpslag(data).LeesGeheimen().NewsWachtwoord, Is.EqualTo("safe-secret"));
+            Assert.That(Directory.Exists(Path.Combine(data, "plugins", "demo")), Is.True);
+        }
+        finally { Directory.Delete(data, true); }
+    }
+
     [Test]
     public async Task TestJson_ConfigureertNieuweInstallatieZonderGeheimenTeTonenEnOverschrijftNiet()
     {

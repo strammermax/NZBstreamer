@@ -676,14 +676,7 @@ public sealed class GebruikersOpslag
     public void ImporteerAccounts(byte[]? json)
     {
         if (json is null || json.Length == 0) return;
-        var export = JsonSerializer.Deserialize(json, ServerJson.Default.GebruikersExport)
-            ?? throw new InvalidDataException("De accountgegevens in de export zijn onleesbaar.");
-        var lijst = export.Gebruikers;
-        if (lijst.Count == 0 || !lijst.Any(g => g.Rol == "beheerder")
-            || lijst.Any(g => g is null || g.Id <= 0 || !NaamGeldig(g.Naam) || g.Rol is not ("beheerder" or "gebruiker") || g.Zout is not { Length: 16 } || g.Hash is not { Length: HashLengte } || g.Bewaard is null || g.Release is null)
-            || lijst.Select(g => g.Naam.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != lijst.Count
-            || lijst.Select(g => g.Id).Distinct().Count() != lijst.Count)
-            throw new InvalidDataException("De accountgegevens in de export zijn ongeldig.");
+        var lijst = ControleerAccountsImport(json).Gebruikers;
         using var c = Open(); using var tx = c.BeginTransaction();
         using (var wis = c.CreateCommand()) { wis.Transaction = tx; wis.CommandText = "DELETE FROM gebruikers"; wis.ExecuteNonQuery(); }
         foreach (var g in lijst)
@@ -698,6 +691,21 @@ public sealed class GebruikersOpslag
             BewaarIds(c, tx, g.Id, g.Bewaard ?? []);
         }
         tx.Commit(); ZetAccountsAan(true); VerwijderInstelcode();
+    }
+
+    public GebruikersExport ControleerAccountsImport(byte[]? json)
+    {
+        if (json is null || json.Length == 0) return new GebruikersExport([]);
+        GebruikersExport export;
+        try { export = JsonSerializer.Deserialize(json, ServerJson.Default.GebruikersExport) ?? throw new InvalidDataException("De accountgegevens in de export zijn onleesbaar."); }
+        catch (JsonException) { throw new InvalidDataException("De accountgegevens in de export zijn onleesbaar."); }
+        var lijst = export.Gebruikers;
+        if (lijst.Count == 0 || !lijst.Any(g => g.Rol == "beheerder")
+            || lijst.Any(g => g is null || g.Id <= 0 || !NaamGeldig(g.Naam) || g.Rol is not ("beheerder" or "gebruiker") || g.Zout is not { Length: 16 } || g.Hash is not { Length: HashLengte } || g.Bewaard is null || g.Release is null)
+            || lijst.Select(g => g.Naam.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != lijst.Count
+            || lijst.Select(g => g.Id).Distinct().Count() != lijst.Count)
+            throw new InvalidDataException("De accountgegevens in de export zijn ongeldig.");
+        return export;
     }
 
     private void MaakInstelcodeAlsOntbreekt()

@@ -6,6 +6,7 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 if (-not $Rid) { $Rid = if ($IsWindows) { 'win-x64' } elseif ((uname -m) -eq 'aarch64') { 'linux-arm64' } else { 'linux-x64' } }
 New-Item -ItemType Directory -Force $Uit | Out-Null
+$catalogusPlugins = [Collections.Generic.List[object]]::new()
 foreach ($map in Get-ChildItem (Join-Path $PSScriptRoot 'src/Plugins') -Directory | Where-Object Name -ne 'Voorbeeld') {
     $manifest = Get-Content (Join-Path $map.FullName 'plugin.json') -Raw | ConvertFrom-Json
     $tmp = Join-Path ([IO.Path]::GetTempPath()) "nzbs-plugin-$($manifest.id)-$([guid]::NewGuid().ToString('N'))"
@@ -27,5 +28,16 @@ foreach ($map in Get-ChildItem (Join-Path $PSScriptRoot 'src/Plugins') -Director
     if (Test-Path $zip) { Remove-Item $zip }
     Compress-Archive -Path (Join-Path $tmp '*') -DestinationPath $zip
     Remove-Item $tmp -Recurse -Force
+    $catalogusPlugins.Add([pscustomobject]@{
+        id = $manifest.id
+        naam = $manifest.naam
+        versie = $manifest.versie
+        bestand = [IO.Path]::GetFileName($zip)
+        bytes = (Get-Item -LiteralPath $zip).Length
+        sha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+    })
     Write-Host "Gemaakt: $zip"
 }
+$catalogus = [ordered]@{ schemaVersie = 1; sleutelId = $null; handtekening = $null; plugins = @($catalogusPlugins) }
+$catalogus | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $Uit 'plugins-catalogus.json') -Encoding utf8NoBOM
+Write-Host "Gemaakt: $(Join-Path $Uit 'plugins-catalogus.json') (ondertekeningssleutel bewust leeg)"

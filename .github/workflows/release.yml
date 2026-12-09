@@ -55,7 +55,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: web, path: web/dist, retention-days: 1 }
       - uses: actions/upload-artifact@v4
-        with: { name: generic-plugins, path: dist/plugins/*.zip, retention-days: 1 }
+        with: { name: generic-plugins, path: dist/plugins/*, retention-days: 1 }
 
   webclient-linux:
     needs: controles
@@ -179,7 +179,7 @@ jobs:
           shopt -s globstar
           mv **/plugin-*.zip . 2>/dev/null || true
           sha256sum nzbstreamer-*.* NZBstreamer-*.exe plugin-*.zip > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" nzbstreamer-*.* plugin-*.zip SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+          gh release create "$GITHUB_REF_NAME" nzbstreamer-*.* plugin-*.zip plugins-catalogus.json SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
 
   docker:
     if: startsWith(github.ref, 'refs/tags/v')

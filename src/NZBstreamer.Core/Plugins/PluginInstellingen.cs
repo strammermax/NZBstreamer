@@ -112,7 +112,7 @@ public sealed class PluginInstellingen(string dataMap)
     }
 
     /// <summary>Zet een export terug (overschrijft per plugin). Geeft de ids terug. Gooit <see cref="PluginPakketFout"/> bij een fout wachtwoord of bestand.</summary>
-    public List<string> Importeer(byte[] bestand, string wachtwoord)
+    public List<string> Importeer(byte[] bestand, string wachtwoord, IReadOnlySet<string>? alleenDezeIds = null)
     {
         if (!Kluis.Herkent(Kop, bestand)) throw new PluginPakketFout("Dit is geen export van NZBstreamer-plugins.");
         var platte = Kluis.Ontsleutel(Kop, bestand, wachtwoord) ?? throw new PluginPakketFout("Verkeerd wachtwoord, of het bestand is beschadigd.");
@@ -124,8 +124,21 @@ public sealed class PluginInstellingen(string dataMap)
         lock (schrijven)
             foreach (var (geheim, lijst) in new[] { (false, inhoud.Waarden), (true, inhoud.Geheimen) })
                 foreach (var (id, w) in lijst ?? [])
-                    if (PluginPakket.GeldigId(id)) { Schrijf(id, geheim, w); ids.Add(id); }
+                    if (PluginPakket.GeldigId(id) && (alleenDezeIds is null || alleenDezeIds.Contains(id))) { Schrijf(id, geheim, w); ids.Add(id); }
         return [.. ids];
+    }
+
+    public static List<string> ExporteerIds(byte[] bestand, string wachtwoord)
+    {
+        if (!Kluis.Herkent(Kop, bestand)) throw new PluginPakketFout("Dit is geen export van NZBstreamer-plugins.");
+        var platte = Kluis.Ontsleutel(Kop, bestand, wachtwoord) ?? throw new PluginPakketFout("Verkeerd wachtwoord, of het bestand is beschadigd.");
+        try
+        {
+            var inhoud = JsonSerializer.Deserialize(platte, PluginJson.Default.PluginExport) ?? throw new PluginPakketFout("De export is onleesbaar.");
+            return (inhoud.Waarden.Keys.Concat(inhoud.Geheimen.Keys)).Where(PluginPakket.GeldigId).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        }
+        catch (JsonException) { throw new PluginPakketFout("De export is onleesbaar."); }
+        finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(platte); }
     }
 
     internal static string? Fout(PluginInstelling i, JsonElement v) => i.Soort switch

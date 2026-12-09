@@ -13,7 +13,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 - [ ] Praktijktest: RAR4 met wachtwoord, SABnzbd, online ondertitels, TMDB, Plex, Jellyfin, Kodi.
 - [ ] TMDB- en MDBList-sleutel invullen.
 - [x] LICENSE met AGPL-3.0 toegevoegd voor oorspronkelijke servercode; SmartAdmin-uitzondering vermeld. Compatibiliteitscontrole en openbaar maken blijven open.
-- [ ] 060: eerste-start `test.json`-import met settings/secrets, downloadmap, SABnzbd en plugin-ZIP-instellingen is gebouwd. Catalogus uit releases van `strammermax/NZBstreamer`, versleutelde export in de eerste wizardstap en plugin-doelenkeuze ontbreken; ondertekeningssleutel blijft een eigenaarskeuze. Zie `opdrachten/060-verslag.md`.
+- [x] 060: eerste-startimport ondersteunt test.json en versleutelde export met preview en pluginselectie. De releasemetadata/catalogus en ZIP-controlegetallen worden gebouwd; het GitHub-project is nu niet toegankelijk vanuit de wizard, en catalogushandtekening blijft leeg tot de eigenaar een sleutel kiest. Zie `opdrachten/060-verslag.md` en 072-verslag.
 
 ## Codex (server en plugins) — zie `opdrachten/058-nachtlijst.md`
 
@@ -108,4 +108,4 @@ voor Linux x64/arm64 en Windows (zip), de plugins als losse ZIP's, en een Docker
 - [ ] Privé-e-mailadres uit de commitgeschiedenis.
 - [ ] Release-pijplijn proberen met een versietag.
 - [ ] Als allerlaatste: alle Start-repo's (`Start`, `StartJellyfinStreamer`, `start-lxc`, `START-NZB-Private`, en verwante) op GitHub archiveren, zodra NZBstreamer het overneemt en Start niet meer nodig is.
-- [ ] 060 importoptie in eerste wizardstap: versleutelde export/test.json, vooraf tonen wat terugkomt, plugin-doelenkeuze en catalogus uit releases. Ondertekeningssleutel blijft eigenaarskeuze; nog geen veilige catalogus/preview-flow.
+- [x] 060 importoptie in eerste wizardstap: versleutelde export/test.json met preview, selecteerbare plugininstellingen en bijbehorende plugin-ZIP uploads; releasemanifest bevat SHA-256 en lege sleutel-/handtekeningvelden tot eigenaarskeuze.
