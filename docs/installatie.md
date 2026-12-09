@@ -52,30 +52,20 @@ Voor de streamingbibliotheek (Jellyfin/Kodi) koppel je ook een map, bijvoorbeeld
 en vul je in Instellingen → Bibliotheek `/bibliotheek` en het adres van de server in.
 
 ## Kant-en-klaar pakket
-Bij elke release (tag `v…`) staan op GitHub per platform pakketten (`linux-x64`, `linux-arm64`, `win-x64`) met de server
-en de webclient. Uitpakken en `nzbstreamer` (of `nzbstreamer.exe`) starten; de webclient zit erin op poort 8100:
+Bij iedere GitHub-release (tag `pc-v…`) staan Windows- en Linux-pakketten met de server en webclient. Linux-pakketten zijn
+beschikbaar voor x64 en arm64; Windows voor x64. De Proxmox-LXC-installer haalt de passende Linux-release automatisch op.
+Bij handmatig uitpakken op Linux kan het uitvoerrecht ontbreken; zet dat zo nodig eerst:
 ```sh
+chmod +x ./nzbstreamer
 ./nzbstreamer --urls http://0.0.0.0:8100
 ```
-Zet de hulpprogramma's ernaast in `tools/` of installeer ze (zie hierboven).
+De webclient luistert standaard mee op poort 8100. Zet de hulpprogramma's ernaast in `tools/` of installeer ze (zie hierboven).
 
 ## Proxmox LXC
 
-Op de Proxmox-node kun je een nieuwe Debian-LXC maken en kiezen voor server, client of allebei:
-
-```sh
-BUILD=/pad/naar/linux-x64 WEB_BUILD=/pad/naar/web/dist bash deploy/lxc/NZBstreamer-lxc.sh
-```
-
-De server luistert standaard op poort 8100. De losse client gebruikt Nginx op poort 8080 en vraagt bij alleen-client om het
-bereikbare serveradres. Bij allebei verwijst de client intern naar `127.0.0.1:8100`. Poorten en buildmappen zijn met
-`SERVER_PORT`, `CLIENT_PORT`, `BUILD` en `WEB_BUILD` aan te passen. Client-only-LXC krijgt standaard 1 CPU, 512 MB RAM
-en 4 GB schijf; voor de server en allebei zijn de standaardwaarden 2 CPU, 2 GB RAM en 16 GB schijf.
-Bij alleen-client moet de server al gebruikersaccounts hebben ingeschakeld voor toegang vanaf een andere LXC. Rond de
-eerste inrichting zo nodig eerst af via de serverpoort; de bestaande lokale-modusbeveiliging weigert externe API-aanvragen.
-De server komt in `/opt/NZBstreamer/Server`, de losse client in `/opt/NZBstreamer/client` en de gegevens in
-`/var/lib/nzbstreamer`. Bij serverinstallatie plaatst het script `7-Zip`, `par2`, `ffmpeg`, `ffprobe`, `unzip` en de
-ASP.NET Core Runtime 10 voor plugins die later via de webclient worden toegevoegd.
+Gebruik de nieuwste `NZBstreamer-lxc.sh` uit [GitHub Releases](https://github.com/strammermax/NZBstreamer/releases).
+De README bevat het actuele terminalcommando, de keuzes Server/Client/Allebei, de standaardpoorten **8100** en **8080**,
+en de netwerk- en resource-instellingen: [Proxmox-LXC installeren](../README.md#proxmox-een-nieuwe-lxc-maken).
 ## Eerste keer
 1. Open http://localhost:5173 in je browser.
 2. Ga naar **Instellingen → Verbindingen**.

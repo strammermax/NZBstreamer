@@ -1,82 +1,102 @@
 # NZBstreamer
 
-**Doel: NZB's live streamen**: een film of serie kijken terwijl hij nog van Usenet komt, zonder eerst alles te
-downloaden. In de browser, op tv (Jellyfin/Plex) of in een eigen client.
+NZBstreamer is een 64-bit server en client om films, series, muziek en strips rechtstreeks vanaf Usenet te streamen of te lezen. De server haalt spots en NZB-bestanden op en levert de webclient en streams. Je kunt hem gebruiken op Windows, Linux, Docker of in een Proxmox-LXC.
 
-Opzet: server/client rond Start (Spotnet-client van Loek). Een **headless backend** (Start + de streaming-plugins:
-MovieSeriesStreamer, webspeler, StartPlexStreamer) en een **losse webinterface** (later ook een exe-client).
-Eerste stap: de interface los van de backend.
+## Producten
 
-## Opzet
+| Product | Wat het doet | Beschikbaarheid |
+|---|---|---|
+| **Server met webclient** | Praat met de nieuwsserver en levert de browserinterface, downloads en streams. | Windows x64; Linux x64 en arm64; Docker x64 en arm64 |
+| **Windows-app** | Alles-in-één tray-app, MSI-installatie met wizard, of losse draagbare `.exe`. De MSI biedt Alles-in-één, Server als service en Alleen client. | Windows x64 |
+| **Webclient** | Browserinterface die aan een NZBstreamer-server gekoppeld is. De server bevat hem standaard; je kunt hem ook apart hosten. | Browser; losse Nginx-client voor Linux-LXC |
+| **Proxmox-LXC-installatie** | Maakt een nieuwe Debian-LXC en installeert Server, Client of allebei. Haalt de nieuwste passende GitHub-release op en controleert de SHA-256-digest. | Proxmox x64 en arm64 |
+| **Docker** | Server en webclient in één container, met instellingen en database in een volume. | Linux x64 en arm64; Docker Desktop gebruikt dezelfde Linux-image |
 
-Eén **server** praat met Usenet (news) en levert streams; elke kijk-app sluit erop aan met een eigen koppeling.
+Alleen x64- en arm64-systemen worden ondersteund; 32-bit ARM en x86 niet.
 
+## Poorten
+
+| Onderdeel | Standaardpoort | Gebruik |
+|---|---:|---|
+| Server en ingebouwde webclient | **8100/tcp** | Browser, API en streams; streams gebruiken dezelfde poort |
+| Losse webclient in een Proxmox-LXC | **8080/tcp** | Nginx-webclient; stuurt `/api` door naar de server |
+| Lokale ontwikkel-webclient | **5173/tcp** | Alleen bij starten vanuit de broncode |
+
+De Proxmox-installer vraagt de poorten tijdens de installatie; `SERVER_PORT` en `CLIENT_PORT` kunnen vooraf worden gezet. In de stand **Allebei** verwijst de losse webclient intern naar `127.0.0.1:<serverpoort>`. Vanaf andere apparaten open je `http://<lxc-ip>:8080` voor de losse client of `http://<lxc-ip>:8100` voor de serverclient.
+
+## Releases en Windows
+
+Open de [GitHub Releases](https://github.com/strammermax/NZBstreamer/releases). Een release bevat, afhankelijk van de build, de Windows-zip, de MSI, de draagbare exe, Linux-pakketten en plugins. De releases heten `pc-v...` en staan als pre-release.
+
+- **Windows MSI**: start de wizard en kies Alles-in-één, Server als achtergrondservice of Alleen client.
+- **Windows-zip**: pak de zip uit en start `nzbstreamer.exe`; de app verschijnt in het systeemvak en opent de browser.
+- **Losse Windows-exe**: draagbare alles-in-éénversie; de server luistert alleen op de lokale computer.
+- **Linux-tar.gz**: bevat de server en webclient. Voor een Proxmox-installatie kun je beter het LXC-script hieronder gebruiken.
+
+De eerste keer vul je in de webclient bij **Instellingen → Verbindingen** de gegevens van je nieuwsserver in en test je de verbinding. Rond de eerste accountinstelling af voordat je de server voor andere apparaten bereikbaar maakt.
+
+## Plugins
+
+Beheerderaccounts kunnen plugins installeren via **Plugins → Plugin installeren**. De losse `plugin-*.zip`-bestanden staan bij de GitHub-release.
+
+| Plugin | Functie |
+|---|---|
+| SABnzbd | NZB's naar SABnzbd sturen |
+| Wensenlijst | Films en series volgen en een melding krijgen bij een treffer |
+| Ondertitels | Ondertitels vinden en gebruiken |
+| Trailer | Trailers tonen bij films |
+| Boekenlezer | CBR-strips lezen |
+| Muziek | Albums en tracks afspelen |
+| JellyStreamer | Items aan Jellyfin beschikbaar maken |
+| EmbyStreamer | Items aan Emby beschikbaar maken |
+| KodiStreamer | Items in Kodi beschikbaar maken |
+| PlexStreamer | Items in Plex beschikbaar maken |
+
+Plugins kunnen eigen instellingen en externe programma's vereisen. Volg de aanwijzingen op de pluginpagina.
+
+## Proxmox: een nieuwe LXC maken
+
+Voer dit uit in de shell van de Proxmox-host als `root`. Het haalt het LXC-script uit de nieuwste `pc-v`-release; het script vraagt daarna of je **Server**, **Client** of **Allebei** wilt installeren.
+
+```bash
+tag="$(curl -fsSL 'https://api.github.com/repos/strammermax/NZBstreamer/releases?per_page=100' | python3 -c 'import json,sys; rs=[r["tag_name"] for r in json.load(sys.stdin) if r.get("tag_name", "").startswith("pc-v")]; print(max(rs, key=lambda t: tuple(map(int,t[4:].split(".")))))')"
+bash -c "$(curl -fsSL "https://github.com/strammermax/NZBstreamer/releases/download/${tag}/NZBstreamer-lxc.sh")"
 ```
-news ◄──► server ◄──► webclient ◄──► extra plugins (webspeler, ondertitels, …)
-news ◄──► server ◄──► desktop (webclient in een eigen venster, server optioneel ingebouwd) ◄──► extra plugins
-news ◄──► server ◄──► Jellyfin-plugin ◄──► Jellyfin
-news ◄──► server ◄──► Kodi-plugin ◄──► Kodi
-news ◄──► server ◄──► Plex-plugin (op de server) ◄──► Plex
+
+Zorg dat `curl` en `python3` beschikbaar zijn op de Proxmox-host. Het script maakt een nieuwe Debian 12/13-LXC, kiest automatisch x64 of arm64, haalt de nieuwste serverbuild op en controleert die aan de hand van GitHub's SHA-256-digest. Het installeert de server onder `/opt/NZBstreamer/Server`, de losse webclient onder `/opt/NZBstreamer/client` en serverinstellingen en database onder `/var/lib/nzbstreamer`.
+
+| Keuze | Poorten | Standaardbronnen |
+|---|---|---|
+| Server | Server **8100** | 2 CPU, 2048 MB RAM, 16 GB schijf |
+| Client | Client **8080**; vraagt het bereikbare serveradres, bijvoorbeeld `http://192.168.1.20:8100` | 1 CPU, 512 MB RAM, 4 GB schijf |
+| Allebei | Server **8100** en client **8080** | 2 CPU, 2048 MB RAM, 16 GB schijf |
+
+Standaard gebruikt het script `vmbr0`, DHCP, `local-lvm` voor de schijf en `local` voor de Debian-template. Je kunt vóór het starten bijvoorbeeld CTID, netwerk en poorten opgeven:
+
+```bash
+CTID=140 IP=192.168.1.140/24 GW=192.168.1.1 SERVER_PORT=8181 CLIENT_PORT=8081 bash NZBstreamer-lxc.sh
 ```
 
-| Koppeling | Waar draait hij | Hoe kijkt de app | Bestaat al? |
-|---|---|---|---|
-| Webclient | browser | webinterface + webspeler via de API | Start.html + movieserieswebspeler (nog vast aan de backend) |
-| Desktop | Windows-exe (WebView2) | dezelfde webclient in een eigen venster; lokaal VLC/PotPlayer openen | nee, nieuw (nu: Start Desktop = server + interface in één) |
+Andere instelbare waarden staan bovenaan in `deploy/lxc/NZBstreamer-lxc.sh`. Bij **Allebei** gebruikt de aparte client automatisch de server op `127.0.0.1:<serverpoort>`. Bij **Client** moet de server al draaien en moet het opgegeven adres vanuit de client-LXC bereikbaar zijn.
 
-**Desktop: twee standen**
-- *Alleen client*: verbindt met een server elders (LXC, NAS, andere pc). Bevat geen code van Loek: vrij te verspreiden.
-- *Met ingebouwde server*: start de server zelf op de pc (zoals Start Desktop nu). Handig voor wie geen aparte
-  server heeft; bevat wél Loeks code, dus verspreiden alleen in overleg.
-- Zelfde venster en webclient in beide standen; de ingebouwde server is een los onderdeel (optionele download/installatie),
-  zodat de client-only versie apart kan blijven.
-| Jellyfin-plugin | in Jellyfin | `.strm` + live intro | StartJellyfinStreamer |
-| Kodi-plugin | in Kodi (add-on) | Kodi speelt de stream-URL van de server | nee, nieuw |
-| Plex-plugin | op de server | virtuele map (FUSE/WinFsp), Plex leest echte bestanden | StartPlexStreamer |
+De server gebruikt poort 8100 en de losse webclient poort 8080; sta die poorten toe in je netwerk/firewall als andere apparaten ze moeten bereiken. De downloadmap stel je daarna in via **Instellingen**. Voor een externe schijf kun je bijvoorbeeld `/mnt/media/NZBstreamer/downloads` gebruiken; de server moet daar schrijfrechten hebben.
 
-### Server
-- Start (Loek) headless (`--server`) + de streaming-kern: MovieSeriesStreamer (index, `.strm`, `/api/video/stream` met Range),
-  StartPlexStreamer (virtuele map).
-- Start blijft ongewijzigd; de webclient komt binnen via de bestaande instelling `allowed_hosts`
-  (proxy-hosts in `controleer_lokale_api_herkomst`).
+## Docker
 
-### Webclient
-- Losse frontend: serveert de interface en stuurt `/api/*` door naar de server (reverse proxy, Caddy voorgesteld).
-  Geen CORS: voor de browser komt alles van één adres. Later: inloggen, HTTPS, exe-client (WebView2).
-
-## Stappen
-
-1. Prototype: Caddy-frontend → backend op LXC 134, `allowed_hosts` aanvullen; testen (spots, zoeken, posters,
-   downloaden, webspeler-streaming, plugins).
-2. Vastleggen wat niet via de proxy kan (bijv. instellingen opslaan: alleen op de server zelf).
-3. Pakket NZBstreamer Web: Docker / LXC / Windows.
-4. Inloggen + HTTPS; daarna de exe-client (WebView2) die naar NZBstreamer Web wijst.
-
-## Open punten
-
-- Webinterface (`Start.html`) is code van Loek: niet in deze repo opnemen zonder afspraak.
-  Optie: de frontend haalt de interface bij het starten op van de backend en serveert die zelf.
-- Eén server per gebruiker of gedeeld (accounts)?
-- Toegang buiten het thuisnetwerk (Start staat alleen privé-IP's toe)?
-
-## Mappen
-
-- `web/` — frontend-server (Caddyfile, eigen aanvullingen op de interface)
-- `deploy/` — installatie (Docker, LXC, Windows)
-
-## Docker (linux/amd64 en linux/arm64)
-
-De standaard compose bouwt een image met server en webclient. De webpagina staat lokaal op
-`http://localhost:8100`; instellingen, plugins en downloads staan in het benoemde volume `nzbstreamer-data`.
+Start de server en webclient samen met Docker Compose:
 
 ```sh
 docker compose up -d --build
-docker compose down
 ```
 
-Alleen de server bouwen kan met `docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --build`.
-Dat image serveert geen webclientbestanden. Docker Desktop op Windows en macOS gebruikt dezelfde Linux-images; de hostbestanden
-blijven in het volume. PlexStreamer vraagt FUSE en werkt niet zonder extra hostrechten; zet die plugin daar niet zomaar aan.
+Open <http://localhost:8100>. Compose bindt standaard alleen aan `127.0.0.1`; instellingen, plugins en database staan in het volume `nzbstreamer-data`. Als je de binding naar je LAN wijzigt, stel dan eerst een beheeraccount in. PlexStreamer vraagt extra FUSE/WinFsp-configuratie en werkt niet met de gewone Docker-instellingen.
 
-De standaardpoort is aan `127.0.0.1` gebonden. Als je die binding wijzigt om andere apparaten toe te laten, zorg dan eerst dat
-accounts zijn ingesteld en expose de server niet onbeveiligd. Alleen 64-bit x64 en arm64 worden ondersteund; 32-bit ARM en x86 niet.
+## Vanuit de broncode bouwen
+
+Op Windows met .NET 10, Node.js, PowerShell 7 en de C++-bouwtools:
+
+```powershell
+pwsh .\release.ps1
+```
+
+Dit bouwt lokaal naar `dist/release/<versie>`. `pwsh .\release.ps1 -Publiceer` bouwt hetzelfde pakket en vraagt daarna bevestiging om `main` te pushen en een GitHub pre-release met de pakketten te maken.

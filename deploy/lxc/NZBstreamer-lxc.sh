@@ -11,7 +11,8 @@
 # Optioneel: CTID, NAAM, OPSLAG, SCHIJF (GB), RAM (MB), CPU, BRUG, IP, GW,
 # TEMPLATE, TEMPLATE_OPSLAG, PLUGINS, SERVER_PORT, CLIENT_PORT, SERVER_URL.
 set -euo pipefail
-SCRIPT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd || true)"
+SCRIPT_FILE="${BASH_SOURCE[0]-${0:-}}"
+SCRIPT_ROOT="$(cd "$(dirname "$SCRIPT_FILE")/../.." 2>/dev/null && pwd || true)"
 ROOT=""
 if [ -f "$SCRIPT_ROOT/deploy/lxc/install.sh" ]; then ROOT="$SCRIPT_ROOT"; cd "$ROOT"; fi
 command -v pct >/dev/null || { echo "Dit script moet op een Proxmox-host draaien (pct ontbreekt)." >&2; exit 1; }
@@ -116,6 +117,7 @@ BUILD="$(cd "$BUILD" 2>/dev/null && pwd)" || {
   echo "Geef BUILD op met het pad naar een uitgepakte linux-x64/linux-arm64-build." >&2
   exit 1
 }
+if [ -f "$BUILD/nzbstreamer" ]; then chmod +x "$BUILD/nzbstreamer"; fi
 if [ "$ONDERDEEL" != client ]; then
   for bestand in nzbstreamer appsettings.json; do
     [ -f "$BUILD/$bestand" ] || { echo "Buildmap mist $bestand: $BUILD" >&2; exit 1; }

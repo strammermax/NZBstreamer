@@ -70,6 +70,7 @@ for regel in sys.stdin:
  p=PurePosixPath(regel.strip())
  if p.is_absolute() or any(deel == ".." for deel in p.parts): raise SystemExit("Ongeldig pad in release-archief.")'
 tar --no-same-owner -xzf "$pakket" -C "$stage"
+chmod +x "$stage/nzbstreamer"
 [ -x "$stage/nzbstreamer" ] && [ -f "$stage/appsettings.json" ] || ongeldig 'releasepakket is onvolledig.'
 
 systemctl stop "$service"
