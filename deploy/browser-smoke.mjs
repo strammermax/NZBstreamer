@@ -127,8 +127,9 @@ try {
   await wachtTot(() => evaluate("document.body.innerText.includes('NZBstreamer instellen')"), 'Eerste-keer-wizard')
   const klik = async tekst => evaluate(`(() => { const knop = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === ${JSON.stringify(tekst)} && !x.disabled); if (!knop) return false; knop.click(); return true })()`)
   for (let stap = 0; stap < 6; stap++) {
-    await wachtTot(() => evaluate("Boolean([...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Verder' && !x.disabled))"), `Wizardstap ${stap + 1}`)
-    if (!await klik('Verder')) throw new Error(`Wizardstap ${stap + 1} kon niet worden bevestigd.`)
+    const knopTekst = stap === 0 ? 'Nieuw instellen' : 'Verder'
+    await wachtTot(() => evaluate(`Boolean([...document.querySelectorAll('button')].find(x => x.textContent.trim() === ${JSON.stringify(knopTekst)} && !x.disabled))`), `Wizardstap ${stap + 1}`)
+    if (!await klik(knopTekst)) throw new Error(`Wizardstap ${stap + 1} kon niet worden bevestigd.`)
     await wachtTot(() => evaluate(`document.body.innerText.includes('Stap ${stap + 2} van 7') || document.body.innerText.includes('Naar NZBstreamer')`), `Wizardstap ${stap + 2}`)
   }
   await wachtTot(() => evaluate("Boolean([...document.querySelectorAll('button')].find(x => x.textContent.includes('Naar NZBstreamer') && !x.disabled))"), 'Wizard afronden')
