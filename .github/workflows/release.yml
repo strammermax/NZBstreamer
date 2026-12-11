@@ -113,6 +113,7 @@ jobs:
           Copy-Item deploy/lxc/install.sh out/deploy/lxc/install.sh
           Copy-Item deploy/lxc/install-client.sh out/deploy/lxc/install-client.sh
           Copy-Item deploy/lxc/nzbstreamer.service out/deploy/lxc/nzbstreamer.service
+          Copy-Item deploy/lxc/nzbstreamer-update.sh out/deploy/lxc/nzbstreamer-update.sh
           Copy-Item deploy/windows/LEESMIJ.txt out/LEESMIJ.txt
       - name: Trayprogramma voor de Windows-zip
         if: matrix.rid == 'win-x64'
