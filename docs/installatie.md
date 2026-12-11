@@ -63,9 +63,9 @@ De webclient luistert standaard mee op poort 8100. Zet de hulpprogramma's ernaas
 
 ## Proxmox LXC
 
-Gebruik de nieuwste `NZBstreamer-lxc.sh` uit [GitHub Releases](https://github.com/strammermax/NZBstreamer/releases).
-De README bevat het actuele terminalcommando, de keuzes Server/Client/Allebei, de standaardpoorten **8100** en **8080**,
-en de netwerk- en resource-instellingen: [Proxmox-LXC installeren](../README.md#proxmox-een-nieuwe-lxc-maken).
+Volg de [Proxmox-installatie met Community Scripts](../README.md#proxmox-een-nieuwe-lxc-maken)
+om **Server**, **Client** of **Allebei** te kiezen en de poorten in te vullen.
+Daarna vraagt **Advanced Install** naar CPU, RAM, schijfgrootte en GPU-doorgifte.
 ## Eerste keer
 1. Open http://localhost:5173 in je browser.
 2. Ga naar **Instellingen → Verbindingen**.

@@ -13,10 +13,10 @@ printf '%s\n' "$server" | grep -Eq '^https?://([A-Za-z0-9.-]+|\[[0-9A-Fa-f:]+\])
   exit 1
 }
 
-if ! command -v nginx >/dev/null 2>&1; then
-  command -v apt-get >/dev/null 2>&1 || { echo "Nginx ontbreekt en apt-get is niet beschikbaar." >&2; exit 1; }
+if ! command -v nginx >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then
+  command -v apt-get >/dev/null 2>&1 || { echo "Nginx en curl zijn vereist." >&2; exit 1; }
   apt-get update
-  DEBIAN_FRONTEND=noninteractive apt-get install -y nginx
+  DEBIAN_FRONTEND=noninteractive apt-get install -y nginx curl
 fi
 
 install -d -m 755 /opt/NZBstreamer/client
@@ -31,6 +31,7 @@ server {
 
     location /api/ {
         proxy_pass $server;
+        proxy_ssl_server_name on;
         proxy_http_version 1.1;
         proxy_set_header Host \$http_host;
         proxy_set_header X-Real-IP \$remote_addr;
@@ -51,4 +52,5 @@ ln -sfn /etc/nginx/sites-available/nzbstreamer-client /etc/nginx/sites-enabled/n
 nginx -t
 systemctl enable --now nginx
 systemctl reload nginx
+curl -fsS --max-time 5 "http://127.0.0.1:$poort/" >/dev/null
 echo "NZBstreamer-webclient luistert op poort $poort en gebruikt $server"

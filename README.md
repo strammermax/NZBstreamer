@@ -56,14 +56,15 @@ Plugins kunnen eigen instellingen en externe programma's vereisen. Volg de aanwi
 
 ## Proxmox: een nieuwe LXC maken
 
-Voer dit uit in de shell van de Proxmox-host als `root`. Het haalt het LXC-script uit de nieuwste `pc-v`-release; het script vraagt daarna of je **Server**, **Client** of **Allebei** wilt installeren.
+Gebruik de [Community Scripts-wizard](https://community-scripts.org/docs/ct/detailed_guide) om een Debian-LXC voor NZBstreamer te maken. Voer dit als `root` uit in de shell van de Proxmox-host:
 
 ```bash
-tag="$(curl -fsSL 'https://api.github.com/repos/strammermax/NZBstreamer/releases?per_page=100' | python3 -c 'import json,sys; rs=[r["tag_name"] for r in json.load(sys.stdin) if r.get("tag_name", "").startswith("pc-v")]; print(max(rs, key=lambda t: tuple(map(int,t[4:].split(".")))))')"
-bash -c "$(curl -fsSL "https://github.com/strammermax/NZBstreamer/releases/download/${tag}/NZBstreamer-lxc.sh")"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/strammermax/NZBstreamer/main/ct/nzbstreamer.sh)"
 ```
 
-Zorg dat `curl` en `python3` beschikbaar zijn op de Proxmox-host. Het script maakt een nieuwe Debian 12/13-LXC, kiest automatisch x64 of arm64, haalt de nieuwste serverbuild op en controleert die aan de hand van GitHub's SHA-256-digest. Het installeert de server onder `/opt/NZBstreamer/Server`, de losse webclient onder `/opt/NZBstreamer/client` en serverinstellingen en database onder `/var/lib/nzbstreamer`.
+Kies **Server**, **Client** of **Allebei** en vul de bijbehorende poortnummers in. Daarna opent **Advanced Install**, waar de Community Scripts-wizard vraagt naar CPU-kernen, RAM, schijfgrootte, opslag, netwerk en GPU-doorgifte. Community Scripts detecteert de beschikbare GPU's als je doorgifte inschakelt. Voor NVIDIA kunnen bijpassende drivers in de LXC nodig zijn.
+
+De installer installeert de benodigde pakketten voor je keuze, controleert de SHA-256-digest van de x64- of arm64-release en test of de geïnstalleerde webdiensten antwoorden. Hij toont daarna de URL's. De server staat onder `/opt/NZBstreamer/Server`, de instellingen en database onder `/var/lib/nzbstreamer` en de losse webclient onder `/opt/NZBstreamer/client`.
 
 | Keuze | Poorten | Standaardbronnen |
 |---|---|---|
@@ -71,10 +72,12 @@ Zorg dat `curl` en `python3` beschikbaar zijn op de Proxmox-host. Het script maa
 | Client | Client **8080**; vraagt het bereikbare serveradres, bijvoorbeeld `http://192.168.1.20:8100` | 1 CPU, 512 MB RAM, 4 GB schijf |
 | Allebei | Server **8100** en client **8080** | 2 CPU, 2048 MB RAM, 16 GB schijf |
 
-Standaard gebruikt het script `vmbr0`, DHCP, `local-lvm` voor de schijf en `local` voor de Debian-template. Je kunt vóór het starten bijvoorbeeld CTID, netwerk en poorten opgeven:
+### Installatie via de zelfstandige installer
+
+Voer vanuit een checkout op de Proxmox-host `bash deploy/lxc/NZBstreamer-lxc.sh` uit voor een installatie met omgevingsvariabelen. Deze route gebruikt standaard `vmbr0`, DHCP, `local-lvm` voor de schijf en `local` voor de Debian-template. Je kunt vóór het starten bijvoorbeeld CTID, netwerk en poorten opgeven:
 
 ```bash
-CTID=140 IP=192.168.1.140/24 GW=192.168.1.1 SERVER_PORT=8181 CLIENT_PORT=8081 bash NZBstreamer-lxc.sh
+CTID=140 IP=192.168.1.140/24 GW=192.168.1.1 SERVER_PORT=8181 CLIENT_PORT=8081 bash deploy/lxc/NZBstreamer-lxc.sh
 ```
 
 Andere instelbare waarden staan bovenaan in `deploy/lxc/NZBstreamer-lxc.sh`. Bij **Allebei** gebruikt de aparte client automatisch de server op `127.0.0.1:<serverpoort>`. Bij **Client** moet de server al draaien en moet het opgegeven adres vanuit de client-LXC bereikbaar zijn.

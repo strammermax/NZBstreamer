@@ -13,12 +13,21 @@ if [ ! -x "$bron/nzbstreamer" ] || [ ! -f "$bron/appsettings.json" ]; then
   echo "De buildmap mist nzbstreamer of appsettings.json: $bron" >&2
   exit 1
 fi
+if [ -f "$bron/nzbstreamer.runtimeconfig.json" ] || [ -f "$bron/libhostpolicy.so" ]; then
+  for bestand in nzbstreamer.dll nzbstreamer.deps.json nzbstreamer.runtimeconfig.json; do
+    if [ ! -s "$bron/$bestand" ]; then
+      echo "Onvolledig .NET-releasepakket: $bestand ontbreekt in $bron." >&2
+      exit 1
+    fi
+  done
+fi
 
 command -v apt-get >/dev/null 2>&1 || { echo "De serverinstallatie verwacht een Debian-LXC met apt-get." >&2; exit 1; }
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y 7zip par2 ffmpeg unzip ca-certificates wget curl python3 sudo
 runtimes=$(dotnet --list-runtimes 2>/dev/null || true)
-if ! printf '%s\n' "$runtimes" | grep -q '^Microsoft.AspNetCore.App 10\.'; then
+if [ -f "$bron/nzbstreamer.runtimeconfig.json" ] && [ ! -f "$bron/libhostpolicy.so" ] &&
+   ! printf '%s\n' "$runtimes" | grep -q '^Microsoft.AspNetCore.App 10\.'; then
   . /etc/os-release
   if [ "$ID" != debian ]; then echo "ASP.NET Core Runtime 10 wordt hier alleen op Debian ondersteund." >&2; exit 1; fi
   case "$VERSION_ID" in 12|13) ;; *) echo "ASP.NET Core Runtime 10 wordt op Debian 12/13 geïnstalleerd; versie $VERSION_ID wordt niet ondersteund." >&2; exit 1;; esac
@@ -53,8 +62,20 @@ if [ -n "$plugins" ]; then
 fi
 
 id nzbstreamer >/dev/null 2>&1 || useradd --system --home /var/lib/nzbstreamer --shell /usr/sbin/nologin nzbstreamer
+for apparaat in /dev/dri/renderD* /dev/dri/card* /dev/nvidia[0-9]*; do
+  [ -c "$apparaat" ] || continue
+  for groep in render video; do
+    if getent group "$groep" >/dev/null; then usermod -aG "$groep" nzbstreamer; fi
+  done
+  break
+done
 install -d -o nzbstreamer -g nzbstreamer /var/lib/nzbstreamer
 install -d -m 755 /opt/NZBstreamer/Server
+# De .NET-apphost laadt de DLL's en runtimebestanden naast het uitvoerbare bestand.
+find "$bron" -mindepth 1 -maxdepth 1 \
+  ! -name deploy ! -name plugins ! -name webclient ! -name SHA256SUMS \
+  ! -name nzbstreamer ! -name appsettings.json \
+  -exec cp -Rt /opt/NZBstreamer/Server/ -- {} +
 install -m 755 "$bron/nzbstreamer" /opt/NZBstreamer/Server/nzbstreamer
 install -m 644 "$bron/appsettings.json" /opt/NZBstreamer/Server/appsettings.json
 install -m 644 "$(dirname "$0")/nzbstreamer.service" /etc/systemd/system/nzbstreamer.service
@@ -99,6 +120,14 @@ if [ ! -f /var/lib/nzbstreamer/settings.json ] && [ ! -f /var/lib/nzbstreamer/ge
 systemctl daemon-reload
 systemctl enable --now nzbstreamer
 systemctl restart nzbstreamer
+for poging in $(seq 1 60); do
+  if curl -fsS --max-time 2 "http://127.0.0.1:$poort/api/health" >/dev/null 2>&1; then break; fi
+  if [ "$poging" -eq 60 ] || ! systemctl is-active --quiet nzbstreamer; then
+    journalctl -u nzbstreamer -n 30 --no-pager >&2
+    exit 1
+  fi
+  sleep 1
+done
 if [ -t 0 ] && [ "$nieuwe_installatie" -eq 1 ]; then
   printf "Wil je NZBstreamer nu instellen? [j/N] "
   IFS= read -r antwoord || antwoord=""

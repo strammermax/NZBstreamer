@@ -7,8 +7,9 @@ Wants=network-online.target
 User=nzbstreamer
 WorkingDirectory=/opt/NZBstreamer/Server
 Environment=Data=/var/lib/nzbstreamer
+Environment=ASPNETCORE_URLS=http://0.0.0.0:8100
 EnvironmentFile=-/etc/nzbstreamer.env
-ExecStart=/opt/NZBstreamer/Server/nzbstreamer
+ExecStart=/opt/NZBstreamer/Server/nzbstreamer --urls ${ASPNETCORE_URLS}
 Restart=on-failure
 ProtectSystem=strict
 ReadWritePaths=/var/lib/nzbstreamer
