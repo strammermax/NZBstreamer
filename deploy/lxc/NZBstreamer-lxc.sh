@@ -102,12 +102,38 @@ elif [ "$onderdeel" = beide ]; then
   serveradres="http://127.0.0.1:$serverpoort"
 fi
 
+serverplugins="${PLUGINS:-}"
+if [ "$onderdeel" != client ] && [ "$vensters" -eq 1 ] && [ "${PLUGINS+x}" != x ]; then
+  # De huidige releaseplugins draaien allemaal op de server.
+  venster --separate-output --checklist \
+    "Kies serverplugins met Spatie. Kies OK om verder te gaan, ook zonder selectie." 20 72 10 \
+    boekenlezer "Boekenlezer" OFF \
+    embystreamer "Emby Streamer" OFF \
+    jellystreamer "Jellyfin Streamer" OFF \
+    kodistreamer "Kodi Streamer" OFF \
+    muziek "Muziek" OFF \
+    ondertitels "Ondertitels" OFF \
+    plexstreamer "Plex Streamer" OFF \
+    sabnzbd "SABnzbd" OFF \
+    trailer "Trailers" OFF \
+    wensenlijst "Wensenlijst" OFF
+  serverplugins="${REPLY//$'\n'/,}"
+fi
+if [ "$onderdeel" != server ] && [ "$vensters" -eq 1 ]; then
+  melding "De webclient gebruikt de plugins van de gekoppelde server. Er zijn geen aparte clientplugins beschikbaar."
+fi
+if [[ -n "$serverplugins" && ! "$serverplugins" =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]]; then
+  melding "PLUGINS moet een komma-gescheiden lijst van geldige plugin-ID's zijn."
+  exit 1
+fi
+
 cat > "$werk/install/nzbstreamer-install.sh" <<EOF_CONFIG
 #!/usr/bin/env bash
 onderdeel='$onderdeel'
 serverpoort='$serverpoort'
 clientpoort='$clientpoort'
 serveradres='$serveradres'
+serverplugins='$serverplugins'
 EOF_CONFIG
 cat >> "$werk/install/nzbstreamer-install.sh" <<'EOF_INSTALL'
 source /dev/stdin <<<"$FUNCTIONS_FILE_PATH"
@@ -168,7 +194,7 @@ if [ -f "$work/server/nzbstreamer" ]; then chmod +x "$work/server/nzbstreamer"; 
 
 if [ "$onderdeel" != client ]; then
   [ -f "$work/server/deploy/lxc/install.sh" ] || { echo "Release mist deploy/lxc/install.sh." >&2; exit 1; }
-  bash "$work/server/deploy/lxc/install.sh" "$work/server" "" "$serverpoort" 0.0.0.0
+  bash "$work/server/deploy/lxc/install.sh" "$work/server" "$serverplugins" "$serverpoort" 0.0.0.0 </dev/null || exit 1
   install -d -o nzbstreamer -g nzbstreamer /var/lib/nzbstreamer/download
 fi
 
