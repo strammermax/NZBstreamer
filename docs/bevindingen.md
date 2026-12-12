@@ -62,7 +62,7 @@ Bron: `bevindingen.docx`. De opdrachten zijn geordend van noodzakelijk naar bewu
 ### 6. Live voortgang in de downloadwachtrij (WP 6B)
 Werk de voortgang van actieve downloads live bij op de pagina Gedownload/Wachtrij, zonder de pagina te verversen.
 
-**Uitgevoerd:** nog niets. **Open:** live updates voor actieve downloads.
+**Uitgevoerd:** de pagina ververst de downloadstatus via React Query elke 2 seconden zolang een download actief is; zonder actieve downloads is de interval 10 seconden. De wachtrij toont fase, percentage en voortgangsbalk. **Open:** de opdracht is al afgedekt door polling; pushupdates via SSE/WebSocket zijn niet nodig voor de gevraagde werking.
 
 ![Mockup van de downloadwachtrij](bevindingen-afbeeldingen/afbeelding-4.png)
 
