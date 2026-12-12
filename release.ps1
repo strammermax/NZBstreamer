@@ -2,7 +2,7 @@
 Release vanaf de eigen PC: vorige versie op GitHub opzoeken, changelog maken, bouwen, en op verzoek pushen en uploaden.
 
   pwsh release.ps1                    alleen bouwen in dist/release/<versie>; er gaat niets naar GitHub
-  pwsh release.ps1 -Publiceer         ook main pushen en een pre-release met alle bestanden maken (vraagt eerst "ja")
+  pwsh release.ps1 -Publiceer         ook main pushen en een pre-release met alle bestanden maken
   pwsh release.ps1 -Versie 2026.12.08.5   zelf een versienummer kiezen
 
 Versienummer: jjjj.mm.dd; een tweede of latere release op dezelfde dag krijgt .2, .3, enzovoort.
@@ -158,10 +158,6 @@ try {
     # 4. Pushen en uploaden
     if (-not $Publiceer) {
         Write-Host 'Niets naar GitHub gestuurd. Gebruik -Publiceer om te pushen en te uploaden.'
-        return
-    }
-    if ((Read-Host "main (tot $($commit.Substring(0, 7))) pushen en $tag als pre-release uploaden? [j/N]").Trim() -notin @('j', 'ja')) {
-        Write-Host 'Afgebroken; er is niets naar GitHub gestuurd.'
         return
     }
     $actueleMain = git ls-remote --exit-code origin refs/heads/main
