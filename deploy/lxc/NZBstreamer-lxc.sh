@@ -253,10 +253,24 @@ case "$-" in
     nzb_adres=$(hostname -I 2>/dev/null | awk '{print $1}')
     if [ -n "$nzb_adres" ]; then
       case "$nzb_adres" in *:*) nzb_adres="[$nzb_adres]" ;; esac
-      if [ -n "$serverpoort" ]; then printf '  Server: http://%s:%s\n' "$nzb_adres" "$serverpoort"; fi
-      if [ -n "$clientpoort" ]; then printf '  Client: http://%s:%s\n' "$nzb_adres" "$clientpoort"; fi
+      if [ -n "$serverpoort" ]; then
+        nzb_status=Offline
+        if curl --fail-early -fsS --max-time 2 \
+          "http://127.0.0.1:$serverpoort/api/health" \
+          "http://127.0.0.1:$serverpoort/api/aanmelden/status" >/dev/null 2>&1; then
+          nzb_status=Online
+        fi
+        printf '  Server: http://%s:%s [%s]\n' "$nzb_adres" "$serverpoort" "$nzb_status"
+      fi
+      if [ -n "$clientpoort" ]; then
+        nzb_status=Offline
+        if curl -fsS --max-time 2 "http://127.0.0.1:$clientpoort/api/aanmelden/status" >/dev/null 2>&1; then
+          nzb_status=Online
+        fi
+        printf '  Client: http://%s:%s [%s]\n' "$nzb_adres" "$clientpoort" "$nzb_status"
+      fi
     fi
-    unset nzb_adres
+    unset nzb_adres nzb_status
     ;;
 esac
 unset serverpoort clientpoort
