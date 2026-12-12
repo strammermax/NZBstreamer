@@ -127,6 +127,20 @@ if [[ -n "$serverplugins" && ! "$serverplugins" =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]]
   exit 1
 fi
 
+gpu_doorgeven=no
+if [ "$onderdeel" != client ] && [ "$vensters" -eq 1 ]; then
+  for apparaat in /dev/dri/renderD* /dev/nvidia[0-9]*; do
+    [ -c "$apparaat" ] || continue
+    if whiptail --title "NZBstreamer LXC" --yes-button "Ja" --no-button "Nee" --defaultno \
+      --yesno "Er is een GPU gevonden. Wil je dat NZBstreamer deze mag gebruiken voor hardwareversnelling bij video?" 11 67; then
+      gpu_doorgeven=yes
+    else
+      [ "$?" -eq 1 ] || exit 1
+    fi
+    break
+  done
+fi
+
 cat > "$werk/install/nzbstreamer-install.sh" <<EOF_CONFIG
 #!/usr/bin/env bash
 onderdeel='$onderdeel'
@@ -240,6 +254,7 @@ var_os="debian"
 var_version="13"
 var_arm64="yes"
 var_unprivileged="1"
+var_gpu="$gpu_doorgeven"
 
 # De wizard roept deze functie ook aan bij het wisselen van scherm.
 header_info() {
