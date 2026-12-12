@@ -243,6 +243,25 @@ if [ "$onderdeel" != server ]; then echo "NZBstreamer-client: http://$ip:$client
 motd_ssh
 customize
 cleanup_lxc
+
+# Een laat profielscript plaatst de adressen onder de containerbanner.
+{
+  printf "serverpoort='%s'\nclientpoort='%s'\n" "$serverpoort" "$clientpoort"
+  cat <<'EOF_LOGIN'
+case "$-" in
+  *i*)
+    nzb_adres=$(hostname -I 2>/dev/null | awk '{print $1}')
+    if [ -n "$nzb_adres" ]; then
+      case "$nzb_adres" in *:*) nzb_adres="[$nzb_adres]" ;; esac
+      if [ -n "$serverpoort" ]; then printf '  Server: http://%s:%s\n' "$nzb_adres" "$serverpoort"; fi
+      if [ -n "$clientpoort" ]; then printf '  Client: http://%s:%s\n' "$nzb_adres" "$clientpoort"; fi
+    fi
+    unset nzb_adres
+    ;;
+esac
+unset serverpoort clientpoort
+EOF_LOGIN
+} > /etc/profile.d/zz-nzbstreamer-adressen.sh || exit 1
 EOF_INSTALL
 
 export COMMUNITY_SCRIPTS_ROOT="$werk"
