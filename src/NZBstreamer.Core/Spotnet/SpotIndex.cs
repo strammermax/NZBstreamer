@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using System.Text.RegularExpressions;
 
 namespace NZBstreamer.Core.Spotnet;
 
@@ -82,8 +83,17 @@ public sealed class SpotIndex : IDisposable
         return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
     }
 
-    /// <summary>Groepsleutel voor beeld (categorie 0): zelfde film of aflevering = zelfde groep; anders de spot zelf.</summary>
-    public static string? Groepsleutel(int categorie, string titel) => categorie == 0 ? ReleaseNaam.Lees(titel).Sleutel : null;
+    private static readonly Regex MuziekFormaatTussenHaakjes = new(@"(?:\[[^\]]*(?:mp3|flac|aac|alac|wav|wma|aiff|ape|dts|opus|ogg|m4a|\d{2,3}\s?kbps|\d{2,3}bit|\d{2,3}(?:\.\d)?khz)[^\]]*\]|\([^\)]*(?:mp3|flac|aac|alac|wav|wma|aiff|ape|dts|opus|ogg|m4a|\d{2,3}\s?kbps|\d{2,3}bit|\d{2,3}(?:\.\d)?khz)[^\)]*\))", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex MuziekFormaat = new(@"\b(?:mp3|flac|aac|alac|wav|wma|aiff|ape|dts|opus|ogg|m4a|lossless|hi[ -]?res|\d{2,3}\s?kbps|\d{2,3}bit|\d{2,3}(?:\.\d)?khz)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>Groepsleutel voor films/afleveringen en muziekalbums met verschillende audioformaten.</summary>
+    public static string? Groepsleutel(int categorie, string titel)
+    {
+        if (categorie == 0) return ReleaseNaam.Lees(titel).Sleutel;
+        if (categorie != 1) return null;
+        var album = ReleaseNaam.Normaal(MuziekFormaat.Replace(MuziekFormaatTussenHaakjes.Replace(titel, " "), " "));
+        return album.Length >= 4 ? "muziek|" + album : null;
+    }
 
     /// <summary>Spots van vóór de groepering (of na een betere lezer) alsnog een groep geven, in blokken.</summary>
     private static void VulGroepen(SqliteConnection c)
@@ -93,9 +103,9 @@ public sealed class SpotIndex : IDisposable
             var rijen = new List<(long Id, string? Groep)>();
             using (var sel = c.CreateCommand())
             {
-                sel.CommandText = "SELECT id, titel FROM spots WHERE groep IS NULL AND categorie = 0 LIMIT 5000";
+                sel.CommandText = "SELECT id, titel, categorie FROM spots WHERE groep IS NULL AND categorie IN (0,1) LIMIT 5000";
                 using var r = sel.ExecuteReader();
-                while (r.Read()) rijen.Add((r.GetInt64(0), Groepsleutel(0, r.GetString(1))));
+                while (r.Read()) rijen.Add((r.GetInt64(0), Groepsleutel(r.GetInt32(2), r.GetString(1))));
             }
             if (rijen.Count == 0) return;
             using var t = c.BeginTransaction();
@@ -122,7 +132,7 @@ public sealed class SpotIndex : IDisposable
     {
         if (string.IsNullOrWhiteSpace(messageId) || string.IsNullOrWhiteSpace(groep) || groep.Length > 300) return false;
         await schrijven.WaitAsync(ct).ConfigureAwait(false);
-        try { using var c=Open(); using var cmd=c.CreateCommand(); cmd.CommandText="UPDATE spots SET groep=$g WHERE messageid=$m AND categorie=0"; cmd.Parameters.AddWithValue("$g",groep); cmd.Parameters.AddWithValue("$m",messageId); return cmd.ExecuteNonQuery()>0; }
+        try { using var c=Open(); using var cmd=c.CreateCommand(); cmd.CommandText="UPDATE spots SET groep=$g WHERE messageid=$m AND categorie IN (0,1)"; cmd.Parameters.AddWithValue("$g",groep); cmd.Parameters.AddWithValue("$m",messageId); return cmd.ExecuteNonQuery()>0; }
         finally { schrijven.Release(); }
     }
     /// <summary>Verwijdert verlopen spots in kleine transacties en meldt verwijderde IDs aan gekoppelde zoekindexen.</summary>

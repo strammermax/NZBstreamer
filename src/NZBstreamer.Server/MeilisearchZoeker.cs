@@ -153,7 +153,7 @@ public sealed class MeilisearchZoeker : BackgroundService
         if (wijziging.Toevoegen.Count > 0)
         {
             await VerstuurJsonAsync(config, HttpMethod.Post, $"indexes/{Uri.EscapeDataString(config.IndexNaam)}/documents", wijziging.Toevoegen.ToArray(), ct).ConfigureAwait(false);
-            foreach (var doc in wijziging.Toevoegen.Where(d => d.Categorie == 0).Take(20))
+            foreach (var doc in wijziging.Toevoegen.Where(d => d.Categorie is 0 or 1).Take(20))
                 if (await ZoekGerelateerdeGroepAsync(config, doc, ct).ConfigureAwait(false) is { } groep && await index.StelGroepAsync(doc.MessageId, groep, ct).ConfigureAwait(false))
                     await VerstuurJsonAsync(config, HttpMethod.Post, $"indexes/{Uri.EscapeDataString(config.IndexNaam)}/documents", new[] { doc with { Groep = groep } }, ct).ConfigureAwait(false);
         }
@@ -165,7 +165,8 @@ public sealed class MeilisearchZoeker : BackgroundService
     {
         try
         {
-            var q = new MeilisearchZoekVerzoek(doc.Titel, 3, 0, ["titel"], ["categorie = 0"], true, ["messageId", "groep"]);
+            var zoektekst = doc.Categorie == 1 ? doc.Groep?.Replace("muziek|", "", StringComparison.Ordinal) ?? doc.Titel : doc.Titel;
+            var q = new MeilisearchZoekVerzoek(zoektekst, 3, 0, ["titel"], [$"categorie = {doc.Categorie}"], true, ["messageId", "groep"]);
             using var request = MaakVerzoek(config, HttpMethod.Post, $"indexes/{Uri.EscapeDataString(config.IndexNaam)}/search");
             request.Content = JsonContent.Create(q, MeilisearchJson.Default.MeilisearchZoekVerzoek);
             using var response = await http.SendAsync(request, ct).ConfigureAwait(false);
