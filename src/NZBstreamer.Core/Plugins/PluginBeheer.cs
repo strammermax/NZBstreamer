@@ -104,7 +104,7 @@ public sealed class PluginBeheer : IAsyncDisposable
     public IReadOnlyList<PluginStatus> Status() => PluginCatalogus.Lees(pluginMap).Plugins.OrderBy(m => m.Id, StringComparer.Ordinal)
         .Select(m => {
             lopend.TryGetValue(m.Id, out var l);
-            return new PluginStatus(m.Id, Ingeschakeld(m.Id), l?.Klaar == true && l.Proces is { HasExited: false }, l?.Klaar == true ? l.Poort : null, l?.Herstarts ?? 0, l?.Fout);
+            return new PluginStatus(m.Id, Ingeschakeld(m.Id), IsDraaiend(l), l?.Klaar == true ? l.Poort : null, l?.Herstarts ?? 0, l?.Fout);
         }).ToList();
 
     public bool Ingeschakeld(string id) { lock (statusLock) return !uitgeschakeld.Contains(id); }
@@ -134,10 +134,16 @@ public sealed class PluginBeheer : IAsyncDisposable
     }
 
     /// <summary>Adres van een draaiende plugin, of null.</summary>
-    public Uri? Adres(string id) => lopend.TryGetValue(id, out var l) && l.Klaar && l.Proces is { HasExited: false } ? new Uri($"http://127.0.0.1:{l.Poort}/") : null;
+    public Uri? Adres(string id) => lopend.TryGetValue(id, out var l) && IsDraaiend(l) ? new Uri($"http://127.0.0.1:{l.Poort}/") : null;
 
     public IReadOnlyList<(PluginManifest Manifest, Uri Adres)> Draaiende() => lopend.Values
-        .Where(l => l.Klaar && l.Proces is { HasExited: false }).Select(l => (l.Manifest, new Uri($"http://127.0.0.1:{l.Poort}/"))).ToList();
+        .Where(IsDraaiend).Select(l => (l.Manifest, new Uri($"http://127.0.0.1:{l.Poort}/"))).ToList();
+
+    private static bool IsDraaiend(Lopend? l)
+    {
+        try { return l?.Klaar == true && l.Proces is { HasExited: false }; }
+        catch (InvalidOperationException) { return false; }
+    }
 
     public async Task MeldGebeurtenisAsync(string soort, int aantal, CancellationToken ct = default, long? gebruikerId = null)
     {
@@ -175,7 +181,6 @@ public sealed class PluginBeheer : IAsyncDisposable
     {
         if (!lopend.TryRemove(id, out var l)) return false;
         await l.Cts.CancelAsync().ConfigureAwait(false);
-        if (l.Proces is { HasExited: false } p) try { p.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
         if (l.Taak is { } t) try { await t.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false); } catch (Exception e) when (e is TimeoutException or OperationCanceledException) { }
         l.Cts.Dispose();
         return true;
@@ -305,6 +310,7 @@ public sealed class PluginBeheer : IAsyncDisposable
                 catch (TaskCanceledException) when (!stop.IsCancellationRequested) { }
                 await Task.Delay(250, stop.Token).ConfigureAwait(false);
             }
+            stop.Token.ThrowIfCancellationRequested();
             if (!l.Klaar && !p.HasExited) { l.Fout = "Plugin antwoordt niet op /health."; logFout?.Invoke($"Plugin {m.Id} antwoordt niet op /health.", null); p.Kill(entireProcessTree: true); }
             await p.WaitForExitAsync(stop.Token).ConfigureAwait(false);
             if (l.Fout is null) l.Fout = $"Gestopt met code {p.ExitCode}.";
@@ -313,7 +319,10 @@ public sealed class PluginBeheer : IAsyncDisposable
         catch (OperationCanceledException) { }
         finally
         {
-            if (!p.HasExited) try { p.Kill(entireProcessTree: true); p.WaitForExit(5000); } catch (InvalidOperationException) { }
+            l.Klaar = false;
+            l.Proces = null;
+            try { if (!p.HasExited) { p.Kill(entireProcessTree: true); p.WaitForExit(5000); } }
+            catch (InvalidOperationException) { }
         }
     }
 
@@ -338,8 +347,7 @@ public sealed class PluginBeheer : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await stop.CancelAsync().ConfigureAwait(false);
-        foreach (var l in lopend.Values)
-            if (l.Proces is { HasExited: false } p) try { p.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+        await Task.WhenAll(lopend.Keys.Select(StopAsync)).ConfigureAwait(false);
         http.Dispose();
     }
 }
