@@ -160,7 +160,7 @@ try {
         Write-Host 'Niets naar GitHub gestuurd. Gebruik -Publiceer om te pushen en te uploaden.'
         return
     }
-    if ((Read-Host "main (tot $($commit.Substring(0, 7))) pushen en $tag als pre-release uploaden? (ja/nee)") -ne 'ja') {
+    if ((Read-Host "main (tot $($commit.Substring(0, 7))) pushen en $tag als pre-release uploaden? [j/N]").Trim() -notin @('j', 'ja')) {
         Write-Host 'Afgebroken; er is niets naar GitHub gestuurd.'
         return
     }
