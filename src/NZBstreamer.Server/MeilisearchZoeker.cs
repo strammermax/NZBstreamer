@@ -26,7 +26,7 @@ public sealed record MeilisearchHits(IReadOnlyList<string> Ids, int Totaal);
 internal sealed partial class MeilisearchJson : JsonSerializerContext;
 
 internal sealed record MeilisearchZoekVerzoek(string Q, int Limit, int Offset, string[] AttributesToSearchOn, string[]? Filter,
-    bool ShowRankingScore, string[] AttributesToRetrieve);
+    bool ShowRankingScore, string[] AttributesToRetrieve, string[]? Sort = null);
 internal sealed record MeilisearchZoekAntwoord(IReadOnlyList<MeilisearchHit> Hits, int EstimatedTotalHits);
 internal sealed record MeilisearchHit(string MessageId, string? Groep, double? RankingScore);
 internal sealed record MeilisearchDocument(string MessageId, string Titel, string Tag, string Poster, int Categorie,
@@ -77,7 +77,7 @@ public sealed class MeilisearchZoeker : BackgroundService
         var pagina = Math.Max(1, vraag.Pagina);
         if (config is null || string.IsNullOrWhiteSpace(vraag.Tekst) || vraag.Gegroepeerd || vraag.Groep is not null || vraag.Bewaard ||
             vraag.BewaardeIds is not null || vraag.MinimumCijfer is not null || vraag.SpotterIds is not null || vraag.Beginletter is not null ||
-            vraag.Jaar is not null || vraag.Sorteer is not null || (long)perPagina * pagina > 1000) return null;
+            vraag.Jaar is not null || vraag.Sorteer is not (null or "datum" or "titel" or "grootte") || (long)perPagina * pagina > 1000) return null;
         try
         {
             var klok = System.Diagnostics.Stopwatch.StartNew();
@@ -85,7 +85,7 @@ public sealed class MeilisearchZoeker : BackgroundService
             var req = new MeilisearchZoekVerzoek(vraag.Tekst, n, 0, vraag.Veld switch
             {
                 "titel" => ["titel"], "spotter" => ["poster"], _ => ["titel", "tag", "poster"]
-            }, Filters(vraag), false, ["messageId"]);
+            }, Filters(vraag), false, ["messageId"], vraag.Sorteer is null ? null : [$"{vraag.Sorteer}:{(vraag.Oplopend ?? (vraag.Sorteer == "titel") ? "asc" : "desc")}"]);
             using var request = MaakVerzoek(config, HttpMethod.Post, $"indexes/{Uri.EscapeDataString(config.IndexNaam)}/search");
             request.Content = JsonContent.Create(req, MeilisearchJson.Default.MeilisearchZoekVerzoek);
             using var response = await http.SendAsync(request, ct).ConfigureAwait(false);
@@ -224,7 +224,7 @@ public sealed class MeilisearchZoeker : BackgroundService
         }
         await MaakIndexAsync(config, nieuwIndex, ct).ConfigureAwait(false);
         await VerstuurJsonAsync(config, HttpMethod.Patch, $"indexes/{Uri.EscapeDataString(nieuwIndex)}/settings",
-            new MeilisearchIndexInstellingen(["titel", "tag", "poster"], ["categorie", "subCats", "poster", "datum"], ["datum", "grootte"]), ct).ConfigureAwait(false);
+            new MeilisearchIndexInstellingen(["titel", "tag", "poster"], ["categorie", "subCats", "poster", "datum"], ["datum", "grootte", "titel"]), ct).ConfigureAwait(false);
         long na = 0;
         while (true)
         {
