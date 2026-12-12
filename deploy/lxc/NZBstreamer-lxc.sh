@@ -131,8 +131,18 @@ gpu_doorgeven=no
 if [ "$onderdeel" != client ] && [ "$vensters" -eq 1 ]; then
   for apparaat in /dev/dri/renderD* /dev/nvidia[0-9]*; do
     [ -c "$apparaat" ] || continue
-    if whiptail --title "NZBstreamer LXC" --yes-button "Ja" --no-button "Nee" --defaultno \
-      --yesno "Er is een GPU gevonden. Wil je dat NZBstreamer deze mag gebruiken voor hardwareversnelling bij video?" 11 67; then
+    gpu_naam="GPU (${apparaat##*/})"
+    if [[ "$apparaat" = /dev/dri/* ]] && command -v lspci >/dev/null; then
+      gpu_pci="$(readlink -f "/sys/class/drm/${apparaat##*/}/device")"
+      gpu_model="$(lspci -s "${gpu_pci##*/}" -mm 2>/dev/null | awk -F '"' 'NR == 1 {print $4 " " $6}')"
+      [ -z "${gpu_model// /}" ] || gpu_naam="$gpu_model"
+    elif [[ "$apparaat" = /dev/nvidia* ]] && command -v nvidia-smi >/dev/null; then
+      gpu_model="$(nvidia-smi --id="${apparaat#/dev/nvidia}" --query-gpu=name --format=csv,noheader 2>/dev/null)"
+      [ -z "$gpu_model" ] || gpu_naam="$gpu_model"
+    fi
+    gpu_vraag="$(printf 'Gevonden GPU: %s\n\nMag NZBstreamer de GPU gebruiken? Andere apps kunnen de GPU blijven gebruiken. Bij gelijktijdig gebruik delen ze de capaciteit.' "$gpu_naam")"
+    if whiptail --title "NZBstreamer LXC" --yes-button "Ja" --no-button "Nee" \
+      --yesno "$gpu_vraag" 14 72; then
       gpu_doorgeven=yes
     else
       [ "$?" -eq 1 ] || exit 1
