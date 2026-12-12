@@ -124,6 +124,7 @@ builder.Services.AddSingleton(sp => new PluginBeheer(data, () =>
     return a.Replace("0.0.0.0", "127.0.0.1").Replace("[::]", "127.0.0.1").Replace("://+", "://127.0.0.1").Replace("://*", "://127.0.0.1");
 }, (tekst, fout) => sp.GetRequiredService<ILogger<PluginBeheer>>().LogError(fout, "{PluginFout}", tekst)));
 var app = builder.Build();
+var accountsVereist = builder.Configuration.GetValue<bool>("AccountsVereist");
 app.MapOpenApi("/api/openapi.json");
 var startupUsers = app.Services.GetRequiredService<GebruikersOpslag>();
 if (startupUsers.LeesInstelcodeVoorConsole() is { } installatiecode)
@@ -342,9 +343,10 @@ app.MapGet("/api/aanmelden/status", (HttpContext ctx, GebruikersOpslag opslag) =
 app.MapGet("/api/instellen/status", (GebruikersOpslag opslag, InstellingenOpslag instellingen) =>
 {
     var pad = Path.Combine(data, "installatie-wizard-open");
-    var legeInstallatie = !opslag.AccountsAan && !instellingen.HeeftBestaandeInstellingen;
+    var legeInstallatie = !opslag.AccountsAan && (accountsVereist || !instellingen.HeeftBestaandeInstellingen);
     if (legeInstallatie && !File.Exists(pad)) File.WriteAllText(pad, "");
-    return Results.Json(new InstallatieStatus(File.Exists(pad) || legeInstallatie, opslag.AccountsAan, opslag.LijstGebruikers().Count > 0), ServerJson.Default.InstallatieStatus);
+    return Results.Json(new InstallatieStatus(File.Exists(pad) || legeInstallatie,
+        opslag.AccountsAan, opslag.LijstGebruikers().Count > 0, accountsVereist), ServerJson.Default.InstallatieStatus);
 });
 app.MapPost("/api/instellen/start", (HttpContext ctx) =>
 {
@@ -371,6 +373,7 @@ app.MapPut("/api/instellingen/modus", (AccountModusWijziging v, HttpContext ctx,
 {
     if (v.Modus == "een")
     {
+        if (accountsVereist) return Results.BadRequest(new Melding("Deze installatie vereist gebruikersaccounts."));
         if (opslag.AccountsAan && v.Bevestiging != "EEN GEBRUIKER") return Results.BadRequest(new Melding("Typ EEN GEBRUIKER om accounts uit te schakelen."));
         opslag.SluitAlleSessies();
         try { opslag.ZetAccountsAan(false); }
@@ -1698,7 +1701,7 @@ public sealed record PluginWachtwoord(string? Wachtwoord);
 public sealed record AanmeldVerzoek(string? Naam, string? Wachtwoord);
 public sealed record AccountModusWijziging(string? Modus, string? Naam = null, string? Wachtwoord = null, string? Bevestiging = null, string? Instelcode = null);
 public sealed record EersteGebruikerVerzoek(string? Naam, string? Wachtwoord, string? Instelcode, JsonElement? Weergave = null);
-public sealed record InstallatieStatus(bool Nodig, bool AccountsAan, bool HeeftGebruikers = false);
+public sealed record InstallatieStatus(bool Nodig, bool AccountsAan, bool HeeftGebruikers = false, bool AccountsVereist = false);
 public sealed record PluginStatusWijziging(bool Ingeschakeld);
 public sealed record KernNzb(string Id, string Naam);
 public sealed record KernStreamAdres(string Url);

@@ -18,10 +18,10 @@ type GitHubRelease = { tag_name: string; assets: ReleaseAsset[] }
 type PluginCatalogusItem = { id: string; naam: string; versie: string; bestand: string; bytes: number; sha256: string }
 type PluginCatalogusJson = { schemaVersie: number; sleutelId: string | null; handtekening: string | null; plugins: PluginCatalogusItem[] }
 
-const InstallatieWizard = () => {
+const InstallatieWizard = ({ accountsVereist = false, beheerderNodig = false }: { accountsVereist?: boolean; beheerderNodig?: boolean }) => {
   const cache = useQueryClient()
-  const [stap, zetStap] = useState(() => Math.min(6, Math.max(0, Number(sessionStorage.getItem('nzbstreamer-wizard-step')) || 0)))
-  const [modus, zetModus] = useState<'een' | 'meerdere'>(() => sessionStorage.getItem('nzbstreamer-wizard-modus') === 'meerdere' ? 'meerdere' : 'een')
+  const [stap, zetStap] = useState(() => beheerderNodig ? 1 : Math.min(6, Math.max(0, Number(sessionStorage.getItem('nzbstreamer-wizard-step')) || 0)))
+  const [modus, zetModus] = useState<'een' | 'meerdere'>(() => accountsVereist || sessionStorage.getItem('nzbstreamer-wizard-modus') === 'meerdere' ? 'meerdere' : 'een')
   const [naam, zetNaam] = useState('')
   const [wachtwoord, zetWachtwoord] = useState('')
   const [code, zetCode] = useState('')
@@ -349,9 +349,11 @@ const InstallatieWizard = () => {
         <button className="btn btn-link px-0" type="button" onClick={() => { zetImportOpen(false); zetImportVoorbeeld(null); zetImportWachtwoord(''); zetCode('') }}>Terug naar nieuw instellen</button>
       </section>}
     </>}
-    {stap === 1 && <><h2 className="h5">Eén of meerdere gebruikers</h2>
+    {stap === 1 && <><h2 className="h5">{accountsVereist ? 'Beheerdersaccount' : 'Eén of meerdere gebruikers'}</h2>
+      {!accountsVereist && <>
       <label className="form-label" htmlFor="wizard-modus">Wie gebruikt NZBstreamer?</label>
       <select id="wizard-modus" className={velden} value={modus} disabled={adminGemaakt} onChange={e => zetModus(e.target.value as 'een' | 'meerdere')}><option value="een">Eén gebruiker, alleen op deze computer</option><option value="meerdere">Meerdere gebruikers, met aanmelden</option></select>
+      </>}
       {modus === 'meerdere' && adminGemaakt && <p role="status">Het beheerdersaccount bestaat al; de opgeslagen accounts blijven staan.</p>}
       {modus === 'meerdere' && !adminGemaakt && <><label className="form-label" htmlFor="wizard-naam">Beheerdersnaam</label><input id="wizard-naam" className={velden} autoComplete="username" value={naam} onChange={e => zetNaam(e.target.value)} />
         <label className="form-label" htmlFor="wizard-wachtwoord">Beheerderswachtwoord (minimaal 10 tekens)</label><input id="wizard-wachtwoord" className={velden} type="password" autoComplete="current-password" value={wachtwoord} onChange={e => zetWachtwoord(e.target.value)} /><small>Bestaat het account al, voer dan het huidige wachtwoord in. Anders maakt NZBstreamer het eerste beheerdersaccount aan.</small>

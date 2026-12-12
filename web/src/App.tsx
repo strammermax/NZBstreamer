@@ -41,14 +41,16 @@ const App = () => {
   const scherm = useRoutes(routes)
   const { pathname } = useLocation()
   const status = useAanmelding()
-  const installatie = useQuery({ queryKey: ['installatie-status'], queryFn: () => haal<{ nodig: boolean; accountsAan: boolean }>('/api/instellen/status'), staleTime: 30_000, retry: false })
+  const installatie = useQuery({ queryKey: ['installatie-status'], queryFn: () => haal<{ nodig: boolean; accountsAan: boolean; accountsVereist?: boolean }>('/api/instellen/status'), staleTime: 30_000, retry: false })
   if (pathname.startsWith('/auth/')) return scherm
+  // De eerste inrichting is bereikbaar voordat de server externe aanmeldstatus toestaat.
+  if (installatie.data?.nodig && !installatie.data.accountsAan) return <InstallatieWizard accountsVereist={installatie.data.accountsVereist} beheerderNodig={installatie.data.accountsVereist} />
   // Server onbereikbaar: één rustig scherm. Niet terug naar de lader, anders bouwt de pagina zich eindeloos opnieuw op.
   if (!status.data && status.errorUpdateCount > 0) return <GeenServer opnieuw={() => void status.refetch()} />
   if (status.isPending) return <Loader height="100vh" />
   // Zijn er accounts en is niemand aangemeld, dan eerst aanmelden.
   if (status.data?.accountsAan && !status.data.aangemeld) return <Navigate to="/auth/login" replace />
-  if (installatie.data?.nodig) return <InstallatieWizard />
+  if (installatie.data?.nodig) return <InstallatieWizard accountsVereist={installatie.data.accountsVereist} />
   return <>{scherm}<ServerUpdateWaarschuwing /></>
 }
 
