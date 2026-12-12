@@ -44,18 +44,14 @@ describe('boek- en muziekreleases', () => {
     expect(screen.getAllByText('Tweede')).toHaveLength(2)
   })
 
-  it('speelt een eigen muziekvoorbeeldfragment maximaal 30 seconden af', async () => {
-    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+  it('speelt een los nummer volledig af', async () => {
     vi.mocked(haal).mockResolvedValue({ nummers: [
       { nr: 1, schijf: null, bestand: '01.mp3', titel: 'Eerste', artiest: null, album: null, jaar: null, duurSec: 120, bytes: 100, afspeelbaar: true, url: '/stream/01' },
     ], hoes: null, downloadNodig: false, fase: null, procent: null })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(<MemoryRouter><QueryClientProvider client={client}><MuziekProvider><Muziek nzb={nzb} hoes="/poster" laden={false} mislukt={false} /></MuziekProvider></QueryClientProvider></MemoryRouter>)
-    fireEvent.click(await screen.findByRole('button', { name: 'Voorbeeldfragment Eerste' }))
+    fireEvent.click((await screen.findByText('Eerste')).closest('button')!)
     const audio = document.querySelector('audio')!
     expect(audio).toHaveAttribute('src', '/stream/01')
-    Object.defineProperty(audio, 'currentTime', { configurable: true, value: 30 })
-    fireEvent.timeUpdate(audio)
-    await waitFor(() => expect(document.querySelector('audio')).toBeNull())
   })
 })
