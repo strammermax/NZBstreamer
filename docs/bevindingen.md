@@ -76,6 +76,6 @@ Leg trage acties, queries en API-aanroepen vast, inclusief waar mogelijk de oorz
 ### 8. Plugin voor “Spot toevoegen” (WP 6A)
 Maak “Spot toevoegen” een zelfstandige plugin. Toon de knop en pagina alleen wanneer de plugin geïnstalleerd en ingeschakeld is.
 
-**Uitgevoerd:** nog niets. **Open:** pluginextractie, registratie en UI-visibility.
+**Uitgevoerd:** de NZBstreamer-webclient toont de menuoptie en pagina alleen als de plugin `spottoevoegen` bereikbaar is via de pluginproxy; de pagina laadt de plugininterface in. De Start-bron is `D:\Project\Start-plugin\src\Start\Start\Plugins\spottoevoegen`: een Python/Flask-plugin die Spotnet-artikelen RSA-ondertekent en via NNTP publiceert, met ondersteuning voor NZB/bestanden en ngPost. **Open:** NZBstreamer start native .NET-pluginprocessen en kan deze Python-plugin niet rechtstreeks draaien. De backend, configuratie, dependencies en interface moeten nog naar een NZBstreamer-plugin worden overgezet; de frontend verwacht daarvoor `GET /beschikbaar`, `GET /` en de bijbehorende gebruikersroutes in het manifest.
 
 ![Voorbeeld voor de plugin “Spot toevoegen”](bevindingen-afbeeldingen/afbeelding-5.png)

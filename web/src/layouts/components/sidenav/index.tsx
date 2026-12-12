@@ -8,6 +8,7 @@ import { menuVoorRol } from './menuFilter'
 import type { MenuItemType } from '@/types/layout.ts'
 import type { Categorie } from '@/api/typen'
 import { useAanmelding } from '@/onderdelen/aanmelding'
+import { useQuery } from '@tanstack/react-query'
 import { leesWeergave, zichtbareCategorie, WEERGAVE_EVENT } from '@/views/spots/filterState/weergaveInstellingen'
 import { CATEGORIEEN } from '@/views/spots/filterState/categorieen'
 
@@ -40,13 +41,19 @@ const Sidenav = () => {
   // Een gewone gebruiker beheert geen accounts (het eigen wachtwoord staat in het profielmenu).
   const aanmelding = useAanmelding().data
   const gewoon = Boolean(aanmelding?.accountsAan && aanmelding.rol !== 'beheerder')
+  const spotToevoegen = useQuery({
+    queryKey: ['plugin-beschikbaar', 'spottoevoegen'],
+    queryFn: async () => (await fetch('/api/plugin/spottoevoegen/beschikbaar')).ok,
+    staleTime: 30_000,
+    retry: false,
+  })
   const items = useMemo(() => {
     const verborgen = new Set<string>(CATEGORIEEN.filter((c) => !zichtbareCategorie(c.id as Categorie, weergave)).map((c) => c.id))
     const tellers: Record<string, number> = { ...aantallen }
     if (Object.keys(aantallen).length) tellers.alles = Object.entries(aantallen).reduce((som, [naam, n]) => (verborgen.has(naam) ? som : som + n), 0)
-    return menuVoorRol(menuItems.filter((item) => !verborgen.has(item.key)), gewoon)
+    return menuVoorRol(menuItems.filter((item) => !verborgen.has(item.key) && (item.key !== 'spot-toevoegen' || spotToevoegen.data === true)), gewoon)
       .map((item) => (item.teller && item.teller in tellers ? { ...item, badge: { variant: 'secondary' as const, text: String(tellers[item.teller]) } } : item))
-  }, [aantallen, weergave, gewoon])
+  }, [aantallen, weergave, gewoon, spotToevoegen.data])
   const { filtered, openKeys } = useMemo<{ filtered: MenuItemType[]; openKeys: Set<string> }>(() => {
     if (!search.trim()) return { filtered: items, openKeys: new Set<string>() }
     const keyword = search.toLowerCase()
