@@ -21,12 +21,14 @@ Bron: `bevindingen.docx`. De opdrachten zijn geordend van noodzakelijk naar bewu
 **Uitgevoerd:** instellingen-, plugin- en statuspagina’s geven nu ook bij rechtstreeks openen in de browser alleen toegang aan beheerders; API-autorisatie was al server-side afgedwongen. De app had al voorkeuren per gebruiker en versleepbare panelen met cookie-opslag. **Open:** controleer de configuratie van elk genoemde plugin (ondertitels, boekenlezer, JellyStreamer, muziek, trailers en wensenlijst) op expliciete server- en clientopties; maak ontbrekende opties aan en groepeer de instellingen volgens de opdracht.
 
 ### 2. Zoeken en samenvoegen met Meilisearch (WP 1)
+
+**Referentiearchitectuur:** [jellyfin-plugin-meilisearch](https://github.com/arnesacnussem/jellyfin-plugin-meilisearch/tree/main). Herbruikbare ideeën: configureerbare URL/API-sleutel en gezondheidsstatus, gebufferde update- en verwijderwachtrijen, een begrensde zoektijd met fallback en herindexering via een tijdelijke index plus atomische swap. De NZBstreamer-integratie moet aansluiten op de eigen SQLite/FTS5-zoeker en pluginarchitectuur.
 - Gebruik Meilisearch als optionele zoeklaag voor zoektermen, filters, sortering en fuzzy matching.
 - Val bij uitval automatisch terug op de bestaande databasezoekopdracht.
 - Importeer bestaande spots bij activatie, indexeer nieuwe headers in batches en verwijder verlopen spots uit de index.
 - Gebruik fuzzy matching om verwante releases slimmer te groeperen.
 
-**Uitgevoerd:** nog niets. **Open:** optionele service, indexbeheer, synchronisatie, zoekfallback en groeperingsintegratie.
+**Uitgevoerd:** optionele Meilisearch-instelling en status in het beheerscherm; API-sleutel wordt in `secrets.json` bewaard en `MEILI_URL`/`MEILI_MASTER_KEY` kunnen de instellingen overschrijven. Zoekopdrachten met ondersteunde filters gebruiken fuzzy search en hydrateren de gewone spotresultaten uit SQLite; bij fouten en niet-ondersteunde zoekopties blijft SQLite de fallback. Spotkoppen en verwijderingen gaan in batches naar Meilisearch. Een volledige herindexering bouwt een tijdelijke index op en wisselt die atomisch om; een opvallend kleinere lokale database voorkomt een onbedoelde indexvervanging. Providerretentie verwijdert oude spots in batches en meldt de verwijderingen aan Meilisearch. Nieuwe beeldspots kunnen met een strenge fuzzy-score aan een bestaande groep worden gekoppeld. De referentie is hierboven vastgelegd. **Open:** Meilisearch zelf moet apart worden gehost. Sortering, jaartal-, gegroepeerde en persoonlijke zoekfilters blijven bewust op SQLite; het Meilisearch-resultaattotaal is geschat en kan nog verborgen spots meetellen. Fuzzy groepering is beperkt tot 20 nieuwe beeldspots per syncbatch; die limiet en score moeten met echte data worden afgestemd. WP3 behandelt muziekalbums.
 
 ### 3. Overzichten voor alles, series en muziek (WP 3)
 - Versnel het Alles-overzicht door efficiënt de eerste 50 resultaten over categorieën op te halen.

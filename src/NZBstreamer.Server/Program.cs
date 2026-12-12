@@ -89,6 +89,9 @@ builder.Services.AddSingleton(sp => new DownloadBeheer(data, () => sp.GetRequire
     werkte: (id, ww) => sp.GetRequiredService<BekendeWachtwoorden>().Werkte(id, ww), downloadMap: sp.GetRequiredService<InstellingenOpslag>().LeesInstellingen().DownloadMap));
 
 builder.Services.AddSingleton(_ => new SpotIndex(data));      // via fabriek: DI ruimt hem op
+builder.Services.AddSingleton<MeilisearchZoeker>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<MeilisearchZoeker>());
+builder.Services.AddHostedService<SpotRetentieWorker>();
 builder.Services.AddSingleton(sp => new AfbeeldingCache(Path.Combine(data, "afbeeldingen"), () => sp.GetRequiredService<Verbindingen>().Overzicht,
     () => sp.GetRequiredService<Verbindingen>().Sync, () => NZBstreamer.Core.Downloaden.Programma.Zoek(["ffmpeg"], [])));
 builder.Services.AddSingleton(sp => new SpotSync(sp.GetRequiredService<SpotIndex>(), () => sp.GetRequiredService<Verbindingen>().Overzicht,
@@ -617,10 +620,10 @@ if (builder.Configuration.GetValue("PluginsStarten", true))
     app.Lifetime.ApplicationStarted.Register(() => app.Services.GetRequiredService<PluginBeheer>().StartAlles());
 app.MapGet("/api/plugins/status", (PluginBeheer beheer) => beheer.Status());
 app.MapGet("/api/onderhoud/wissen",(SpotIndex index,AfbeeldingCache afbeeldingen)=>Results.Json(new OnderhoudStatus(new(index.AantalSpots(),File.Exists(Path.Combine(data,"spots.db"))?new FileInfo(Path.Combine(data,"spots.db")).Length:0),afbeeldingen.Info()),ServerJson.Default.OnderhoudStatus));
-app.MapPost("/api/onderhoud/wissen",async (OnderhoudWissenVerzoek v,SpotIndex index,AfbeeldingCache afbeeldingen,CancellationToken ct)=>
+app.MapPost("/api/onderhoud/wissen",async (OnderhoudWissenVerzoek v,SpotIndex index,AfbeeldingCache afbeeldingen,MeilisearchZoeker meilisearch,CancellationToken ct)=>
 {
     if(v.Bevestiging!="WISSEN"||v.Onderdelen is null||v.Onderdelen.Count==0||v.Onderdelen.Any(x=>x is not("spots" or "afbeeldingen"))||v.Onderdelen.Distinct().Count()!=v.Onderdelen.Count)return Results.Json(new Melding("Kies onderdelen en typ WISSEN ter bevestiging."),ServerJson.Default.Melding,statusCode:400);
-    try{if(v.Onderdelen.Contains("spots"))index.WisSpots();if(v.Onderdelen.Contains("afbeeldingen"))await afbeeldingen.WisAsync(ct);return Results.Json(new OnderhoudWissenAntwoord(v.Onderdelen,null),ServerJson.Default.OnderhoudWissenAntwoord);}
+    try{if(v.Onderdelen.Contains("spots")){index.WisSpots();meilisearch.VraagHerindexering();}if(v.Onderdelen.Contains("afbeeldingen"))await afbeeldingen.WisAsync(ct);return Results.Json(new OnderhoudWissenAntwoord(v.Onderdelen,null),ServerJson.Default.OnderhoudWissenAntwoord);}
     catch(IOException){return Results.Json(new OnderhoudWissenAntwoord(v.Onderdelen,"Een of meer cachebestanden waren in gebruik; probeer opnieuw."),ServerJson.Default.OnderhoudWissenAntwoord,statusCode:500);}
 });
 app.MapPut("/api/plugins/{id}/status", async (string id, PluginStatusWijziging w, PluginBeheer beheer) =>
@@ -1263,6 +1266,19 @@ app.MapPut("/api/instellingen/achtergrond", (AchtergrondInstellingen a, Instelli
     opslag.Bewaar(opslag.LeesInstellingen() with { Achtergrond = a }, opslag.LeesGeheimen());
     return Results.NoContent();
 });
+app.MapGet("/api/instellingen/meilisearch", (MeilisearchZoeker meilisearch) =>
+    Results.Json(meilisearch.Status(), ServerJson.Default.MeilisearchInstellingenStatus));
+app.MapPut("/api/instellingen/meilisearch", async (MeilisearchInstellingenVerzoek v, MeilisearchZoeker meilisearch, CancellationToken ct) =>
+{
+    if (v.Url is null || v.Url.Length > 512 || v.IndexNaam is null || v.IndexNaam.Length is < 1 or > 128 ||
+        v.IndexNaam.Any(ch => !char.IsAsciiLetterOrDigit(ch) && ch is not ('_' or '-')))
+        return Results.BadRequest(new Melding("Vul een geldige URL en een indexnaam met letters, cijfers, _ of - in."));
+    if (v.Aan && (!Uri.TryCreate(v.Url, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https") || !string.IsNullOrEmpty(u.UserInfo) || !string.IsNullOrEmpty(u.Query) || !string.IsNullOrEmpty(u.Fragment)))
+        return Results.BadRequest(new Melding("De Meilisearch-URL moet een http- of https-adres zonder gebruikersnaam of query zijn."));
+    if (v.ApiSleutel is { Length: > 2000 }) return Results.BadRequest(new Melding("De API-sleutel is te lang."));
+    await meilisearch.OpslaanAsync(v, ct);
+    return Results.Json(meilisearch.Status(), ServerJson.Default.MeilisearchInstellingenStatus);
+});
 
 var inst = app.MapGroup("/api/instellingen/verbindingen");
 inst.MapGet("", (InstellingenOpslag opslag) =>
@@ -1293,11 +1309,25 @@ inst.MapPost("/test", async (VerbindingenWijziging w, InstellingenOpslag opslag,
 });
 
 // Spots (2.1–2.3): elke 5 minuten nieuwe koppen ophalen; zoeken in SQLite/FTS5.
-app.MapGet("/api/spots", (string? q, int? categorie, string? sub, string? poster, int? pagina, int? perPagina, bool? gegroepeerd, string? groep, string? veld, string? jaar, string? sorteer, bool? oplopend, bool? bewaard, DateTimeOffset? sinds, double? minimumCijfer, string? spotterIds, string? beginletter, HttpContext ctx, SpotIndex index, GebruikersOpslag gebruikers) =>
-    index.Zoek(new SpotZoekVraag(q, categorie, sub?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+app.MapGet("/api/spots", async (string? q, int? categorie, string? sub, string? poster, int? pagina, int? perPagina, bool? gegroepeerd, string? groep, string? veld, string? jaar, string? sorteer, bool? oplopend, bool? bewaard, DateTimeOffset? sinds, double? minimumCijfer, string? spotterIds, string? beginletter, HttpContext ctx, SpotIndex index, GebruikersOpslag gebruikers, MeilisearchZoeker meilisearch, CancellationToken ct) =>
+{
+    var vraag = new SpotZoekVraag(q, categorie, sub?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
         poster, pagina ?? 1, perPagina ?? 50, gegroepeerd ?? false, groep, veld, jaar, sorteer, oplopend, bewaard ?? false,     // zonder accounts geldt de gedeelde lijst
         bewaard == true && ctx.Items[GebruikersOpslag.ContextSleutel] is GebruikerSessie gs && gebruikers.AccountsAan ? gebruikers.BewaardeIds(gs.Gebruiker.Id) : null, sinds, minimumCijfer,
-        spotterIds is null ? null : spotterIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(100).ToArray(), beginletter)));
+        spotterIds is null ? null : spotterIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(100).ToArray(), beginletter);
+    var hits = await meilisearch.ZoekIdsAsync(vraag, ct);
+    if (hits is null || hits.Ids.Count == 0) return Results.Ok(index.Zoek(vraag));
+    var offset = (Math.Max(1, vraag.Pagina) - 1) * Math.Clamp(vraag.PerPagina, 1, 200);
+    var ids = hits.Ids.Distinct(StringComparer.Ordinal).ToArray();
+    var gevonden = new Dictionary<string, SpotRij>(StringComparer.Ordinal);
+    for (var start = 0; start < ids.Length; start += 200)
+    {
+        var batch = index.Zoek(vraag with { Tekst = null, ZoekIds = ids.Skip(start).Take(200).ToArray(), Pagina = 1, PerPagina = 200 });
+        foreach (var spot in batch.Spots) gevonden[spot.MessageId] = spot;
+    }
+    var gerangschikt = ids.Where(gevonden.ContainsKey).Select(id => gevonden[id]).ToArray();
+    return Results.Ok(new SpotLijst(hits.Totaal, gerangschikt.Skip(offset).Take(Math.Clamp(vraag.PerPagina, 1, 200)).ToArray()));
+});
 app.MapGet("/api/spots/sync", (SpotSync sync) => sync.Status);
 // Menu en bovenbalk: nieuwe spots per categorie (standaard 24 uur) en actiefste spotters (standaard 72 uur).
 app.MapGet("/api/spots/aantallen", (int? uren, int? spotterUren, SpotIndex index) =>
@@ -1926,6 +1956,8 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(IReadOnlyList<LogRegel>))]
 [JsonSerializable(typeof(List<NZBstreamer.Core.Controle.Uitslag>))]
 [JsonSerializable(typeof(ControleInstellingen))]
+[JsonSerializable(typeof(MeilisearchInstellingenVerzoek))]
+[JsonSerializable(typeof(MeilisearchInstellingenStatus))]
 [JsonSerializable(typeof(MetadataWijziging))]
 [JsonSerializable(typeof(MetadataTestVerzoek))]
 [JsonSerializable(typeof(InfoVerzoek))]

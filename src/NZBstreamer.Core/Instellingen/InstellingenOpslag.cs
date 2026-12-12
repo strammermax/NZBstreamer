@@ -61,7 +61,10 @@ public sealed record WensMeldingenInstellingen(bool EmailAan = false, string Hos
 /// <summary>Updates komen uit de GitHub-release van NZBstreamer; automatisch toepassen staat standaard uit.</summary>
 public sealed record ServerUpdateInstellingen(bool Automatisch = false);
 
-public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null, ReleaseVoorkeur? Release = null, WachtwoordInstellingen? Wachtwoorden = null, MetadataInstellingen? Metadata = null, ControleInstellingen? Controle = null, BibliotheekInstellingen? Bibliotheek = null, SabnzbdInstellingen? Sabnzbd = null, string Bijnaam = "Anoniem", string BlacklistUrl = "https://spotlist.store/spotnet/blacklist.xml", WensMeldingenInstellingen? WensMeldingen = null, string? DownloadMap = null, ServerUpdateInstellingen? ServerUpdates = null)
+/// <summary>Optionele Meilisearch-zoeklaag; de API-sleutel wordt apart in secrets.json bewaard.</summary>
+public sealed record MeilisearchInstellingen(bool Aan = false, string Url = "", string IndexNaam = "nzbstreamer");
+
+public sealed record Instellingen(VerbindingInstellingen Verbindingen, AchtergrondInstellingen? Achtergrond = null, ReleaseVoorkeur? Release = null, WachtwoordInstellingen? Wachtwoorden = null, MetadataInstellingen? Metadata = null, ControleInstellingen? Controle = null, BibliotheekInstellingen? Bibliotheek = null, SabnzbdInstellingen? Sabnzbd = null, string Bijnaam = "Anoniem", string BlacklistUrl = "https://spotlist.store/spotnet/blacklist.xml", WensMeldingenInstellingen? WensMeldingen = null, string? DownloadMap = null, ServerUpdateInstellingen? ServerUpdates = null, MeilisearchInstellingen? Meilisearch = null)
 {
     public static Instellingen Standaard { get; } = new(new VerbindingInstellingen());
 
@@ -75,10 +78,11 @@ public sealed record Instellingen(VerbindingInstellingen Verbindingen, Achtergro
     [JsonIgnore] public SabnzbdInstellingen SabnzbdOfStandaard => Sabnzbd ?? new();
     [JsonIgnore] public WensMeldingenInstellingen WensMeldingenOfStandaard => WensMeldingen ?? new();
     [JsonIgnore] public ServerUpdateInstellingen ServerUpdatesOfStandaard => ServerUpdates ?? new();
+    [JsonIgnore] public MeilisearchInstellingen MeilisearchOfStandaard => Meilisearch ?? new();
 }
 
 /// <summary>Geheimen apart (secrets.json, op Linux rechten 600). Nooit in API-antwoorden of logs.</summary>
-public sealed record Geheimen(string? NewsWachtwoord = null, string? TmdbSleutel = null, string? SabnzbdApiSleutel = null, string? CijferSleutel = null, string? SmtpWachtwoord = null, string? TelegramBotToken = null, string? TelegramChatId = null, string? SteamSleutel = null)
+public sealed record Geheimen(string? NewsWachtwoord = null, string? TmdbSleutel = null, string? SabnzbdApiSleutel = null, string? CijferSleutel = null, string? SmtpWachtwoord = null, string? TelegramBotToken = null, string? TelegramChatId = null, string? SteamSleutel = null, string? MeilisearchApiSleutel = null)
 {
     public override string ToString() => "Geheimen { *** }";
 }

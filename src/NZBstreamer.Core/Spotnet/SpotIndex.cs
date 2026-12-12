@@ -12,7 +12,7 @@ public sealed record SpotZoekVraag(string? Tekst = null, int? Categorie = null, 
     string? Poster = null, int Pagina = 1, int PerPagina = 50, bool Gegroepeerd = false, string? Groep = null,
     string? Veld = null, string? Jaar = null, string? Sorteer = null, bool? Oplopend = null, bool Bewaard = false,
     IReadOnlyList<string>? BewaardeIds = null, DateTimeOffset? Sinds = null, double? MinimumCijfer = null,
-    IReadOnlyList<string>? SpotterIds = null, string? Beginletter = null);
+    IReadOnlyList<string>? SpotterIds = null, string? Beginletter = null, IReadOnlyList<string>? ZoekIds = null);
 
 public sealed record SpotterAantal(string Poster, int Aantal);
 /// <summary>Nieuwe spots per categorie (zelfde sleutels als de webclient) en de actiefste spotters.</summary>
@@ -31,6 +31,8 @@ public sealed class SpotIndex : IDisposable
 {
     private readonly string verbinding;
     private readonly SemaphoreSlim schrijven = new(1, 1);
+
+    public event Action<IReadOnlyList<SpotKop>, IReadOnlyList<string>>? SpotsGewijzigd;
 
     public SpotIndex(string map)
     {
@@ -80,7 +82,7 @@ public sealed class SpotIndex : IDisposable
     }
 
     /// <summary>Groepsleutel voor beeld (categorie 0): zelfde film of aflevering = zelfde groep; anders de spot zelf.</summary>
-    internal static string? Groepsleutel(int categorie, string titel) => categorie == 0 ? ReleaseNaam.Lees(titel).Sleutel : null;
+    public static string? Groepsleutel(int categorie, string titel) => categorie == 0 ? ReleaseNaam.Lees(titel).Sleutel : null;
 
     /// <summary>Spots van vóór de groepering (of na een betere lezer) alsnog een groep geven, in blokken.</summary>
     private static void VulGroepen(SqliteConnection c)
@@ -114,6 +116,43 @@ public sealed class SpotIndex : IDisposable
     }
 
     public int AantalSpots(){using var c=Open();using var cmd=c.CreateCommand();cmd.CommandText="SELECT COUNT(*) FROM spots";return Convert.ToInt32(cmd.ExecuteScalar());}
+    /// <summary>Koppelt een nieuw beeldspot aan een bestaande, door Meilisearch gevonden releasegroep.</summary>
+    public async Task<bool> StelGroepAsync(string messageId, string groep, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(messageId) || string.IsNullOrWhiteSpace(groep) || groep.Length > 300) return false;
+        await schrijven.WaitAsync(ct).ConfigureAwait(false);
+        try { using var c=Open(); using var cmd=c.CreateCommand(); cmd.CommandText="UPDATE spots SET groep=$g WHERE messageid=$m AND categorie=0"; cmd.Parameters.AddWithValue("$g",groep); cmd.Parameters.AddWithValue("$m",messageId); return cmd.ExecuteNonQuery()>0; }
+        finally { schrijven.Release(); }
+    }
+    /// <summary>Verwijdert verlopen spots in kleine transacties en meldt verwijderde IDs aan gekoppelde zoekindexen.</summary>
+    public async Task<int> VerwijderOuderDanAsync(DateTimeOffset grens, CancellationToken ct = default)
+    {
+        var verwijderd = 0;
+        while (true)
+        {
+            await schrijven.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                using var c=Open(); using var tx=c.BeginTransaction(); using var sel=c.CreateCommand(); sel.Transaction=tx;
+                sel.CommandText="SELECT messageid FROM spots WHERE datum<$d LIMIT 1000"; sel.Parameters.AddWithValue("$d",grens.ToUnixTimeSeconds());
+                var ids=new List<string>(); using(var r=sel.ExecuteReader()) while(r.Read()) ids.Add(r.GetString(0));
+                if(ids.Count==0) { tx.Commit(); return verwijderd; }
+                using var del=c.CreateCommand(); del.Transaction=tx; var names=ids.Select((_,n)=>"$i"+n).ToArray(); del.CommandText=$"DELETE FROM spots WHERE messageid IN ({string.Join(',',names)})";
+                for(var n=0;n<ids.Count;n++) del.Parameters.AddWithValue(names[n],ids[n]);
+                var aantal=del.ExecuteNonQuery(); tx.Commit(); verwijderd+=aantal;
+                SpotsGewijzigd?.Invoke([],ids);
+            }
+            finally { schrijven.Release(); }
+        }
+    }
+    /// <summary>Leest een indexeerbatch vanaf de interne SQLite-id; dit houdt een volledige herindexering stabiel en begrensd in geheugen.</summary>
+    public IReadOnlyList<(long Id, SpotRij Spot)> IndexeerBatch(long naId, int aantal = 2000)
+    {
+        using var c=Open(); using var cmd=c.CreateCommand(); cmd.CommandText="SELECT id,messageid,titel,tag,poster,categorie,subcats,grootte,datum,spotterid,groep FROM spots WHERE id>$i ORDER BY id LIMIT $n";
+        cmd.Parameters.AddWithValue("$i",naId); cmd.Parameters.AddWithValue("$n",Math.Clamp(aantal,1,5000)); using var r=cmd.ExecuteReader(); var uit=new List<(long,SpotRij)>();
+        while(r.Read()) uit.Add((r.GetInt64(0),new SpotRij(r.GetString(1),r.GetString(2),r.GetString(3),r.GetString(4),r.GetInt32(5),r.GetString(6).Split('|',StringSplitOptions.RemoveEmptyEntries),r.GetInt64(7),DateTimeOffset.FromUnixTimeSeconds(r.GetInt64(8)),r.IsDBNull(9)?null:r.GetString(9),Groep:r.IsDBNull(10)?null:r.GetString(10))));
+        return uit;
+    }
     public void WisSpots()
     {
         schrijven.Wait();
@@ -171,6 +210,7 @@ public sealed class SpotIndex : IDisposable
             using var c = Open();
             using var t = c.BeginTransaction();
             var nieuw = 0;
+            var verwijderd = new List<string>();
             using (var ins = c.CreateCommand())
             {
                 ins.Transaction = t;
@@ -194,7 +234,7 @@ public sealed class SpotIndex : IDisposable
                 del.CommandText = "DELETE FROM spots WHERE messageid = $m AND spotterid = $i";      // alleen eigen spots
                 var m = del.Parameters.Add("$m", SqliteType.Text);
                 var i = del.Parameters.Add("$i", SqliteType.Text);
-                foreach (var (mid, sid) in verwijder) { m.Value = mid; i.Value = sid; del.ExecuteNonQuery(); }
+                foreach (var (mid, sid) in verwijder) { m.Value = mid; i.Value = sid; if(del.ExecuteNonQuery()>0) verwijderd.Add(mid); }
             }
             using (var s = c.CreateCommand())
             {
@@ -205,6 +245,7 @@ public sealed class SpotIndex : IDisposable
                 s.ExecuteNonQuery();
             }
             t.Commit();
+            if (spots.Count > 0 || verwijderd.Count > 0) SpotsGewijzigd?.Invoke(spots, verwijderd);
             return nieuw;
         }
         finally { schrijven.Release(); }
@@ -601,6 +642,16 @@ public sealed class SpotIndex : IDisposable
             }
         }
         else if (v.Bewaard) waar.Add("s.messageid IN (SELECT messageid FROM bewaard)");
+        if (v.ZoekIds is { } zoekIds)
+        {
+            if (zoekIds.Count == 0) waar.Add("0");
+            else
+            {
+                var parameters = new List<string>(zoekIds.Count);
+                for (var n = 0; n < zoekIds.Count; n++) { var naam = "$z" + n; parameters.Add(naam); cmd.Parameters.AddWithValue(naam, zoekIds[n]); }
+                waar.Add($"s.messageid IN ({string.Join(',', parameters)})");
+            }
+        }
         waar.Add("(s.spotterid IS NULL OR s.spotterid NOT IN (SELECT spotterid FROM geblokkeerd UNION ALL SELECT spotterid FROM zwartelijst))");
         waar.Add("s.messageid NOT IN (SELECT messageid FROM verborgen)");
         var filter = "WHERE " + string.Join(" AND ", waar);
