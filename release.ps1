@@ -164,7 +164,10 @@ try {
         Write-Host 'Afgebroken; er is niets naar GitHub gestuurd.'
         return
     }
-    git push origin "${commit}:refs/heads/main"
+    $actueleMain = git ls-remote --exit-code origin refs/heads/main
+    if (($actueleMain -split '\s+')[0] -ne $commit) {
+        git push origin "${commit}:refs/heads/main"
+    }
     $bestanden = @(Get-ChildItem $uit -File | Where-Object Name -ne 'bouwlog.txt' | ForEach-Object FullName)
     gh release create $tag @bestanden --target $commit --title "NZBstreamer $Versie" --notes-file $changelog --prerelease
 }
