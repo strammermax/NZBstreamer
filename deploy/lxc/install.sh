@@ -25,19 +25,6 @@ fi
 command -v apt-get >/dev/null 2>&1 || { echo "De serverinstallatie verwacht een Debian-LXC met apt-get." >&2; exit 1; }
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y 7zip par2 ffmpeg unzip ca-certificates wget curl python3 sudo
-runtimes=$(dotnet --list-runtimes 2>/dev/null || true)
-if [ -f "$bron/nzbstreamer.runtimeconfig.json" ] && [ ! -f "$bron/libhostpolicy.so" ] &&
-   ! printf '%s\n' "$runtimes" | grep -q '^Microsoft.AspNetCore.App 10\.'; then
-  . /etc/os-release
-  if [ "$ID" != debian ]; then echo "ASP.NET Core Runtime 10 wordt hier alleen op Debian ondersteund." >&2; exit 1; fi
-  case "$VERSION_ID" in 12|13) ;; *) echo "ASP.NET Core Runtime 10 wordt op Debian 12/13 geïnstalleerd; versie $VERSION_ID wordt niet ondersteund." >&2; exit 1;; esac
-  pakket="$(mktemp)"
-  wget -q "https://packages.microsoft.com/config/debian/$VERSION_ID/packages-microsoft-prod.deb" -O "$pakket"
-  dpkg -i "$pakket"
-  rm -f "$pakket"
-  apt-get update
-  DEBIAN_FRONTEND=noninteractive apt-get install -y aspnetcore-runtime-10.0
-fi
 
 plugins=""
 if [ -d "$bron/plugins" ]; then
@@ -59,6 +46,20 @@ if [ -n "$plugins" ]; then
     if [ ! -f "$bron/SHA256SUMS" ]; then echo "SHA256SUMS ontbreekt; pluginbestanden worden niet geïnstalleerd." >&2; exit 1; fi
     (cd "$bron" && sha256sum -c SHA256SUMS)
   fi
+fi
+
+runtimes=$(dotnet --list-runtimes 2>/dev/null || true)
+if { [ -n "$keuze" ] || { [ -f "$bron/nzbstreamer.runtimeconfig.json" ] && [ ! -f "$bron/libhostpolicy.so" ]; }; } &&
+   ! printf '%s\n' "$runtimes" | grep -q '^Microsoft.AspNetCore.App 10\.'; then
+  . /etc/os-release
+  if [ "$ID" != debian ]; then echo "ASP.NET Core Runtime 10 wordt hier alleen op Debian ondersteund." >&2; exit 1; fi
+  case "$VERSION_ID" in 12|13) ;; *) echo "ASP.NET Core Runtime 10 wordt op Debian 12/13 geïnstalleerd; versie $VERSION_ID wordt niet ondersteund." >&2; exit 1;; esac
+  pakket="$(mktemp)"
+  wget -q "https://packages.microsoft.com/config/debian/$VERSION_ID/packages-microsoft-prod.deb" -O "$pakket"
+  dpkg -i "$pakket"
+  rm -f "$pakket"
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install -y aspnetcore-runtime-10.0
 fi
 
 id nzbstreamer >/dev/null 2>&1 || useradd --system --home /var/lib/nzbstreamer --shell /usr/sbin/nologin nzbstreamer
