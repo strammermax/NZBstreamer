@@ -14,6 +14,7 @@ import { bewaarOndertitelVoorkeur, leesOndertitelVoorkeur, type OndertitelVoorke
 import { bouwOndertitelZoekvraag } from './onlineOndertitelZoekvraag'
 import styles from './Speler.module.css'
 import { UsenetBeschikbaarheid } from '../../../onderdelen/UsenetBeschikbaarheid'
+import { usePluginVoorkeuren } from '../../../onderdelen/pluginVoorkeuren'
 
 const GEEN_ONDERTITELS: Ondertitel[] = []
 
@@ -55,11 +56,15 @@ export function Speler({ releaseId, standalone = false, context, bestand, poster
   const refetchOndertitels = ondertitelQuery.refetch
   const ondertitels: Ondertitel[] = Array.isArray(ondertitelQuery.data) ? ondertitelQuery.data : GEEN_ONDERTITELS
   const pluginLijst = useQuery({ queryKey: ['plugins'], queryFn: api.plugins, retry: false, refetchOnWindowFocus: false })
+  const trailerVoorkeur = usePluginVoorkeuren('trailer')
+  const ondertitelPluginVoorkeur = usePluginVoorkeuren('ondertitels')
   const onlinePlugin = Array.isArray(pluginLijst.data) && pluginLijst.data.some(plugin => plugin.id === 'ondertitels')
-  const trailerPlugin = Array.isArray(pluginLijst.data) && pluginLijst.data.some(plugin => plugin.id === 'trailer')
+  const trailerPlugin = Array.isArray(pluginLijst.data) && pluginLijst.data.some(plugin => plugin.id === 'trailer') && trailerVoorkeur.data?.waarden.tonen !== false
   const onlineZoeken = useMutation({
     mutationFn: async () => {
       const vraag = bouwOndertitelZoekvraag(context ?? {}, nzbInfo)
+      const talen = ondertitelPluginVoorkeur.data?.waarden.talen
+      if (typeof talen === 'string' && talen.trim()) vraag.talen = talen.trim()
       try { vraag.hash = (await api.movieHash(releaseId)).hash } catch { /* Zoeken kan ook zonder moviehash. */ }
       return api.onlineOndertitels(vraag)
     },

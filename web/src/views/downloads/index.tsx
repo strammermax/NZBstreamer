@@ -8,6 +8,7 @@ import { api, haal } from '@/api/client'
 import type { DownloadStatus } from '@/api/typen'
 import { grootte } from '@/onderdelen/opmaak'
 import { useSabIngebouwd } from '@/onderdelen/pluginActies'
+import { usePluginVoorkeuren } from '@/onderdelen/pluginVoorkeuren'
 import { useMuziekspeler, type Spoor } from '@/onderdelen/muziek/context'
 import { bewaarAls } from '@/onderdelen/uitpakken'
 import { Downloads as SabWachtrij } from '@/views/downloads/sabnzbd/Downloads'
@@ -53,6 +54,8 @@ const DownloadedPagina = () => {
   const navigeer = useNavigate()
   const { speel } = useMuziekspeler()
   const sab = useSabIngebouwd()
+  const boekenVoorkeur = usePluginVoorkeuren('boekenlezer')
+  const lezenAan = boekenVoorkeur.data?.waarden.lezenAan !== false
   const [adresbalk, zetAdresbalk] = useSearchParams()
   const tab = adresbalk.get('tab') === 'wachtrij' ? 'wachtrij' : 'klaar'
   const [filter, setFilter] = useState<Soort | 'alles'>('alles')
@@ -87,7 +90,7 @@ const DownloadedPagina = () => {
       const nummers = kaarten.filter((x) => x.item.id === k.item.id && x.soort === 'audio')
       const sporen: Spoor[] = nummers.map((x) => ({ id: adres(x), src: adres(x), nzbId: x.item.id, bestand: x.naam, titel: titelVan(x), hoes: hoes(x.item) }))
       speel(sporen, nummers.findIndex((x) => x.nr === k.nr))
-    } else if (LEESBAAR.test(k.naam)) {
+    } else if (lezenAan && LEESBAAR.test(k.naam)) {
       setBezig(adres(k))
       void doe(async () => {
         const antwoord = await fetch(adres(k))
@@ -110,7 +113,7 @@ const DownloadedPagina = () => {
     })
   }
 
-  const actie = (k: Kaart) => (k.soort === 'film' || k.soort === 'serie' || k.soort === 'audio' ? 'Afspelen' : LEESBAAR.test(k.naam) ? 'Lezen' : 'Opslaan')
+  const actie = (k: Kaart) => (k.soort === 'film' || k.soort === 'serie' || k.soort === 'audio' ? 'Afspelen' : lezenAan && LEESBAAR.test(k.naam) ? 'Lezen' : 'Opslaan')
 
   return (
     <div className="content-wrapper">

@@ -4,6 +4,9 @@
   "versie": "0.3.0",
   "programma": "ondertitels",
   "omschrijving": "Zoekt ondertitels online (OpenSubtitles, Subdl, SubSource en optioneel Bazarr) als de release er zelf geen heeft.",
+  "gebruikersInstellingen": [
+    { "sleutel": "talen", "soort": "tekst", "label": "Voorkeurstalen", "standaard": "nl,en", "uitleg": "Taalcodes in volgorde van voorkeur, met komma's. Laat leeg om de serverinstelling te gebruiken." }
+  ],
   "instellingen": [
     { "sleutel": "opensubtitlesSleutel", "soort": "geheim", "label": "OpenSubtitles API-sleutel", "uitleg": "Gratis aan te maken op opensubtitles.com (Consumers)." },
     { "sleutel": "subdlSleutel", "soort": "geheim", "label": "Subdl API-sleutel", "uitleg": "Gratis op subdl.com (Account, API)." },

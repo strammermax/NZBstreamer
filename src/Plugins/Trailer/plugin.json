@@ -9,5 +9,8 @@
   ],
   "instellingen": [
     { "sleutel": "aan", "soort": "aan", "label": "Bioscooptrailers tonen", "standaard": true, "uitleg": "Maakt verbinding met TMDB of KinoCheck en YouTube om trailers op te halen." }
+  ],
+  "gebruikersInstellingen": [
+    { "sleutel": "tonen", "soort": "aan", "label": "Trailers voor mij tonen", "standaard": true }
   ]
 }

@@ -9,5 +9,8 @@
     { "methode": "GET", "pad": "/audio/{id}" },
     { "methode": "POST", "pad": "/download/{id}" }
   ],
-  "instellingen": []
+  "instellingen": [],
+  "gebruikersInstellingen": [
+    { "sleutel": "autoplay", "soort": "aan", "label": "Automatisch het volgende nummer afspelen", "standaard": true }
+  ]
 }

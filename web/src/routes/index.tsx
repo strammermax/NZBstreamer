@@ -15,6 +15,7 @@ const Speler = lazy(() => import('@/views/speler'))
 const Gebruikers = lazy(() => import('@/views/gebruikers'))
 const NZBstreamer = lazy(() => import('@/views/nzbstreamer'))
 const BibliotheekPlugins = lazy(() => import('@/views/bibliotheek'))
+const MijnVoorkeuren = lazy(() => import('@/views/voorkeuren'))
 
 //auth pages
 const Login = lazy(() => import('@/views/auth/login'))
@@ -36,6 +37,7 @@ const appPages: RouteObject[] = [
     children: [
       { path: '/', element: <Spots /> },
       { path: '/spot-toevoegen', element: <NZBstreamer /> },
+      { path: '/mijn-voorkeuren', element: <MijnVoorkeuren /> },
       { path: '/detail/:id', element: <Detail /> },
       { path: '/afspelen/:id', element: <Speler /> },
       { path: '/gebruikers', element: <Gebruikers /> },

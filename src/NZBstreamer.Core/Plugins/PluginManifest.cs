@@ -16,7 +16,8 @@ public sealed record PluginManifest(
     string? Omschrijving = null,
     IReadOnlyList<PluginInstelling>? Instellingen = null,
     IReadOnlyList<PluginActie>? Acties = null,
-    IReadOnlyList<PluginGebruikersRoute>? GebruikersRoutes = null);
+    IReadOnlyList<PluginGebruikersRoute>? GebruikersRoutes = null,
+    IReadOnlyList<PluginInstelling>? GebruikersInstellingen = null);
 
 public sealed record PluginActie(string Id, string Label, string Icoon, string Bij, IReadOnlyList<int>? Categorieen = null, string Rol = "beheerder");
 /// <summary>Route uit plugin.json die ook voor aangemelde gewone gebruikers toegankelijk is.</summary>
@@ -94,6 +95,14 @@ public static class PluginCatalogus
             if (!Soorten.Contains(i.Soort)) return $"instelling '{i.Sleutel}' heeft onbekende soort '{i.Soort}'";
             if (i.Soort == "keuze" && i.Keuzes is not { Count: > 0 }) return $"instelling '{i.Sleutel}' (keuze) heeft geen keuzes";
             if (i.Soort == "geheim" && i.Standaard is not null) return $"instelling '{i.Sleutel}' (geheim) mag geen standaard hebben";
+        }
+        gezien.Clear();
+        foreach (var i in m.GebruikersInstellingen ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(i.Sleutel) || !gezien.Add(i.Sleutel)) return $"gebruikersinstelling '{i.Sleutel}' ontbreekt of komt dubbel voor";
+            if (i.Soort == "geheim") return $"gebruikersinstelling '{i.Sleutel}' mag geen geheim zijn";
+            if (!Soorten.Contains(i.Soort)) return $"gebruikersinstelling '{i.Sleutel}' heeft onbekende soort '{i.Soort}'";
+            if (i.Soort == "keuze" && i.Keuzes is not { Count: > 0 }) return $"gebruikersinstelling '{i.Sleutel}' (keuze) heeft geen keuzes";
         }
         gezien.Clear();
         foreach (var a in m.Acties ?? [])

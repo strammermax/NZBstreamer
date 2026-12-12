@@ -34,14 +34,15 @@ var zoeker = new Zoeker(
     new Bazarr(http, cache, () => Tekst("bazarrUrl"), () => Tekst("bazarrApiSleutel"), () => Aan("bazarrAan")),
 ]);
 
-app.MapGet("/zoek", async (string titel, int? jaar, int? seizoen, int? aflevering, string? imdb, int? tmdb, string? release, string? hash, int? tvdb, CancellationToken ct) =>
+app.MapGet("/zoek", async (string titel, int? jaar, int? seizoen, int? aflevering, string? imdb, int? tmdb, string? release, string? hash, int? tvdb, string? talen, CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(titel) || titel.Length > 200) return Results.BadRequest();
     await Lees();
-    var talen = Lijst("talen", "nl,en").Where(t => t.Length is 2 or 5 && t.All(c => char.IsAsciiLetter(c) || c == '-')).ToList();
-    if (talen.Count == 0) talen = ["nl", "en"];
+    var voorkeurstalen = (string.IsNullOrWhiteSpace(talen) ? Lijst("talen", "nl,en") : talen.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(t => t.ToLowerInvariant()).Distinct().Take(5).ToList())
+        .Where(t => t.Length is 2 or 5 && t.All(c => char.IsAsciiLetter(c) || c == '-')).ToList();
+    if (voorkeurstalen.Count == 0) voorkeurstalen = Lijst("talen", "nl,en");
     var volgorde = Lijst("volgorde", "opensubtitles,subdl,subsource");
-    try { return Results.Ok(await zoeker.ZoekAsync(new Zoekvraag(titel, jaar, seizoen, aflevering, imdb, tmdb, release, hash, tvdb), talen, volgorde, ct)); }
+    try { return Results.Ok(await zoeker.ZoekAsync(new Zoekvraag(titel, jaar, seizoen, aflevering, imdb, tmdb, release, hash, tvdb), voorkeurstalen, volgorde, ct)); }
     catch (BronFout e) { return Results.Problem(e.Message, statusCode: e.Status); }
 });
 

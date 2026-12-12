@@ -473,6 +473,44 @@ app.MapDelete("/api/gebruikers/{id:long}", async (long id, GebruikersOpslag opsl
 });
 app.MapGet("/api/ik/instellingen", (HttpContext ctx, GebruikersOpslag opslag) => opslag.LeesVoorkeuren(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id));
 app.MapPut("/api/ik/instellingen", (GebruikersVoorkeurenWijziging v, HttpContext ctx, GebruikersOpslag opslag) => { opslag.BewaarVoorkeuren(((GebruikerSessie)ctx.Items[GebruikersOpslag.ContextSleutel]!).Gebruiker.Id, v); return Results.NoContent(); });
+app.MapGet("/api/ik/plugins", (HttpContext ctx, GebruikersOpslag users) =>
+{
+    if (ctx.Items[GebruikersOpslag.ContextSleutel] is not GebruikerSessie sessie) return Results.Unauthorized();
+    var uid = sessie.Gebruiker.Id;
+    var plugins = PluginCatalogus.Lees(Path.Combine(data, "plugins")).Plugins
+        .Where(p => p.GebruikersInstellingen is { Count: > 0 }).Select(p => PluginVoorkeurenVoorClient(p, uid, users)).ToArray();
+    return Results.Ok(plugins);
+});
+app.MapPut("/api/ik/plugins/{id}/voorkeuren", (string id, PluginGebruikersVoorkeurWijziging wijziging, HttpContext ctx, GebruikersOpslag users) =>
+{
+    if (ctx.Items[GebruikersOpslag.ContextSleutel] is not GebruikerSessie sessie) return Results.Unauthorized();
+    var manifest = Plugin(id);
+    if (manifest?.GebruikersInstellingen is not { Count: > 0 } schema) return Results.NotFound();
+    var regels = schema.ToDictionary(i => i.Sleutel, StringComparer.Ordinal);
+    foreach (var (naam, waarde) in wijziging.Waarden)
+    {
+        if (!regels.TryGetValue(naam, out var regel)) return Results.BadRequest(new Melding($"Onbekende gebruikersinstelling: {naam}."));
+        if (waarde.ValueKind != JsonValueKind.Null && NZBstreamer.Core.Plugins.PluginInstellingen.Fout(regel, waarde) is { } fout)
+            return Results.BadRequest(new Melding($"{naam}: {fout}"));
+    }
+    var uid = sessie.Gebruiker.Id;
+    var opgeslagen = users.LeesPluginVoorkeuren(uid, id);
+    foreach (var (naam, waarde) in wijziging.Waarden)
+    {
+        if (waarde.ValueKind == JsonValueKind.Null) opgeslagen.Remove(naam);
+        else opgeslagen[naam] = waarde;
+    }
+    users.BewaarPluginVoorkeuren(uid, id, opgeslagen);
+    return Results.NoContent();
+});
+app.MapGet("/api/ik/plugins/{id}/voorkeuren", (string id, HttpContext ctx, GebruikersOpslag users) =>
+{
+    if (ctx.Items[GebruikersOpslag.ContextSleutel] is not GebruikerSessie sessie) return Results.Unauthorized();
+    var manifest = Plugin(id);
+    return manifest?.GebruikersInstellingen is { Count: > 0 } schema
+        ? Results.Ok(PluginVoorkeurenVoorClient(manifest, sessie.Gebruiker.Id, users))
+        : Results.NotFound();
+});
 app.MapGet("/api/ik/steam-sleutel", (HttpContext ctx, GebruikersOpslag users, InstellingenOpslag settings) =>
 {
     var key = users.AccountsAan
@@ -926,6 +964,18 @@ app.Map("/api/plugin/{id}/{**pad}", async (string id, string? pad, HttpContext c
 });
 // Plugininstellingen (3.1): formulier volgens het schema in plugin.json; geheimen nooit terug naar de client.
 PluginManifest? Plugin(string id) => PluginCatalogus.Lees(Path.Combine(data, "plugins")).Plugins.FirstOrDefault(p => p.Id == id);
+PluginGebruikersVoorkeuren PluginVoorkeurenVoorClient(PluginManifest p, long gebruikerId, GebruikersOpslag users)
+{
+    var schema = p.GebruikersInstellingen ?? [];
+    var toegestane = schema.Select(i => i.Sleutel).ToHashSet(StringComparer.Ordinal);
+    var waarden = users.LeesPluginVoorkeuren(gebruikerId, p.Id).Where(x => toegestane.Contains(x.Key)
+        && schema.First(i => i.Sleutel == x.Key) is { } instelling
+        && NZBstreamer.Core.Plugins.PluginInstellingen.Fout(instelling, x.Value) is null)
+        .ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
+    foreach (var instelling in schema)
+        if (!waarden.ContainsKey(instelling.Sleutel) && instelling.Standaard is { } standaard) waarden[instelling.Sleutel] = standaard;
+    return new PluginGebruikersVoorkeuren(p.Id, p.Naam, p.GebruikersInstellingen ?? [], waarden);
+}
 app.MapGet("/api/plugins/acties", (PluginBeheer beheer, HttpContext ctx, GebruikersOpslag users) => beheer.Draaiende().SelectMany(x => (x.Manifest.Acties ?? []).Where(a => !users.AccountsAan || a.Rol == "gebruiker" || ((GebruikerSessie?)ctx.Items[GebruikersOpslag.ContextSleutel])?.Gebruiker.Rol == "beheerder").Select(a => new PluginActieClient(x.Manifest.Id, a.Id, a.Label, a.Icoon, a.Bij, a.Categorieen, a.Rol))).ToList());
 app.MapPost("/api/plugins/acties/{plugin}/{actie}", async (string plugin, string actie, ActieVerzoek v, HttpContext ctx, PluginBeheer beheer, GebruikersOpslag users, CancellationToken ct) =>
 {
@@ -1951,6 +2001,9 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(WachtwoordWijziging))]
 [JsonSerializable(typeof(GebruikersVoorkeuren))]
 [JsonSerializable(typeof(GebruikersVoorkeurenWijziging))]
+[JsonSerializable(typeof(PluginGebruikersVoorkeuren))]
+[JsonSerializable(typeof(PluginGebruikersVoorkeuren[]))]
+[JsonSerializable(typeof(PluginGebruikersVoorkeurWijziging))]
 [JsonSerializable(typeof(FilterProfielen))][JsonSerializable(typeof(FilterProfiel))][JsonSerializable(typeof(List<FilterProfiel>))]
 [JsonSerializable(typeof(OnderdeelTelling))][JsonSerializable(typeof(OnderhoudStatus))][JsonSerializable(typeof(OnderhoudWissenVerzoek))][JsonSerializable(typeof(OnderhoudWissenAntwoord))]
 [JsonSerializable(typeof(ApiSleutelAanmaak))]

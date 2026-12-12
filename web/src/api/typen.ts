@@ -30,6 +30,7 @@ export interface StreamMelding { melding: string; wachtwoordNodig?: boolean }
 export type DownloadFase = 'wachten' | 'downloaden' | 'herstellen' | 'uitpakken' | 'klaar' | 'fout'
 export interface DownloadStatus { fase: DownloadFase; procent: number; melding: string | null; wachtwoordNodig: boolean; video: string | null; grootte: number; gedaan?: number; totaal?: number; ontbrekend?: number; snelheid?: number; restSeconden?: number | null }
 export interface PluginManifest { id: string; naam: string; versie: string; programma: string; gebeurtenissen?: string[] | null; omschrijving?: string | null; instellingen?: PluginInstelling[] | null }
+export interface PluginGebruikersVoorkeuren { id: string; naam: string; instellingen: PluginInstelling[]; waarden: Record<string, unknown> }
 // 3.1 Instellingenschema uit plugin.json. GET /api/plugins/{id}/instellingen → PluginWaarden;
 // PUT dezelfde route met { sleutel: waarde } → 204 | 400 { fouten } | 404. Weglaten = houden, null = standaard, geheim "" = wissen.
 export type PluginSoort = "tekst" | "getal" | "aan" | "keuze" | "geheim"

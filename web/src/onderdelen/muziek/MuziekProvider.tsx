@@ -1,10 +1,14 @@
 // Eén muziekspeler onderaan de indeling: de muziek loopt door terwijl je bladert.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
+import { useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Card } from 'react-bootstrap'
 import { bestandAdres } from '@/onderdelen/uitpakken'
 import { leesKoekje, zetKoekje } from '@/helpers/koekje'
 import { MuziekContext, type Spoor } from './context'
+import { haal } from '@/api/client'
+import { useAanmelding } from '@/onderdelen/aanmelding'
+import { usePluginVoorkeuren } from '@/onderdelen/pluginVoorkeuren'
 
 const MuziekProvider = ({ children }: { children: ReactNode }) => {
   const [lijst, setLijst] = useState<Spoor[]>([])
@@ -12,9 +16,16 @@ const MuziekProvider = ({ children }: { children: ReactNode }) => {
   const [fout, setFout] = useState('')
   const [stap, setStap] = useState('')
   const [autoplay, setAutoplay] = useState(() => leesKoekje('nzbstreamer_muziek_autoplay') !== 'uit')
+  const voorkeur = usePluginVoorkeuren('muziek')
+  const aanmelding = useAanmelding().data
+  const cache = useQueryClient()
   const audio = useRef<HTMLAudioElement>(null)
   const huidig = lijst[nu] ?? null
   const { pathname } = useLocation()
+
+  useEffect(() => {
+    if (typeof voorkeur.data?.waarden.autoplay === 'boolean') setAutoplay(voorkeur.data.waarden.autoplay)
+  }, [voorkeur.data?.waarden.autoplay])
 
   // Niet twee geluiden door elkaar: bij de videospeler gaat de muziek op pauze.
   useEffect(() => {
@@ -23,6 +34,14 @@ const MuziekProvider = ({ children }: { children: ReactNode }) => {
 
   const speel = (nieuw: Spoor[], vanaf: number) => { setFout(''); setLijst(nieuw); setNu(vanaf) }
   const ga = (i: number) => { setFout(''); if (i >= 0 && i < lijst.length) setNu(i) }
+  const wisselAutoplay = (aan: boolean) => {
+    setAutoplay(aan)
+    zetKoekje('nzbstreamer_muziek_autoplay', aan ? 'aan' : 'uit')
+    if (aanmelding?.accountsAan && aanmelding.aangemeld)
+      void haal<void>('/api/ik/plugins/muziek/voorkeuren', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ waarden: { autoplay: aan } }) })
+        .then(() => cache.invalidateQueries({ queryKey: ['mijn-pluginvoorkeur', 'muziek'] }))
+        .catch(() => setFout('Autoplayvoorkeur kon niet worden opgeslagen.'))
+  }
 
   // Speelt het niet rechtstreeks (ingepakt), dan eerst uitpakken; anders de reden van de server tonen.
   const mislukt = async (spoor: Spoor) => {
@@ -53,7 +72,7 @@ const MuziekProvider = ({ children }: { children: ReactNode }) => {
                 <span className="text-truncate fw-bold d-none d-md-block" style={{ maxWidth: '16rem' }} title={huidig.titel}>{huidig.titel}</span>
                 <Button size="sm" variant="outline-secondary" aria-label="Vorig nummer" disabled={nu === 0} onClick={() => ga(nu - 1)}>⏮</Button>
                 <audio ref={audio} key={huidig.src} className="flex-grow-1" style={{ minWidth: 0 }} controls autoPlay={autoplay} src={huidig.src} onTimeUpdate={(e) => { if (huidig.voorbeeldSec && e.currentTarget.currentTime >= huidig.voorbeeldSec) { e.currentTarget.pause(); setLijst([]); setNu(0) } }} onEnded={() => { if (autoplay) ga(nu + 1) }} onError={() => void mislukt(huidig)} />
-                <Button size="sm" variant={autoplay ? 'success' : 'outline-secondary'} aria-pressed={autoplay} onClick={() => { const nieuw = !autoplay; setAutoplay(nieuw); zetKoekje('nzbstreamer_muziek_autoplay', nieuw ? 'aan' : 'uit') }}>Autoplay {autoplay ? 'aan' : 'uit'}</Button>
+                <Button size="sm" variant={autoplay ? 'success' : 'outline-secondary'} aria-pressed={autoplay} onClick={() => wisselAutoplay(!autoplay)}>Autoplay {autoplay ? 'aan' : 'uit'}</Button>
                 <Button size="sm" variant="outline-secondary" aria-label="Volgend nummer" disabled={nu >= lijst.length - 1} onClick={() => ga(nu + 1)}>⏭</Button>
                 <Button size="sm" variant="outline-secondary" aria-label="Muziekspeler sluiten" title="Stoppen" onClick={() => { setLijst([]); setNu(0) }}>✕</Button>
               </div>

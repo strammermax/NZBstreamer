@@ -141,7 +141,7 @@ public sealed class PluginInstellingen(string dataMap)
         finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(platte); }
     }
 
-    internal static string? Fout(PluginInstelling i, JsonElement v) => i.Soort switch
+    public static string? Fout(PluginInstelling i, JsonElement v) => i.Soort switch
     {
         "tekst" or "geheim" when v.ValueKind != JsonValueKind.String => "Verwacht tekst.",
         "tekst" or "geheim" when v.GetString()!.Length > 2000 => "Te lang (max. 2000 tekens).",

@@ -13,6 +13,7 @@ export interface OndertitelContext {
 export interface OnlineOndertitelZoekvraag extends OndertitelContext {
   release?: string
   hash?: string
+  talen?: string
 }
 
 export function releaseNaam(nzb: NzbInfo | null) {

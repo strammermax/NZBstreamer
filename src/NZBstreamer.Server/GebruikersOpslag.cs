@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using NZBstreamer.Core.Instellingen;
+using NZBstreamer.Core.Plugins;
 
 namespace NZBstreamer.Server;
 
@@ -19,6 +20,8 @@ public sealed record GebruikerWijziging(string? Naam, string? Wachtwoord, string
 public sealed record WachtwoordWijziging(string Oud, string Nieuw);
 public sealed record GebruikersVoorkeuren(JsonElement Weergave, ReleaseVoorkeur Release);
 public sealed record GebruikersVoorkeurenWijziging(JsonElement Weergave, ReleaseVoorkeur Release);
+public sealed record PluginGebruikersVoorkeuren(string Id, string Naam, IReadOnlyList<PluginInstelling> Instellingen, Dictionary<string, JsonElement> Waarden);
+public sealed record PluginGebruikersVoorkeurWijziging(Dictionary<string, JsonElement> Waarden);
 public sealed record FilterProfiel(string Id,string Naam,int? Categorie=null,string? Sub=null,string? Poster=null,string? Veld=null,string? Jaar=null,string? Sorteer=null,bool? Oplopend=null,double? MinimumCijfer=null);
 public sealed record FilterProfielen(string? ActiefId,IReadOnlyList<FilterProfiel> Profielen);
 public sealed record ApiSleutelAanmaak(string? Naam);
@@ -26,7 +29,8 @@ public sealed record ApiSleutelInfo(string Id, string Naam, DateTimeOffset Aange
 public sealed record ApiSleutelEenmalig(string Id, string Naam, string Sleutel);
 public sealed record GebruikersExport(List<GebruikerExport> Gebruikers);
 public sealed record GebruikerExport(long Id, string Naam, byte[] Zout, byte[] Hash, string Rol, long Aangemaakt,
-    JsonElement Weergave, ReleaseVoorkeur Release, List<string> Bewaard);
+    JsonElement Weergave, ReleaseVoorkeur Release, List<string> Bewaard,
+    Dictionary<string, Dictionary<string, JsonElement>>? PluginVoorkeuren = null);
 public sealed record GebruikerResultaat(Gebruiker? Gebruiker, string? Fout);
 public sealed record AanmeldResultaat(Gebruiker? Gebruiker, string? Token, int? WachttijdSeconden);
 
@@ -90,6 +94,12 @@ public sealed class GebruikersOpslag
                     gebruiker_id INTEGER PRIMARY KEY REFERENCES gebruikers(id) ON DELETE CASCADE,
                     weergave TEXT NOT NULL,
                     release TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS plugin_voorkeuren (
+                    gebruiker_id INTEGER NOT NULL REFERENCES gebruikers(id) ON DELETE CASCADE,
+                    plugin_id TEXT NOT NULL,
+                    waarden TEXT NOT NULL,
+                    PRIMARY KEY (gebruiker_id, plugin_id)
                 );
                 CREATE TABLE IF NOT EXISTS steam_sleutels (
                     gebruiker_id INTEGER PRIMARY KEY REFERENCES gebruikers(id) ON DELETE CASCADE,
@@ -564,6 +574,24 @@ public sealed class GebruikersOpslag
         cmd.Parameters.AddWithValue("$r", JsonSerializer.Serialize(waarden.Release, ServerJson.Default.ReleaseVoorkeur)); cmd.ExecuteNonQuery();
     }
 
+    public Dictionary<string, JsonElement> LeesPluginVoorkeuren(long gebruikerId, string pluginId)
+    {
+        using var c = Open(); using var cmd = c.CreateCommand();
+        cmd.CommandText = "SELECT waarden FROM plugin_voorkeuren WHERE gebruiker_id=$u AND plugin_id=$p";
+        cmd.Parameters.AddWithValue("$u", gebruikerId); cmd.Parameters.AddWithValue("$p", pluginId);
+        return cmd.ExecuteScalar() is string json
+            ? JsonSerializer.Deserialize(json, ServerJson.Default.DictionaryStringJsonElement) ?? []
+            : [];
+    }
+
+    public void BewaarPluginVoorkeuren(long gebruikerId, string pluginId, Dictionary<string, JsonElement> waarden)
+    {
+        using var c = Open(); using var cmd = c.CreateCommand();
+        cmd.CommandText = "INSERT INTO plugin_voorkeuren(gebruiker_id,plugin_id,waarden) VALUES($u,$p,$w) ON CONFLICT(gebruiker_id,plugin_id) DO UPDATE SET waarden=excluded.waarden";
+        cmd.Parameters.AddWithValue("$u", gebruikerId); cmd.Parameters.AddWithValue("$p", pluginId);
+        cmd.Parameters.AddWithValue("$w", JsonSerializer.Serialize(waarden, ServerJson.Default.DictionaryStringJsonElement)); cmd.ExecuteNonQuery();
+    }
+
     public string? LeesSteamSleutel(long gebruikerId)
     {
         using var c = Open(); using var cmd = c.CreateCommand();
@@ -668,7 +696,14 @@ public sealed class GebruikersOpslag
             }
             pr.Close();
             var ids = BewaardeIds(u.Id);
-            gebruikers.Add(new(u.Id, u.Naam, u.Zout, u.Hash, u.Rol, u.Aangemaakt, weergave, release, ids));
+            var pluginVoorkeuren = new Dictionary<string, Dictionary<string, JsonElement>>(StringComparer.Ordinal);
+            using (var pv = c.CreateCommand())
+            {
+                pv.CommandText = "SELECT plugin_id, waarden FROM plugin_voorkeuren WHERE gebruiker_id=$u"; pv.Parameters.AddWithValue("$u", u.Id);
+                using var rpv = pv.ExecuteReader();
+                while (rpv.Read()) pluginVoorkeuren[rpv.GetString(0)] = JsonSerializer.Deserialize(rpv.GetString(1), ServerJson.Default.DictionaryStringJsonElement) ?? [];
+            }
+            gebruikers.Add(new(u.Id, u.Naam, u.Zout, u.Hash, u.Rol, u.Aangemaakt, weergave, release, ids, pluginVoorkeuren));
         }
         return JsonSerializer.SerializeToUtf8Bytes(new GebruikersExport(gebruikers), ServerJson.Default.GebruikersExport);
     }
@@ -688,6 +723,13 @@ public sealed class GebruikersOpslag
             pref.CommandText = "INSERT INTO voorkeuren (gebruiker_id,weergave,release) VALUES ($u,$w,$r)";
             pref.Parameters.AddWithValue("$u", g.Id); pref.Parameters.AddWithValue("$w", g.Weergave.ValueKind == JsonValueKind.Undefined ? "{}" : g.Weergave.GetRawText());
             pref.Parameters.AddWithValue("$r", JsonSerializer.Serialize(g.Release, ServerJson.Default.ReleaseVoorkeur)); pref.ExecuteNonQuery();
+            foreach (var (pluginId, waarden) in g.PluginVoorkeuren ?? [])
+            {
+                using var pv = c.CreateCommand(); pv.Transaction = tx;
+                pv.CommandText = "INSERT INTO plugin_voorkeuren(gebruiker_id,plugin_id,waarden) VALUES($u,$p,$w)";
+                pv.Parameters.AddWithValue("$u", g.Id); pv.Parameters.AddWithValue("$p", pluginId);
+                pv.Parameters.AddWithValue("$w", JsonSerializer.Serialize(waarden, ServerJson.Default.DictionaryStringJsonElement)); pv.ExecuteNonQuery();
+            }
             BewaarIds(c, tx, g.Id, g.Bewaard ?? []);
         }
         tx.Commit(); ZetAccountsAan(true); VerwijderInstelcode();
@@ -702,6 +744,7 @@ public sealed class GebruikersOpslag
         var lijst = export.Gebruikers;
         if (lijst.Count == 0 || !lijst.Any(g => g.Rol == "beheerder")
             || lijst.Any(g => g is null || g.Id <= 0 || !NaamGeldig(g.Naam) || g.Rol is not ("beheerder" or "gebruiker") || g.Zout is not { Length: 16 } || g.Hash is not { Length: HashLengte } || g.Bewaard is null || g.Release is null)
+            || lijst.Any(g => (g.PluginVoorkeuren?.Count ?? 0) > 100 || (g.PluginVoorkeuren ?? []).Any(p => !PluginPakket.GeldigId(p.Key) || p.Value.Count > 100 || p.Value.Any(v => v.Value.GetRawText().Length > 20_000)))
             || lijst.Select(g => g.Naam.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != lijst.Count
             || lijst.Select(g => g.Id).Distinct().Count() != lijst.Count)
             throw new InvalidDataException("De accountgegevens in de export zijn ongeldig.");

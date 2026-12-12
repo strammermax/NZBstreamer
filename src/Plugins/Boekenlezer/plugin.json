@@ -9,6 +9,8 @@
     { "methode": "GET", "pad": "/boek/{id}/{nr}/pagina/{pagina}" }
   ],
   "instellingen": [
-    { "sleutel": "lezenAan", "soort": "aan", "label": "Knop Lezen tonen", "standaard": true }
+  ],
+  "gebruikersInstellingen": [
+    { "sleutel": "lezenAan", "soort": "aan", "label": "Lezen-knop tonen", "standaard": true }
   ]
 }

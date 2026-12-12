@@ -263,7 +263,7 @@ export const api = {
   downloadStreamUrl: (id: string) => `/api/download/${encodeURIComponent(id)}/stream`,
   ondertitels: (id: string) => haal<Ondertitel[]>(`/api/stream/${encodeURIComponent(id)}/ondertitels`),
   ondertitelUrl: (_id: string, ondertitel: Ondertitel) => ondertitel.url,
-  onlineOndertitels: (vraag: { titel?: string; jaar?: number; seizoen?: number; aflevering?: number; tmdb?: number; imdb?: string; tvdb?: number; release?: string; hash?: string }) => {
+  onlineOndertitels: (vraag: { titel?: string; jaar?: number; seizoen?: number; aflevering?: number; tmdb?: number; imdb?: string; tvdb?: number; release?: string; hash?: string; talen?: string }) => {
     const params = new URLSearchParams()
     for (const [sleutel, waarde] of Object.entries(vraag)) if (waarde !== undefined && waarde !== '') params.set(sleutel, String(waarde))
     return haal<GevondenOndertitel[]>(`/api/plugin/ondertitels/zoek${params.size ? `?${params}` : ''}`)
