@@ -35,7 +35,7 @@ Bron: `bevindingen.docx`. De opdrachten zijn geordend van noodzakelijk naar bewu
 - Toon bij series het aantal unieke series naast het totaal aantal spots en voeg een filter “Toon alleen series” toe.
 - Groepeer muziekreleases van hetzelfde album over audioformaten heen; onderzoek albumherkenning met tags en fuzzy matching.
 
-**Uitgevoerd:** nog niets. **Open:** queryoptimalisatie, telling/filter en albumgroepering.
+**Uitgevoerd:** het Alles-overzicht vroeg al standaard de eerste 50 resultaten via `SpotZoekVraag` op; de index gebruikt datum- en categorie-indexen om resultaten te pagineren. De server toont bij Series nu het aantal unieke groepen naast het aantal zichtbare spots. In Alles is de URL-filter “Toon alleen series” toegevoegd. **Open:** albumgroepering over audioformaten. De bestaande TagLib-tags worden pas tijdens het openen van een muziekrelease gelezen; voor groepering tijdens het spotzoeken is nog een betrouwbare albumbron/herkenning nodig. De telling en filter zijn nog niet met productiedata geverifieerd.
 
 ### 4. Muziek afspelen en audio converteren (WP 4)
 - Vervang de preview van 30 seconden door volledig afspelen.

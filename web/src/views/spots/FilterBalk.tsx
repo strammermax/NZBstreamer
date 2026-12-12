@@ -18,9 +18,10 @@ type Props = {
   indeling: 'lijst' | 'kaarten'
   zetIndeling: (indeling: 'lijst' | 'kaarten') => void
   favorieteSpotters: boolean
+  alleenSeries: boolean
 }
 
-const FilterBalk = ({ subfilters, gegroepeerd, zetGegroepeerd, indeling, zetIndeling, favorieteSpotters }: Props) => {
+const FilterBalk = ({ subfilters, gegroepeerd, zetGegroepeerd, indeling, zetIndeling, favorieteSpotters, alleenSeries }: Props) => {
   const [adres, zetAdres] = useSearchParams()
   const jaarInAdres = adres.get('jaar') ?? ''
 
@@ -76,6 +77,7 @@ const FilterBalk = ({ subfilters, gegroepeerd, zetGegroepeerd, indeling, zetInde
         </Form.Select>
         <Button size="sm" variant={bewaard ? 'warning' : 'outline-secondary'} aria-pressed={bewaard} onClick={() => zet('bewaard', bewaard ? '' : 'true')}>★ Bewaard</Button>
         <Button size="sm" variant={favorieteSpotters ? 'warning' : 'outline-secondary'} aria-pressed={favorieteSpotters} onClick={() => zet('favorieteSpotters', favorieteSpotters ? '' : 'true')}>★ Spotters</Button>
+        {!adres.get('categorie') && <Form.Check type="switch" id="filter-alleen-series" className="mb-0" label="Toon alleen series" checked={alleenSeries} onChange={(e) => zet('alleenSeries', e.target.checked ? 'true' : '')} />}
         <Form.Check type="switch" id="filter-versies" className="mb-0" label="Samenvoegen" title="Versies van dezelfde titel samenvoegen" checked={gegroepeerd} onChange={(e) => zetGegroepeerd(e.target.checked)} />
         {/* het pictogram toont waar je naartoe wisselt */}
         <Button size="sm" variant="outline-primary" className="ms-auto" title={indeling === 'lijst' ? 'Toon als kaarten' : 'Toon als lijst'} aria-label={indeling === 'lijst' ? 'Toon als kaarten' : 'Toon als lijst'} onClick={() => zetIndeling(indeling === 'lijst' ? 'kaarten' : 'lijst')}>

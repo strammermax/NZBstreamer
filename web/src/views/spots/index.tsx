@@ -49,6 +49,7 @@ const SpotsPagina = () => {
   const [spots, setSpots] = useState<Spot[]>([])
   const [info, setInfo] = useState<Record<string, FilmInfo | null>>({})
   const [totaal, setTotaal] = useState(0)
+  const [serieAantallen, setSerieAantallen] = useState<{ uniek: number; totaal: number } | null>(null)
   const [pagina, setPagina] = useState(1)
   const [bezig, setBezig] = useState(true)
   const [fout, setFout] = useState('')
@@ -92,6 +93,13 @@ const SpotsPagina = () => {
   }, [])
 
   useEffect(() => {
+    if (adres.get('categorie') !== 'series') return
+    const afbreken = new AbortController()
+    void json<{ uniek: number; totaal: number }>('/api/spots/series-aantallen', { signal: afbreken.signal }).then(setSerieAantallen).catch(() => {})
+    return () => afbreken.abort()
+  }, [adres.get('categorie')])
+
+  useEffect(() => {
     // Andere categorie of zoekterm: opnieuw bij pagina 1 beginnen.
     if (vorigeSleutel.current !== sleutel) {
       vorigeSleutel.current = sleutel
@@ -105,7 +113,7 @@ const SpotsPagina = () => {
     if (gekozen) vraag.set('categorie', String(gekozen.categorie))
     const codes = new Map<string, string[]>()
     for (const f of actief) if (f.code) codes.set(f.group!, [...(codes.get(f.group!) ?? []), f.code])
-    const sub = [...(gekozen?.sub ? [gekozen.sub] : []), ...[...codes.values()].map((c) => c.join('|'))]
+    const sub = [...(gekozen?.sub ? [gekozen.sub] : []), ...(!gekozen && adres.get('alleenSeries') === 'true' ? ['z1'] : []), ...[...codes.values()].map((c) => c.join('|'))]
     if (sub.length) vraag.set('sub', sub.join(','))
     if (q) vraag.set('q', q)
     for (const naam of ['veld', 'jaar', 'bewaard', 'poster', 'minimumCijfer', 'beginletter']) {
@@ -174,6 +182,7 @@ const SpotsPagina = () => {
       <div className="d-flex align-items-baseline gap-3 mb-3">
         <h1 className="subheader-title mb-0">{gekozen?.naam ?? 'Alle spots'}</h1>
         {!bezig && <span className="text-muted">{opPagina.length > 0 ? `${zichtbaar.length.toLocaleString('nl-NL')} van ${spots.length.toLocaleString('nl-NL')} geladen spots` : `${totaal.toLocaleString('nl-NL')} spots`}</span>}
+        {gekozen?.naam === 'Series' && serieAantallen && <span className="text-muted">{serieAantallen.uniek.toLocaleString('nl-NL')} unieke series · {serieAantallen.totaal.toLocaleString('nl-NL')} spots</span>}
         {q && (
           <Badge bg="primary">
             Zoeken: {q} <Link className="text-white ms-1" to={gekozen ? `/?categorie=${adres.get('categorie')}` : '/'} aria-label="Zoekterm wissen">✕</Link>
@@ -184,6 +193,7 @@ const SpotsPagina = () => {
       <FilterBalk
         subfilters={subfilters}
         favorieteSpotters={adres.get('favorieteSpotters') === 'true'}
+        alleenSeries={adres.get('alleenSeries') === 'true'}
         indeling={weergave.indeling}
         zetIndeling={(indeling) => {
           const nieuw = { ...weergave, indeling }

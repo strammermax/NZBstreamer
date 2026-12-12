@@ -19,6 +19,7 @@ public sealed record SpotterAantal(string Poster, int Aantal);
 public sealed record SpotAantallen(int Beeld, int Series, int Boeken, int Erotiek, int Muziek, int Spellen, int Applicaties, IReadOnlyList<SpotterAantal> Spotters);
 
 public sealed record SpotLijst(int Totaal, IReadOnlyList<SpotRij> Spots);
+public sealed record SerieAantallen(int Uniek, int Totaal);
 
 /// <summary>Geblokkeerde spotter (op spotter-id: de naam kan iedereen gebruiken, de sleutel niet).</summary>
 public sealed record Blokkade(string SpotterId, string? Poster, string? Reden, DateTimeOffset Sinds);
@@ -557,6 +558,22 @@ public sealed class SpotIndex : IDisposable
         using var cmd = c.CreateCommand();
         cmd.CommandText = "SELECT COUNT(*) FROM spots";
         return Convert.ToInt32(cmd.ExecuteScalar());
+    }
+
+    /// <summary>Totaal aantal zichtbare spots en unieke groepen in de subcategorie series.</summary>
+    public SerieAantallen SerieAantallen()
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            SELECT COUNT(DISTINCT COALESCE(groep, messageid)), COUNT(*) FROM spots
+            WHERE categorie = 0 AND subcats LIKE '%|z1|%'
+              AND (spotterid IS NULL OR spotterid NOT IN (SELECT spotterid FROM geblokkeerd UNION ALL SELECT spotterid FROM zwartelijst))
+              AND messageid NOT IN (SELECT messageid FROM verborgen);
+            """;
+        using var r = cmd.ExecuteReader();
+        r.Read();
+        return new SerieAantallen(r.GetInt32(0), r.GetInt32(1));
     }
 
     /// <summary>Tellingen voor het menu en de bovenbalk; geblokkeerde en verborgen spots tellen niet mee.</summary>
