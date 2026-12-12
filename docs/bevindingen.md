@@ -47,7 +47,7 @@ Bron: `bevindingen.docx`. De opdrachten zijn geordend van noodzakelijk naar bewu
 - Toon bij aanklikken een pop-up met uitgebreidere statistieken.
 - Voeg het totale upload- en downloadverbruik toe aan de serverstatuspagina.
 
-**Uitgevoerd:** gedeeltelijk in bestaande code. **Open:** inventariseren en afronden wat ontbreekt.
+**Uitgevoerd:** de serverstatus had al live snelheid en totalen. De bovenbalk toont nu actuele download- en uploadsnelheid; aanklikken opent een grafiek met de pieksnelheid sinds het laden en de totalen van vandaag. **Open:** NZBstreamer heeft geen ingestelde snelheidslimiet; als “maximale snelheid” een configureerbare limiet betekent, vraagt dat een aparte instelling en snelheidsbegrenzer.
 
 ![Voorbeeld van snelheid en dataverkeer in de bovenbalk](bevindingen-afbeeldingen/afbeelding-1.png)
 
