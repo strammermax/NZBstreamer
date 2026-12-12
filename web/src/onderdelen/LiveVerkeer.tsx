@@ -67,7 +67,6 @@ export default function LiveVerkeer({ compact = false }: { compact?: boolean }) 
   if (!magBekijken) return null
   const punten = data?.punten ?? []
   const actueel = punten.at(-1)
-  if (compact && (isError || !actueel)) return null
   const piekDownload = Math.max(0, ...punten.map(p => p.download))
   const piekUpload = Math.max(0, ...punten.map(p => p.upload))
   const series = [
@@ -75,7 +74,9 @@ export default function LiveVerkeer({ compact = false }: { compact?: boolean }) 
     { name: 'Upload', data: punten.map(p => [p.tijd, p.upload]) },
   ]
 
-  if (compact) return <OverlayTrigger trigger="click" placement="bottom" rootClose overlay={
+  if (compact) {
+    if (isError || !actueel) return null
+    return <OverlayTrigger trigger="click" placement="bottom" rootClose overlay={
     <Popover id="live-verkeer-popover" style={{ width: 'min(28rem, calc(100vw - 1rem))', maxWidth: 'calc(100vw - 1rem)' }}>
       <Popover.Header as="h3">Verbruik vandaag</Popover.Header>
       <Popover.Body>
@@ -87,6 +88,7 @@ export default function LiveVerkeer({ compact = false }: { compact?: boolean }) 
   }>
     <Button size="sm" variant="outline-secondary" className="text-nowrap">↓ {mb(actueel.download)} · ↑ {mb(actueel.upload)} <span aria-hidden="true">▾</span></Button>
   </OverlayTrigger>
+  }
 
   return <section aria-label="Live download- en uploadsnelheid">
     {actueel && !isError && <div className={compact ? 'small text-nowrap' : 'd-flex flex-wrap gap-3 mb-2'}>
