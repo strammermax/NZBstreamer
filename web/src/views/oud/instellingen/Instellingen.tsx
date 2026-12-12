@@ -113,6 +113,7 @@ export function Instellingen() {
     },
   })
   const tab = useSyncExternalStore(abonneer, gekozenTab)
+  const gezondheid = useQuery({ queryKey: ['gezondheid'], queryFn: api.gezondheid, staleTime: 5 * 60_000, retry: false })
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => verbindingenApi.lees(signal),
@@ -160,6 +161,7 @@ export function Instellingen() {
       <div className={`alert alert-success border-0 border-start border-4 border-success bg-success bg-opacity-10 text-body ${styles.intro}`}>
         <p className="mb-1">{INTRO[tab][0]}</p>
         <p className="mb-0"><strong>Waarom:</strong> {INTRO[tab][1]}</p>
+        {gezondheid.data?.versie && <p className="small text-muted mt-2 mb-0">Serverversie: {gezondheid.data.versie}</p>}
         {(aanmelding.data?.rol === 'beheerder' || aanmelding.data?.accountsAan === false) && <div className="mt-3"><button className="btn btn-sm btn-outline-primary" type="button" disabled={wizardStart.isPending} onClick={() => wizardStart.mutate()}>{wizardStart.isPending ? 'Wizard starten…' : 'Wizard opnieuw starten'}</button>{wizardStart.error && <p className="small text-danger mt-2 mb-0" role="alert">{wizardStart.error instanceof Error ? wizardStart.error.message : 'Wizard starten is mislukt.'}</p>}</div>}
       </div>
       {tab === 'verbindingen' && <section id="verbindingen-paneel" aria-label={naam('verbindingen')} className={styles.paneel}>
