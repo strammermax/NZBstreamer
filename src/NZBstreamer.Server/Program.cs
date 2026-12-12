@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Diagnostics;
 using System.Net;
 using NZBstreamer.Core.Downloaden;
 using NZBstreamer.Core.Instellingen;
@@ -234,6 +235,26 @@ app.UseSwaggerUI(o =>
     o.IndexStream = () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""
         <!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NZBstreamer API</title><link rel="stylesheet" href="./swagger-ui.css"></head><body><div id="swagger-ui"></div><script src="./swagger-ui-bundle.js"></script><script src="./swagger-ui-standalone-preset.js"></script><script>window.onload=()=>{window.ui=SwaggerUIBundle({url:"/api/openapi.json",dom_id:"#swagger-ui",deepLinking:true,presets:[SwaggerUIBundle.presets.apis,SwaggerUIStandalonePreset],plugins:[SwaggerUIBundle.plugins.DownloadUrl],layout:"StandaloneLayout",validatorUrl:null})}</script></body></html>
         """));
+});
+
+// Leg trage API-aanroepen vast zonder querystrings of streamverkeer in het logboek op te nemen.
+app.Use(async (ctx, next) =>
+{
+    var pad = ctx.Request.Path.Value ?? "";
+    if (!pad.StartsWith("/api/", StringComparison.Ordinal) || pad.StartsWith("/api/stream/", StringComparison.Ordinal))
+    { await next(); return; }
+    var klok = Stopwatch.StartNew();
+    try { await next(); }
+    finally
+    {
+        klok.Stop();
+        if (klok.Elapsed >= TimeSpan.FromSeconds(1))
+        {
+            var route = (ctx.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "onbekende route";
+            ctx.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Performance")
+                .LogWarning("Trage API-aanroep: {Methode} {Route} gaf HTTP {Status} in {DuurMs} ms", ctx.Request.Method, route, ctx.Response.StatusCode, klok.ElapsedMilliseconds);
+        }
+    }
 });
 
 app.Use(async (ctx, next) =>
