@@ -103,9 +103,9 @@ public sealed class SpotIndex : IDisposable
             var rijen = new List<(long Id, string? Groep)>();
             using (var sel = c.CreateCommand())
             {
-                sel.CommandText = "SELECT id, titel, categorie FROM spots WHERE groep IS NULL AND categorie IN (0,1) LIMIT 5000";
+                sel.CommandText = "SELECT id, messageid, titel, categorie FROM spots WHERE groep IS NULL AND categorie IN (0,1) LIMIT 5000";
                 using var r = sel.ExecuteReader();
-                while (r.Read()) rijen.Add((r.GetInt64(0), Groepsleutel(r.GetInt32(2), r.GetString(1))));
+                while (r.Read()) rijen.Add((r.GetInt64(0), Groepsleutel(r.GetInt32(3), r.GetString(2)) ?? "spot|" + r.GetString(1)));
             }
             if (rijen.Count == 0) return;
             using var t = c.BeginTransaction();
