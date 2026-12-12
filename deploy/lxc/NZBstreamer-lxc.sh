@@ -193,15 +193,24 @@ tar -xzf "$serverpakket" -C "$work/server"
 if [ -f "$work/server/nzbstreamer" ]; then chmod +x "$work/server/nzbstreamer"; fi
 
 if [ "$onderdeel" != client ]; then
-  [ -f "$work/server/deploy/lxc/install.sh" ] || { echo "Release mist deploy/lxc/install.sh." >&2; exit 1; }
-  bash "$work/server/deploy/lxc/install.sh" "$work/server" "$serverplugins" "$serverpoort" 0.0.0.0 </dev/null || exit 1
+  installer="$work/server/deploy/lxc/install.sh"
+  [ -f "$installer" ] || { echo "Release mist deploy/lxc/install.sh." >&2; exit 1; }
+  if [ "${release_info[0]}" = pc-v2026.12.09.5 ]; then
+    # Deze release bevat de .NET-bestanden, maar het verpakte installatiescript kopieert ze niet.
+    curl -fsSL --retry 3 'https://raw.githubusercontent.com/strammermax/NZBstreamer/8bcc67de44216b2cb205ec5809d033e063f6e964/deploy/lxc/install.sh' \
+      -o "$installer" || exit 1
+  fi
+  bash "$installer" "$work/server" "$serverplugins" "$serverpoort" 0.0.0.0 </dev/null || exit 1
   install -d -o nzbstreamer -g nzbstreamer /var/lib/nzbstreamer/download
 fi
 
 if [ "$onderdeel" != server ]; then
   [ -f "$work/server/wwwroot/index.html" ] || { echo "Release mist de webclient in wwwroot." >&2; exit 1; }
   [ -f "$work/server/deploy/lxc/install-client.sh" ] || { echo "Release mist deploy/lxc/install-client.sh." >&2; exit 1; }
-  bash "$work/server/deploy/lxc/install-client.sh" "$work/server/wwwroot" "$clientpoort" "$serveradres"
+  bash "$work/server/deploy/lxc/install-client.sh" "$work/server/wwwroot" "$clientpoort" "$serveradres" || exit 1
+  if [ "$onderdeel" = beide ]; then
+    curl -fsS --max-time 5 "http://127.0.0.1:$clientpoort/api/health" >/dev/null || exit 1
+  fi
 fi
 
 ip="$(hostname -I | awk '{print $1}')"
