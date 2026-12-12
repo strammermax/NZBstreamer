@@ -205,7 +205,6 @@ var_os="debian"
 var_version="13"
 var_arm64="yes"
 var_unprivileged="1"
-mode="${mode:-advanced}"
 
 header_info "$APP"
 variables
