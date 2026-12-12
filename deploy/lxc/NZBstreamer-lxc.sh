@@ -221,7 +221,7 @@ if [ "$onderdeel" != client ]; then
   [ -f "$installer" ] || { echo "Release mist deploy/lxc/install.sh." >&2; exit 1; }
   if [ "${release_info[0]}" = pc-v2026.12.09.5 ]; then
     # Deze release bevat de .NET-bestanden, maar het verpakte installatiescript kopieert ze niet.
-    curl -fsSL --retry 3 'https://raw.githubusercontent.com/strammermax/NZBstreamer/8bcc67de44216b2cb205ec5809d033e063f6e964/deploy/lxc/install.sh' \
+    curl -fsSL --retry 3 'https://raw.githubusercontent.com/strammermax/NZBstreamer/1360301dbcf03a3da6ce7b75f4a05486a631567a/deploy/lxc/install.sh' \
       -o "$installer" || exit 1
   fi
   bash "$installer" "$work/server" "$serverplugins" "$serverpoort" 0.0.0.0 </dev/null || exit 1
