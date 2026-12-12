@@ -140,9 +140,9 @@ if [ "$onderdeel" != client ] && [ "$vensters" -eq 1 ]; then
       gpu_model="$(nvidia-smi --id="${apparaat#/dev/nvidia}" --query-gpu=name --format=csv,noheader 2>/dev/null)"
       [ -z "$gpu_model" ] || gpu_naam="$gpu_model"
     fi
-    gpu_vraag="$(printf 'Gevonden GPU: %s\n\nMag NZBstreamer de GPU gebruiken? Andere apps kunnen de GPU blijven gebruiken. Bij gelijktijdig gebruik delen ze de capaciteit.' "$gpu_naam")"
+    gpu_vraag="$(printf 'Gevonden GPU: %s\n\nMag NZBstreamer de GPU gebruiken?\n\nDe LXC krijgt gedeelde toegang. De Proxmox-host en andere containers kunnen de GPU blijven gebruiken. Bij gelijktijdig gebruik delen ze de capaciteit.' "$gpu_naam")"
     if whiptail --title "NZBstreamer LXC" --yes-button "Ja" --no-button "Nee" \
-      --yesno "$gpu_vraag" 14 72; then
+      --yesno "$gpu_vraag" 16 72; then
       gpu_doorgeven=yes
     else
       [ "$?" -eq 1 ] || exit 1
