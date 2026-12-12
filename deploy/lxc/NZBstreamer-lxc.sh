@@ -206,6 +206,11 @@ var_version="13"
 var_arm64="yes"
 var_unprivileged="1"
 
+# De wizard roept deze functie ook aan bij het wisselen van scherm.
+header_info() {
+  printf '\n%s\n\n' "$APP"
+}
+
 header_info "$APP"
 variables
 color
