@@ -52,11 +52,12 @@ const TIPS: Record<string, string> = {
   'instellingen-import-wachtwoord': 'Het wachtwoord dat je bij het exporteren koos.',
 }
 
-export default function Tip({ bij }: { bij: string }) {
-  if (!TIPS[bij]) return null
+export default function Tip({ bij, uitleg }: { bij?: string; uitleg?: string }) {
+  const tekst = uitleg || (bij ? TIPS[bij] : undefined)
+  if (!tekst) return null
   return (
-    <OverlayTrigger placement="top" overlay={<Tooltip>{TIPS[bij]}</Tooltip>}>
-      <span className="ms-1 align-middle text-primary" style={{ cursor: 'help' }} tabIndex={0} role="img" aria-label={TIPS[bij]} onClick={(e) => e.preventDefault()}>
+    <OverlayTrigger placement="top" overlay={<Tooltip>{tekst}</Tooltip>}>
+      <span className="ms-1 align-middle text-primary" style={{ cursor: 'help' }} tabIndex={0} role="img" aria-label={tekst} onClick={(e) => e.preventDefault()}>
         <svg className="sa-icon d-inline-block m-0" style={{ width: '1rem', height: '1rem', stroke: 'currentColor' }} aria-hidden="true"><use href="/icons/sprite.svg#help-circle"></use></svg>
       </span>
     </OverlayTrigger>

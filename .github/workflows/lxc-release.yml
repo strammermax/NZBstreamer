@@ -1,0 +1,57 @@
+name: LXC-testrelease
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/lxc-release.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: dotnet test -c Release
+      - name: Webclient bouwen
+        working-directory: web
+        run: |
+          npm ci
+          npm test --if-present
+          npm run build
+      - name: Linux-pakketten bouwen
+        run: |
+          versie="$(date -u +%Y.%m.%d).$GITHUB_RUN_NUMBER"
+          echo "VERSIE=$versie" >> "$GITHUB_ENV"
+          mkdir -p release
+          pwsh ./plugins.ps1 -Uit "$PWD/release-plugins"
+          for rid in linux-x64 linux-arm64; do
+            uitvoer="$PWD/pakket-$rid"
+            dotnet publish src/NZBstreamer.Server -c Release -r "$rid" --self-contained true \
+              -p:PublishAot=false "-p:Version=$versie" -o "$uitvoer"
+            mkdir -p "$uitvoer/wwwroot" "$uitvoer/deploy/lxc"
+            cp -a web/dist/. "$uitvoer/wwwroot/"
+            cp -a release-plugins "$uitvoer/plugins"
+            cp deploy/lxc/{install.sh,install-client.sh,nzbstreamer.service,nzbstreamer-update.sh} "$uitvoer/deploy/lxc/"
+            tar -czf "release/nzbstreamer-$versie-$rid.tar.gz" -C "$uitvoer" .
+          done
+          cp deploy/lxc/NZBstreamer-lxc.sh release/
+          cp release-plugins/{plugins-catalogus.json,plugin-*.zip} release/
+          (cd release && sha256sum -- * > SHA256SUMS)
+      - name: Publiceren
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "lxc-v$VERSIE" release/* --target "$GITHUB_SHA" \
+            --title "NZBstreamer LXC $VERSIE" --generate-notes --prerelease

@@ -115,6 +115,10 @@ jobs:
           Copy-Item deploy/lxc/nzbstreamer.service out/deploy/lxc/nzbstreamer.service
           Copy-Item deploy/lxc/nzbstreamer-update.sh out/deploy/lxc/nzbstreamer-update.sh
           Copy-Item deploy/windows/LEESMIJ.txt out/LEESMIJ.txt
+      - name: Los Proxmox-LXC-installatiescript
+        if: matrix.rid == 'linux-x64'
+        shell: pwsh
+        run: Copy-Item deploy/lxc/NZBstreamer-lxc.sh out/NZBstreamer-lxc.sh
       - name: Trayprogramma voor de Windows-zip
         if: matrix.rid == 'win-x64'
         run: dotnet publish src/NZBstreamer.Desktop -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o desktop-out
@@ -183,8 +187,9 @@ jobs:
         run: |
           shopt -s globstar
           mv **/plugin-*.zip . 2>/dev/null || true
-          sha256sum nzbstreamer-*.* NZBstreamer-*.exe NZBstreamer-webclient-linux.tar.gz plugin-*.zip > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" nzbstreamer-*.* NZBstreamer-webclient-linux.tar.gz plugin-*.zip plugins-catalogus.json SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+          tar -xOzf "nzbstreamer-${GITHUB_REF_NAME}-linux-x64.tar.gz" ./NZBstreamer-lxc.sh > NZBstreamer-lxc.sh
+          sha256sum nzbstreamer-*.* NZBstreamer-*.exe NZBstreamer-lxc.sh NZBstreamer-webclient-linux.tar.gz plugin-*.zip > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" nzbstreamer-*.* NZBstreamer-lxc.sh NZBstreamer-webclient-linux.tar.gz plugin-*.zip plugins-catalogus.json SHA256SUMS --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
 
   docker:
     if: startsWith(github.ref, 'refs/tags/v')

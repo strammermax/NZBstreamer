@@ -261,7 +261,13 @@ app.Use(async (ctx, next) =>
     else if (parts.Length >= 4 && parts[0] == "api" && parts[1] == "download" && (parts[3] is "stream" or "zip" || parts[3] == "bestanden" && parts.Length == 5)) { soort = "download"; id = parts[2]; }
     else if (parts.Length == 4 && parts[0] == "api" && parts[1] == "nzb" && parts[3] == "bestand") { soort = "nzb"; id = parts[2]; }
     if (soort is null || id is null) { await next(); return; }
-    var body = ctx.Response.Body; var teller = new TelResponseStream(body); ctx.Response.Body = teller;
+    var verbruik = ctx.RequestServices.GetRequiredService<VerbruikOpslag>();
+    var body = ctx.Response.Body;
+    var teller = new TelResponseStream(body, aantal =>
+    {
+        if (ctx.Response.StatusCode is >= 200 and < 300) verbruik.BytesVerzonden(aantal);
+    });
+    ctx.Response.Body = teller;
     var begin = DateTimeOffset.Now.ToUnixTimeMilliseconds();
     using var flushStop = new CancellationTokenSource();
     var flush = Task.Run(async () =>
@@ -281,7 +287,7 @@ app.Use(async (ctx, next) =>
                 var title = spot is null ? "" : index.TitelVan(spot)?.Titel ?? "";
                 var user = (ctx.Items[GebruikersOpslag.ContextSleutel] as GebruikerSessie)?.Gebruiker.Naam ?? "";
                 var nu = DateTimeOffset.Now.ToUnixTimeMilliseconds();
-                ctx.RequestServices.GetRequiredService<VerbruikOpslag>().VoegToe(soort,id,title,user,delta,begin,nu);
+                verbruik.VoegToe(soort,id,title,user,delta,begin,nu);
             }
             catch (Exception) { }
         }
@@ -296,6 +302,11 @@ app.Use(async (ctx, next) =>
 });
 
 app.MapGet("/api/verbruik/totalen", (string? per, VerbruikOpslag v) => Results.Ok(v.Totalen(per is "week" or "maand" ? per : "dag")));
+app.MapGet("/api/verbruik/live", (HttpContext ctx, VerbruikOpslag v) =>
+{
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Json(v.LeesLive(), ServerJson.Default.LiveVerbruik);
+});
 app.MapGet("/api/verbruik", (int? pagina, int? perPagina, VerbruikOpslag v) => Results.Ok(v.Pagina(Math.Clamp(pagina ?? 1,1,100000),Math.Clamp(perPagina ?? 50,1,200))));
 app.MapGet("/api/logboek", (string? niveau,string? zoek,int? aantal,int? minuten,VerbruikOpslag v) => Results.Ok(v.Logs(niveau,zoek,Math.Clamp(aantal ?? 200,1,1000),minuten)));
 app.MapGet("/api/logboek/bestand", (string? niveau,string? zoek,int? aantal,int? minuten,VerbruikOpslag v) => Results.Text(string.Join(Environment.NewLine,v.Logs(niveau,zoek,Math.Clamp(aantal ?? 1000,1,1000),minuten).Select(x=>$"{DateTimeOffset.FromUnixTimeMilliseconds(x.Tijd):O} [{x.Niveau}] {x.Bron}: {x.Tekst}")),"text/plain; charset=utf-8"));
@@ -1773,7 +1784,7 @@ public sealed record OnderhoudStatus(OnderdeelTelling Spots,NZBstreamer.Core.Spo
 public sealed record OnderhoudWissenVerzoek(IReadOnlyList<string> Onderdelen,string? Bevestiging);
 public sealed record OnderhoudWissenAntwoord(IReadOnlyList<string> Gewist,string? Waarschuwing);
 
-internal sealed class TelResponseStream(Stream inner) : Stream
+internal sealed class TelResponseStream(Stream inner, Action<int>? telLive = null) : Stream
 {
     private long bytes;
     public long Bytes => Interlocked.Read(ref bytes);
@@ -1781,10 +1792,11 @@ internal sealed class TelResponseStream(Stream inner) : Stream
     public override bool CanRead => inner.CanRead; public override bool CanSeek => inner.CanSeek; public override bool CanWrite => inner.CanWrite;
     public override long Length => inner.Length; public override long Position { get => inner.Position; set => inner.Position=value; }
     public override void Flush()=>inner.Flush(); public override Task FlushAsync(CancellationToken ct)=>inner.FlushAsync(ct);
-    public override void Write(byte[] b,int o,int c){inner.Write(b,o,c);Interlocked.Add(ref bytes,c);}
-    public override void Write(ReadOnlySpan<byte> b){inner.Write(b);Interlocked.Add(ref bytes,b.Length);}
-    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> b,CancellationToken ct=default){await inner.WriteAsync(b,ct);Interlocked.Add(ref bytes,b.Length);}
-    public override async Task WriteAsync(byte[] b,int o,int c,CancellationToken ct){await inner.WriteAsync(b.AsMemory(o,c),ct);Interlocked.Add(ref bytes,c);}
+    private void Tel(int aantal) { Interlocked.Add(ref bytes, aantal); telLive?.Invoke(aantal); }
+    public override void Write(byte[] b,int o,int c){inner.Write(b,o,c);Tel(c);}
+    public override void Write(ReadOnlySpan<byte> b){inner.Write(b);Tel(b.Length);}
+    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> b,CancellationToken ct=default){await inner.WriteAsync(b,ct);Tel(b.Length);}
+    public override async Task WriteAsync(byte[] b,int o,int c,CancellationToken ct){await inner.WriteAsync(b.AsMemory(o,c),ct);Tel(c);}
     public override int Read(byte[] b,int o,int c)=>inner.Read(b,o,c); public override int Read(Span<byte>b)=>inner.Read(b);
     public override long Seek(long o,SeekOrigin s)=>inner.Seek(o,s); public override void SetLength(long v)=>inner.SetLength(v);
 }
@@ -1908,6 +1920,7 @@ public sealed record VerbindingenWijziging(string? Host, int Poort, bool Ssl, st
 [JsonSerializable(typeof(List<VerbruikTotaal>))]
 [JsonSerializable(typeof(IReadOnlyList<VerbruikTotaal>))]
 [JsonSerializable(typeof(VerbruikPagina))]
+[JsonSerializable(typeof(LiveVerbruik))]
 [JsonSerializable(typeof(List<VerbruikRegel>))]
 [JsonSerializable(typeof(List<LogRegel>))]
 [JsonSerializable(typeof(IReadOnlyList<LogRegel>))]

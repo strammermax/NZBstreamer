@@ -1,12 +1,10 @@
 // Het belletje: de laatste meldingen. Kent de server ze nog niet, dan blijft het leeg.
 import { useEffect, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { Dropdown, DropdownMenu, DropdownToggle, Form, Tab, Tabs, Button } from 'react-bootstrap'
+import { Dropdown, DropdownMenu, DropdownToggle, Form, Tab, Tabs } from 'react-bootstrap'
 import { Link } from 'react-router'
 import { basePath } from '@/helpers'
 import { ERNST, useMeldingActies, useMeldingen, type Melding } from '@/onderdelen/meldingen'
-import { haal } from '@/api/client'
-import type { Spot } from '@/api/typen'
+import { useRecenteSpots } from '@/onderdelen/recenteSpots'
 import { browserMeldingMogelijk, leesBrowserMeldingInstellingen, nieuweSpotIds, vraagBrowserMeldingToestemming, schrijfBrowserMeldingInstellingen, toonBrowserMelding } from '@/onderdelen/browserMeldingen'
 
 const Leeg = ({ icoon, tekst }: { icoon: string; tekst: string }) => (
@@ -36,7 +34,9 @@ const Lijst = ({ meldingen, leeg, gelezen }: { meldingen: Melding[]; leeg: strin
 
 const NotificationDropdown = () => {
   const q = useMeldingen('pagina=1&perPagina=20')
-  const spots = useQuery({ queryKey: ['browser-meldingen-spots'], queryFn: () => haal<{ spots: Spot[] }>('/api/spots?pagina=1&perPagina=20&sorteer=datum&oplopend=false'), refetchInterval: 30_000, retry: false })
+  const spots = useRecenteSpots()
+  const [tab, zetTab] = useState('meldingen')
+  const [toestemmingOntbreekt, zetToestemmingOntbreekt] = useState(false)
   const { markeer } = useMeldingActies()
   const [instellingen, setInstellingen] = useState(leesBrowserMeldingInstellingen)
   const vorigeSpots = useRef<Set<string> | null>(null)
@@ -75,8 +75,11 @@ const NotificationDropdown = () => {
     // Roep requestPermission direct vanuit de click-handler aan: browsers eisen een user gesture.
     void vraagBrowserMeldingToestemming().then(toegestaan => {
       if (toegestaan) bewaarInstelling(sleutel, true)
+      zetToestemmingOntbreekt(!toegestaan)
     })
   }
+  const meldingenMogelijk = browserMeldingMogelijk()
+  const geblokkeerd = meldingenMogelijk && Notification.permission === 'denied'
   return (
     <Dropdown>
       <DropdownToggle as="a" type="button" className="btn btn-system no-arrow" aria-label={ongelezen ? `Meldingen, ${ongelezen} ongelezen` : 'Meldingen'}>
@@ -88,12 +91,13 @@ const NotificationDropdown = () => {
           <h4 className="m-0">Meldingen</h4>
         </div>
         <div className="px-3 py-2 border-bottom" aria-label="Bureaubladmeldingen">
-          <div className="small fw-bold mb-1">Bureaubladmeldingen {browserMeldingMogelijk() ? '' : '(niet beschikbaar)'}</div>
-          <Form.Check type="switch" id="browser-melding-spots" label="Nieuwe spots" checked={instellingen.nieuweSpots} disabled={!browserMeldingMogelijk()} onChange={e => void zetInstelling('nieuweSpots', e.target.checked)} />
-          <Form.Check type="switch" id="browser-melding-wensen" label="Gevonden wensen" checked={instellingen.wensen} disabled={!browserMeldingMogelijk()} onChange={e => void zetInstelling('wensen', e.target.checked)} />
-          <Button size="sm" variant="outline-secondary" className="mt-1" disabled={!browserMeldingMogelijk() || !instellingen.nieuweSpots && !instellingen.wensen} onClick={() => void vraagBrowserMeldingToestemming().then(ok => { if (ok) toonBrowserMelding('Testmelding', 'Bureaubladmeldingen werken.') })}>Testmelding</Button>
+          <div className="small fw-bold mb-1">Bureaubladmeldingen</div>
+          <Form.Check type="switch" id="browser-melding-spots" label="Nieuwe spots" checked={instellingen.nieuweSpots} disabled={!meldingenMogelijk || geblokkeerd} onChange={e => zetInstelling('nieuweSpots', e.target.checked)} />
+          <Form.Check type="switch" id="browser-melding-wensen" label="Gevonden wensen" checked={instellingen.wensen} disabled={!meldingenMogelijk || geblokkeerd} onChange={e => zetInstelling('wensen', e.target.checked)} />
+          {!meldingenMogelijk && <p className="small text-muted mb-0">{window.isSecureContext === false ? 'Open NZBstreamer via HTTPS om bureaubladmeldingen in te schakelen.' : 'Deze browser ondersteunt hier geen bureaubladmeldingen.'}</p>}
+          {meldingenMogelijk && (geblokkeerd || toestemmingOntbreekt) && <p className="small text-muted mb-0">Geef deze site toestemming voor meldingen in je browser.</p>}
         </div>
-        <Tabs defaultActiveKey="meldingen" className="nav-tabs-clean">
+        <Tabs activeKey={tab} onSelect={sleutel => { if (sleutel) zetTab(sleutel) }} className="nav-tabs-clean">
           <Tab eventKey="meldingen" title="Meldingen"><Lijst meldingen={alle.filter((m) => !beheer(m))} leeg="Geen nieuwe meldingen" gelezen={gelezen} /></Tab>
           <Tab eventKey="server" title="Server"><Lijst meldingen={alle.filter(beheer)} leeg="Niets te melden over de server" gelezen={gelezen} /></Tab>
           <Tab eventKey="spots" title="Spots">
@@ -104,7 +108,7 @@ const NotificationDropdown = () => {
             </div>}
           </Tab>
         </Tabs>
-        <div className="py-2 px-3 text-end border-top"><Dropdown.Item as={Link} to="/meldingen" className="d-inline w-auto small">Alle meldingen</Dropdown.Item></div>
+        <div className="py-2 px-3 text-end border-top"><Dropdown.Item as={Link} to={tab === 'spots' ? '/meldingen?tab=spots' : '/meldingen'} className="d-inline w-auto small">{tab === 'spots' ? 'Recente spots bekijken' : 'Alle meldingen'}</Dropdown.Item></div>
       </DropdownMenu>
     </Dropdown>
   )

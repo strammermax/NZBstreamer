@@ -6,6 +6,7 @@ bron="$(cd "${1:?Geef de map met nzbstreamer en appsettings.json}" && pwd)"
 keuze="${2:-}"
 poort="${3:-8100}"
 bindadres="${4:-0.0.0.0}"
+if [ -f "$bron/nzbstreamer" ]; then chmod +x "$bron/nzbstreamer"; fi
 case "$poort" in ''|*[!0-9]*) echo "Ongeldige serverpoort: $poort" >&2; exit 1;; esac
 [ "$poort" -ge 1 ] && [ "$poort" -le 65535 ] || { echo "Serverpoort moet tussen 1 en 65535 liggen." >&2; exit 1; }
 case "$bindadres" in 0.0.0.0|127.0.0.1) ;; *) echo "Ongeldig bindadres: $bindadres" >&2; exit 1;; esac
@@ -70,7 +71,7 @@ for apparaat in /dev/dri/renderD* /dev/dri/card* /dev/nvidia[0-9]*; do
   done
   break
 done
-install -d -o nzbstreamer -g nzbstreamer /var/lib/nzbstreamer
+install -d -o nzbstreamer -g nzbstreamer /var/lib/nzbstreamer /var/lib/nzbstreamer/download
 install -d -m 755 /opt/NZBstreamer/Server
 # De .NET-apphost laadt de DLL's en runtimebestanden naast het uitvoerbare bestand.
 find "$bron" -mindepth 1 -maxdepth 1 \

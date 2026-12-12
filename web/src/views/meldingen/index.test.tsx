@@ -9,6 +9,9 @@ vi.mock('@/onderdelen/meldingen', () => ({
   useMeldingen: meldingHooks.useMeldingen,
   useMeldingActies: meldingHooks.useMeldingActies,
 }))
+vi.mock('@/onderdelen/recenteSpots', () => ({
+  useRecenteSpots: () => ({ data: { spots: [{ messageId: 'film@test', titel: 'Recente film', datum: '2026-12-12T10:00:00Z' }] } }),
+}))
 
 describe('Meldingenpagina', () => {
   beforeEach(() => {
@@ -28,5 +31,11 @@ describe('Meldingenpagina', () => {
     const zoekvraag = meldingHooks.useMeldingen.mock.calls.at(-1)?.[0] as string
     expect(zoekvraag).toContain('zoek=Dune')
     expect(zoekvraag).toContain('gelezen=false')
+  })
+
+  it('opent recente spots vanuit de link in het belmenu', () => {
+    render(<MemoryRouter initialEntries={['/meldingen?tab=spots']}><MeldingenPagina /></MemoryRouter>)
+    expect(screen.getByRole('link', { name: 'Recente film' })).toHaveAttribute('href', '/detail/film%40test')
+    expect(screen.queryByText('Dune gevonden')).not.toBeInTheDocument()
   })
 })

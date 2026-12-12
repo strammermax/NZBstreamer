@@ -16,7 +16,7 @@ export function schrijfBrowserMeldingInstellingen(waarden: BrowserMeldingInstell
 }
 
 export function browserMeldingMogelijk(): boolean {
-  return typeof Notification !== 'undefined'
+  return window.isSecureContext !== false && typeof Notification !== 'undefined'
 }
 
 export async function vraagBrowserMeldingToestemming(): Promise<boolean> {

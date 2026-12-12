@@ -40,6 +40,7 @@ Zie `mvp.md`: pakketten, platforms en wanneer de repo openbaar gaat.
 - [ ] Titelpagina "Cast en regie" (`CastEnMeer.tsx`?): layout/plaatsing klopt niet, zie screenshot van de eigenaar (8 december) — nader te bekijken wat er precies mis is.
 - [x] Detailpagina-poster versleepbaar; alle ComponentCard-panelen versleepbaar en per scherm onthouden.
 - [x] Detailpagina: lege posterfooter verborgen zodat poster en Reacties aansluiten.
+- [ ] Uitzoeken waarom `ComponentCard()` in de kennisgraaf (graphify, 12 december) zoveel ongerelateerde delen van het systeem verbindt (Aider-start, CI-pipeline, RAR-stream, opdracht 071/072) — hoge betweenness-centraliteit (0,193), mogelijk een te generieke/overbelaste component die opsplitsing verdient.
 
 
 - [ ] Bug (lijkt incidenteel): detailpagina van een Boeken-spot toonde bij tabblad "Boeken" soms de melding "De NZB kon niet worden opgehaald.", bij een volgende keer werkte het gewoon (zelfde spot "Computer Idee - 2026 alle HQ-versies", 8 december) — uitzoeken waarom het soms faalt.

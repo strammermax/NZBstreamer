@@ -87,10 +87,15 @@ public sealed class VerbruikTests
     [Test]
     public void ResponseTeller_NeemtAlleenSuccesvolGeschrevenBytesMee()
     {
-        using var teller = new TelResponseStream(new EenKeerSchrijvendStream());
+        using var verbruik = new VerbruikOpslag(map);
+        verbruik.BytesOntvangen(12);
+        verbruik.Flush();
+        using var teller = new TelResponseStream(new EenKeerSchrijvendStream(), aantal => verbruik.BytesVerzonden(aantal));
         teller.Write(new byte[7], 0, 7);
         Assert.Throws<IOException>(() => teller.Write(new byte[11], 0, 11));
         Assert.That(teller.Bytes, Is.EqualTo(7));
+        Assert.That(verbruik.LeesLive().Verzonden, Is.EqualTo(7));
+        Assert.That(verbruik.LeesLive().Ontvangen, Is.EqualTo(12));
     }
 
     [Test]

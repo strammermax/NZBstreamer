@@ -4,6 +4,7 @@ import type { BibliotheekInstellingen, BibliotheekItem, PluginStatus, SpotSyncSt
 import styles from './ServerStatus.module.css'
 import instellingenStijl from '../instellingen/Instellingen.module.css'
 import ComponentCard from '@/components/ComponentCard'
+import LiveVerkeer from '@/onderdelen/LiveVerkeer'
 import { Logboek, Verbruik } from './VerbruikEnLogboek'
 import { Alert, Badge, Button, Table } from 'react-bootstrap'
 
@@ -109,6 +110,12 @@ export function StatusOverzicht() {
             </Table>}
           </Paneel>
         </div>
+        <ComponentCard title={<h2>Live verkeer van NZBstreamer</h2>} toolbox zonderSluiten>
+          <div className="panel-content">
+            <p className="text-muted">Download van Usenet en upload van streams en bestanden. Elke twee seconden bijgewerkt.</p>
+            <LiveVerkeer />
+          </div>
+        </ComponentCard>
         <Verbruik />
         <Logboek />
       </div>

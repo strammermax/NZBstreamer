@@ -10,6 +10,7 @@ import MaximizeScreen from '@/layouts/components/topbar/components/MaximizeScree
 import { basePath } from '@/helpers'
 import ZoekSpots from '@/layouts/components/topbar/components/ZoekSpots'
 import HaalNieuweSpots from '@/layouts/components/topbar/components/HaalNieuweSpots'
+import LiveVerkeer from '@/onderdelen/LiveVerkeer'
 
 const Topbar = () => {
   const { customizer } = useLayoutContext()
@@ -25,6 +26,7 @@ const Topbar = () => {
         <ZoekSpots />
       </div>
 
+      <div className="d-none d-lg-block"><LiveVerkeer compact /></div>
       <button type="button" className="btn btn-system hidden-mobile" onClick={customizer.toggle} aria-label="Open Settings">
         <svg className="sa-icon sa-icon-2x">
           <use href={`${basePath}/icons/sprite.svg#settings`}></use>

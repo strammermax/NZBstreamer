@@ -183,12 +183,13 @@ mapfile -t release_info < <(python3 - "$work/releases.json" "$rid" "$onderdeel" 
 import json, re, sys
 with open(sys.argv[1], encoding="utf-8") as f:
     releases = json.load(f)
-pattern = re.compile(r"^pc-v[0-9]+(?:\.[0-9]+){2,3}$")
+pattern = re.compile(r"^(?:pc|lxc)-v([0-9]+(?:\.[0-9]+){2,3})$")
 releases = [r for r in releases if pattern.fullmatch(r.get("tag_name", "")) and not r.get("draft")]
 if not releases:
     raise SystemExit("Geen NZBstreamer-release gevonden.")
-release = max(releases, key=lambda r: tuple(int(p) for p in r["tag_name"][4:].split(".")))
-names = [f"nzbstreamer-{release['tag_name'][4:]}-{sys.argv[2]}.tar.gz"]
+release = max(releases, key=lambda r: tuple(int(p) for p in pattern.fullmatch(r["tag_name"])[1].split(".")))
+version = pattern.fullmatch(release["tag_name"])[1]
+names = [f"nzbstreamer-{version}-{sys.argv[2]}.tar.gz"]
 assets = {a.get("name"): a for a in release.get("assets", [])}
 print(release["tag_name"])
 for name in names:

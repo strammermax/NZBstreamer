@@ -10,12 +10,16 @@ namespace NZBstreamer.Server;
 public sealed record VerbruikTotaal(string Periode, long Gedownload, long Geserveerd, long Stream, long Download, long Nzb);
 public sealed record VerbruikRegel(long Begin, long Eind, string Soort, string NzbId, string Titel, string Gebruiker, long Bytes);
 public sealed record VerbruikPagina(long Totaal, IReadOnlyList<VerbruikRegel> Items);
+public sealed record LiveVerbruik(long Meting, long Ontvangen, long Verzonden, string Meetreeks);
 
 public sealed class VerbruikOpslag : NZBstreamer.Core.Nntp.IUsenetVerbruik, IDisposable
 {
     private readonly string cs;
     private readonly string logboekCs;
     private readonly ConcurrentDictionary<string, long> bytes = new();
+    private readonly string meetreeks = Guid.NewGuid().ToString("N");
+    private long ontvangen;
+    private long verzonden;
     private int disposed;
     public VerbruikOpslag(string data)
     {
@@ -30,7 +34,17 @@ public sealed class VerbruikOpslag : NZBstreamer.Core.Nntp.IUsenetVerbruik, IDis
     }
     private SqliteConnection Open() { var c = new SqliteConnection(cs); c.Open(); return c; }
     public void BytesOntvangen(long aantal) => BytesOntvangen(aantal, DateOnly.FromDateTime(DateTime.Now));
-    public void BytesOntvangen(long aantal, DateOnly dag) { if (aantal > 0) bytes.AddOrUpdate(dag.ToString("yyyy-MM-dd"), aantal, (_, n) => n + aantal); }
+    public void BytesOntvangen(long aantal, DateOnly dag)
+    {
+        if (aantal <= 0) return;
+        Interlocked.Add(ref ontvangen, aantal);
+        bytes.AddOrUpdate(dag.ToString("yyyy-MM-dd"), aantal, (_, n) => n + aantal);
+    }
+
+    public void BytesVerzonden(long aantal) => Interlocked.Add(ref verzonden, aantal);
+
+    public LiveVerbruik LeesLive() =>
+        new(Environment.TickCount64, Interlocked.Read(ref ontvangen), Interlocked.Read(ref verzonden), meetreeks);
     public void Flush()
     {
         foreach (var kv in bytes.ToArray()) if (bytes.TryRemove(kv.Key, out var n))

@@ -1,14 +1,30 @@
 // Alle meldingen: filteren, zoeken, gelezen maken en opruimen.
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Alert, Badge, Button, Card, Form, ListGroup } from 'react-bootstrap'
 import PageMeta from '@/components/PageMeta'
 import { ApiFout } from '@/api/client'
 import { ERNST, SOORTEN, useMeldingActies, useMeldingen } from '@/onderdelen/meldingen'
+import { useRecenteSpots } from '@/onderdelen/recenteSpots'
 
 const PER_PAGINA = 25
 
+const RecenteSpots = () => {
+  const { data, isPending, isError } = useRecenteSpots()
+  if (isPending) return <p role="status">Recente spots laden.</p>
+  if (isError) return <Alert variant="danger">Recente spots konden niet worden geladen.</Alert>
+  if (!data?.spots.length) return <Card body>Geen recente spots.</Card>
+  return <ListGroup>{data.spots.map(spot => (
+    <ListGroup.Item key={spot.messageId}>
+      <Link to={`/detail/${encodeURIComponent(spot.messageId)}`}>{spot.titel}</Link>
+      <div className="small text-muted">{[spot.tag, new Date(spot.datum).toLocaleString('nl-NL')].filter(Boolean).join(' · ')}</div>
+    </ListGroup.Item>
+  ))}</ListGroup>
+}
+
 const MeldingenPagina = () => {
+  const [parameters] = useSearchParams()
+  const toonSpots = parameters.get('tab') === 'spots'
   const [soort, setSoort] = useState('')
   const [gelezen, setGelezen] = useState('')
   const [zoek, setZoek] = useState('')
@@ -26,6 +42,17 @@ const MeldingenPagina = () => {
   const filter = (zet: (v: string) => void) => (v: string) => { zet(v); setPagina(1); setGekozen([]) }
   const doe = (werk: Promise<void>) => { setFout(''); werk.then(() => setGekozen([])).catch((e: Error) => setFout(e.message)) }
   const nietBeschikbaar = q.error instanceof ApiFout && q.error.status === 404
+  const navigatie = <nav aria-label="Meldingenoverzicht" className="nav nav-tabs mb-3">
+    <Link className={`nav-link ${!toonSpots ? 'active' : ''}`} aria-current={!toonSpots ? 'page' : undefined} to="/meldingen">Meldingen</Link>
+    <Link className={`nav-link ${toonSpots ? 'active' : ''}`} aria-current={toonSpots ? 'page' : undefined} to="/meldingen?tab=spots">Recente spots</Link>
+  </nav>
+
+  if (toonSpots) return <div className="content-wrapper">
+    <PageMeta title="Recente spots" />
+    <h1 className="subheader-title mb-3">Recente spots</h1>
+    {navigatie}
+    <RecenteSpots />
+  </div>
 
   return (
     <div className="content-wrapper">
@@ -35,6 +62,7 @@ const MeldingenPagina = () => {
         <Button size="sm" variant="outline-primary" disabled={!q.data?.ongelezen} onClick={() => doe(acties.allesGelezen())}>Alles gelezen</Button>
         <Button size="sm" variant="outline-danger" onClick={() => { if (window.confirm('Alle gelezen meldingen wissen?')) doe(acties.wisGelezen()) }}>Gelezen wissen</Button>
       </div>
+      {navigatie}
       <div className="d-flex flex-wrap gap-2 mb-3">
         <Form.Select size="sm" className="w-auto" aria-label="Soort" value={soort} onChange={(e) => filter(setSoort)(e.target.value)}>
           <option value="">Alle soorten</option>
