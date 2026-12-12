@@ -1330,20 +1330,30 @@ inst.MapPost("/test", async (VerbindingenWijziging w, InstellingenOpslag opslag,
 });
 
 // Spots (2.1–2.3): elke 5 minuten nieuwe koppen ophalen; zoeken in SQLite/FTS5.
-app.MapGet("/api/spots", async (string? q, int? categorie, string? sub, string? poster, int? pagina, int? perPagina, bool? gegroepeerd, string? groep, string? veld, string? jaar, string? sorteer, bool? oplopend, bool? bewaard, DateTimeOffset? sinds, double? minimumCijfer, string? spotterIds, string? beginletter, HttpContext ctx, SpotIndex index, GebruikersOpslag gebruikers, MeilisearchZoeker meilisearch, CancellationToken ct) =>
+app.MapGet("/api/spots", async (string? q, int? categorie, string? sub, string? poster, int? pagina, int? perPagina, bool? gegroepeerd, string? groep, string? veld, string? jaar, string? sorteer, bool? oplopend, bool? bewaard, DateTimeOffset? sinds, double? minimumCijfer, string? spotterIds, string? beginletter, HttpContext ctx, SpotIndex index, GebruikersOpslag gebruikers, MeilisearchZoeker meilisearch, ILoggerFactory loggerFactory, CancellationToken ct) =>
 {
+    var performance = loggerFactory.CreateLogger("Performance.SQLite");
+    SpotLijst ZoekSQLite(SpotZoekVraag v)
+    {
+        var klok = Stopwatch.StartNew();
+        var resultaat = index.Zoek(v);
+        klok.Stop();
+        if (klok.Elapsed >= TimeSpan.FromMilliseconds(250))
+            performance.LogWarning("Trage SQLite-spotzoekopdracht: categorie {Categorie}, pagina {Pagina}, gegroepeerd {Gegroepeerd}, {DuurMs} ms", v.Categorie, v.Pagina, v.Gegroepeerd, klok.ElapsedMilliseconds);
+        return resultaat;
+    }
     var vraag = new SpotZoekVraag(q, categorie, sub?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
         poster, pagina ?? 1, perPagina ?? 50, gegroepeerd ?? false, groep, veld, jaar, sorteer, oplopend, bewaard ?? false,     // zonder accounts geldt de gedeelde lijst
         bewaard == true && ctx.Items[GebruikersOpslag.ContextSleutel] is GebruikerSessie gs && gebruikers.AccountsAan ? gebruikers.BewaardeIds(gs.Gebruiker.Id) : null, sinds, minimumCijfer,
         spotterIds is null ? null : spotterIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(100).ToArray(), beginletter);
     var hits = await meilisearch.ZoekIdsAsync(vraag, ct);
-    if (hits is null || hits.Ids.Count == 0) return Results.Ok(index.Zoek(vraag));
+    if (hits is null || hits.Ids.Count == 0) return Results.Ok(ZoekSQLite(vraag));
     var offset = (Math.Max(1, vraag.Pagina) - 1) * Math.Clamp(vraag.PerPagina, 1, 200);
     var ids = hits.Ids.Distinct(StringComparer.Ordinal).ToArray();
     var gevonden = new Dictionary<string, SpotRij>(StringComparer.Ordinal);
     for (var start = 0; start < ids.Length; start += 200)
     {
-        var batch = index.Zoek(vraag with { Tekst = null, ZoekIds = ids.Skip(start).Take(200).ToArray(), Pagina = 1, PerPagina = 200 });
+        var batch = ZoekSQLite(vraag with { Tekst = null, ZoekIds = ids.Skip(start).Take(200).ToArray(), Pagina = 1, PerPagina = 200 });
         foreach (var spot in batch.Spots) gevonden[spot.MessageId] = spot;
     }
     var gerangschikt = ids.Where(gevonden.ContainsKey).Select(id => gevonden[id]).ToArray();
