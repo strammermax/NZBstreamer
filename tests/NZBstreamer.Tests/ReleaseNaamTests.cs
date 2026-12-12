@@ -77,8 +77,9 @@ public class GroeperenTests
         var g = index.Zoek(new SpotZoekVraag(Gegroepeerd: true));
         Assert.Multiple(() =>
         {
-            Assert.That(g.Totaal, Is.EqualTo(4), "muziek wordt niet gegroepeerd");
+            Assert.That(g.Totaal, Is.EqualTo(3), "zelfde muziekalbum wordt over spots gegroepeerd");
             Assert.That(g.Spots.Single(s => s.MessageId == "2@s").Versies, Is.EqualTo(2), "nieuwste versie staat voor de groep");
+            Assert.That(g.Spots.Single(s => s.Groep == "muziek|album 2021").Versies, Is.EqualTo(2), "albums worden samengevoegd");
             Assert.That(g.Spots.Any(s => s.MessageId == "1@s"), Is.False);
             Assert.That(index.Zoek(new SpotZoekVraag()).Totaal, Is.EqualTo(5), "zonder groeperen alles");
             Assert.That(index.Zoek(new SpotZoekVraag(Groep: "dune|2021")).Spots.Select(s => s.MessageId), Is.EqualTo(new[] { "2@s", "1@s" }));
