@@ -17,6 +17,7 @@ public sealed record MeilisearchHits(IReadOnlyList<string> Ids, int Totaal);
 [JsonSerializable(typeof(List<MeilisearchDocument>))]
 [JsonSerializable(typeof(MeilisearchDocument[]))]
 [JsonSerializable(typeof(string[]))]
+[JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(MeilisearchInstellingenVerzoek))]
 [JsonSerializable(typeof(MeilisearchIndexCreate))]
 [JsonSerializable(typeof(MeilisearchIndexInstellingen))]
@@ -328,12 +329,12 @@ public sealed class MeilisearchZoeker : BackgroundService
     {
         var filters = new List<string>();
         if (v.Categorie is { } cat) filters.Add($"categorie = {cat}");
-        if (!string.IsNullOrWhiteSpace(v.Poster)) filters.Add($"poster = {JsonSerializer.Serialize(v.Poster)}");
+        if (!string.IsNullOrWhiteSpace(v.Poster)) filters.Add($"poster = {JsonSerializer.Serialize(v.Poster, MeilisearchJson.Default.String)}");
         if (v.Sinds is { } sinds) filters.Add($"datum >= {sinds.ToUnixTimeSeconds()}");
         foreach (var sub in v.SubCats ?? [])
         {
             var opties = sub.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (opties.Length > 0) filters.Add("(" + string.Join(" OR ", opties.Select(x => $"subCats = {JsonSerializer.Serialize(x)}")) + ")");
+            if (opties.Length > 0) filters.Add("(" + string.Join(" OR ", opties.Select(x => $"subCats = {JsonSerializer.Serialize(x, MeilisearchJson.Default.String)}")) + ")");
         }
         return filters.Count == 0 ? null : filters.ToArray();
     }
