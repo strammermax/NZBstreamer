@@ -1,4 +1,4 @@
-# NZBstreamer: Native AOT-server + gebouwde webclient + hulpprogramma's (7-Zip, par2, ffmpeg) in één image.
+# NZBstreamer: server + gebouwde webclient + hulpprogramma's (7-Zip, par2, ffmpeg) in één image.
 #   docker build -t nzbstreamer .
 #   docker run -d -p 127.0.0.1:8100:8100 -e TrustLoopbackProxy=true -v nzbstreamer-data:/data nzbstreamer
 #   → http://localhost:8100 (poort lokaal houden zolang aanmelden uitstaat)
@@ -11,11 +11,10 @@ COPY web/ ./
 RUN npm run build
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
-RUN apt-get update && apt-get install -y --no-install-recommends clang zlib1g-dev && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY Directory.Build.props NZBstreamer.slnx ./
 COPY src/ src/
-RUN dotnet publish src/NZBstreamer.Server -c Release -o /app
+RUN dotnet publish src/NZBstreamer.Server -c Release -p:PublishAot=false -o /app
 
 # Niet "chiseled": de server roept 7z, par2 en ffmpeg aan als los proces.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble
