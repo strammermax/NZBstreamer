@@ -29,7 +29,6 @@ const Post = ({ nzb, hoes }: { nzb: NzbInfo; hoes: string }) => {
       <div className="d-flex flex-wrap align-items-center gap-2 mb-2"><span className="fw-bold me-auto">{plugin.data.nummers.length} {plugin.data.nummers.length === 1 ? 'nummer' : 'nummers'}</span><Button size="sm" variant="success" disabled={!sporen.length} onClick={() => speel(sporen, 0)}>▶ Alles afspelen</Button></div>
       <ListGroup>{plugin.data.nummers.map((n) => <ListGroup.Item key={`${n.nr}-${n.bestand}`} active={huidig?.bestand === n.bestand} className="d-flex align-items-center gap-2 py-1">
         <button type="button" className="btn btn-link text-reset text-decoration-none text-start d-flex align-items-center gap-3 flex-grow-1 p-0" disabled={!n.afspeelbaar} onClick={() => { const at = sporen.findIndex(s => s.bestand === n.bestand); if (at >= 0) speel(sporen, at) }}><span style={{ minWidth: '2rem' }}>{n.nr}</span><Hoes src={cover} /><span className="text-break me-auto"><span className="d-block fw-bold">{n.titel}</span><span className="small opacity-75">{[n.artiest,n.album,n.jaar,n.schijf,n.duurSec ? `${Math.floor(n.duurSec/60)}:${String(n.duurSec%60).padStart(2,'0')}` : '',n.bytes ? grootte(n.bytes) : '',!n.afspeelbaar && 'Niet afspeelbaar in browser'].filter(Boolean).join(' · ')}</span></span></button>
-        {n.afspeelbaar && <Button size="sm" variant="outline-success" aria-label={`Voorbeeldfragment ${n.titel}`} onClick={() => { const at = sporen.findIndex(s => s.bestand === n.bestand); if (at >= 0) speel([{ ...sporen[at], voorbeeldSec: 30 }], 0) }}>▶ 30s</Button>}
         <DownloadBestandKnop nzbId={nzb.id} naam={n.bestand} label={n.titel} />
       </ListGroup.Item>)}</ListGroup>
     </> : plugin.data.downloadNodig ? <div className="d-flex align-items-center gap-2"><span>{plugin.data.fase && plugin.data.fase !== 'wachten' ? `${plugin.data.fase} · ${plugin.data.procent ?? 0}%` : 'Deze muziek moet eerst worden uitgepakt.'}</span>{(!plugin.data.fase || plugin.data.fase === 'wachten' || plugin.data.fase === 'fout') && <Button size="sm" variant="success" disabled={download.isPending} onClick={() => download.mutate()}>{download.isPending ? 'Starten…' : plugin.data.fase === 'fout' ? 'Opnieuw proberen' : 'Download en uitpakken'}</Button>}</div> : <p className="mb-0">Geen audiobestanden gevonden.</p>
@@ -59,7 +58,6 @@ const Post = ({ nzb, hoes }: { nzb: NzbInfo; hoes: string }) => {
                 <span className="small opacity-75">{[n.naam.split(/[\\/]/).slice(0, -1).join(' / '), n.bytes !== null ? grootte(n.bytes) : ''].filter(Boolean).join(' · ')}</span>
               </span>
             </button>
-            <Button size="sm" variant="outline-success" aria-label={`Voorbeeldfragment ${kort(n.naam).replace(AUDIO, '')}`} onClick={() => speel([{ ...sporen[i], voorbeeldSec: 30 }], 0)}>▶ 30s</Button>
             <DownloadBestandKnop nzbId={nzb.id} naam={n.naam} label={kort(n.naam)} />
           </ListGroup.Item>
         ))}

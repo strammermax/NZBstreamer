@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { Alert, Button, Card } from 'react-bootstrap'
 import { bestandAdres } from '@/onderdelen/uitpakken'
+import { leesKoekje, zetKoekje } from '@/helpers/koekje'
 import { MuziekContext, type Spoor } from './context'
 
 const MuziekProvider = ({ children }: { children: ReactNode }) => {
@@ -10,6 +11,7 @@ const MuziekProvider = ({ children }: { children: ReactNode }) => {
   const [nu, setNu] = useState(0)
   const [fout, setFout] = useState('')
   const [stap, setStap] = useState('')
+  const [autoplay, setAutoplay] = useState(() => leesKoekje('nzbstreamer_muziek_autoplay') !== 'uit')
   const audio = useRef<HTMLAudioElement>(null)
   const huidig = lijst[nu] ?? null
   const { pathname } = useLocation()
@@ -50,7 +52,8 @@ const MuziekProvider = ({ children }: { children: ReactNode }) => {
                 <img src={huidig.hoes} alt="" width={40} height={40} className="rounded flex-shrink-0" style={{ objectFit: 'cover' }} onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} onLoad={(e) => { e.currentTarget.style.visibility = 'visible' }} />
                 <span className="text-truncate fw-bold d-none d-md-block" style={{ maxWidth: '16rem' }} title={huidig.titel}>{huidig.titel}</span>
                 <Button size="sm" variant="outline-secondary" aria-label="Vorig nummer" disabled={nu === 0} onClick={() => ga(nu - 1)}>⏮</Button>
-                <audio ref={audio} key={huidig.src} className="flex-grow-1" style={{ minWidth: 0 }} controls autoPlay src={huidig.src} onTimeUpdate={(e) => { if (huidig.voorbeeldSec && e.currentTarget.currentTime >= huidig.voorbeeldSec) { e.currentTarget.pause(); setLijst([]); setNu(0) } }} onEnded={() => ga(nu + 1)} onError={() => void mislukt(huidig)} />
+                <audio ref={audio} key={huidig.src} className="flex-grow-1" style={{ minWidth: 0 }} controls autoPlay={autoplay} src={huidig.src} onTimeUpdate={(e) => { if (huidig.voorbeeldSec && e.currentTarget.currentTime >= huidig.voorbeeldSec) { e.currentTarget.pause(); setLijst([]); setNu(0) } }} onEnded={() => { if (autoplay) ga(nu + 1) }} onError={() => void mislukt(huidig)} />
+                <Button size="sm" variant={autoplay ? 'success' : 'outline-secondary'} aria-pressed={autoplay} onClick={() => { const nieuw = !autoplay; setAutoplay(nieuw); zetKoekje('nzbstreamer_muziek_autoplay', nieuw ? 'aan' : 'uit') }}>Autoplay {autoplay ? 'aan' : 'uit'}</Button>
                 <Button size="sm" variant="outline-secondary" aria-label="Volgend nummer" disabled={nu >= lijst.length - 1} onClick={() => ga(nu + 1)}>⏭</Button>
                 <Button size="sm" variant="outline-secondary" aria-label="Muziekspeler sluiten" title="Stoppen" onClick={() => { setLijst([]); setNu(0) }}>✕</Button>
               </div>

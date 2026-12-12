@@ -40,7 +40,7 @@ Bron: `bevindingen.docx`. De opdrachten zijn geordend van noodzakelijk naar bewu
 - Voeg autoplay toe, standaard ingeschakeld.
 - Converteer ongeschikte audioformaten zoals DTS en WAV server-side naar browservriendelijk AAC of Opus.
 
-**Uitgevoerd:** nog niets. **Open:** autoplayvoorkeur en server-side conversie; volledige trackweergave bestaat deels al.
+**Uitgevoerd:** de afspeellijst speelt volledige tracks; de losse 30-secondenknoppen zijn verwijderd. Autoplay staat standaard aan en is instelbaar in de speler; de keuze wordt in een cookie onthouden. **Open:** server-side conversie van niet-browservriendelijke bronnen zoals DTS naar AAC of Opus.
 
 ### 5. Verbruik en snelheid tonen (WP 5)
 - Toon vóór het instellingenicoon de huidige maximale snelheid en het download- en uploadvolume van vandaag.
