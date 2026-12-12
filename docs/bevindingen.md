@@ -18,7 +18,7 @@ Bron: `bevindingen.docx`. De opdrachten zijn geordend van noodzakelijk naar bewu
 - Ondersteun server- en clientinstellingen voor plugins: ondertitels, boekenlezer, JellyStreamer, muziek, trailers en wensenlijst.
 - Geef schermen een versleepbare indeling en sla de posities automatisch op in een cookie.
 
-**Uitgevoerd:** nog niets. **Open:** volledige implementatie en autorisatiecontrole.
+**Uitgevoerd:** instellingen-, plugin- en statuspagina’s geven nu ook bij rechtstreeks openen in de browser alleen toegang aan beheerders; API-autorisatie was al server-side afgedwongen. De app had al voorkeuren per gebruiker en versleepbare panelen met cookie-opslag. **Open:** controleer de configuratie van elk genoemde plugin (ondertitels, boekenlezer, JellyStreamer, muziek, trailers en wensenlijst) op expliciete server- en clientopties; maak ontbrekende opties aan en groepeer de instellingen volgens de opdracht.
 
 ### 2. Zoeken en samenvoegen met Meilisearch (WP 1)
 - Gebruik Meilisearch als optionele zoeklaag voor zoektermen, filters, sortering en fuzzy matching.
