@@ -255,9 +255,7 @@ case "$-" in
       case "$nzb_adres" in *:*) nzb_adres="[$nzb_adres]" ;; esac
       if [ -n "$serverpoort" ]; then
         nzb_status=Offline
-        if curl --fail-early -fsS --max-time 2 \
-          "http://127.0.0.1:$serverpoort/api/health" \
-          "http://127.0.0.1:$serverpoort/api/aanmelden/status" >/dev/null 2>&1; then
+        if curl -fsS --max-time 2 "http://127.0.0.1:$serverpoort/api/aanmelden/status" >/dev/null 2>&1; then
           nzb_status=Online
         fi
         printf '  Server: http://%s:%s [%s]\n' "$nzb_adres" "$serverpoort" "$nzb_status"
