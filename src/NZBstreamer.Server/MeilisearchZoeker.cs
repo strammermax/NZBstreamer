@@ -80,6 +80,7 @@ public sealed class MeilisearchZoeker : BackgroundService
             vraag.Jaar is not null || vraag.Sorteer is not null || (long)perPagina * pagina > 1000) return null;
         try
         {
+            var klok = System.Diagnostics.Stopwatch.StartNew();
             var n = Math.Min(1000, perPagina * pagina + 100);
             var req = new MeilisearchZoekVerzoek(vraag.Tekst, n, 0, vraag.Veld switch
             {
@@ -88,6 +89,9 @@ public sealed class MeilisearchZoeker : BackgroundService
             using var request = MaakVerzoek(config, HttpMethod.Post, $"indexes/{Uri.EscapeDataString(config.IndexNaam)}/search");
             request.Content = JsonContent.Create(req, MeilisearchJson.Default.MeilisearchZoekVerzoek);
             using var response = await http.SendAsync(request, ct).ConfigureAwait(false);
+            klok.Stop();
+            if (klok.Elapsed >= TimeSpan.FromSeconds(1))
+                logger.LogWarning("Trage Meilisearch-zoekopdracht: categorie {Categorie}, {DuurMs} ms", vraag.Categorie, klok.ElapsedMilliseconds);
             if (!response.IsSuccessStatusCode) return null;
             var result = await response.Content.ReadFromJsonAsync(MeilisearchJson.Default.MeilisearchZoekAntwoord, ct).ConfigureAwait(false);
             return result is null ? null : new(result.Hits.Select(h => h.MessageId).Where(id => !string.IsNullOrWhiteSpace(id)).ToArray(), result.EstimatedTotalHits);
@@ -150,6 +154,7 @@ public sealed class MeilisearchZoeker : BackgroundService
 
     private async Task VerwerkAsync(Config config, Wijziging wijziging, CancellationToken ct)
     {
+        var klok = System.Diagnostics.Stopwatch.StartNew();
         if (wijziging.Toevoegen.Count > 0)
         {
             await VerstuurJsonAsync(config, HttpMethod.Post, $"indexes/{Uri.EscapeDataString(config.IndexNaam)}/documents", wijziging.Toevoegen.ToArray(), ct).ConfigureAwait(false);
@@ -159,6 +164,9 @@ public sealed class MeilisearchZoeker : BackgroundService
         }
         if (wijziging.Verwijderen.Count > 0)
             await VerstuurJsonAsync(config, HttpMethod.Post, $"indexes/{Uri.EscapeDataString(config.IndexNaam)}/documents/delete-batch", wijziging.Verwijderen.ToArray(), ct).ConfigureAwait(false);
+        klok.Stop();
+        if (klok.Elapsed >= TimeSpan.FromSeconds(1))
+            logger.LogWarning("Trage Meilisearch-indexeringsbatch: toevoegen {Toevoegen}, verwijderen {Verwijderen}, {DuurMs} ms", wijziging.Toevoegen.Count, wijziging.Verwijderen.Count, klok.ElapsedMilliseconds);
     }
 
     private async Task<string?> ZoekGerelateerdeGroepAsync(Config config, MeilisearchDocument doc, CancellationToken ct)
@@ -190,6 +198,7 @@ public sealed class MeilisearchZoeker : BackgroundService
 
     private async Task HerindexeerBinnenAsync(CancellationToken ct)
     {
+        var klok = System.Diagnostics.Stopwatch.StartNew();
         var config = Configuratie(); if (config is null) return;
         while (wijzigingen.Reader.TryRead(out _)) { }
         var huidigAantal = index.AantalSpots();
@@ -233,6 +242,9 @@ public sealed class MeilisearchZoeker : BackgroundService
         actieveConfig = $"{config.Url}|{config.IndexNaam}";
         laatsteHerindex = DateTimeOffset.UtcNow;
         statusTekst = "Meilisearch-index beschikbaar";
+        klok.Stop();
+        if (klok.Elapsed >= TimeSpan.FromSeconds(5))
+            logger.LogWarning("Trage Meilisearch-herindexering: {Spots} spots, {DuurMs} ms", huidigAantal, klok.ElapsedMilliseconds);
     }
 
     private async Task MaakIndexAsync(Config config, string naam, CancellationToken ct)

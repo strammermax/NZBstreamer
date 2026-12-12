@@ -72,7 +72,7 @@ Werk de voortgang van actieve downloads live bij op de pagina Gedownload/Wachtri
 ### 7. Performance logging (WP 6C)
 Leg trage acties, queries en API-aanroepen vast, inclusief waar mogelijk de oorzaak, zodat knelpunten gericht onderzocht kunnen worden.
 
-**Uitgevoerd:** API-aanroepen die minstens één seconde duren worden als waarschuwing in het bestaande persistente serverlogboek opgeslagen, met methode, routetemplate, HTTP-status en duur. Streamroutes en querystrings worden uitgesloten; het bestaande beheerlogboek kan de meldingen filteren en downloaden. De SQLite-spotzoekopdracht logt afzonderlijk wanneer die minimaal 250 ms duurt, met categorie, pagina en groepsmodus. **Open:** andere databasequery’s en achtergrondacties worden nog niet afzonderlijk gemeten.
+**Uitgevoerd:** API-aanroepen die minstens één seconde duren worden als waarschuwing in het persistente serverlogboek opgeslagen, met methode, routetemplate, HTTP-status en duur. Streamroutes en querystrings worden uitgesloten. SQLite-spotzoekopdrachten loggen vanaf 250 ms categorie, pagina en groepsmodus. Meilisearch-zoekacties en indexeringsbatches loggen vanaf één seconde; een volledige herindexering vanaf vijf seconden logt ook het aantal spots. Het bestaande beheerlogboek kan de meldingen filteren en downloaden. **Open:** overige databasequery’s en achtergrondtaken worden nog niet afzonderlijk gemeten.
 
 ### 8. Plugin voor “Spot toevoegen” (WP 6A)
 Maak “Spot toevoegen” een zelfstandige plugin. Toon de knop en pagina alleen wanneer de plugin geïnstalleerd en ingeschakeld is.
