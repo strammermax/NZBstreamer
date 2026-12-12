@@ -28,14 +28,18 @@ if ($Publiceer) {
 $installer = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer"
 if (Test-Path $installer) { $env:PATH = "$installer;$env:PATH" }
 
-# 1. Vorige versie van GitHub. Een lokale build heeft geen GitHub CLI-aanmelding nodig.
+# 1. Releasenamen reserveren versies; alleen bestaande Git-tags begrenzen het changelog.
+$tagPatroon = '^pc-v[0-9]+([.][0-9]+){2,3}$'
+$gitTags = @(git ls-remote --tags --refs origin 'pc-v*' |
+    ForEach-Object { ($_ -split '\s+')[1] -replace '^refs/tags/' } |
+    Where-Object { $_ -match $tagPatroon })
+$releaseTags = @()
 if ($Publiceer) {
-    $tags = @(gh release list --limit 100 --json tagName --jq '.[].tagName')
-} else {
-    $tags = @(git ls-remote --tags --refs origin 'pc-v*' | ForEach-Object { ($_ -split '\s+')[1] -replace '^refs/tags/' })
+    $releaseTags = @(gh release list --limit 100 --json tagName --jq '.[].tagName' |
+        Where-Object { $_ -match $tagPatroon })
 }
-$tags = @($tags | Where-Object { $_ -match '^pc-v[0-9]+([.][0-9]+){2,3}$' })
-$vorige = $tags | Sort-Object { [version]($_ -replace '^pc-v') } | Select-Object -Last 1
+$tags = $gitTags + $releaseTags
+$vorige = $gitTags | Sort-Object { [version]($_ -replace '^pc-v') } | Select-Object -Last 1
 if (-not $Versie) {
     # Al gebruikt: op GitHub, of lokaal al eens gebouwd.
     $gebruikt = @($tags -replace '^pc-v') + @(Get-ChildItem (Join-Path $PSScriptRoot 'dist/release') -Directory -ErrorAction SilentlyContinue | ForEach-Object Name)
@@ -55,6 +59,7 @@ $commit = git rev-parse HEAD
 $uit = Join-Path $PSScriptRoot "dist/release/$Versie"
 if (Test-Path $uit) { throw "$uit bestaat al; verwijder die map of kies een ander versienummer." }
 Write-Host "Versie $Versie (vorige: $(if ($vorige) { $vorige } else { 'geen' })), commit $($commit.Substring(0, 7))" -ForegroundColor Cyan
+if ($vorige) { git fetch --quiet origin "refs/tags/${vorige}:refs/tags/${vorige}" }
 
 $werk = Join-Path ([IO.Path]::GetTempPath()) "nzbs-release-$([guid]::NewGuid().ToString('N'))"
 git worktree add --quiet --detach $werk $commit
@@ -64,7 +69,6 @@ try {
     Start-Transcript (Join-Path $uit 'bouwlog.txt') | Out-Null
 
     # 2. Changelog
-    if ($vorige) { git fetch --quiet origin "refs/tags/${vorige}:refs/tags/${vorige}" }
     $bereik = if ($vorige) { "$vorige..$commit" } else { $commit }
     $regels = @(git log $bereik --no-merges --pretty='- %s' | Where-Object { $_ -notmatch '^- (Opdracht|Nachtlijst|Takenlijst|Werk verslag|Open punten|Lijst met)' })
     $changelog = Join-Path $uit 'CHANGELOG.md'
