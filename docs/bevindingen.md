@@ -5,7 +5,8 @@ Bron: `bevindingen.docx`. De opdrachten zijn geordend van noodzakelijk naar bewu
 ## Uitvoeringsstatus
 
 - Documentconversie: afgerond; afbeeldingen zijn opgenomen onder `docs/bevindingen-afbeeldingen/`.
-- Alle functionele werkpakketten: open.
+- Afgerond: live voortgang in de downloadwachtrij (WP 6B).
+- Gedeeltelijk afgerond: instellingen/plugins (WP 2), Meilisearch (WP 1), overzichten (WP 3), muziek (WP 4), verbruik (WP 5), performance logging (WP 6C) en Spot toevoegen (WP 6A); de resterende punten staan per werkpakket.
 - Per werkpakket wordt hieronder vastgelegd wat is aangepast, welke commit erbij hoort en welke punten nog openstaan.
 - Er staan geen expliciete Don’t-items in de bron. Nieuwe ideeën buiten deze scope worden niet als opdracht beschouwd.
 
@@ -42,7 +43,7 @@ Bron: `bevindingen.docx`. De opdrachten zijn geordend van noodzakelijk naar bewu
 - Voeg autoplay toe, standaard ingeschakeld.
 - Converteer ongeschikte audioformaten zoals DTS en WAV server-side naar browservriendelijk AAC of Opus.
 
-**Uitgevoerd:** de afspeellijst speelt volledige tracks; de losse 30-secondenknoppen zijn verwijderd. Autoplay staat standaard aan en is instelbaar in de speler; de keuze wordt in een cookie onthouden. **Open:** server-side conversie van niet-browservriendelijke bronnen zoals DTS naar AAC of Opus.
+**Uitgevoerd:** de afspeellijst speelt volledige tracks; de losse 30-secondenknoppen zijn verwijderd. Autoplay staat standaard aan en is instelbaar in de speler; de keuze wordt in een cookie onthouden. De muziekplugin zet niet-browserbestanden zoals DTS en WAV met ffmpeg om naar Opus tijdens het afspelen. **Open:** ffmpeg moet op de server beschikbaar zijn; de conversie is nog niet uitgevoerd of gecontroleerd in de doelomgeving.
 
 ### 5. Verbruik en snelheid tonen (WP 5)
 - Toon vóór het instellingenicoon de huidige maximale snelheid en het download- en uploadvolume van vandaag.

@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Net;
+using System.Diagnostics;
+using NZBstreamer.Core.Downloaden;
 using TagLib;
 using NZBstreamer.Core.Nzb;
 using NZBstreamer.PluginSdk;
@@ -11,6 +13,7 @@ builder.Services.ConfigureHttpJsonOptions(o=>o.SerializerOptions.TypeInfoResolve
 var app=builder.Build().MetHealth();
 var kern=app.Services.GetRequiredService<Kern>();
 var http=new HttpClient { Timeout=TimeSpan.FromSeconds(4) };
+var ffmpeg=new Lazy<string?>(()=>Programma.Zoek(["ffmpeg"],[]));
 app.MapGet("/nummers/{id}",async (string id,CancellationToken ct)=>
 {
     if(id.Length is 0 or > 200||id.Any(char.IsControl))return Results.BadRequest(new MuziekFout("Ongeldig release-id."));
@@ -48,7 +51,9 @@ app.MapGet("/nummers/{id}",async (string id,CancellationToken ct)=>
         {
             var url=gedownload&&b.Nr is { } nr?DownloadUrl(basis,nr):basis+(basis.Contains('?')?"&":"?")+"bestand="+Uri.EscapeDataString(b.Naam);
             var meta=MuziekMetadata.Lees(http,url,MuziekLijst.Titel(b.Naam),b.Naam);
-            nummers.Add(new Nummer(i+1,MuziekLijst.Schijf(b.Naam),b.Naam,meta.Titel,meta.Artiest,meta.DuurSec,b.Bytes,MuziekLijst.Afspeelbaar(b.Naam),url,meta.Album,meta.Jaar));
+            var afspeelbaar=MuziekLijst.Afspeelbaar(b.Naam)||ffmpeg.Value is not null;
+            var afspeelUrl=MuziekLijst.Afspeelbaar(b.Naam)?url:$"/api/plugin/muziek/audio/{Uri.EscapeDataString(id)}?bestand={Uri.EscapeDataString(b.Naam)}";
+            nummers.Add(new Nummer(i+1,MuziekLijst.Schijf(b.Naam),b.Naam,meta.Titel,meta.Artiest,meta.DuurSec,b.Bytes,afspeelbaar,afspeelUrl,meta.Album,meta.Jaar));
         }
         var hoes=bestanden.FirstOrDefault(b=>MuziekLijst.Hoes(b.Naam));
         var hoesUrl=hoes is null?null:gedownload&&hoes.Nr is { } coverNr?DownloadUrl(basis,coverNr):basis+(basis.Contains('?')?"&":"?")+"bestand="+Uri.EscapeDataString(hoes.Naam);
@@ -57,6 +62,35 @@ app.MapGet("/nummers/{id}",async (string id,CancellationToken ct)=>
     catch(HttpRequestException e) when(e.StatusCode==System.Net.HttpStatusCode.NotFound){return Results.NotFound(new MuziekFout("Release niet gevonden."));}
     catch(HttpRequestException){return Results.Json(new MuziekFout("Muziekgegevens zijn niet bereikbaar."),MuziekJson.Default.MuziekFout,statusCode:502);}
     catch(InvalidDataException){return Results.Json(new MuziekFout("De NZB is ongeldig."),MuziekJson.Default.MuziekFout,statusCode:422);}
+});
+app.MapGet("/audio/{id}", async (string id,string? bestand,HttpContext ctx,CancellationToken ct)=>
+{
+    if(id.Length is 0 or > 200||id.Any(char.IsControl)||string.IsNullOrWhiteSpace(bestand)||bestand.Length>500||!MuziekLijst.Audio(bestand)||MuziekLijst.Afspeelbaar(bestand))return Results.BadRequest(new MuziekFout("Ongeldig audiobestand."));
+    if(ffmpeg.Value is not { } exe)return Results.StatusCode(501);
+    try
+    {
+        var streamInfo=await kern.PostAsync($"nzb/{Uri.EscapeDataString(id)}/streamadres",null,ct);
+        var basis=streamInfo.GetProperty("url").GetString()??throw new InvalidDataException("Streamadres ontbreekt.");
+        var bron=basis+(basis.Contains('?')?"&":"?")+"bestand="+Uri.EscapeDataString(bestand);
+        return Results.Stream(async uitvoer=>
+        {
+            var start=new ProcessStartInfo(exe){RedirectStandardOutput=true,RedirectStandardError=true,UseShellExecute=false,CreateNoWindow=true};
+            foreach(var arg in new[]{"-hide_banner","-loglevel","error","-nostdin","-i",bron,"-vn","-ac","2","-c:a","libopus","-b:a","128k","-f","ogg","pipe:1"})start.ArgumentList.Add(arg);
+            using var p=Process.Start(start)??throw new IOException("Kan ffmpeg niet starten.");
+            var fout=p.StandardError.ReadToEndAsync(ct);
+            try
+            {
+                await p.StandardOutput.BaseStream.CopyToAsync(uitvoer,ct);
+                await p.WaitForExitAsync(ct);
+                await fout;
+                if(p.ExitCode!=0)throw new IOException("Audio omzetten is mislukt.");
+            }
+            finally{if(!p.HasExited)try{p.Kill(entireProcessTree:true);}catch(InvalidOperationException){}}
+        },"audio/ogg");
+    }
+    catch(HttpRequestException e) when(e.StatusCode==HttpStatusCode.NotFound){return Results.NotFound(new MuziekFout("Release niet gevonden."));}
+    catch(HttpRequestException){return Results.Json(new MuziekFout("De audiostream kon niet worden geopend."),MuziekJson.Default.MuziekFout,statusCode:502);}
+    catch(InvalidDataException){return Results.Json(new MuziekFout("De audiostream is ongeldig."),MuziekJson.Default.MuziekFout,statusCode:502);}
 });
 app.MapPost("/download/{id}",async (string id,CancellationToken ct)=>
 {
@@ -75,7 +109,7 @@ sealed record MuziekFout(string Melding);
 
 public static partial class MuziekLijst
 {
-    private static readonly string[] Formaten=[".mp3",".flac",".m4a",".aac",".ogg",".opus",".wav"];
+    private static readonly string[] Formaten=[".mp3",".flac",".m4a",".aac",".ogg",".opus"];
     private static readonly string[] BekendeAudio=[..Formaten,".wma",".aiff",".ape",".alac",".ac3",".dts"];
     public static bool Audio(string naam)=>BekendeAudio.Contains(Path.GetExtension(naam),StringComparer.OrdinalIgnoreCase);
     public static bool Afspeelbaar(string naam)=>Formaten.Contains(Path.GetExtension(naam),StringComparer.OrdinalIgnoreCase);

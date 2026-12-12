@@ -6,6 +6,7 @@
   "omschrijving": "Maakt een afspeellijst van audiobestanden in een release.",
   "gebruikersRoutes": [
     { "methode": "GET", "pad": "/nummers/{id}" },
+    { "methode": "GET", "pad": "/audio/{id}" },
     { "methode": "POST", "pad": "/download/{id}" }
   ],
   "instellingen": []
