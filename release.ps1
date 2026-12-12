@@ -14,12 +14,27 @@ param([string]$Versie, [switch]$Publiceer)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 Set-Location $PSScriptRoot
+
+if ($Publiceer) {
+    if ((git rev-parse --abbrev-ref HEAD) -ne 'main') { throw 'Publiceren kan alleen vanaf main.' }
+    $remoteMain = git ls-remote --exit-code origin refs/heads/main
+    $remoteCommit = ($remoteMain -split '\s+')[0]
+    try { git merge-base --is-ancestor $remoteCommit HEAD }
+    catch {
+        throw "De lokale main bevat GitHub-main ($remoteCommit) niet. Bouw de release vanuit een actuele checkout."
+    }
+}
 # De AOT-linker zoekt vswhere.exe; die staat niet standaard in PATH.
 $installer = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer"
 if (Test-Path $installer) { $env:PATH = "$installer;$env:PATH" }
 
-# 1. Vorige versie van GitHub
-$tags = @(gh release list --limit 100 --json tagName --jq '.[].tagName' | Where-Object { $_ -match '^pc-v[0-9]+([.][0-9]+){2,3}$' })
+# 1. Vorige versie van GitHub. Een lokale build heeft geen GitHub CLI-aanmelding nodig.
+if ($Publiceer) {
+    $tags = @(gh release list --limit 100 --json tagName --jq '.[].tagName')
+} else {
+    $tags = @(git ls-remote --tags --refs origin 'pc-v*' | ForEach-Object { ($_ -split '\s+')[1] -replace '^refs/tags/' })
+}
+$tags = @($tags | Where-Object { $_ -match '^pc-v[0-9]+([.][0-9]+){2,3}$' })
 $vorige = $tags | Sort-Object { [version]($_ -replace '^pc-v') } | Select-Object -Last 1
 if (-not $Versie) {
     # Al gebruikt: op GitHub, of lokaal al eens gebouwd.
@@ -145,7 +160,6 @@ try {
         Write-Host 'Niets naar GitHub gestuurd. Gebruik -Publiceer om te pushen en te uploaden.'
         return
     }
-    if ((git rev-parse --abbrev-ref HEAD) -ne 'main') { throw 'Publiceren kan alleen vanaf main.' }
     if ((Read-Host "main (tot $($commit.Substring(0, 7))) pushen en $tag als pre-release uploaden? (ja/nee)") -ne 'ja') {
         Write-Host 'Afgebroken; er is niets naar GitHub gestuurd.'
         return
@@ -157,5 +171,6 @@ try {
 finally {
     try { Stop-Transcript | Out-Null } catch { }
     Set-Location $PSScriptRoot
-    git worktree remove --force $werk
+    try { git worktree remove --force $werk }
+    catch { Write-Warning "De tijdelijke werkmap kon niet worden opgeruimd: $werk. $($_.Exception.Message)" }
 }

@@ -44,7 +44,12 @@ function stop(child) {
 function ruimTijdelijkeMap(pad, voorvoegsel) {
   const doel = resolve(pad)
   const wortel = resolve(tmpdir()) + sep
-  if (doel.startsWith(wortel) && basename(doel).startsWith(voorvoegsel)) rmSync(doel, { recursive: true, force: true })
+  if (!doel.startsWith(wortel) || !basename(doel).startsWith(voorvoegsel)) return
+  try {
+    rmSync(doel, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  } catch (error) {
+    console.warn(`Tijdelijke rooktestmap kon niet worden verwijderd: ${doel} (${error.code ?? error.message})`)
+  }
 }
 
 const appPort = await vrijePoort()
